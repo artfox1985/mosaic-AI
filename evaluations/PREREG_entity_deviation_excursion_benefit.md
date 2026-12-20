@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Neuzuschnitt 2026-12-19 (par.10): Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1); Nebenwirkung -3,84 Punkte je Partie (n 774, par.3) ist vor der Abweichstelle Rauschen von rund 3 % der Zielvarianz, kein Versatz (HERLEITUNG, par.10.2). Erste Schritte: drei Diagnosen ohne Training (par.10.4); Sonde fuer Diag-2 gebaut, Lauf steht aus (par.10.4a). -->
-<!-- OFFEN: Diag-2 laufen lassen und registrieren (par.10.4a); Diag-3 und Diag-1 bauen und laufen lassen (par.10.4); Leseregeln von Diag-1 und Diag-3 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Neuzuschnitt 2026-12-19 (par.10): Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1); Diag-2 (par.10.4b, n 21.776): eine Abweichung kostet -2,82 Punkte je Partie, auf unbesuchte Zuege (40 %) -4,10, monoton im Q-Verlust; vor der Abweichstelle rund 2 % der Zielvarianz (HERLEITUNG, par.10.2). Diag-3 und Diag-1 stehen aus (par.10.4). -->
+<!-- OFFEN: Diag-3 und Diag-1 bauen und laufen lassen (par.10.4); Leseregeln von Diag-1 und Diag-3 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -335,7 +335,8 @@ Stellungen davor tragen das" (par.3) ist zu stark:
   verschiebt das ihr Wertziel nicht; es kommt Streuung dazu.
 - Groesse der Streuung: die Margin streut mit rund 22 Punkten je Partie (par.10.3), ein Versatz von 3,84 Punkten
   sind (3,84 / 22)^2 = rund 3 % der Zielvarianz. Die Rechnung nimmt gleiche Kosten je Abweichung an; streuen die
-  Kosten stark, ist der Anteil groesser (Diag-2 misst die Verteilung). Gegenprobe ohne diese Annahme: die Margin
+  Kosten stark, ist der Anteil groesser (Diag-2 misst die Verteilung; am g3-Korpus mit -2,82 Punkten und der
+  Streuung zwischen den Kostenschichten rund 2 %, untere Schranke, par.10.4b). Gegenprobe ohne diese Annahme: die Margin
   der Weg-C-Partien streut mit 21,55 und 22,79, die der Hauptpartien ohne Abweichung mit 18,81 und 22,71
   (par.10.3, s1 und s2); ein einheitlicher Aufschlag ist daran nicht abzulesen.
 - Betroffen sind die Records mit `rel` -1, rund 22 % der Records einer Weg-C-Partie (par.10.3).
@@ -351,7 +352,7 @@ normale, fragt Diag-1.
 ### par.10.3 Zaehlung am g3-Korpus (2026-12-19, beschreibend, VORLAEUFIG)
 
 Inline-Zaehlung ohne Sonde im Baum und ohne Artefakt; sie dient der Planung und wird mit Diag-2 ueber alle
-Dateien und mit Datei-Bootstrap wiederholt. Grundmenge: je 60 gleichmaessig ueber die sortierte Dateiliste
+Dateien und mit Datei-Bootstrap wiederholt (wiederholt 2026-12-20: par.10.4b, -2,82 statt -3,73). Grundmenge: je 60 gleichmaessig ueber die sortierte Dateiliste
 gezogene Dateien von `data/selfplay_g2-b90s{1,2}-policy_*.pkl` (je Seed 1.100 Dateien, jede 18.) und
 `data/selfplay_g2-b90s{1,2}-excursion_*.pkl` (701 und 700 Dateien, jede 11.). Endstand `scores_unclamped`,
 abweichende Seite aus `deviation.player`.
@@ -379,7 +380,7 @@ Records): jede Partie hat genau einen Record `rel` 0; er traegt `played_action`,
 `selfplay_g2-b90s1-excursion_20261212_0903_g3510.pkl`: 5 Hauptpartien mit je genau einem Record
 `excursion_branch_site`, 5 Ausfluege mit `excursion_branch` und `deviation` (source excursion) auf jedem Record.
 
-### par.10.4 Erste Schritte: drei Diagnosen ohne Training (GEPLANT; Sonde fuer Diag-2 gebaut, par.10.4a)
+### par.10.4 Erste Schritte: drei Diagnosen ohne Training (Diag-2 gemessen, par.10.4b; Diag-3 und Diag-1 GEPLANT)
 
 Gemeinsam: Grundmenge ist der g3-Korpus des Erzeugers g2-b90 (beide Seeds); CI je Datei gebootstrapt wie in
 par.3; jede Sonde schriebe ihr Artefakt mit `laufzeit`-Block nach `evaluations/artifacts/`. Reihenfolge nach
@@ -432,7 +433,7 @@ Vorwissen (HERLEITUNG, nichts gemessen): das Spiel streut schon durch Beutel und
 rund 4 Punkten bei 22 Punkten Streuung liegt vermutlich innerhalb der normalen Stellungsverteilung; erwartet wird
 ein kleiner Effekt in beide Richtungen.
 
-### par.10.4a Diag-2: Vorab-Pruefung und Bau (2026-12-19; Lauf steht aus)
+### par.10.4a Diag-2: Vorab-Pruefung und Bau (2026-12-19; Ergebnis par.10.4b)
 
 **Vorab-Pruefung im Code (geprueft, Fundstellen je Punkt).** Sie aendert den Zuschnitt von Diag-2 gegenueber
 par.10.4 in zwei Punkten (Nr. 1 und Nr. 3).
@@ -481,7 +482,92 @@ mit 14 Threads); daraus rund 17 min fuer die 2.200 Dateien (HOCHRECHNUNG). Das A
 (`inputs.every` 110) und ist bis dahin keine Quelle. Was der Probelauf ueber die FORM der Daten zeigt
 (VORLAEUFIG, n 198 Abweichungen): 50 Abweichstellen haben 2 besuchte Kinder, 114 haben 16; 83
 tragen keinen mehrfachen Wert (davon 1 mit mehr Kandidaten als 16, also ein nicht erkennbares unbesuchtes Kind);
-3 haben Gleichstaende unter besuchten Kindern.
+3 haben Gleichstaende unter besuchten Kindern. Seit 2026-12-20 traegt das Artefakt den vollen Lauf (par.10.4b).
+
+### par.10.4b Diag-2: Ergebnis (2026-12-20, beschreibend)
+
+**Lauf.** Artefakt `evaluations/artifacts/g3_deviation_cost_distribution.json`, voller Lauf auf der zweiten
+Maschine (Anweisung `tools/chains/entity_g3_diag2_remote.md`, Git-Stand `407a8eae`), 8 Leseprozesse statt der 2
+in par.10.4a, sonst Aufruf wie dort; Datei-Bootstrap 2.000 Ziehungen, Einheit Datei. Laufzeit 260,4 s Wanduhr,
+1.708,6 s CPU, 0,012 s je Partie; eine Nebenlast ist im Artefakt nicht vermerkt. Grundmenge: alle 2.200 Dateien
+der Klasse `policy` (1.100 je Seed), 22.000 fertige Partien; davon 21.776 mit Abweichstelle und Q-Vektor, 224
+(1,0 %) ohne `deviation`. Einheit: eine Abweichung je Partie; Margin in Punkten je Partie (`scores_unclamped`,
+abweichende Seite minus andere).
+
+**1. Wiederholung von par.3 am g3-Korpus.**
+
+| Groesse | gesamt (n 21.776) | s1 (n 10.890) | s2 (n 10.886) | Einheit |
+| --- | --- | --- | --- | --- |
+| Margin der abweichenden Seite | **-2,82** [-3,09; -2,53] | -2,78 [-3,18; -2,39] | -2,86 [-3,28; -2,46] | Punkte je Partie |
+| dto. sitzbereinigt (D_adj wie par.3) | -2,82 [-3,09; -2,53] | -2,78 | -2,86 | Punkte je Partie |
+| Siegquote der abweichenden Seite | 45,2 % [44,5; 45,8] | 45,6 % | 44,8 % | Partien |
+| Streuung der Margin | 21,68 | 21,53 | 21,84 | Punkte |
+
+Je Runde der Abweichung: R1 -2,97 [-3,39; -2,54] (n 9.892), R2 -2,45 [-2,95; -1,91] (n 5.936), R3 -3,01
+[-3,64; -2,36] (n 4.119), R4 -2,77 [-3,75; -1,76] (n 1.829). Anteil der Records vor der Abweichstelle 0,217
+[0,215; 0,220] (Mittel der Anteile je Partie), wie par.10.3.
+
+Nach der Leseregel von par.3: Verschiebung vorhanden (CI ganz unter 0), die Schwelle -3 nicht erreicht (obere
+Grenze -2,53). Kleiner als par.3 (-3,84, n 774, anderer Erzeuger g1-b58; die CIs ueberlappen) und als die
+Inline-Zaehlung par.10.3 (-3,73, n 1.189, ohne Datei-Bootstrap). Die Rundenstaffel von par.3 (R2 -4,99, R4 -5,15,
+ohne CI) wiederholt sich nicht: die Kosten sind ueber die Runden flach.
+
+**2. Wo die Abweichungen landen** (Grundmenge 21.776 Abweichungen).
+
+- 60,5 % [59,9; 61,1] treffen ein besuchtes Kind, 39,5 % ein unbesuchtes.
+- Legale Zuege: Median 35, p25 2, p75 87, Max 165. Mindestens ein Viertel der Abweichstellen hat 2 legale Zuege;
+  dort ist die Abweichung der einzige andere Zug. 5.964 Stellen (27,4 %) haben 2 besuchte Kinder.
+- Anteil des gespielten Zugs im Suchziel `policy`: Median 0,00015, p75 0,153, p90 0,385, Mittel 0,103; Rang im
+  Suchziel Median 6, p90 73.
+- Besuchte (n 13.172): Q-Verlust Median 0,0185, p25 0,0064, p75 0,0436, p90 0,082, Max 0,389, Mittel 0,032;
+  Gleichstand mit dem groessten Eintrag 3,2 % [2,9; 3,5]; Rang unter den besuchten Median 2, p90 10; Anteil im
+  Suchziel Median 0,082.
+- Unbesuchte (n 8.604): Anteil im Suchziel Median 1,6e-7, p90 8,7e-5; Abstand von `v_mix` zum besten Eintrag
+  Median 0,032 (keine Schaetzung des Zugs, par.10.4a Nr. 3).
+- Q-Verlust der besuchten je Runde, Median: R1 0,012, R2 0,022, R3 0,025, R4 0,024. Ob der niedrige R1-Wert die
+  Rundenstauchung ist (R1-Faktor 0,4141 in `leaf_value_round_scale`, `models/g2-b90s1.spec.json`), ist
+  UNGEPRUEFT (par.10.4a Nr. 2).
+- Unsichere Zuordnung: 59 Stellen ohne besuchtes Kind, 98 mit mehr Kandidaten als 16 (ein unbesuchtes Kind nicht
+  erkennbar), 190 mit Gleichstand unter besuchten; zusammen 347 (1,6 %), nicht ausgeschlossen.
+
+**3. Kosten nach Art der Abweichung** (Margin der abweichenden Seite, Punkte je Partie; Terzilgrenzen ueber alle
+Runden gepoolt).
+
+| Schicht | n | Margin | Siegquote |
+| --- | --- | --- | --- |
+| besuchtes Kind | 13.172 | -1,98 [-2,33; -1,61] | nicht erhoben |
+| unbesuchtes Kind | 8.604 | **-4,10** [-4,55; -3,66] | nicht erhoben |
+| besucht, Q-Verlust unter 0,0095 (Terzil 1) | 4.391 | -0,88 [-1,53; -0,22] | 49,6 % [48,1; 51,1] |
+| besucht, Q-Verlust 0,0095 bis 0,0323 (Terzil 2) | 4.390 | -1,48 [-2,09; -0,86] | 47,7 % [46,2; 49,2] |
+| besucht, Q-Verlust ueber 0,0323 (Terzil 3) | 4.391 | -3,57 [-4,20; -2,92] | 43,1 % [41,7; 44,5] |
+| alle, Anteil im Suchziel unter 1,2e-6 (Terzil 1) | 7.259 | -4,12 [-4,59; -3,63] | 42,6 % [41,5; 43,8] |
+| alle, Anteil 1,2e-6 bis 0,051 (Terzil 2) | 7.258 | -3,22 [-3,72; -2,74] | 43,9 % [42,8; 45,0] |
+| alle, Anteil ueber 0,051 (Terzil 3) | 7.259 | -1,10 [-1,58; -0,60] | 49,0 % [47,9; 50,1] |
+
+Nachgerechnet aus den ersten beiden Zeilen: 0,605 x -1,98 + 0,395 x -4,10 = -2,82; die unbesuchten 39,5 % tragen
+57 % der Kosten.
+
+**Lesart** (Diag-2 hat keine Leseregel; Einschaetzungen sind markiert):
+
+- **Die Suche ordnet die Kosten (gemessen):** Margin und Siegquote fallen monoton mit dem Q-Verlust und steigen
+  monoton mit dem Anteil im Suchziel. Die Schaetzung der Suche ist also an die gemessenen Kosten gebunden.
+- Auch das unterste Q-Verlust-Terzil kostet -0,88 Punkte (CI ganz unter 0) bei einem mittleren Q-Verlust von
+  0,004. HERLEITUNG, nicht geprueft: entweder unterschaetzt das Q eines wenig besuchten Kinds dessen Kosten, oder
+  der Suchzug ist besser, als sein Q zeigt; ohne Besuchszahlen im Record nicht trennbar.
+- **Zur Frage "plausibler Fehler oder Unsinn" (par.10.4), Einschaetzung des Koordinators:** rund 60 % der
+  Abweichungen sind Zuege, die die Suche angesehen und knapp verworfen hat (Rang 2 unter den besuchten im
+  Median). Rund 40 % sind Zuege, die die Suche nie besucht hat und denen das Suchziel praktisch kein Gewicht
+  gibt; sie kosten gut das Doppelte. Unsinn ist keine der beiden Gruppen (die teuerste Schicht kostet rund
+  4 Punkte bei 22 Punkten Streuung). Die unbesuchte Gruppe fuehrt aber in Stellungen, die weder die Suche noch
+  die Policy von sich aus ansteuert (par.7, Ausrichtung zu K7).
+- **Zu par.10.2 (HERLEITUNG):** mit der Kostenstreuung zwischen den Schichten ergibt dieselbe Rechnung rund 2 %
+  der Zielvarianz statt 3 % (Mittel der quadrierten Schichtkosten 9,8 Punkte^2 gegen 21,68^2 = 470). Die Streuung
+  innerhalb der Schichten ist nicht messbar, der Wert ist daher eine untere Schranke. Die Lesart "Rauschen, kein
+  Versatz" bleibt.
+- **Vorgabe fuer K5/K7 (HERLEITUNG, nichts gebaut):** K5 ("aus der Suchverteilung ziehen") verlegte die
+  Abweichungen in das oberste Terzil des Suchanteils, in dem eine Abweichung unter der heutigen Auswahlregel
+  -1,10 Punkte kostet, und unbesuchte Zuege fielen fast ganz weg. Ob das der Policy mehr oder weniger nuetzt,
+  misst Diag-2 nicht: Kosten sind kein Nutzen.
 
 ### par.10.5 Fragen im neuen Zuschnitt und offene Entscheide
 
@@ -493,7 +579,8 @@ tragen keinen mehrfachen Wert (davon 1 mit mehr Kandidaten als 16, also ein nich
   Hier NICHT registriert; erst nach Diag-1 und Diag-2.
 - **F2** neu gefasst: was bringt der Ausflug BEIDEN Koepfen? Mitzufuehren sind der Rundenmix (Diag-3) und die
   Waehrung des Vergleichs (je Partie, je Record oder je CPU-Stunde; ein Ausflug ist eine Teilpartie).
-- **F3** bleibt: K7 und jeder Motor-Umbau erst nach Diag-2.
+- **F3** bleibt: K7 und jeder Motor-Umbau erst nach Diag-2 (liegt seit 2026-12-20 vor, par.10.4b: Vorgabe, wohin
+  eine Abweichung heute faellt und was sie kostet; ueber den Nutzen sagt sie nichts).
 - **Bisher nicht gestellt:** (1) fehlt ohne Abweichung ueberhaupt Vielfalt (Diag-1); (2) was kostet die
   Verteilungsverschiebung auf der Hauptlinie; (3) gegen WEN soll der Nutzen sichtbar sein: die Spiegel-Arena kann
   null zeigen (par.7), die vorhandenen Kanten gegen andersartige Gegner (Anker, Tessa) sind dafuer nicht gelesen;
