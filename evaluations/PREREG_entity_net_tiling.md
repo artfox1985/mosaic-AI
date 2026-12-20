@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). Arm S am g3-b30 traegt: +5,66 je Partie (z 8,9, par.4i-h-12); Formel 2 kein Nachweis (par.4i-h-13). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); g4 trainiert mit Formel 2 (Nutzer 2026-12-20, par.4i-h-13), in den g4-Versuchsplan uebernehmen; Nutzer-Wort S fuer alle Partien und Arena-Specs (S traegt am g3-b30: +5,66 je Partie, z +8,9, par.4i-h-12); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); g4 trainiert mit Formel 2 (Nutzer 2026-12-20, par.4i-h-13), in den g4-Versuchsplan uebernehmen; S ueberall (Nutzer 2026-12-20, par.4i-h-12), in den g4-Plan uebernehmen; Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3249,6 +3249,12 @@ Spec ohne DAgger-Knoepfe) das Spiel nicht (HERLEITUNG aus der Commit-Liste, nich
   (n 20 Partien je Lauf, die Partien beider Laeufe sind verschieden, die Differenz liegt im Bereich der Partielaenge).
 Folge: die g4-Erzeugung mit S fuer die Haelfte der Partien (`PREREG_entity_g4_experiment_plan.md` par.4c, par.11d) hat
 ihre g3-Messung; ob S fuer ALLE Partien oder fuer die Arena-Specs gilt, ist Nutzer-Entscheid.
+**ENTSCHEID (Nutzer 2026-12-20): "S ueberall".** S (`two_pass_symmetric` 1) gilt fuer ALLE g4-Partien (nicht nur die
+Haelfte wie bisher in `PREREG_entity_g4_experiment_plan.md` par.4c/par.11d) und fuer die Arena-Specs. Umgesetzt wie H2 in
+den Specs, nicht als Engine-Default: `models/g3-b30s1_st.spec.json` und `g3-b30s2_st.spec.json` tragen jetzt
+`two_pass_symmetric` 1 (inhaltsgleich mit Seite B von t108/t109 bis auf das explizite `single_pass_other_val` 0, das
+dem Default entspricht, `knobs.rs:656`). Jede kuenftige Spec mit ST traegt S mit. Den g4-Plan zieht die
+Lagebericht-Sitzung nach.
 
 ### par.4i-h-13 Arena des Kontroll-Trainings g3-b31 (Formel 2): registriert VOR dem Lauf (2026-12-20)
 
