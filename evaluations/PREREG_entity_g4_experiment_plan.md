@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S gilt fuer ALLE g4-Partien und die Arena-Specs (Nutzer 2026-12-20, par.4c NACHTRAG; am g3-b30 +5,66, z 8,9), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeuger g3-b31 (Formel 2) mit ST, H2 und S, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: S fuer alle g4-Partien (par.4c NACHTRAG), Partienzahl und Seeds je Art beim Generationswechsel; g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), Rueckbau des T4-Knopfs nach g3-b31 und auf Freigabe des Nutzers; Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- OFFEN: S fuer alle g4-Partien (par.4c NACHTRAG), Partienzahl und Seeds je Art beim Generationswechsel; g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Design-Kodierung A3 kommt mit g4, Form und Breite mit dem Zwischenstufen-Block festlegen (par.7 Nr. 11, PREREG_entity_input_sight_gaps par.4); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -269,6 +269,38 @@ Partien gleicher Seeds, Threads 10; Profil je Arm 50 Partien.
   liegen bei 1,3 bis 1,6 Punkten. T1 liegt offline unter der Arena-Schwelle und waere auch bei Erfolg moeglicherweise
   nicht nachweisbar (Pflichtvermerk nach Skill-Schritt 4).
 
+### par.5a Planform-Vorschlag nach dem Stand vom 2026-12-20 (HERLEITUNG des Koordinators, kein Entscheid)
+
+Nutzer 2026-12-20 auf die Frage nach Faktorzahl und c_scale: *"das solltest du mir eigentlich vorschlagen"*. Stand
+der Kandidaten (alles dort nachgelesen): T4 ist raus (par.7 Nr. 7), mit ihm T5 und S3, weil das Thema Zielrauschen
+fuer g4 geschlossen ist (par.7 Nr. 8); T1 ist gebaut, T2 und T3 sind nicht gebaut, T6 (Rumpftiefe) ist als Knopf da,
+bricht aber den Warmstart (die g3-Rumpfe starten aus dem Netz der Vorgeneration, `tools/chains/entity_g3_b20.ps1`
+Zeile 113 `$load = "g2-b87s$s"`); S1 ist nicht gebaut, S4 ist nicht ausgeloest (par.2), Ast W ist gebaut,
+`c_scale` ist ein Prozess-Knopf (`MOSAIC_GUMBEL_C_SCALE`, `engine/src/net_mcts/gumbel.rs:62-75`: "NICHT pro Seite
+setzbar").
+
+- **Plan T4 (GPU, auf dem g4-Fenster, Warmstart aus g3-b31): 2^(4-1), 8 Zellen zu je 2 Seeds, Aufloesung IV.**
+  Faktoren T1 (lambda je Runde), T2 (Wertziele der Kindstellungen), T3 (TD-Bootstrap des Formteils) und als
+  vierter ein Lernplan-Faktor aus par.8 Nr. 3d (mehr Epochen mit `--lr-t-max` gleich der Epochenzahl, damit die
+  Lernrate wirklich abklingt; heute endet der Lauf bei rund 75 Prozent der Start-Lernrate, dort nicht nachgelesen).
+  Grund: der Schwerpunkt g4 ist das Netz (par.8), und "lernt es genug" ist mit einem Lernplan-Faktor direkt
+  messbar, ohne Bau. Voraussetzung: T2 und T3 werden waehrend der Erzeugung gebaut (rund 48 h CPU, par.11d Nr. 6),
+  sonst schrumpft der Plan auf 2^2 mit T1 und Lernplan (4 Zellen, voll aufgeloest). T1 bleibt mit dem Vorbehalt
+  par.5 (offline unter der Sichtbarkeit).
+- **T6 als eigener Ast neben dem Plan:** Kaltstart mit 4 Entity-Schichten auf demselben Fenster, 2 Seeds, dazu als
+  Vergleich ein Kaltstart mit 2 Schichten (sonst vermengt die Arena Tiefe mit Warmstart). Vorher pruefen, ob der
+  native Inferenzpfad mehr als 2 Schichten liest (par.3, UNGEPRUEFT).
+- **Plan S4 (CPU, Arenen am g3-b31 mit der ST/H2/S-Spec): 2^3 voll, 8 Zellen zu je 2 Seeds**, Faktoren Ast W
+  (`world_check` 2), Huellen-Abbau S2 (`envelope_search_c` 1,0 gegen 0,5) und `c_scale` (1,0 gegen 0,5; das
+  Werkzeug nennt 0,269 als Gleichgewicht, par.11c, die Gegenprobe von 0,3 in der 2D-Linie verlor zehn Punkte
+  Summe, `gumbel.rs:35-48`). Bedingung fuer `c_scale`: vorher in die `SearchConfig` ziehen (Praezedenz
+  `implicit_minimax_alpha`, dort genannt), damit es pro Seite in der gepaarten Arena laeuft; ohne den Umzug faellt
+  `c_scale` heraus und S4 ist ein 2^2. Fuer Ast W vorher pruefen, ob `world_check` mit ST zusammen laeuft (par.7
+  Nr. 6, UNGEPRUEFT). Zeitpunkt: NACH der Erzeugung bzw. auf der Maschine, die nicht erzeugt; die Erzeuger-Spec ist
+  entschieden (par.11d), ein tragender S4-Knopf geht in die Arena-Specs von g4 und in den Erzeuger von g5. Kosten
+  (HERLEITUNG aus t110: 4.251 s je 200 Paare bei 14 Threads): 16 Laeufe rund 19 h auf einer Maschine.
+- **Sichtbarkeit** wie par.5: Haupteffekt ab rund 0,9 Punkten je Partie.
+
 ## par.6 Vorarbeiten in den Luecken des g3-Fahrplans
 
 Bezug sind die Phasen und Spuren von `PREREG_entity_g3_experiment_plan.md` par.10.3 und par.10.7. Engine-Code fuer g4
@@ -399,7 +431,11 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
    - **VERDIKT 2026-12-20: T4 ist in der gebauten Form AUS dem g4-Plan** (Nutzer: *"t4 kann raus"*). Der Eintrag
      in Nr. 6 gilt fuer T4 nicht mehr; T1 und Ast W bleiben. Grund: Ergebnis oben, das Mass trennt eindeutige von
      uneindeutigen Stellungen, nicht verrauschte von sauberen.
-     **Rueckbau steht aus** (CLAUDE.md, "Rueckbau gehoert zum Verdikt"): Knopf `--policy-certainty-measure` /
+     **Rueckbau ERLEDIGT 2026-12-20** (Nutzer: *"ja"* auf die Freigabe; Knopf, Pruefung, Manifest-Eintrag und
+     Gewichtungsblock aus `train.py` / `engine/py/train_losses.py`, Modul und Test per `git rm`, Verweise in
+     `tiling_module.py`, `net_test_helpers.py`, CLAUDE.md; Default-Pfad unveraendert, SHA der Gewichte nicht
+     verglichen, weil nur ein nie aktiver Zweig wegfiel). Die Sonde `tools/probes/policy_certainty_noise_precheck.py`
+     bleibt als Beleg des Verdikts (importiert das Modul nicht). Fruehere Liste (CLAUDE.md, "Rueckbau gehoert zum Verdikt"): Knopf `--policy-certainty-measure` /
      `--policy-certainty-alpha` in `train.py`, Baustein `engine/py/policy_certainty.py`, Einsatz in
      `engine/py/train_losses.py`, Test `tools/tests/test_policy_certainty.py`, Verweise in
      `tools/tests/net_test_helpers.py`, `engine/py/tiling_module.py`, `docs/tools_index.md` und CLAUDE.md (dort als
@@ -529,6 +565,12 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      Korrektheits-Entscheid, kein Staerke-Befund (`PREREG_entity_net_tiling.md` par.4i-h-13, Tabelle und Entscheid
      dort nachgelesen). Folgen fuer den Plan: Formel 2 ist kein Faktor des Trainingsplans; sie braucht einen
      eigenen Cache, Formel 1 bleibt fuer alle Altnetze gueltig.
+ 11. **Eingangs-Sicht: Design-Kodierung kommt mit g4 (Nutzer 2026-12-20: "design kodierung kommt also erst mit g4.
+     ist ok").** Verweis auf `PREREG_entity_input_sight_gaps.md` par.4: Arm A3 (geordnete eigene Designs kategorial
+     mit Praesenz-Wert statt `tile_id / 17`, additiv, nur fuer ein neu trainiertes Netz) wird in g4 gebaut; Form und
+     Breite sind NICHT festgelegt und werden zusammen mit Arm A1 (Zwischenstufen-Block `pending_stage`, Flach-Breite
+     1822) entschieden, dessen Aufnahme an der Sonde par.6 dort und einem Nutzer-Entscheid haengt. Folge fuer diesen
+     Plan: eine neue Flach-Breite braucht einen eigenen Cache und ist kein Faktor ohne eigene Registrierung.
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 
@@ -771,7 +813,7 @@ Entscheid gilt auch fuer die Arena-Specs; `models/g3-b30s1_st.spec.json` und `g3
   n 100, Netz g2-b90 mit Loeser, ohne ST), fuer 40.000 Partien also rund 48 h auf einer Maschine statt rund 42 h
   beim Split. Der Faktor 1,02 des Kostentors gilt gegen ZWEI rohe Paesse in der Arena-Form, nicht gegen Einpass.
   Die Mehrkosten von ST im Self-Play sind weiter nicht gemessen; der Probe-Chunk mit gemessener Wanduhr bleibt
-  Pflicht (par.11d Nr. 5).
+  Pflicht (par.11d Nr. 6).
 - **Korpusqualitaet bleibt ungemessen**, jetzt fuer den ganzen Korpus: die Arena belegt, dass S staerker SPIELT,
   nicht, dass ein S-Korpus das bessere Netz ergibt.
 - **Folge fuer Plan S4:** der Pass-Modus ist kein Faktor mehr, S ist in jeder Zelle fest.
@@ -957,7 +999,16 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    Absatz "Fehlbefund Chip-Abschliessbarkeit" am Ende von par.4i-h-11, dort nachgelesen): das Merkmal ist ausserhalb
    der Tiling-Phase immer leer, im Tiling gilt die Sperre der laufenden Phase. Kein Entscheid und kein Record-Feld vor
    der g4-Erzeugung offen.
-4. **Partienzahl und Seeds je Art** (der Pass-Modus der Labels je Teil entfaellt mit dem Split, par.4c NACHTRAG).
-5. **Kosten.** HERLEITUNG aus par.4c NACHTRAG: rund 4,36 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also
+4. **Erzeuger-Export und Rolle (Nutzer 2026-12-20).** g3-b31 erzeugt mit dem Momente-Export (Nutzer: *"ja"* auf
+   "g3-b31 mit --margin-moments neu exportieren, so wie den g3-Erzeuger?"): `models/alphazero_g3-b31sN_moments_leafeu.onnx`
+   (`export_onnx.py --version g3-b31sN --margin-leaf-mode eu --margin-moments`), Kennung `mosaic.feature_formula` 2;
+   gegen `..._leafeu.onnx` auf 8 Zufallseingaben je Seed alle gemeinsamen Ausgaenge gleich (max. Abweichung 0),
+   dazu `value_m1` / `value_m2`. Ohne den Export schriebe die Suche `root_margin_mean` / `root_margin_sq_mean`
+   nicht (`PREREG_entity_g3_window.md` Nr. 1 PFLICHT (2)). g3-b31 wird NICHT eingefroren (Nutzer: *"nein zum
+   einfrieren"*), wie g2-b90 in g3. Elo-Register: Nutzer *"ja zum register"* fuer t110/t111; offen ist der
+   Knotenname, weil g3-b30sN im Register mit der Spec OHNE ST steht (t106/t107) und t110/t111 mit ST und H2
+   liefen (Specs `evaluations/artifacts/g3_b31_specs/`, Diff geprueft).
+5. **Partienzahl und Seeds je Art** (der Pass-Modus der Labels je Teil entfaellt mit dem Split, par.4c NACHTRAG).
+6. **Kosten.** HERLEITUNG aus par.4c NACHTRAG: rund 4,36 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also
    rund 48 h auf einer Maschine (beim frueheren Split 3,80 s und rund 42 h). Die Mehrkosten von ST im Self-Play sind nicht gemessen (`PREREG_entity_net_tiling.md` par.4i-g);
    vorher ein Probe-Chunk je Spec mit gemessener Wanduhr.
