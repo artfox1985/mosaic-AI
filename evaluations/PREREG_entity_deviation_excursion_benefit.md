@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1). Diag-2 (par.10.4b, n 21.776): eine Abweichung kostet -2,82 Punkte je Partie, unbesuchte Zuege -4,10. Diag-3 (par.10.4d, n 4.612 Paare): die Suche ordnet Abweichzuege richtig, ueberzeichnet aber die Betraege (Steigung 0,43 statt 1), eingeordnet wie Ausgang 1 (Nutzer). Diag-1 offen. -->
-<!-- OFFEN: Diag-1 bauen und laufen lassen (par.10.4); Leseregel von Diag-1 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Eine Abweichung kostet -2,82 Punkte je Partie (Diag-2, par.10.4b). Diag-1 (par.10.4f): hinter einer Weg-C-Abweichung trifft das Netz die Policy messbar schlechter (+0,19 nats, beide Netze), hinter einem Ausflug nicht. Ausflug faellt, Weg C wird Faktor im g4-Plan. -->
+<!-- OFFEN: Weg C an/aus als Faktor in den g4-Versuchsplan, samt Schicht ohne Weg C in der g4-Erzeugung (par.10.4f); Klasse excursion aus der g4-Erzeugung nehmen und Code zurueckbauen, vorher gemeinsame Teile mit Weg C klaeren (par.10.4f); Optimieren (F3) erst nach dem Faktor-Ergebnis (par.10.5 Nr. 4) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -185,7 +185,7 @@ Fenster ohne value-excursion (gleich gross); sie sagt nur, welche der beiden meh
 ## par.7 F3: Was an Weg C anders sein muesste (HERLEITUNG, nichts gebaut)
 
 **NACHTRAG 2026-12-19:** K1 und K2 zielen auf eine Verschiebung der Wertziele, die nach par.10.2 vor der
-Abweichstelle Rauschen ist (Einschaetzung, Nutzer-Entscheid par.10.5 Nr. 1); die "Reihenfolge" am Ende dieses
+Abweichstelle Rauschen ist (Einschaetzung; seit 2026-12-20 gestrichen, par.10.5 "Weg zur Antwort" Nr. 2); die "Reihenfolge" am Ende dieses
 Absatzes ist durch par.10.4 ersetzt. R1 lebt als Diag-1 weiter, R2 bleibt ungebaut.
 
 **Was "Nutzen fuer die Policy" heisst, messbar:** auf dem normalen Val-Satz kann Weg C kaum etwas zeigen, denn dort
@@ -321,8 +321,8 @@ sind Fassungen des Koordinators und vom Nutzer nicht eigens bestaetigt.
 | K2 (Maske), R1, R2 folgen (par.7, par.8) | Nichts gebaut: `engine/py/` ohne Treffer fuer `deviation`; `train.py` trifft das Wort nur in `check_engine_config`; die Arena setzt `deviate_net: None` | `engine/src/self_play/arena.rs:353` und `:558` |
 
 Die Arme g2-b02 bis g2-b05 passen in ihrer g2-Form damit nicht mehr: b03 und b04 tauschen Klassen, die es nicht
-mehr gibt, b02 braeuchte eine Vergleichsklasse, die im g3-Korpus schon liegt, b05 siehe par.10.2. Ob sie fallen,
-ist Nutzer-Entscheid (par.10.5).
+mehr gibt, b02 braeuchte eine Vergleichsklasse, die im g3-Korpus schon liegt, b05 siehe par.10.2. Seit
+2026-12-20: b05 faellt, b02 bis b04 haengen an Diag-1 (par.10.5, "Weg zur Antwort" Nr. 2 und 3).
 
 ### par.10.2 Lesart von par.3: Rauschen, kein Versatz (HERLEITUNG des Koordinators)
 
@@ -345,7 +345,7 @@ Stellungen davor tragen das" (par.3) ist zu stark:
 - Nicht gerechnet: die Nichtlinearitaet des Sieg-Ziels in klar entschiedenen Stellungen.
 
 Folge (Einschaetzung, nichts gemessen): K1 (Rate), K2 (Maske) und der Arm g2-b05 beheben einen Schaden am
-Wertkopf, den es in dieser Groesse kaum gibt. Was par.3 NICHT misst, ist die Verteilungsverschiebung: rund 78 %
+Wertkopf, den es in dieser Groesse kaum gibt (seit 2026-12-20 gestrichen, par.10.5 "Weg zur Antwort" Nr. 2). Was par.3 NICHT misst, ist die Verteilungsverschiebung: rund 78 %
 der Records einer Weg-C-Partie liegen HINTER der Abweichung (`rel` +1). Ob diese Stellungen anders sind als
 normale, fragt Diag-1.
 
@@ -380,7 +380,7 @@ Records): jede Partie hat genau einen Record `rel` 0; er traegt `played_action`,
 `selfplay_g2-b90s1-excursion_20261212_0903_g3510.pkl`: 5 Hauptpartien mit je genau einem Record
 `excursion_branch_site`, 5 Ausfluege mit `excursion_branch` und `deviation` (source excursion) auf jedem Record.
 
-### par.10.4 Erste Schritte: drei Diagnosen ohne Training (Diag-2 gemessen, par.10.4b; Diag-3 gemessen, par.10.4d; Diag-1 GEPLANT)
+### par.10.4 Erste Schritte: drei Diagnosen ohne Training (Diag-2 gemessen, par.10.4b; Diag-3 gemessen, par.10.4d; Diag-1 gemessen, par.10.4f)
 
 Gemeinsam: Grundmenge ist der g3-Korpus des Erzeugers g2-b90 (beide Seeds); CI je Datei gebootstrapt wie in
 par.3; jede Sonde schriebe ihr Artefakt mit `laufzeit`-Block nach `evaluations/artifacts/`. Reihenfolge nach
@@ -424,7 +424,7 @@ Felds vor dem Lauf im Code nachlesen, UNGEPRUEFT). Stufe (b) mit Inferenz: Polic
 vorhandenen g3-Netzes auf den 100 Dateien des g3-Val-Satzes. Schichtung: `rel` -1 gegen +1, Abstand zur
 Abweichstelle in Drafting-Entscheiden (1-5, 6-20, ueber 20); Vergleich immer in derselben Runde gegen Records der
 Hauptpartien ohne Abweichung. Messgroesse: Differenz der mittleren Fehler (hinter der Abweichung minus normal),
-Einheit nats bzw. Brier je Record. **Leseregel (Fassung des Koordinators):** CI der Differenz im Abstand 1-5
+Einheit nats bzw. Brier je Record. **Leseregel (Fassung des Koordinators; geschaerft in par.10.4e):** CI der Differenz im Abstand 1-5
 schliesst fuer Policy UND Wert 0 ein = die Stellungen sind nicht messbar anders, die Abdeckung durch Weg C ist
 nicht belegt, K7 wird darauf nicht gebaut; CI ganz ueber 0 = sie sind anders, dann lohnt der Vergleich mit vollem
 Kontrast (par.10.5). Einschraenkung: jedes vorhandene Entity-Netz ist MIT Weg C trainiert; ein Nullbefund in (b)
@@ -608,7 +608,7 @@ Nachgerechnet aus den ersten beiden Zeilen: 0,605 x -1,98 + 0,395 x -4,10 = -2,8
    anderem Rauschen.
 
 **Was das fuer die Leseregel heisst (Vorschlag des Koordinators; vom Nutzer bestaetigt 2026-12-20 mit der Freigabe
-des Hauptlaufs, par.10.5 Nr. 4).**
+des Hauptlaufs, par.10.5 "Weg zur Antwort" Nr. 5).**
 Die OLS-Steigung von (a) auf (b) wird durch das Rauschen in (b) zu 0 hin verduennt; "1 im CI" kann daran
 scheitern, ohne dass die Ordnung falsch ist. Vorschlag: entscheidend ist die Steigung mit `b_exc_u` als
 Instrument (cov(a, b_exc) / cov(b_main, b_exc), traegt nur bei unabhaengigen Fehlern der beiden Suchen,
@@ -725,6 +725,146 @@ Kalibrierungsfrage der SUCHE (Lesart unten, Erklaerungen (i) und (ii)), kein Bef
 - Fuer F2 (par.10.5): der Rundenmix ist gemessen (oben). Ob die Ausflugs-Records dem Wertkopf nuetzen, misst
   Diag-3 nicht.
 
+### par.10.4e Diag-1: Vorab-Pruefung und Bau (2026-12-20; Ergebnis par.10.4f)
+
+**Vorab-Pruefung im Code (geprueft, Fundstellen je Punkt).**
+
+1. **`root_win_p` (Stufe a).** Besuchsmittel von `win_p_leaf[player_who_acted]` (`engine/src/net_mcts/node.rs:87-89`,
+   Backprop `engine/src/net_mcts/gumbel.rs:454`). Die Wurzel traegt `player_who_acted` = Seite am Zug
+   (`engine/src/net_mcts.rs:665` und `:675`), das Feld gilt also aus Sicht des Ziehers. Quelle ist `value_p`, die
+   Siegwahrscheinlichkeit des Margin-Kopfs, ohne Zustands-Korrekturen und ohne Kalibrierung
+   (`engine/src/net_mcts/leaf_eval.rs:13-35`). Der g3-Erzeuger ist ein Moments-Export, und Momente gibt es nur
+   zusammen mit `value_p` (`engine/src/net.rs:1274`). Der Brier-Wert von `root_win_p` gegen den Sieg ist damit
+   definiert; die frueher offene Bedeutung des Felds (par.10.4) ist geklaert.
+2. **Netz und Datenweg (Stufe b).** Netz g3-b18sN (Champion g3-b18s2; Rezeptklasse `b16`, 920er-Breite mit
+   Loeser-Eingaengen), Datenweg wie `tools/probes/tiling_module_fidelity.py` (`apply_recipe_env`, Val-Cache
+   `.cache_e2ee562e0f4b`, dort an g3-b18 schon benutzt). Die Netze der b30-Linie laufen ohne Loeser-Eingaenge
+   (`MOSAIC_NO_SOLVER_INPUTS` 1 in Klasse `b30`, `models/entity_g3_train.recipe.json`) und passen nicht auf
+   diesen Cache. Policy-Fehler wie `policy_loss` in `engine/py/train_losses.py:320-348` (maskierte log_softmax,
+   nur Zeilen mit pol_w > 0); die Sonde gibt zusaetzlich die KL (Kreuzentropie minus Entropie des Suchziels),
+   weil die Kreuzentropie auch die Entropie des Ziels mitmisst. Wert: `value_p` gegen `wdl_outcome`
+   (`engine/py/neural_net.py:2238-2250` Ausgangsnamen).
+3. **Abstand.** Records tragen kein Zugzaehler-Feld; der Abstand wird je Partie als Zahl der Drafting-Entscheide
+   (Zeilen mit pol_w > 0, beide Seiten) seit dem Record mit `rel` 0 gezaehlt (Records stehen in Entscheid-
+   Reihenfolge; `deviation` steht auf jedem Record einer abweichenden Partie, `engine/src/self_play/excursion.rs`
+   `deviation_field`).
+4. **Gruppen.** Referenz `normal` = Partien ohne `deviation` und ohne `excursion_branch` (Hauptpartien der Klasse
+   `excursion`). Weg C: vor, an und hinter der Stelle; hinter der Stelle nach Abstand 1-5, 6-20, ueber 20 und im
+   Abstand 1-5 nach Seite. Ausfluege getrennt, gleiche Abstaende.
+5. **Schaerfere Gegenpruefung.** Stellungen hinter einer Abweichung sind im Mittel einseitiger (eine Seite hat
+   rund 2,8 Punkte verloren, par.10.4b), einseitige Stellungen sind leichter vorherzusagen. Neben der Differenz
+   je Runde (`diff_round`) rechnet die Sonde deshalb dieselbe Differenz in Schichten Runde x Sicherheit des Netzes
+   (|value_p - 0,5| in 5 Stufen, `diff_round_conf`).
+
+**Bau.** `tools/probes/deviation_novelty.py`, nur lesend. Je Gruppe und Kennzahl (`ce`, `kl`, `brier_net`,
+`brier_search`): n, Mittel, Differenz gegen `normal` je Runde gewichtet mit der Rundenverteilung der Gruppe, dieselbe
+in Runde x Sicherheit, Differenzen je Runde; CI Datei-Bootstrap ueber alle Dateien. Pruefungen: Runde jedes Records
+gegen die Cache-Zeile (Abbruch), Ausgang `wdl_outcome` gegen `winner`/`player` des Records (gezaehlt). Aufruf:
+
+```
+python -X utf8 -u tools/probes/deviation_novelty.py --version g3-b18s2 --recipe-class b16 --device cpu --out evaluations/artifacts/g3_deviation_novelty_g3-b18s2.json
+```
+
+Zweiter Lauf mit `--version g3-b18s1` (anderer Trainings-Seed, gleiche Dateien).
+
+**Leseregel (Vorschlag des Koordinators, ergaenzt die Fassung von par.10.4; vom Nutzer bestaetigt 2026-12-20:
+"Bestaetigen, starten", vor dem vollen Lauf).** Entscheidend ist
+`diff_round_conf` der Gruppe `wegc_after_d1_5`, fuer `ce` (Policy) und `brier_net` (Wert), an BEIDEN Netzen:
+- CI ganz ueber 0 fuer mindestens einen Kopf an beiden Netzen = die Stellungen sind fuer diesen Kopf anders;
+  weiter nach par.10.5 "Weg zur Antwort" Nr. 3 (Faktor im g4-Versuchsplan).
+- CI schliesst 0 ein ODER liegt ganz unter 0, fuer beide Koepfe = nicht messbar neu (unter 0: leichter als
+  normal, also keine neue Abdeckung); Weg C faellt nach Nr. 3.
+- Die Seeds widersprechen sich (ein Netz ueber 0, das andere nicht) = nicht aufgeloest; dann entscheidet
+  Nr. 1 (Beweislast): ohne Nachweis faellt Weg C.
+
+Fuer den Ausflug gilt dieselbe Regel auf `exc_after_d1_5`. `diff_round`, `kl` und `brier_search` (Stufe a) stehen
+als Bericht daneben. Einschraenkung aus par.10.4 bleibt: beide Netze sind mit Weg C trainiert.
+
+**Stand:** gebaut und kompiliert; die Rechenbausteine sind an einem Handbeispiel geprueft (Gruppen, Abstand mit
+eingeschobenem Nicht-Entscheid, gewichtete Differenz).
+
+**Probelauf (Funktionsprobe, KEIN Ergebnis).** Hauptmaschine, 2026-12-20, ohne Nebenlast (keine Python- oder
+Cargo-Prozesse vor dem Start), `--every 20 --bootstrap 200`, g3-b18s2 auf der CPU (6 torch-Threads); Artefakt
+`evaluations/artifacts/g3_deviation_novelty_probe.json`. Ergebnis der Funktionsprobe:
+- 5 Dateien, 10.033 Records: 40 Weg-C-Partien, 5 normale, 5 Ausfluege.
+- 0 Rundenabweichungen Record/Cache; `wdl_outcome` stimmt an allen 10.033 Records mit `winner` gegen `player`
+  ueberein.
+- 13,2 s Wanduhr. Fuer alle 100 Dateien rund 4-5 Minuten je Netz (HERLEITUNG, linear in der Dateizahl).
+
+Das Netz g3-b18s2 laeuft im A1-Blattmodus (Ausgaenge `margin_round_logits`, `value_p_main`). `value_p` liest dort
+den Block der Runde (`engine/py/neural_net.py:2385-2396`), also den Blattwert, den auch die Suche sieht; der
+Hauptausgang steht als `value_p_main` daneben und geht nicht in die Kennzahl ein.
+
+### par.10.4f Diag-1: Ergebnis (2026-12-20)
+
+**Lauf.** Hauptmaschine, ohne Nebenlast (vor dem Start keine Python- oder Cargo-Prozesse, keine laufende Kette),
+CPU, 6 torch-Threads, Datei-Bootstrap 2000 Ziehungen. Artefakte `evaluations/artifacts/g3_deviation_novelty_g3-b18s2.json`
+(101,4 s Wanduhr, 300,0 s CPU) und `..._g3-b18s1.json` (99,2 s, 294,7 s). Die Schaetzung "4-5 Minuten" aus dem
+Probelauf war zu hoch; das Laden des Caches ist fest und faellt im Probelauf staerker ins Gewicht.
+
+**Zaehler (beide Netze gleich).** 100 Dateien, 197.992 Records, 1.000 Partien: 690 mit Weg-C-Abweichung, 160 normale
+(150 Hauptpartien der Klasse `excursion` und 10 Partien der Klasse `policy` ohne Abweichung), 150 Ausfluege.
+0 Rundenabweichungen Record/Cache; `wdl_outcome` stimmt an allen 197.992 Records mit `winner` gegen `player` ueberein.
+Alle drei Klassen spielen argmax ab Halbzug 1 (`tau_argmax_from_move` 1, Manifeste `data/manifest_g2-b90s1-{policy,
+dice-v2-r1,excursion}_*.json` und `data/manifest_g2-b90s2-policy_*.json`, je Zeile 19). Ein Unterschied
+der Zugwahl zwischen den Klassen erklaert den Versatz unten also nicht.
+
+**Entscheidende Groesse** (`diff_round_conf`, Gruppe minus `normal`, Schichten Runde x Sicherheit; Einheit nats je
+Drafting-Record bzw. Brier je Record; CI 95 % Datei-Bootstrap):
+
+| Gruppe | n (Policy / Wert) | Policy `ce` g3-b18s2 | Policy `ce` g3-b18s1 | Wert `brier_net` g3-b18s2 | Wert `brier_net` g3-b18s1 |
+|---|---|---|---|---|---|
+| Weg C, 1-5 Entscheide dahinter | 3.450 / 3.244 | +0,188 [+0,153; +0,226] | +0,185 [+0,148; +0,223] | +0,017 [+0,001; +0,033] | +0,018 [+0,002; +0,034] |
+| Ausflug, 1-5 Entscheide dahinter | 750 / 856 | +0,079 [-0,004; +0,159] | +0,052 [-0,035; +0,136] | -0,001 [-0,025; +0,025] | -0,002 [-0,025; +0,021] |
+
+Referenz `normal`: Policy 1,214 nats (n 25.335), Brier 0,172 (n 33.122), g3-b18s2.
+
+**Bericht daneben (g3-b18s2; g3-b18s1 weicht in keiner Zeile um mehr als 0,03 nats bzw. 0,003 Brier ab):**
+- Policy nach Abstand (`ce`, `diff_round_conf`): vor der Stelle +0,050 [+0,026; +0,074]; an der Stelle +0,161;
+  6-20 Entscheide dahinter +0,126 [+0,098; +0,151]; ueber 20 Entscheide -0,055 [-0,068; -0,040].
+- KL (Kreuzentropie minus Entropie des Ziels) im Abstand 1-5: +0,152 [+0,117; +0,190]. Der Abstand liegt also am
+  Netz, nicht an einem breiteren Suchziel.
+- Seite im Abstand 1-5 (`ce`): Gegner der abweichenden Seite am Zug +0,235 [+0,182; +0,292], abweichende Seite
+  +0,137 [+0,097; +0,178].
+- Ausflug an seiner Abzweigstelle: `ce` +0,82 [+0,65; +1,00], n 150. Dort steht die erste eigene Suche des Ausflugs
+  in der neu gemischten Welt (par.10.4c Nr. 5).
+- Stufe a, Suche gegen Ausgang (`brier_search`): Weg C 1-5 Entscheide dahinter +0,014 [-0,004; +0,031]. Der
+  Schaetzfehler der Erzeuger-Suche ist dort nicht messbar hoeher.
+
+**Lesung nach der Leseregel (par.10.4e).**
+- **Weg C: die Stellungen sind ANDERS.** Fuer die Policy liegt die CI an beiden Netzen ganz ueber 0, mit rund
+  +0,19 nats (rund 15 % der Referenz von 1,21 nats); fuer den Wert knapp ebenfalls (Untergrenze +0,001/+0,002).
+  Damit greift par.10.5 "Weg zur Antwort" Nr. 3, Fall "anders".
+- **Ausflug: NICHT messbar neu.** Die CI schliesst fuer Policy und Wert an beiden Netzen 0 ein. Damit faellt der
+  Ausflug nach Nr. 3 und Nr. 1. Grenze: n 750 Drafting-Records aus 150 Ausfluegen, CI rund doppelt so breit wie
+  bei Weg C; die Punktschaetzung (+0,05 bis +0,08 nats) liegt aber auch unter der von Weg C.
+
+**Einschraenkungen (HERLEITUNG, nicht gemessen).**
+1. **Klassenversatz.** Schon VOR der Abweichung liegen Weg-C-Partien um +0,05 nats ueber `normal`; die Referenz
+   stammt aus einer anderen Klasse. Ziehe ich den Versatz ab, bleiben im Abstand 1-5 rund +0,14 nats
+   (0,188 - 0,050 an g3-b18s2, 0,185 - 0,052 an g3-b18s1; ohne CI, weil das Artefakt keine Summen je Datei traegt).
+   Das Urteil "anders" haengt nicht am Versatz.
+2. **"Anders" heisst schlechter vorhergesagt, nicht nuetzlich.** Diag-1 zeigt, dass die Abweichung das Netz in
+   Stellungen fuehrt, die es schlechter trifft, obwohl es mit Weg C trainiert ist. Ob Training auf diesen Stellungen
+   das Spiel staerker macht, misst nur der Faktor (Nr. 1). Der Effekt klingt nach rund 20 Entscheiden ab und kehrt
+   sich danach um.
+3. **Beide Netze sind mit Weg C trainiert** (par.10.4). Ein Netz ohne Weg C traefe die Stellungen vermutlich noch
+   schlechter; die gemessene Differenz ist damit eher eine Untergrenze.
+
+**Antwort auf die Kernfrage, Stand 2026-12-20** (nach par.10.5 "Weg zur Antwort"):
+- **Ausflug: faellt.** Kein Mechanismus ist belegt: Gegenbeispiele nicht (par.10.4d), Vielfalt nicht (oben). Die
+  Klasse `excursion` geht nicht in die g4-Erzeugung. Rueckbau des Codes (`engine/src/self_play/excursion.rs` und
+  sein Knopf in der Self-Play-Steuerung): eigener Schritt mit Anker-Pruefung. Vorher ist zu klaeren, welche Teile
+  Weg C mitbenutzt; das Feld `deviation` steht im selben Modul (`excursion.rs`, `deviation_field`). Bis dahin
+  bleibt der Code stehen.
+- **Weg C: bleibt als Faktor, nicht als Bestand.** Weg C an/aus kommt als Faktor mit vollem Kontrast in den
+  g4-Versuchsplan, an Stelle der Arme g2-b02 bis g2-b04. Diese fallen als Arme; ihre Nummern bleiben vergeben.
+  Voraussetzung ist eine Schicht ohne Weg C in der g4-Erzeugung (Nr. 3). Zeigt der Faktor keinen Nutzen, faellt
+  Weg C nach Nr. 1.
+- **Optimieren (F3)** wartet auf das Ergebnis des Faktors (Nr. 4). Vorgaben dafuer: Diag-2 (unbesuchte Zuege kosten
+  -4,10 Punkte) und dieser Befund (die neuen Stellungen liegen in den ersten rund 20 Entscheiden, beim Gegner
+  staerker als bei der abweichenden Seite).
+
 ### par.10.5 Fragen im neuen Zuschnitt und offene Entscheide
 
 - **F1** bleibt: bringt Weg C im Fenster etwas? Neu ist der Weg: die Vergleichsklasse liegt im Korpus
@@ -732,7 +872,7 @@ Kalibrierungsfrage der SUCHE (Lesart unten, Erklaerungen (i) und (ii)), kein Bef
   Versuchsplan der Generation, kein Teiltausch. Massstab: ein Haupteffekt loest dort rund einen Punkt auf
   (`se_registriert` 0,48 Punkte je Partie, 16 Arenen zu 200 Paaren, `PREREG_entity_g3_experiment_plan.md`
   par.13a); ein Tausch von 4.000 aus 26.000 Partien mit 2 Seeds (par.5, par.6) tut das nach par.6 selbst nicht.
-  Hier NICHT registriert; erst nach Diag-1 und Diag-2.
+  Seit Diag-1 (par.10.4f) ist das der Weg: Faktor Weg C an/aus im g4-Versuchsplan, "Weg zur Antwort" Nr. 3.
 - **F2** neu gefasst: was bringt der Ausflug BEIDEN Koepfen? Mitzufuehren sind der Rundenmix (Diag-3, gemessen par.10.4d) und die
   Waehrung des Vergleichs (je Partie, je Record oder je CPU-Stunde; ein Ausflug ist eine Teilpartie).
 - **F3** bleibt: K7 und jeder Motor-Umbau erst nach Diag-2 (liegt seit 2026-12-20 vor, par.10.4b: Vorgabe, wohin
@@ -741,16 +881,40 @@ Kalibrierungsfrage der SUCHE (Lesart unten, Erklaerungen (i) und (ii)), kein Bef
   Verteilungsverschiebung auf der Hauptlinie; (3) gegen WEN soll der Nutzen sichtbar sein: die Spiegel-Arena kann
   null zeigen (par.7), die vorhandenen Kanten gegen andersartige Gegner (Anker, Tessa) sind dafuer nicht gelesen;
   (4) Dosis: zwischen 5 % (KataGo, par.2) und 100 % liegt kein Messpunkt; (5) Beweislast: kein Arm hat eine
-  Leseregel, und "bleibt nur bei Nachweis" (par.1) wurde bisher als stilles Behalten gelebt.
+  Leseregel, und "bleibt nur bei Nachweis" (par.1) wurde bisher als stilles Behalten gelebt (seit 2026-12-20
+  aufgeloest, "Weg zur Antwort" Nr. 1 unten).
 
-Offene Nutzer-Entscheide:
-1. Arme g2-b02 bis g2-b05: fallen lassen (die Nummern bleiben vergeben) oder neu schneiden. Einschaetzung des
-   Koordinators: b05, K1 und K2 fallen (par.10.2); b02 bis b04 werden durch den Faktor aus F1 ersetzt, falls
-   Diag-1 "anders" zeigt.
-2. VOR der g4-Erzeugung: bleiben die Arten im Erzeuger-Teil wie in g3, und wird ueber die Hauptpartien der Klasse
-   `excursion` hinaus eine Schicht ohne Weg C erzeugt (zum Beispiel ein Teil der Klasse `policy` mit
-   `deviate_prob` 0)? Eine Vergleichsklasse, die bei der Erzeugung fehlt, fehlt der ganzen Generation.
-3. Welches Ergebnis fuehrt zu "bleibt", "aendert sich", "faellt weg" (Beweislast, Punkt 5 oben).
-4. Die Leseregeln von Diag-1 und Diag-3 (par.10.4) bestaetigen oder aendern, bevor die Sonden laufen. Diag-3:
-   bestaetigt 2026-12-20 (Nutzer: "Hauptlauf freigeben" auf die Frage nach Freigabe mit der Instrument-Steigung
-   als entscheidender Leseregel), Fassung par.10.4c. Diag-1 offen.
+**Weg zur Antwort (umgestellt 2026-12-20).** Nutzer: *"das war die aufgabe der prereg die frage zu beantworten ob
+die klasse bleibt und was sie genau bringt. wenn sie bleibt war die frage ob sie optimiert werden muss/kann"*, auf
+den Vorschlag des Koordinators dann *"Umstellen, Diag-1 bauen"*. Die Prereg beantwortet die Kernfrage selbst; die
+frueheren "offenen Nutzer-Entscheide" Nr. 1 bis 3 folgen aus Auftrag und Befunden und sind hier aufgeloest.
+
+1. **Beweislast.** Es gilt der Massstab aus par.1: eine Abweichung bleibt nur, wenn ihr Nutzen nachgewiesen ist.
+   Ohne Nachweis fallen Weg C (Klassen `policy` und `dice` mit `deviate_prob` 1,0) und der Ausflug (Klasse
+   `excursion`). Ein Nachweis ist ein Arena-Ergebnis eines Trainings mit gegen ohne, als Faktor mit vollem Kontrast
+   im Versuchsplan einer Generation (F1). Diagnosen ohne Training weisen keinen Nutzen nach; sie koennen nur einen
+   Mechanismus streichen und damit den Faktor ersparen.
+2. **Stand der Mechanismen.**
+   - Schaden durch Weg C am Wertkopf: klein, rund 2 % der Zielvarianz (HERLEITUNG, par.10.2; Kosten par.10.4b).
+     K1 (Rate), K2 (Maske) und der Arm g2-b05 fallen damit; gebaut war keiner (par.10.1), zurueckzubauen ist
+     nichts, die Nummer g2-b05 bleibt vergeben.
+   - Ausflug fuer den Wertkopf: der Mechanismus "Gegenbeispiele" ist nicht belegt (par.10.4d, Einordnung des
+     Nutzers). Gemessen ist nur die Verschiebung zu spaeten Runden.
+   - Vielfalt (Diag-1, par.10.4f): hinter einer Weg-C-Abweichung sind die Stellungen fuer das Netz anders
+     (Policy +0,19 nats, beide Netze), hinter einem Ausflug nicht messbar.
+3. **Diag-1 entscheidet den naechsten Schritt** (Leseregel par.10.4e, bestaetigt; Ergebnis par.10.4f: Weg C
+   "anders", Ausflug "nicht messbar anders"):
+   - "nicht messbar anders" (Policy UND Wert): kein Mechanismus bleibt; Weg C und Ausflug fallen nach Nr. 1, die
+     Arme g2-b02 bis g2-b04 ebenso. Die Einschraenkung aus par.10.4 (jedes Entity-Netz ist mit Weg C trainiert)
+     bleibt dabei bestehen: der Nullbefund kann auch "durch das Training vertraut" heissen. Nach Nr. 1 traegt das
+     keinen Nachweis; wer den Fall pruefen will, braucht den Faktor aus F1.
+   - "anders" (fuer mindestens einen Kopf): Weg C an/aus kommt als Faktor in den g4-Versuchsplan, an Stelle der
+     Arme g2-b02 bis g2-b04. Voraussetzung: die g4-Erzeugung enthaelt eine Schicht ohne Weg C (zum Beispiel ein Teil
+     der Klasse `policy` mit `deviate_prob` 0); eine Vergleichsklasse, die bei der Erzeugung fehlt, fehlt der ganzen
+     Generation. Dasselbe fuer den Ausflug (Klasse an/aus, Waehrung des Vergleichs nach F2).
+4. **Optimieren (F3) erst, wenn Weg C bleibt.** Vorgabe ist Diag-2 (par.10.4b): 40 % der Abweichungen treffen
+   unbesuchte Zuege (-4,10 Punkte), besuchte kosten -1,98. Kosten senken ist kein Nutzen; ein Umbau (K5, K7) waere
+   ein eigener Faktor.
+5. **Leseregeln.** Diag-3 bestaetigt 2026-12-20 (Nutzer: "Hauptlauf freigeben" auf die Frage nach Freigabe mit der
+   Instrument-Steigung als entscheidender Leseregel), Fassung par.10.4c. Diag-1 bestaetigt 2026-12-20 ("Bestaetigen,
+   starten"), Fassung par.10.4e.

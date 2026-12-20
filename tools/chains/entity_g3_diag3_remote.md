@@ -16,7 +16,7 @@ Abschnitt 2.
 
 Die Sonde ist gebaut, aber noch an keiner Datei gelaufen. Darum zuerst der Probelauf (Abschnitt 3), der die
 Paarbildung prueft. Den Hauptlauf gibt der Nutzer frei, nachdem der Bericht des Probelaufs da ist und die
-Leseregel von Diag-3 bestaetigt ist (Prereg par.10.5 Nr. 4).
+Leseregel von Diag-3 bestaetigt ist (Prereg par.10.5 "Weg zur Antwort" Nr. 5).
 
 ## 2. Vorbedingungen
 
