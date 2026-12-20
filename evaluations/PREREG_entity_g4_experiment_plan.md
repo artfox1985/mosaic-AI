@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), Rueckbau des T4-Knopfs nach g3-b31 und auf Freigabe des Nutzers; Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S gilt fuer ALLE g4-Partien und die Arena-Specs (Nutzer 2026-12-20, par.4c NACHTRAG; am g3-b30 +5,66, z 8,9), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeuger g3-b31 (Formel 2) mit ST, H2 und S, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
+<!-- OFFEN: S fuer alle g4-Partien (par.4c NACHTRAG), Partienzahl und Seeds je Art beim Generationswechsel; g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), Rueckbau des T4-Knopfs nach g3-b31 und auf Freigabe des Nutzers; Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -467,7 +467,7 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
    - Grundmenge: Tiling-Beginne der Runde 5 (erster Tiling-Record je Partie und Spieler) aus
      `data/window_entity_g3_val.txt`; Stellungen mit gerissener Aufzaehlung (`budget_exhausted`, `cap_hit`) werden
      gezaehlt und ausgeschlossen. Einheit: Stellung. Die Partien stammen vom g3-Erzeuger g2-b90, NICHT von g3-b30.
-   - Netz: der g4-Erzeuger g3-b30 (beide Seeds), Bewertung jedes Abschlusses in der Form, die S0 dem Netz zeigt.
+   - Netz: g3-b30 (beide Seeds; zum Zeitpunkt der Messung g4-Erzeuger, seit 2026-12-20 g3-b31, par.11d), Bewertung jedes Abschlusses in der Form, die S0 dem Netz zeigt.
      Kein Engine-Umbau, kein Wheel-Bau; nur vorhandene Bindings.
    - Messgroessen: Anteil der Stellungen, an denen die Wahl den Endstand aendert (mehr als ein Endstand unter den
      Abschluessen); dort Anteil, an dem der Netz-Favorit ein wahrer Bestabschluss ist; Verlust = bester Endstand
@@ -740,7 +740,7 @@ Jene Prereg ist ENTSCHIEDEN (par.11 dort: Tessa nach zwei Generationen geschlage
 2. **Voraussetzungen vor einer Promotion** (search_generations par.9c, dort nicht am Code nachgeprueft): S0 in `py.rs`
    (GUI) und Referee verdrahten (Nr. 2); Rust-Tests, die vom Champion ownership/opp_points verlangen (Nr. 11).
 
-### par.4c ENTSCHEID S in der Erzeugung: Split 50 % nach Partien (Nutzer 2026-12-16)
+### par.4c ENTSCHEID S in der Erzeugung: Split 50 % nach Partien (Nutzer 2026-12-16; UEBERHOLT 2026-12-20, siehe NACHTRAG unten: S fuer alle Partien)
 
 Nutzer 2026-12-16 auf die Frage, ob S (zweiter Pass, `two_pass_symmetric` 1) in die g4-Erzeugung kommt: *"ich haette
 gesagt teilweise (50%)."* Das ist Weg W1 aus par.4a mit q = 0,5: die Haelfte der g4-Partien mit S-Spec, die andere
@@ -755,6 +755,26 @@ Haelfte Einpass wie die g3-Erzeugung; zwei Self-Play-Laeufe, zwei Specs, kein Ba
   S0 und ST). Alles vor dem Start ueber den Generationswechsel festzulegen.
 - **Korpusqualitaet bleibt ungemessen** (par.4a Punkt 3): der Split legt die Erzeugung fest, er belegt nicht, dass
   ein S-Teilkorpus das bessere Netz ergibt.
+
+**NACHTRAG 2026-12-20: der Split ist UEBERHOLT, S gilt fuer ALLE g4-Partien (Nutzer: "S ueberall").** Entscheid
+und Messung stehen in `PREREG_entity_net_tiling.md` par.4i-h-12 (dort nachgelesen): Arena S am g3-b30 mit ST und
+H2 auf beiden Seiten, S nur auf Seite B, t108/t109, je Seed 200 Paare = 400 Partien, gepoolt 80 Bloecke
+**+5,66 Punkte Margin je Partie**, SE 0,63, z +8,9; Gewinn in R4 (+1,50) und R5 (+1,76). Kostentor exklusiv am
+g3-b30: 10,61 gegen 10,80 s je Partie, Faktor 1,02 (S auf EINER Seite, 20 Partien je Lauf, Arena-Form). Der
+Entscheid gilt auch fuer die Arena-Specs; `models/g3-b30s1_st.spec.json` und `g3-b30s2_st.spec.json` tragen
+`two_pass_symmetric` 1 (Zeile 37, geprueft).
+- **Was damit wegfaellt:** der Einpass-Teil, die zweite Spec, der zweite Self-Play-Lauf je Art und die Frage nach
+  dem Pass-Modus der Labels JE TEIL. Fuer den ganzen Korpus gilt die Form des Sonden-Arms S aus par.4b:
+  `MOSAIC_SINGLE_PASS_OTHER_VAL` 0 (S mit Einpass ist ein harter Spec-Fehler), Labels mit zwei Paessen ohne
+  symmetrische Mittelung; deren Wirkung bleibt UNGEPRUEFT (par.4b, Begruendung zum Pass-Modus).
+- **Kosten der Erzeugung (HERLEITUNG):** in der Erzeugungsform kostet S 4,36 s je Partie bei 10 Threads (par.4b,
+  n 100, Netz g2-b90 mit Loeser, ohne ST), fuer 40.000 Partien also rund 48 h auf einer Maschine statt rund 42 h
+  beim Split. Der Faktor 1,02 des Kostentors gilt gegen ZWEI rohe Paesse in der Arena-Form, nicht gegen Einpass.
+  Die Mehrkosten von ST im Self-Play sind weiter nicht gemessen; der Probe-Chunk mit gemessener Wanduhr bleibt
+  Pflicht (par.11d Nr. 5).
+- **Korpusqualitaet bleibt ungemessen**, jetzt fuer den ganzen Korpus: die Arena belegt, dass S staerker SPIELT,
+  nicht, dass ein S-Korpus das bessere Netz ergibt.
+- **Folge fuer Plan S4:** der Pass-Modus ist kein Faktor mehr, S ist in jeder Zelle fest.
 
 ### par.11a Reihenfolge vor der g4-Erzeugung (Nutzer 2026-12-16)
 
@@ -886,10 +906,10 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
 | Groesse | 52.000 Partien, EINE Klasse, alle mit Policy | Fenster 52.000 gegen 26.000 +4,36 je Partie (z 9,0), `PREREG_entity_g3_experiment_plan.md` par.13a; groessere Fenster sind nicht gemessen |
 | Anteil Erzeuger | 40.000 Partien (77 %) vom g4-Erzeuger, zwei Seeds je Haelfte | wie g3 |
 | Arten im Erzeuger-Teil | Wuerfel 4.000, normal 8.000, Ausflug 14.000, Weg C 14.000 (10/20/35/35 %) | Uebernahme aus g3, kein eigener g4-Beleg |
-| S-Split | jede Art zur Haelfte mit S-Spec (`two_pass_symmetric` 1) und Einpass | par.4c, 50 % nach Partien |
+| S | ALLE Partien mit S-Spec (`two_pass_symmetric` 1), kein Einpass-Teil | par.4c NACHTRAG 2026-12-20 (Nutzer "S ueberall"); der fruehere Split 50 % ist ueberholt |
 | Altbestand | 12.000 Partien (23 %): die 8.000 g1-b58 und 4.000 Tessa aus dem g3-Fenster, ODER statt ihrer g2-b90-Partien (Wahl offen, siehe unten) | g3: Altbestand-Tausch bei diesem n nicht aufloesbar (`PREREG_entity_g3_window.md` Zeile 409); kleinster Eingriff ist die unveraenderte Uebernahme |
-| Erzeuger-Netz | ohne Loeser-Eingaben: g3-b30, falls t104/t105 tragen (`PREREG_entity_net_tiling.md` par.4i-h-8 Leseregel (6)), sonst g3-b20 | `PREREG_entity_net_tiling.md` par.4i-g |
-| Erzeuger-Spec | S0 und ST (`tiling_leaf_enumeration` 1) mit ST auch in Runde 5 (`tiling_leaf_round5` 1), dazu S bzw. Einpass je Teil | ebd. par.4i-g; par.4c; ST in Runde 5 ist seit 2026-12-20 Standard der ST-Specs (Nutzer, `PREREG_entity_net_tiling.md` Z.1905 und Z.3189; `models/g3-b30sN_st.spec.json` tragen das Feld). Ob der S-Teil so bleibt, haengt an der Arena S am g3-b30 (t108/t109, ebd. par.4i-h-12) |
+| Erzeuger-Netz | ohne Loeser-Eingaben: g3-b31 (beide Seeds, Merkmalsformel 2, ONNX `models/alphazero_g3-b31sN_leafeu.onnx`); frueher g3-b30 (bedingt auf t104/t105, erfuellt) | ENTSCHIEDEN 2026-12-20 (Nutzer: *"ja, g3-b31 als erzeuger."*), `PREREG_entity_net_tiling.md` par.4i-h-12 (Entscheid) und par.4i-h-13 (g3-b31 gegen g3-b30 -0,44 je Partie, z -0,86, 80 Bloecke: gleich stark; Formel 2 wie das g4-Training); Grundlage g3-b30: ebd. par.4i-g, par.4i-h-8 |
+| Erzeuger-Spec | S0 und ST (`tiling_leaf_enumeration` 1) mit ST auch in Runde 5 (`tiling_leaf_round5` 1), dazu S fuer alle Partien | ebd. par.4i-g; par.4c NACHTRAG; ST in Runde 5 ist seit 2026-12-20 Standard der ST-Specs (Nutzer, `PREREG_entity_net_tiling.md` Z.1905 und Z.3189; `models/g3-b30sN_st.spec.json` tragen das Feld). Specs `models/g3-b31s1_st.spec.json` / `g3-b31s2_st.spec.json` (Commit 7f21c7a7), byte-gleich mit `g3-b30sN_st.spec.json` (cmp 2026-12-20). Die Arena S am g3-b30 (t108/t109, ebd. par.4i-h-12) traegt: +5,66 je Partie, z 8,9; am g3-b31 UNGEMESSEN (Uebertragung angenommen, ebd.) |
 | Val | 50 Dateien je Erzeuger-Seed aus dem Erzeuger-Teil (2 %), dazu unveraendert `data/window_entity_g3_val.txt` als fester Vergleichssatz ueber die Generationen | wie g3 (`PREREG_entity_g3_window.md` Zeilen 648-653) |
 | Wheel | Erzeugung erst auf dem Wheel mit Weg A (`PREREG_entity_net_tiling.md` par.4i-h-10 Punkt 7) | sonst traegt der neue Korpus den Vorschau-Fehler weiter; ob der Fix einen loeserfreien Erzeuger ueberhaupt bewegt, ist UNGEPRUEFT |
 
@@ -923,6 +943,9 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    **Bedingung ERFUELLT 2026-12-19:** t104/t105 tragen nach Leseregel (6), g3-b30 gepaart +9,97 gegen g3-b20 (z
    10,5) und +4,74 gegen g3-b18 (z 7,4), 80 Bloecke (`PREREG_entity_net_tiling.md` par.4i-h-8). Erzeuger g3-b30;
    Erzeugung erst auf dem Weg-A-Wheel (oben).
+   **Erzeuger GEAENDERT 2026-12-20 (Nutzer: *"ja, g3-b31 als erzeuger."*):** g3-b31 statt g3-b30, gleich stark
+   (t110/t111 -0,44 je Partie, z -0,86, 80 Bloecke) und mit Merkmalsformel 2 wie das g4-Training
+   (`PREREG_entity_net_tiling.md` par.4i-h-12 Entscheid, par.4i-h-13). Altbestand unveraendert.
    **Mengen ENTSCHIEDEN 2026-12-19 (Nutzer: *"g2-b90 8k, g1-b58 4k"*):** g2-b90 8.000, g1-b58 4.000 Partien.
    VORSCHLAG fuer die Arten (anteilig wie im g3-Fenster, kein Entscheid): g2-b90 je Seed 4.000 = policy 2.200,
    excursion 1.400, dice 400; g1-b58 je 2.000 policy (Weg C) und excursion. Ausgewaehlt werden ganze Dateien, die im
@@ -930,7 +953,7 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
 3. **Chip-Abschliessbarkeits-Merkmal** mit veralteter Reihen-Sperre (`PREREG_entity_net_tiling.md` par.4i-h-10
    Punkt 7): ein loeserfreier Netz-Eingang, betrifft also g4-Netze. Entscheid vor dem ersten g4-Training, wegen
    Record-Feldern moeglichst vor der Erzeugung.
-4. **Pass-Modus der Labels, Partienzahl und Seeds je Teil** (par.4c).
-5. **Kosten.** HERLEITUNG aus par.4c: rund 3,80 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also rund 42 h auf
-   einer Maschine. Die Mehrkosten von ST im Self-Play sind nicht gemessen (`PREREG_entity_net_tiling.md` par.4i-g);
+4. **Partienzahl und Seeds je Art** (der Pass-Modus der Labels je Teil entfaellt mit dem Split, par.4c NACHTRAG).
+5. **Kosten.** HERLEITUNG aus par.4c NACHTRAG: rund 4,36 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also
+   rund 48 h auf einer Maschine (beim frueheren Split 3,80 s und rund 42 h). Die Mehrkosten von ST im Self-Play sind nicht gemessen (`PREREG_entity_net_tiling.md` par.4i-g);
    vorher ein Probe-Chunk je Spec mit gemessener Wanduhr.
