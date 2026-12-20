@@ -400,3 +400,13 @@ A1 eine eigene Nummer, A1 auf `g1-b55` = `g1-b57`.) Stufen eines Sweeps sind eig
 eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekommen eigene b nummer"*): lambda 0,15 /
 0,5 / 0,7 = `g2-b08` / `g2-b17` / `g2-b18`, hinten angehaengt, damit die schon vergebenen Nummern bleiben. Gepruefte Stelle: kein Regex in `tools/`, `engine/py/`, `train.py`, `self_play.py`,
 `server.py` zerlegt Modellnamen nach `bXX` (Grep 2026-12-03, nicht erschoepfend fuer Rust).
+
+## g4 (reserviert 2026-12-20, Generationswechsel g3 -> g4)
+
+* **Erzeugung:** Self-Play-Dateien heissen nach dem Erzeuger (`g3-b31s1-{policy,dice-v2-r1,excursion}`, ebenso
+  `g3-b31s2-*`; `models/entity_g4_generation.recipe.json`). Probe- und Pruefklassen tragen `-probe` bzw.
+  `-bitcheck` und schreiben in eigene Ordner (`data/probe_g4_*`), nie in den data-Glob.
+* **Trainings:** `g4-b01` aufwaerts, fortlaufend, mit Seed-Suffix `sN`; die Zellen des Versuchsplans bekommen ihre
+  Nummern, sobald die Planform (`PREREG_entity_g4_experiment_plan.md` par.5a) entschieden ist. Vorher wird keine
+  `g4-bXX` vergeben.
+

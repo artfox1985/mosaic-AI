@@ -24538,3 +24538,38 @@ par.11b (Bau der Voraussetzungen) und **par.11c** (Vollzug).
 * **Artefakt** `models/frozen_champions/g3-b18s2/` mit Wheel `f6b8adf7...` (Build aus HEAD 2026-12-18, Anker-Drift
   gruen), Spec der t97-Kante, Golden Probe (10 Sonden, 40 Partien), venv ohne Netz, Referee-Selbsttest gruen.
   **Zwei-Champion-Regel:** `frozen_champions/v34-b01` faellt heraus (Loeschung nur mit restic-Beleg und Freigabe).
+
+# Generationswechsel g3 -> g4 (2026-12-20, Entity-Linie)
+
+Erzeuger von g4: `g3-b31s1` und `g3-b31s2` je zur Haelfte (Export mit Such-Momenten, Merkmalsformel 2), Spec ST + H2
++ S, die Ausflug-Klassen Einpass (Nutzer: *"Einpass fuer die ausflugklasse"*); g3-b31 wird NICHT eingefroren, ist
+aber mit eigenem Knoten im Elo-Register. Plan und alle Vorab-Messungen: `PREREG_entity_g4_experiment_plan.md`
+par.11d Nr. 1-9.
+
+- **Vorab-Messungen (Skill-Schritt 1b):** Probe-Chunk GRUEN (8,3 s je Trajektorie, Chunk 50); Sims-Vorschau
+  (Zugvergleich N gegen 2N in R1-R4 rund 4 SE ueber dem Rauschboden, `root_win_p` besser als das Netz): 400 Sims
+  lehren noch Neues, Sims bleiben, Staerkearena gestrichen (Nutzer: *"Streichen"*); Rueckblick: g3 hat rund 9,5 %
+  des Suchvorsprungs von g2-b87 aufgenommen, Engpass Training/Kapazitaet, nicht die Sims (par.11d Nr. 7 und 8).
+- **Wheel-Wechsel** a1f56b5e -> f62b34ef (Tuerme-Rueckbau der Test-Review-Sitzung): Erzeugungsform bitgleich
+  (Policy 10.282/10.282 Records, Ausflug 95/95 Trajektorien); dabei gefunden: der Not-Deckel 450 s wuchs nicht mit
+  dem Ausflug. Fix `_scale_timeout_for_followups` (`selfplay_worker.py`) plus Ausflug-Chunk 40 (Nutzer:
+  *"beides"*), Commit `95c65faa` (par.11d Nr. 9).
+- **Sicherung:** restic-Tagesstand `02bffcc0` (2026-12-20 15:21, Marke `daily`); `tools/verify_backup.ps1 -Deep`
+  2026-12-20 21:40 alle Stufen gruen (6.046 Packs gelesen, ohne Fehler).
+- **Geloescht nach pfadgenauer Freigabe** (Listen in `evaluations/artifacts/g4_turnover_delete_*.txt`, nicht im
+  Repo):
+  - 11.948 Self-Play-Dateien `data/selfplay_*.pkl` (12,58 GB), alle ausser g4-Altbestand
+    (`data/window_entity_g4_legacy.txt`, 1.200 Dateien) und den Val-Saetzen g3, g1_k12, g2; jede Datei
+    groessengleich im Snapshot `02bffcc0` (Nutzer: *"Ja, alle Gruppen löschen nach der Deep-Prüfung"*).
+  - 9 Monolithe toter g3-Fenster und 17.102 verwaiste Datei-Bloecke (zusammen 18,01 GB; `*.h5` im Backup
+    absichtlich ausgeschlossen, aus den Korpora im Snapshot neu baubar); behalten
+    `.cache_g3_52k_chip1_nosolver_ff2.h5` (Training des Erzeugers).
+  - 181 Modelldateien (1,76 GB): Epochen-Zwischenstaende `_ep*` der g3-Arme ausser g3-b18 (Champion) und g3-b31
+    (Erzeuger), dazu `alphazero_g3-b20s1_p_resume.pth`; jede groessengleich im Snapshot `02bffcc0`.
+  - 77 Ketten-Skripte g2/g3 (`.ps1` und `*_remote.md`, `git rm`); behalten wie beim Wechsel g2 -> g3: Berichte,
+    env.json, `entity_g2_progress_arena.ps1`, `entity_g2_lambda_sweep_arena.ps1`.
+  (Nutzer zu Caches, Modellen und Ketten: *"Ja, alle drei"*.)
+- **Worktrees:** sechs erledigte Worktrees unter `.claude/worktrees/` und ihre gemergten Branches entfernt
+  (Nebensitzung, Freigabe des Nutzers je Pfad); lokal bleiben `main` und `parked/param-head-warmstart`.
+- **Offen beim Wechsel:** Start der Erzeugung (Nutzer), Planform-Vorschlag par.5a, Netz-Audit (Skill-Schritt 8)
+  vor dem ersten g4-Training.
