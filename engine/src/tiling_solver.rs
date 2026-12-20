@@ -1928,16 +1928,6 @@ pub fn best_first_step_exact_or_valued_envelope(
     margin_evaluator: Option<&dyn Fn(&GameState) -> Option<f64>>,
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
-    // Spaltenbau (MOSAIC_SPALTENBAU, eigene Entscheidung siehe column_build.rs-
-    // Moduldoku): PRUEFT ZUERST, damit das dynamisch gewaehlte Ziel der
-    // Drafting-Seite (column_build::target_column) auch beim Tiling-Routing
-    // ankommt -- ohne das wuerde eine im Drafting korrekt gelieferte Farbe
-    // beim Tiling trotzdem in eine andere Rasterzelle wandern (der in
-    // `preference_tiling_step`s Doku genannte 10-von-18-Blocker). Default aus ->
-    // No-Op, faellt sofort durch zum bestehenden `preference_tiling_step`.
-    if let Some(step) = crate::column_build::preference_tiling_step(state, pi) {
-        return step;
-    }
     if let Some(step) = preference_tiling_step(state, pi) {
         return step;
     }

@@ -293,7 +293,6 @@ fn play_net_game<R: Rng + ?Sized>(
         envelope_profile: search_config.envelope_profile,
         envelope_tiling_value_w: search_config.envelope_tiling_value_w,
         apply_via_chosen_action: true,
-        column_build_trace: true,
         return_order_mode: search_config.return_order_mode,
         // par.9c: nur die NETZ-Seite kann ihre Startsetzung suchen, und auch
         // sie nur bei `start_by_search == 1` (sonst `None` = Handregel).
@@ -314,7 +313,6 @@ fn play_net_game<R: Rng + ?Sized>(
         envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
         envelope_tiling_value_w: 0.0,
         apply_via_chosen_action: false,
-        column_build_trace: false,
         // par.4: die Heuristik-Seite dieser Arena bleibt bei Modus 0 (hv1
         // liest den Knopf nicht).
         return_order_mode: 0,
@@ -513,7 +511,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
                 envelope_profile: search_config_a.envelope_profile,
                 envelope_tiling_value_w: search_config_a.envelope_tiling_value_w,
                 apply_via_chosen_action: true,
-                column_build_trace: false,
                 return_order_mode: search_config_a.return_order_mode,
                 // par.9c: je Seite aus IHRER Spec -- genau der Messnutzen
                 // (Champion mit Such-Start gegen Champion mit Handregel im
@@ -537,7 +534,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
                 envelope_profile: search_config_b.envelope_profile,
                 envelope_tiling_value_w: search_config_b.envelope_tiling_value_w,
                 apply_via_chosen_action: true,
-                column_build_trace: false,
                 return_order_mode: search_config_b.return_order_mode,
                 start_search: StartSearchParams::for_net(
                     Some(net_b), sims_b, &search_config_b, false, game_seed),

@@ -447,8 +447,7 @@ fn hull_drafting_preference(
 
 // ── Die beiden Einstiege ────────────────────────────────────────────────────
 
-/// Drafting-Vorzug von hv3 -- UNGEGATET, also ohne `MOSAIC_SPALTENBAU` und ohne
-/// `MOSAIC_PLATTENBAU`.
+/// Drafting-Vorzug von hv3 -- UNGEGATET, also ohne `MOSAIC_PLATTENBAU`.
 ///
 /// Beide Bestandsknoepfe sind prozessweit. Fuer eine Partie hv1 GEGEN hv3 sind
 /// sie damit unbrauchbar: sie gaelten fuer beide Seiten oder fuer keine. Die

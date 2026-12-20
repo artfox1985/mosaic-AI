@@ -185,7 +185,6 @@ pub fn play_one_game<R: Rng + ?Sized>(
         envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
         envelope_tiling_value_w: 0.0,
         apply_via_chosen_action: false,
-        column_build_trace: false,
         // par.4: Heuristik-Self-Play -- der Stapelzug wird hier gar nicht
         // aufgeloest (`apply_via_chosen_action: false`), der Knopf bleibt aus.
         return_order_mode: 0,

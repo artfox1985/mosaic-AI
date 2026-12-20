@@ -32,8 +32,7 @@ pub(super) struct DraftingDecision {
     /// `--mode mcts`). Frueher `pcr_is_full` -- der Name log, seit der zweite
     /// Schreiber dazukam.
     pub(super) policy_target_valid: Option<bool>,
-    /// Vorzugs-Kandidat der Bauer-Kette, falls einer existierte -- fuer den
-    /// Spaltenbau-Trace des Arena-Pfads (`column_build_trace`).
+    /// Vorzugs-Kandidat der Bauer-Kette, falls einer existierte.
     pub(super) preference: Option<Action>,
     /// #16 (Code-Review 2026-09-26): `true` GENAU DANN, wenn die Suche keine
     /// brauchbare Besuchsverteilung lieferte und der Zug eine rein zufaellige

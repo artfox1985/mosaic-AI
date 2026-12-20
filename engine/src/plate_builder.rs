@@ -10,21 +10,11 @@
 //! Wertungskriterien nutzbar (`scoring.rs::ALL_SCORING_TILES`), ohne
 //! `column_build.rs` selbst zu aendern.
 //!
-//! ## Verhaeltnis zum Bestandsknopf `MOSAIC_SPALTENBAU`
+//! ## Verhaeltnis zum frueheren Knopf `MOSAIC_SPALTENBAU`
 //!
-//! `MOSAIC_SPALTENBAU` bleibt der WOERTLICHE Altpfad: ist er aktiv, loest
-//! [`active_builder`] IMMER auf den Spaltenbauer-Wrapper auf, der die
-//! bestehenden `column_build::{preference_move,preference_dome_choice,preference_tiling_step}`
-//! UNVERAENDERT aufruft -- Verhaltens-Identitaet ist damit durch reine
-//! Delegation garantiert, nicht durch eine Nachbildung (siehe
-//! `plattenbauer_regression_test.rs`-Aequivalenztests unten). `MOSAIC_
-//! PLATTENBAU=1` (derselbe Kriterium-Index, aber OHNE den Altknopf) nutzt
-//! stattdessen die HIER neu gebaute generische Zellen-Mechanik mit
-//! Spalten-Geometrie -- ein zweiter Codepfad fuer dasselbe Kriterium, bewusst
-//! in Kauf genommen (siehe Bericht, "eigene Entscheidungen"): eine
-//! Verschmelzung haette `column_build.rs`s Signaturen aendern und alle dortigen
-//! Tests neu durchdenken muessen, ohne zusaetzlichen Nutzen fuer die
-//! Abnahme.
+//! Der Altpfad `MOSAIC_SPALTENBAU` (Spaltenbau-Spieler in `column_build.rs`) ist seit Rueckbau-Schritt 5
+//! (2026-12-20) entfernt; `MOSAIC_PLATTENBAU=1` (Kriterium 1) nutzt die HIER gebaute generische
+//! Zellen-Mechanik mit Spalten-Geometrie. Die Kosten- und Wertfunktionen liefert weiter `column_build.rs`.
 //!
 //! ## Die generische Zellen-Mechanik
 //!
@@ -65,11 +55,9 @@ pub(crate) trait Plattenbauer {
     /// Kuppelplatten-Wahl-Vorzug: welche Platte/welcher Slot/welche Rotation
     /// (`Action::ChooseDomeSlot`/`Action::ChooseDomeRotation`).
     fn dome_preference(&self, state: &GameState) -> Option<Action>;
-    /// Tiling-Routing-Vorzug: welcher naechste Tiling-Schritt.
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep>;
 }
 
-// ── Aktivierung: MOSAIC_PLATTENBAU=<0..7|auto>, MOSAIC_SPALTENBAU hat Vorrang ──
+// ── Aktivierung: MOSAIC_PLATTENBAU=<0..7|auto> ──
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Modus {
@@ -141,7 +129,6 @@ thread_local! {
 /// ueberschreiben (Leck-Warnung wie bei `column_build::set_game_seed`).
 pub(crate) fn set_game_seed(seed: Option<u64>) {
     PARTIE_SEED.with(|c| c.set(seed));
-    crate::column_build::set_game_seed(seed);
 }
 
 /// Deterministische Mischung Seed -> Index `0..n` -- identisches SplitMix64-
@@ -159,9 +146,8 @@ fn index_from_seed(seed: u64, n: usize) -> usize {
     (z % n as u64) as usize
 }
 
-/// Welches Kriterium (0..7) ist JETZT aktiv, oder `None`. `MOSAIC_SPALTENBAU`
-/// hat Vorrang (liefert immer Kriterium 1 ueber den Legacy-Wrapper, siehe
-/// [`active_builder`]); sonst entscheidet `MOSAIC_PLATTENBAU`. `Auto` streut
+/// Welches Kriterium (0..7) ist JETZT aktiv, oder `None`. `MOSAIC_PLATTENBAU`
+/// entscheidet (siehe [`active_builder`]). `Auto` streut
 /// ueber `state.scoring_tile_ids` -- die tatsaechlich fuer DIESE Partie
 /// gezogenen 3 Platten (`scoring.rs`-Doku: "zu Spielbeginn werden 3 ...
 /// gewaehlt"), nicht ueber alle 8 -- ein Kriterium ohne Platte auf dem Tisch
@@ -170,9 +156,6 @@ fn index_from_seed(seed: u64, n: usize) -> usize {
 // die heutige auto-Streuung waehlt direkt. Bleibt als vorbereiteter Baustein.
 #[allow(dead_code)]
 fn active_criterion(state: &GameState) -> Option<usize> {
-    if crate::column_build::is_active() {
-        return Some(1);
-    }
     match mode() {
         Modus::Aus => None,
         Modus::Fest(k) => Some(k),
@@ -193,20 +176,6 @@ fn auto_criterion(state: &GameState) -> Option<usize> {
 
 // ── Dispatch: acht zustandslose Bauer + der Legacy-Wrapper ──────────────────
 
-struct SpaltenbauerLegacy;
-impl Plattenbauer for SpaltenbauerLegacy {
-    fn drafting_preference(&self, state: &GameState) -> Option<Action> {
-        crate::column_build::preference_move(state)
-    }
-    fn dome_preference(&self, state: &GameState) -> Option<Action> {
-        crate::column_build::preference_dome_choice(state)
-    }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        crate::column_build::preference_tiling_step(state, pi)
-    }
-}
-
-static SPALTENBAUER_LEGACY: SpaltenbauerLegacy = SpaltenbauerLegacy;
 static ZEILENBAUER: Zeilenbauer = Zeilenbauer;
 static SPALTENBAUER_GENERISCH: SpaltenbauerGenerisch = SpaltenbauerGenerisch;
 static DIAGONALENBAUER: Diagonalenbauer = Diagonalenbauer;
@@ -234,9 +203,6 @@ fn builder_for(kriterium: usize) -> &'static dyn Plattenbauer {
 }
 
 fn active_builder(state: &GameState) -> Option<&'static dyn Plattenbauer> {
-    if crate::column_build::is_active() {
-        return Some(&SPALTENBAUER_LEGACY);
-    }
     match mode() {
         Modus::Aus => None,
         Modus::Fest(k) => Some(builder_for(k)),
@@ -254,7 +220,7 @@ fn active_builder(state: &GameState) -> Option<&'static dyn Plattenbauer> {
 /// vorschlaegt]" (Nutzer-Domaenenwissen, `docs/domain_knowledge.md`
 /// "Spielstrategie aus Nutzer-Praxis" Punkt 4). Wirkt eigenstaendig ueber
 /// den Knopf `MOSAIC_OPPONENT_DISRUPTION`, unabhaengig davon, ob ueberhaupt
-/// ein Bauer (`MOSAIC_PLATTENBAU`/`MOSAIC_SPALTENBAU`) aktiv ist -- bei
+/// ein Bauer (`MOSAIC_PLATTENBAU`) aktiv ist -- bei
 /// unbesetztem Knopf liefert `disruption_preference` sofort `None` (Bestandsschutz).
 pub(crate) fn drafting_preference(state: &GameState) -> Option<Action> {
     active_builder(state)
@@ -266,12 +232,6 @@ pub(crate) fn drafting_preference(state: &GameState) -> Option<Action> {
 /// `crate::column_build::preference_dome_choice(&game.state)`.
 pub(crate) fn dome_preference(state: &GameState) -> Option<Action> {
     active_builder(state).and_then(|b| b.dome_preference(state))
-}
-
-/// Aufrufstelle: der Tiling-Hook in `self_play.rs`, ersetzt
-/// `crate::column_build::preference_tiling_step(&game.state, pi)`.
-pub(crate) fn tiling_preference(state: &GameState, pi: usize) -> Option<TilingStep> {
-    active_builder(state).and_then(|b| b.tiling_preference(state, pi))
 }
 
 // ── Generische Zellen-Mechanik (Kriterien 0/1/2/5, Portierung aus column_build.rs) ──
@@ -628,14 +588,7 @@ pub(crate) fn best_plate_value(
     best
 }
 
-/// Tiling-Routing-Vorzug ueber einer beliebigen Zielzellen-Menge --
-/// Generalisierung von `column_build::preference_tiling_step_for_column`: zaehlt
-/// gefuellte Zielzellen statt gefuellte Zellen EINER Spalte.
-pub(crate) fn tiling_preference_for_cells(state: &GameState, pi: usize, zellen: &[(usize, usize)]) -> Option<TilingStep> {
-    tiling_preference_for_cells_weighted(state, pi, zellen, &EINHEITSKARTE)
-}
-
-/// Wie [`tiling_preference_for_cells`], aber die Zielzellen zaehlen mit ihrem
+/// Zielzellen-Variante des Tiling-Vorzugs: die Zielzellen zaehlen mit ihrem
 /// KARTENGEWICHT statt je 1.
 ///
 /// Bei einer Zielmenge aus einer Spalte war jede Zelle gleich viel wert --
@@ -823,10 +776,6 @@ impl Plattenbauer for HullBuilder {
         let z = self.cells(state, state.current_player)?;
         dome_preference_for_cells_weighted(state, &z, &Self::target_map(&z), legacy_cell_value)
     }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.cells(state, pi)?;
-        tiling_preference_for_cells_weighted(state, pi, &z, &Self::target_map(&z))
-    }
 }
 static HULL_BUILDER: HullBuilder = HullBuilder;
 
@@ -848,10 +797,6 @@ impl Plattenbauer for Zeilenbauer {
         let z = self.zellen(state, state.current_player)?;
         dome_preference_for_cells(state, &z)
     }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(state, pi)?;
-        tiling_preference_for_cells(state, pi, &z)
-    }
 }
 
 // ── Kriterium 1 (generisch, MOSAIC_PLATTENBAU=1 ohne den Altknopf): Spalten ──
@@ -871,10 +816,6 @@ impl Plattenbauer for SpaltenbauerGenerisch {
     fn dome_preference(&self, state: &GameState) -> Option<Action> {
         let z = self.zellen(state, state.current_player)?;
         dome_preference_for_cells(state, &z)
-    }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(state, pi)?;
-        tiling_preference_for_cells(state, pi, &z)
     }
 }
 
@@ -910,14 +851,6 @@ impl Plattenbauer for Diagonalenbauer {
     fn dome_preference(&self, state: &GameState) -> Option<Action> {
         let z = self.zellen(state, state.current_player)?;
         dome_preference_for_cells(state, &z)
-    }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(state, pi)?;
-        tiling_preference_for_cells(state, pi, &z).or_else(|| {
-            let player = &state.players[pi];
-            let nz = crate::column_build::special_neighbour_cells_always(player, &z);
-            if nz.is_empty() { None } else { tiling_preference_for_cells(state, pi, &nz) }
-        })
     }
 }
 
@@ -988,12 +921,6 @@ impl Plattenbauer for Eckenbauer {
             .or_else(|| dome_preference_for_cells(state, &cells_upper_corner_pair(c0)))
             .or_else(|| dome_preference_for_cells(state, &cells_column_pair(c0)))
     }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let c0 = self.column0(state, pi)?;
-        tiling_preference_for_cells(state, pi, &cells_lower_corner_pair(c0))
-            .or_else(|| tiling_preference_for_cells(state, pi, &cells_upper_corner_pair(c0)))
-            .or_else(|| tiling_preference_for_cells(state, pi, &cells_column_pair(c0)))
-    }
 }
 
 // ── Kriterium 3: Mehrfarbige Felder (Jokerfelder, 2 Pkt je Feld wenn ALLE voll) ──
@@ -1035,10 +962,6 @@ impl Plattenbauer for Mehrfarbigbauer {
         // Vorzug besser treffen koennte als das Netz selbst.
         None
     }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(&state.players[pi]);
-        tiling_preference_for_cells(state, pi, &z)
-    }
 }
 
 // ── Kriterium 4: Randfelder (1 Pkt je gefuellte Randzelle, farbfrei-additiv) ──
@@ -1068,10 +991,6 @@ impl Plattenbauer for Randbauer {
     fn dome_preference(&self, state: &GameState) -> Option<Action> {
         let z = self.zellen(&state.players[state.current_player]);
         dome_preference_for_cells(state, &z)
-    }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(&state.players[pi]);
-        tiling_preference_for_cells(state, pi, &z)
     }
 }
 
@@ -1130,10 +1049,6 @@ impl Plattenbauer for Spezialbauer {
         // stehen (siehe PREREG_provocation.md §19).
         let z = self.zellen(&state.players[state.current_player]);
         dome_preference_for_cells(state, &z)
-    }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(&state.players[pi]);
-        tiling_preference_for_cells(state, pi, &z)
     }
 }
 
@@ -1330,17 +1245,11 @@ impl Plattenbauer for Farbenreichbauer {
             Action::ChooseDomeSlot(PlaceDomeTileMove { dome_tile_id: tid, slot_row: sr, slot_col: sc, rotation: 0 })
         })
     }
-    fn tiling_preference(&self, state: &GameState, pi: usize) -> Option<TilingStep> {
-        let z = self.zellen(state, pi)?;
-        tiling_preference_for_cells(state, pi, &z)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dome::{DomeSpace, DomeTile};
-    use crate::tile::TileColor::*;
     use rand::SeedableRng;
     use rand::rngs::StdRng;
 
@@ -1357,79 +1266,13 @@ mod tests {
         game
     }
 
-    fn normal_tile(id: usize, colors: [crate::tile::TileColor; 4]) -> DomeTile {
-        DomeTile::new(id, colors.into_iter().map(DomeSpace::normal).collect(), 0)
-    }
-
     #[test]
     fn default_aus_liefert_ueberall_none() {
-        crate::column_build::set_active_override_for_test(Some(false));
         set_mode_override_for_test(Some(Modus::Aus));
         let game = drafting_game(1);
         assert_eq!(drafting_preference(&game.state), None);
         assert_eq!(dome_preference(&game.state), None);
-        assert!(tiling_preference(&game.state, 0).is_none());
         set_mode_override_for_test(None);
-        crate::column_build::set_active_override_for_test(None);
-    }
-
-    /// Kernabnahme Stufe 1: bei aktivem `MOSAIC_SPALTENBAU` muss die
-    /// Abstraktion GENAU das liefern, was `column_build.rs` direkt liefert --
-    /// reine Delegation, keine Nachbildung. Ueber mehrere Seeds/Zustaende,
-    /// damit der Test nicht nur eine einzelne Zufallskonstellation trifft.
-    #[test]
-    fn mosaic_spaltenbau_on_is_behaviorally_identical_to_direct_targeting() {
-        crate::column_build::set_active_override_for_test(Some(true));
-        for seed in 0u64..30 {
-            // Runde 4: `column_build::target_column` merkt sich jetzt die zuletzt
-            // gewaehlte Spalte je Partie (Vollendbarkeits-Buchhaltung, siehe
-            // dortige Doku) -- ohne Reset hier wuerde die Spalte des VORIGEN
-            // Seeds in dieses (voellig andere) Brett hineinlecken, exakt das
-            // Leck, vor dem `set_game_seed`s Doku schon immer warnt. Echte
-            // Partien (self_play.rs) rufen `set_game_seed` ohnehin schon
-            // pro Partie auf -- dieser Test muss es fuer sein eigenes
-            // Pro-Seed-"Partie"-Modell jetzt auch tun.
-            crate::column_build::set_game_seed(None);
-            let mut game = drafting_game(seed);
-            let pi = game.state.current_player;
-            let tile = normal_tile(100 + seed as usize, [Rot, Blau, Gelb, Schwarz]);
-            let _ = game.state.players[pi].dome_grid.place_dome_tile(tile, 0, 0);
-
-            assert_eq!(
-                drafting_preference(&game.state),
-                crate::column_build::preference_move(&game.state),
-                "Seed {seed}: drafting_preference muss column_build::preference_move entsprechen"
-            );
-            assert_eq!(
-                dome_preference(&game.state),
-                crate::column_build::preference_dome_choice(&game.state),
-                "Seed {seed}: dome_preference muss column_build::preference_dome_choice entsprechen"
-            );
-            assert_eq!(
-                tiling_preference(&game.state, pi),
-                crate::column_build::preference_tiling_step(&game.state, pi),
-                "Seed {seed}: tiling_preference muss column_build::preference_tiling_step entsprechen"
-            );
-        }
-        crate::column_build::set_active_override_for_test(None);
-    }
-
-    /// `cells_cost` ueber einer Spalten-Zellenliste muss exakt
-    /// `column_build::column_cost` fuer dieselbe Spalte liefern -- das ist
-    /// der rechnerische Beleg, dass die Generalisierung fuer den Spalten-Fall
-    /// nichts verschiebt (siehe Moduldoku).
-    #[test]
-    fn cells_cost_matches_column_cost_for_column_geometry() {
-        let mut game = drafting_game(9);
-        let pi = game.state.current_player;
-        let tile = normal_tile(200, [Rot, Blau, Gelb, Schwarz]);
-        game.state.players[pi].dome_grid.place_dome_tile(tile, 0, 0).expect("frei");
-        let verbleibend = crate::color_supply::remaining_colors(&game.state);
-        for spalte in 0..6usize {
-            let alt = crate::column_build::column_cost(&game.state.players[pi], spalte, &verbleibend);
-            let neu = cells_cost(&game.state.players[pi], &cells_column(spalte), &verbleibend);
-            assert!((alt - neu).abs() < 1e-9, "Spalte {spalte}: alt={alt} neu={neu}");
-        }
     }
 
     #[test]
@@ -1440,7 +1283,6 @@ mod tests {
         set_mode_override_for_test(None);
         // --- frueher eigener Test `mosaic_plattenbau_1_without_legacy_knob_returns_generic_column_path` ---
         {
-            crate::column_build::set_active_override_for_test(Some(false));
             set_mode_override_for_test(Some(Modus::Fest(1)));
             let game = drafting_game(11);
             // Der generische Pfad muss ETWAS liefern koennen (keine strikte
@@ -1449,7 +1291,6 @@ mod tests {
             let _ = drafting_preference(&game.state);
             assert_eq!(active_criterion(&game.state), Some(1));
             set_mode_override_for_test(None);
-            crate::column_build::set_active_override_for_test(None);
         }
         // --- frueher eigener Test `auto_mode_scatters_over_game_scoring_tile_ids` ---
         {

@@ -2,10 +2,10 @@
 
 use super::*;
 
-/// Bauer-Vorzugskette (Provokation/Spaltenbau/Plattenbauer) -- die EINE
+/// Bauer-Vorzugskette (Provokation/Plattenbauer) -- die EINE
 /// kanonische Reihenfolge fuer alle Vorzugs-Stellen. Bei unbesetzten
-/// Knoepfen (`MOSAIC_SPALTENBAU`/`MOSAIC_PLATTENBAU` unset) liefern alle
-/// drei Glieder `None` (dokumentiertes No-Op-Verhalten der Module selbst).
+/// Knoepfen (`MOSAIC_PLATTENBAU` unset) liefern alle
+/// Glieder `None` (dokumentiertes No-Op-Verhalten der Module selbst).
 pub(crate) fn builder_drafting_preference(state: &GameState) -> Option<Action> {
     crate::provocation::preference_move(state)
         .or_else(|| crate::plate_builder::drafting_preference(state))

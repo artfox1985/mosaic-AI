@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 167 Knoepfe (82 aktiv, 78 diagnose, 7 tot, 0 geplant).
+Stand: 162 Knoepfe (82 aktiv, 73 diagnose, 7 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**130 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**126 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (81)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (77)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -78,10 +78,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_PROFILE_SELFPLAY` (ENTSCHIEDEN, PREREG_gpu_offloading.md)
 - `MOSAIC_ENTITY_NATIVE` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.10.12)
 - `MOSAIC_ENTITY_NATIVE_SCALAR` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.10.12)
-- `MOSAIC_SPALTENBAU` (ENTSCHIEDEN, PREREG_provocation.md par.11ff)
-- `MOSAIC_SPALTENBAU_SICHERHEITSNETZ` (ENTSCHIEDEN, PREREG_provocation.md par.15)
-- `MOSAIC_SPALTENBAU_JACKPOT` (ENTSCHIEDEN, PREREG_provocation.md par.15)
-- `MOSAIC_SPALTENBAU_SPECIAL` (ENTSCHIEDEN, PREREG_provocation.md par.16)
 - `MOSAIC_FEATURES_FROM_RUST` (ENTSCHIEDEN, PREREG_rust_data_layer.md par.2/par.7/par.9a)
 - `MOSAIC_STACK_DRAW_RESERVATION` (ENTSCHIEDEN, PREREG_stack_draw_reservation_rule.md par.5b)
 - `MOSAIC_START_SLOT_RANDOM_P` (ENTSCHIEDEN, PREREG_start_dome_choice.md par.9b, PREREG_v29_window.md par.6b)
@@ -257,10 +253,6 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_DATA_DIR` | <repo>/data | aktiv | ENTSCHIEDEN | Korpus-Ordner-Override fuer train/self_play/server (config.py:28; Kommentar-Erwaehnung net_mcts.rs:177) | PREREG_corpus_dose.md |
 | `MOSAIC_PROFILES_PATH` | player_profiles.json im Projektroot | aktiv | - | Profil-Datei-Override, Pflicht fuer Test-/Zweitinstanzen seit Vorfall 2026-08-02 (player_profiles.py:51) | - |
 | `MOSAIC_MEM_LOG_EVERY` | - | tot | - | entfallen 2026-12-04: RSS/Commit stehen einmal je Epoche in der Zeitzeile des Trainings (train.py), die Batch-Position war ohne Nutzen | - |
-| `MOSAIC_SPALTENBAU` | aus | diagnose | ENTSCHIEDEN | Spaltenbauer-Vorzugsschicht (Kriterium 1), nie im Gating (column_build.rs:78) | PREREG_provocation.md par.11ff |
-| `MOSAIC_SPALTENBAU_SICHERHEITSNETZ` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | Baustein 1 Vollendbarkeits-Filter, seit par.15 default AUS (column_build.rs:134) | PREREG_provocation.md par.15 |
-| `MOSAIC_SPALTENBAU_JACKPOT` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | Baustein 3a dominante Jackpot-Gewichtung, seit par.15 default AUS (column_build.rs:151) | PREREG_provocation.md par.15 |
-| `MOSAIC_SPALTENBAU_SPECIAL` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | par.16 Special-Zellen-Erweiterung des Spaltenbauers (column_build.rs:204) | PREREG_provocation.md par.16 |
 | `MOSAIC_DOME_POOL_KNOWLEDGE` | an (=0 schaltet auf Vollmischung zurueck) | diagnose | ENTSCHIEDEN | Variante A der Kuppelstapel-Informationsmengen: die Wurzel-Determinisierung mischt nur das unbekannte Praefix und fremde Rueckgabe-Bloecke (seit K8 Designs typtreu mit dem Praefix, Typ-Multimenge je Block bleibt), der eigene Block bleibt in Reihenfolge (state.rs::determinize_dome_pool). =0 nur fuer den PRE/POST-Vergleich der Prereg auf demselben Wheel; Erzeugung und Arena fahren AN | PREREG_dome_stack_information_sets.md par.15/par.15a |
 | `MOSAIC_FEATURES_FROM_RUST` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | Python-seitiger Schalter (neural_net.py::state_to_tensor/state_to_planes): Merkmalsvektor und Planes ueber den pyo3-Export state_features_from_json/state_planes_from_json aus features.rs bauen statt ueber den Python-Zwilling; SEIT 2026-09-17 IN BEIDEN CACHE-SCHLUESSELN (Block: file_cache_key.py::_features_from_rust_key, Fenster: corpus_dataset.py::window_cache_key, Marker +featsrc_rust/+featsrc_record), daneben eine FORMEL-VERSION (config.FEATURE_FORMULA_VERSION, Marker +featfmt_*). Die fruehere Begruendung 'nicht im Schluessel, weil beide Bauer bit-identisch sein muessen' gilt auf ALT-Records seit dem A2-Phantom-Fix vom 2026-09-12 nicht mehr: der Python-Zwilling LIEST cell_reachable_mask/col_f_max aus dem Record, Rust rechnet sie neu (2 von 300 Zustaenden, Planes-Kanal 76). Der Rust-Code liest den Knopf nicht, er ist hier nur registriert, weil lib.rs ihn in der Export-Dokumentation nennt | PREREG_rust_data_layer.md par.2/par.7/par.9a |
 | `MOSAIC_STACK_DRAW_RESERVATION` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | reparierte Blindzieh-Stopp-Regel: erwartete VERBESSERUNG in einer Einheit statt Niveau gegen Typmittelwert (self_play.rs::resolve_and_apply_stack_draw) | PREREG_stack_draw_reservation_rule.md par.5b |
@@ -275,7 +267,6 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_START_TILE_RANDOM_P1` | ungesetzt (= Bestandswahl) | diagnose | ENTSCHIEDEN | wie MOSAIC_START_TILE_RANDOM_P0, nur fuer SPIELER 1 (self_play.rs::random_start_tile_enabled). In der Sonde start_dome_tile_probe.py bleibt er ungesetzt: gestreut wird nur die eigene Seite, die Gegenseite spielt Bestand | PREREG_start_dome_choice.md par.9a Punkt 1 |
 | `MOSAIC_UPDATE_FEATURE_FIXTURE` | aus (Opt-in =1) | diagnose | - | schreibt die Feature-Golden-Fixture neu statt zu pruefen; NUR fuer gewollte Feature-Aenderungen (features.rs::maybe_update_fixture) | - |
 | `MOSAIC_UPDATE_NET_PARITY_FIXTURE` | aus (Opt-in =1) | diagnose | - | schreibt die Netz-Paritaets-Fixture (engine/tests/fixtures/net_parity_champion.txt) neu statt zu pruefen; Pflicht-Schritt bei jedem Champion-Wechsel, siehe docs/promotion_checklist.md 5d (self_play.rs::maybe_update_net_parity_fixture) | - |
-| `MOSAIC_SPALTENBAU_TRACE` | aus | diagnose | - | [SB]-Entscheidungs-Spur im Logstrom, additiv (column_build.rs:1081) | - |
 | `MOSAIC_PLATTENBAU` | aus (0..8 oder auto) | diagnose | - | generischer Plattenbauer fuer alle 8 Wertungskriterien (plate_builder.rs:83); 8 = Huellen-Bauer (PREREG_geometric_envelope.md par.8.8, 2026-09-03): Draft-, Kuppel- und Tiling-Vorzug auf die Zellen der bestpassenden Dreiecks-Huelle, Zielkarte = Zellenkosten r+1, Orientierung per Kostenvergleich | STATUS.md Architektur-Fahrplan P.5 |
 | `MOSAIC_PROVOKATION_SPALTE` | aus (0..5 oder auto) | diagnose | ENTSCHIEDEN | Beschneidung der Drafting-Aktionsmenge auf eine Ziel-Spalte, nie im Gating (provocation.rs:49) | PREREG_provocation.md par.4 |
 | `MOSAIC_VORZUG_SPALTE` | aus (0..5) | diagnose | ENTSCHIEDEN | Vorzugsmodus: konstruktiver Spaltenzug wird bevorzugt gespielt, kein Verbot (provocation.rs:440) | PREREG_provocation.md |

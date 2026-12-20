@@ -261,7 +261,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         envelope_profile: search_config.envelope_profile,
         envelope_tiling_value_w: search_config.envelope_tiling_value_w,
         apply_via_chosen_action: true,
-        column_build_trace: false,
         return_order_mode: search_config.return_order_mode,
         // par.9c, Traegerprinzip: was die Arena spielt, erzeugt das
         // Self-Play. `add_root_noise` folgt dem Drafting-Knopf dieses Laufs
@@ -284,7 +283,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         envelope_profile: search_config.envelope_profile,
         envelope_tiling_value_w: search_config.envelope_tiling_value_w,
         apply_via_chosen_action: true,
-        column_build_trace: false,
         return_order_mode: search_config.return_order_mode,
         start_search: StartSearchParams::for_net(
             Some(nets[1]), sims[1], &search_config, add_root_noise, game_seed),

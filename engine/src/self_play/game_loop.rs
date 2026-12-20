@@ -560,23 +560,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     } else {
                         (None, None)
                     };
-                    // Spaltenbau-Trace (Nutzer-Ergaenzung 2026-08-13): `[SB]`-
-                    // Zeile additiv ueber `log_event`. Muss VOR dem Apply
-                    // gebaut (liest den Vor-Zustand), aber NACH dem mutablen
-                    // Zugriff geschrieben werden.
-                    let trace = if pcfg.column_build_trace {
-                        let typ = match &d.chosen {
-                            Action::ChooseDomeSlot(_) | Action::ChooseDomeRotation(_) => "Dome",
-                            _ => "Drafting",
-                        };
-                        crate::column_build::trace_line(
-                            &game.state, player, typ,
-                            d.preference.as_ref().map(|a| a as &dyn std::fmt::Debug),
-                            &d.chosen as &dyn std::fmt::Debug,
-                        )
-                    } else {
-                        None
-                    };
                     let round_before = game.state.round_number;
                     // par.11: Erzeugungs-Streuung der Rueckgabe-Reihenfolge.
                     // NUR im aufzeichnenden Zweig (`recording`) -- ein
@@ -815,9 +798,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         debug_assert!(pending_dice_cost.is_none(), "zwei erzwungene Zuege ohne Record dazwischen");
                         pending_dice_cost = Some(outcome.cost_field());
                     }
-                    if let Some(line) = trace {
-                        game.state.log_event(line);
-                    }
                     steps += 1;
                 } else {
                     break;
@@ -863,11 +843,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     // Log-Zeile hier); der Solver selbst sieht den
                     // Bauer-Vorzug also gar nicht, weder pruefend noch
                     // steuernd.
-                    let tiling_preference_candidate = if pcfg.column_build_trace {
-                        crate::plate_builder::tiling_preference(&game.state, pi)
-                    } else {
-                        None
-                    };
                     let round_idx = (game.state.round_number.clamp(1, 5) - 1) as usize;
                     // par.4i S0: Runde 1-4, Netzseite mit gesetztem Feld.
                     let s0_net = pcfg
@@ -961,15 +936,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         }
                     }
                     let score_before = game.state.players[pi].score;
-                    let trace = if pcfg.column_build_trace {
-                        crate::column_build::trace_line(
-                            &game.state, pi, "Tiling",
-                            tiling_preference_candidate.as_ref().map(|a| a as &dyn std::fmt::Debug),
-                            &step as &dyn std::fmt::Debug,
-                        )
-                    } else {
-                        None
-                    };
                     match step {
                         TilingStep::Place(ta) => {
                             let _ = game.apply_single_tiling(pi, &ta);
@@ -984,9 +950,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         TilingStep::End => {
                             let _ = game.apply_tiling(&TilingMove::EndTiling { player: pi }, rng);
                         }
-                    }
-                    if let Some(line) = trace {
-                        game.state.log_event(line);
                     }
                 }
                 steps += 1;

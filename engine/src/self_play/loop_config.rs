@@ -37,10 +37,6 @@ pub(super) struct PlayerLoopConfig<'a> {
     /// naechsten Schleifendurchlauf -- Nutzer-Vorgabe, siehe Historie in
     /// `play_net_game`).
     pub(super) apply_via_chosen_action: bool,
-    /// `[SB]`-Trace-Zeilen ins Spiel-Log (Nutzer-Ergaenzung 2026-08-13) --
-    /// bisher NUR die Netz-Seite von `play_net_game`; `trace_line` selbst
-    /// ist No-Op ohne `MOSAIC_SPALTENBAU_TRACE`/`MOSAIC_SPALTENBAU`.
-    pub(super) column_build_trace: bool,
     /// `PREREG_dome_return_order.md` par.4: Rueckgabe-Reihenfolge der nicht
     /// gewaehlten Kuppelplatten DIESER SEITE (0 Ziehreihenfolge, 1
     /// netzbewertet, 2 Heuristik). Aus ihrer `SearchConfig`; die

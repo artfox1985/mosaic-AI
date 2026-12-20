@@ -302,8 +302,8 @@ pub(crate) fn resolve_tiling_step_with(
 ///
 /// **Der Anker bleibt unberuehrt:** `Hv1` laeuft Zeile fuer Zeile wie zuvor,
 /// und der Vorzug haengt an der VARIANTE statt an
-/// `MOSAIC_SPALTENBAU`/`MOSAIC_PLATTENBAU`. Beide Knoepfe sind prozessweit und
-/// damit fuer eine Partie hv1 GEGEN hv3 unbrauchbar -- sie gaelten fuer beide
+/// `MOSAIC_PLATTENBAU`. Der Knopf ist prozessweit und
+/// damit fuer eine Partie hv1 GEGEN hv3 unbrauchbar -- er galt fuer beide
 /// Seiten oder fuer keine.
 pub(crate) fn resolve_tiling_step_with_variant(
     state: &GameState,

@@ -1815,3 +1815,7 @@ ENDGUELTIG durchgemessenen Ownership-Verbraucher-Kampagne (STATUS.md
 2026-08-20, alle Formen negativ) -- der verbliebene Weg zum Ziel laeuft
 ueber das Value-Ziel (Asym-Curriculum) und die Policy-Seite, nicht ueber
 einen Laufzeit-Regler.
+
+## Rueckbau des Spaltenbau-Spielers (2026-12-20)
+
+Entfernt (Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 5; Entscheid E2: Heuristik hv3 bleibt): `MOSAIC_SPALTENBAU`, `_SICHERHEITSNETZ`, `_JACKPOT`, `_SPECIAL`, `_TRACE` samt Zielspaltenwahl, `preference_move`/`preference_dome_choice`/`preference_tiling_step` in `column_build.rs`, dem Wrapper `SpaltenbauerLegacy` und der `[SB]`-Trace-Zeile in `game_loop.rs`, dem Tiling-Hook in `tiling_solver.rs` und der Vorzugs-Tiling-Methode der generischen Plattenbauer (ihr einziger Aufrufer war die Trace-Zeile). Kein Knopf stand in einem Rezept, einer Kette oder einem Spec. `column_build.rs` behaelt Kosten, Zellwert und Vollendbarkeit fuer Planes-Kanal 76, die Huelle, `plate_completability_json`, die Plattenbauer und hv3; die Knopf-Zweige sind dort auf ihren AUS-Zweig festgeschrieben (`special_cost` Alt-Formel, `cell_value` 2,5, `column_is_completable` ohne Special-Pruefung), damit sind die Werte bitgleich zum bisherigen Default. Die Beschreibungen der Messlaeufe oben nennen die Knoepfe weiter als historische Bauform.
