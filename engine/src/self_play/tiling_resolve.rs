@@ -289,35 +289,16 @@ pub(crate) fn resolve_tiling_step_with(
 
 /// Wie [`resolve_tiling_step_with`], mit ausdruecklicher Heuristik-Variante.
 ///
-/// `hv3` routet die Platzierung ZUERST in die Zielzellen der Dreiecks-Huelle
-/// (`plate_builder_v3::tiling_preference`) und faellt sonst auf den
-/// Bestandspfad durch.
-///
-/// **Das ist die Haelfte, die ein Bewertungsterm nicht erreichen kann.**
-/// `best_first_step_inner` waehlt nach reinen Sofortpunkten
-/// (`tiling_solver.rs:49-56`, dort ausdruecklich als Befund vermerkt) und
-/// wuerfe jede Draft-seitige Absicht wieder weg. `PREREG_provocation.md` nennt
-/// denselben Punkt als Kernbefund: "der Engpass ist die PLATZIERBARKEIT, nicht
-/// die Plattenbewertung".
-///
-/// **Der Anker bleibt unberuehrt:** `Hv1` laeuft Zeile fuer Zeile wie zuvor,
-/// und der Vorzug haengt an der VARIANTE statt an
-/// `MOSAIC_PLATTENBAU`. Der Knopf ist prozessweit und
-/// damit fuer eine Partie hv1 GEGEN hv3 unbrauchbar -- er galt fuer beide
-/// Seiten oder fuer keine.
+/// Seit dem Rueckbau von hv3 (Schritt 6b, 2026-12-20) gibt es nur noch `Hv1`; der
+/// Parameter bleibt als Schnittstelle, damit die Aufrufer unveraendert sind.
 pub(crate) fn resolve_tiling_step_with_variant(
     state: &GameState,
     pi: usize,
     net: Option<&Net>,
     envelope: &crate::envelope::EnvelopeTilingParams,
-    variant: crate::mcts::HeuristicVariant,
+    _variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
-    if variant.is_hv3() {
-        if let Some(step) = crate::plate_builder_v3::tiling_preference(state, pi) {
-            return step;
-        }
-    }
     match net {
         Some(n) => {
             // Ownership-Pol Teil 2: EINMAL je Zug, VOR der Kandidatenschleife.

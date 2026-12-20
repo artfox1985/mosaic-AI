@@ -697,57 +697,6 @@ fn watchdog_reports_done_panic_and_timeout_separately() {
     }
 }
 
-/// Die Abnahme, die beim ERSTEN Durchreichen des Vorgaengers hv2 GEFEHLT
-/// hat: sie laeuft auf dem AUFZEICHNENDEN Pfad. Damals war "v1 gegen
-/// v2huelle unterscheidet sich" auf einem ARENA-Pfad geprueft worden --
-/// dort sass der einzige Verbraucher der Variante --, und genau der Pfad,
-/// fuer den der Umbau gebaut war, blieb ungeprueft. Ein 200-Partien-Korpus
-/// war deshalb bitgleich mit v1 (volle Spalten 0,004665140240412135 in
-/// BEIDEN Armen).
-#[test]
-fn hv3_reaches_the_recording_self_play_path() {
-    let play = |variant: crate::mcts::HeuristicVariant| -> Vec<Value> {
-        let mut rng = StdRng::seed_from_u64(4242);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        play_one_game(
-            40, SELF_PLAY_C, ids, ["P0".into(), "P1".into()], 0, "var_g1",
-            &mut rng, None, false, None, variant, 4242,
-        )
-    };
-    let hv1 = play(crate::mcts::HeuristicVariant::Hv1);
-    let hv3 = play(crate::mcts::HeuristicVariant::Hv3);
-    assert!(!hv1.is_empty() && !hv3.is_empty());
-
-    // 1) Gleicher Seed, andere Variante -> ANDERE Partie. Zahlengleichheit
-    //    waere hier der Alarm, nicht der Befund.
-    assert_ne!(hv1, hv3, "hv3 muss den aufzeichnenden Pfad erreichen");
-
-    // 2) Der Vorzug markiert seine Records als policy-ungueltig, und zwar
-    //    NUR im hv3-Arm. Ohne diese Haelfte lehrt der Korpus das Routing
-    //    ohne das Urteil dahinter.
-    let invalid = |recs: &[Value]| -> usize {
-        recs.iter()
-            .filter(|r| r.get("policy_target_valid") == Some(&Value::Bool(false)))
-            .count()
-    };
-    assert_eq!(invalid(&hv1), 0, "hv1 kennt keinen Vorzug, darf also nichts markieren");
-    assert!(
-        invalid(&hv3) > 0,
-        "hv3 muss mindestens einen Vorzugszug fahren und ihn markieren"
-    );
-
-    // 3) Ein markierter Record traegt trotzdem ein one-hot Policy-Ziel und
-    //    seine Value-Labels -- ausgenommen ist nur der Policy-Verlust.
-    let marked = hv3
-        .iter()
-        .find(|r| r.get("policy_target_valid") == Some(&Value::Bool(false)))
-        .unwrap();
-    let pol = marked.get("policy").unwrap().as_array().unwrap();
-    assert_eq!(pol.len(), 1, "Vorzug ist ein Override, also genau ein Eintrag");
-    assert_eq!(pol[0].get("prob").unwrap().as_f64().unwrap(), 1.0);
-    assert!(marked.get("scores").is_some(), "Value-Labels bleiben erhalten");
-}
-
 /// Der hv1-Pfad ist von der Variantenweiche UNBERUEHRT: der neue
 /// `variant`-Parameter mit `Hv1` liefert exakt dieselbe Partie wie der
 /// Bestandsaufruf. Byte-Vergleich ueber die vollstaendigen Records --

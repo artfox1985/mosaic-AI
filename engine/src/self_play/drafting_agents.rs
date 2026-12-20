@@ -114,34 +114,6 @@ impl DraftingAgent for HeuristicSelfPlayAgent {
         search_rng: &mut StdRng,
         _move_number: u64,
     ) -> DraftingDecision {
-        // hv3-Vorzug ZUERST: Praeferenz statt Verbot, greift nur bei einem
-        // LEGALEN Zug, sonst entscheidet die Suche frei. Ein Beschneiden der
-        // Aktionsmenge war gemessen spielzerstoerend (PREREG_provocation.md
-        // par.7/par.9, Endstand 6-15 statt 47,80).
-        //
-        // Der Vorzug bleibt ein Override und wandert NICHT als Prior in die
-        // Suche -- das waere ein Agent, den niemand gemessen hat, und die
-        // Suche koennte genau die Spaltenvollendungen wieder wegoptimieren,
-        // fuer die der Korpus da ist.
-        let preferred = if self.variant.is_hv3() {
-            crate::plate_builder_v3::drafting_preference(state).filter(|a| actions.contains(a))
-        } else {
-            None
-        };
-        if let Some(a) = preferred {
-            // Das Policy-Ziel waere hier eine reine Eins auf dem erzwungenen
-            // Zug -- ein Ziel, das nicht aus der Suche stammt. Der Record
-            // traegt es, wird aber als policy-ungueltig markiert; die
-            // Value-Labels bleiben gueltig (dieselbe Bauform wie beim
-            // PCR-Muenzwurf des Netz-Agenten).
-            let entry = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
-            return DraftingDecision {
-                policy: Some(vec![entry]),
-                policy_target_valid: Some(false),
-                preference: Some(a.clone()),
-                ..DraftingDecision::plain(a)
-            };
-        }
         let n = actions.len();
         // Aktionsabhängige Temperatur (Port self_play.py:172) -- seit
         // PREREG_v25_window.md par.14 in `action_temp_for` zentralisiert,
@@ -205,19 +177,8 @@ pub(crate) fn heuristic_arena_choose_action(
         return actions[0].clone();
     }
     let s = dynamic_sims(base_sims, actions.len());
-    // hv3-Vorzug ZUERST -- Praeferenz statt Verbot, greift nur bei einem
-    // LEGALEN Zug, sonst entscheidet die Suche frei. Bei `Hv1` ist der
-    // `unwrap_or_else`-Zweig der EINZIGE gelaufene Code: bitidentischer
-    // Bestand, kein zusaetzlicher Aufruf, keine Zufallszahl.
-    let preferred = if variant.is_hv3() {
-        crate::plate_builder_v3::drafting_preference(state).filter(|a| actions.contains(a))
-    } else {
-        None
-    };
-    preferred.unwrap_or_else(|| {
-        crate::mcts::search_drafting_action_with_variant(state, s, c, search_rng, variant)
-            .unwrap_or_else(|| actions[0].clone())
-    })
+    crate::mcts::search_drafting_action_with_variant(state, s, c, search_rng, variant)
+        .unwrap_or_else(|| actions[0].clone())
 }
 
 impl DraftingAgent for HeuristicArenaAgent {

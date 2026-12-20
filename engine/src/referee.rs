@@ -108,10 +108,9 @@ use crate::tile::TileColor;
 /// Waehlt eine Startsetzung fuer einen extern gespeicherten Zustand -- mit
 /// der Variante aus der Spec.
 ///
-/// `game_seed` ist Pflicht und kein Zufall: fuer `hv2` waehlt
-/// `choose_start_placement_variante` unter mehreren Kandidaten SEED-BASIERT
-/// aus. Ohne den Seed des Referees waere die Setzung eine andere als die, die
-/// derselbe Agent in-process getroffen haette.
+/// `game_seed` ist Pflicht und kein Zufall: er speist den Such-Seed der
+/// Startsetzung (`derive_search_seed`); ohne den Seed des Referees waere die
+/// Setzung eine andere als die, die derselbe Agent in-process getroffen haette.
 /// `net`/`sims` (`PREREG_start_dome_choice.md` par.9c): traegt die Spec
 /// dieser Seite `start_by_search == 1` UND liegt ein Netz vor, sucht die
 /// Setzung ([`crate::net_mcts::search_start_placement`]) statt sie per
@@ -170,15 +169,7 @@ pub(crate) fn choose_start_placement_json(
             }
         }
     }
-    // Die Variante kommt aus der SPEC dieser Seite, nicht aus einem Parameter
-    // des Aufrufers. `game_seed` ist dabei Pflicht und kein Zufall: fuer `hv3`
-    // waehlt `choose_start_placement_with_variant` unter mehreren Kandidaten
-    // SEED-BASIERT die Ecke. Ohne den Seed des Referees waere die Setzung eine
-    // andere als die, die derselbe Agent in-process getroffen haette. `Hv1`
-    // delegiert unveraendert auf `choose_start_placement`.
-    match crate::self_play::choose_start_placement_with_variant(
-        &state, pi, search_config.heuristic_variant, game_seed,
-    ) {
+    match crate::self_play::choose_start_placement(&state, pi) {
         Some((tid, r, c, rot)) => Ok(json!({"tile_id": tid, "row": r, "col": c, "rot": rot})),
         None => Err(PyValueError::new_err(
             "choose_start_placement_json: keine legale Startsetzung fuer diesen Zustand",
@@ -200,11 +191,7 @@ pub(crate) fn choose_tiling_step_json(
         ));
     }
     let pi = state.current_player;
-    // Die Variante kommt aus der SPEC dieser Seite: der hv3-Durchbruch sitzt
-    // im Platzierungs-Routing, und `resolve_tiling_step` allein ist auf `hv1`
-    // verdrahtet. `net`: die hv3-Vorzugskarte greift nur, wenn sie einen
-    // Schritt liefert; sonst faellt es auf den Bestandspfad durch, und DORT
-    // entscheidet das Netz Gleichstaende (self_play.rs).
+    // Die Variante kommt aus der SPEC dieser Seite (heute nur `hv1`).
     let envelope = crate::envelope::EnvelopeTilingParams::OFF;
     let step = match net {
         // S0 (par.4i): dasselbe Tor wie in der Arena, aus der Spec DIESER Seite.

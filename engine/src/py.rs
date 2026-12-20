@@ -203,7 +203,7 @@ impl PyGame {
     /// HEURISTIK-VARIANTE: sie hat bewusst keinen Env-Knopf (`net_mcts.rs`
     /// `from_env`: "die Variante kommt aus der Spec oder gar nicht"), und ohne
     /// diesen Einstieg konnte die GUI ueberhaupt keine andere als `hv1` spielen
-    /// -- die Anfaengerstufe (hv3 @150) war damit nicht baubar.
+    /// -- seit dem Rueckbau von hv3 (2026-12-20) ist `hv1` ohnehin die einzige.
     ///
     /// Ohne Aufruf bleibt das Feld auf `from_env()`, also Bestandsverhalten.
     fn load_search_spec(&mut self, spec_path: String) -> PyResult<()> {
@@ -228,10 +228,7 @@ impl PyGame {
     fn search_config_json(&self) -> String {
         let c = &self.search_config;
         json!({
-            "heuristik_variante": match c.heuristic_variant {
-                crate::mcts::HeuristicVariant::Hv1 => "hv1",
-                crate::mcts::HeuristicVariant::Hv3 => "hv3",
-            },
+            "heuristik_variante": c.heuristic_variant.name(),
             "envelope_search_c": c.envelope_search_c,
             "envelope_projection_mode": c.envelope_projection_mode,
             "envelope_hull_form": c.envelope_hull_form,
@@ -1130,8 +1127,7 @@ impl PyGame {
             // Ohne geladene Stufen-Spec steht dort `from_env()`, und das ist
             // Hv1 -- Bestandsverhalten also bit-identisch (`net_mcts.rs`
             // `from_env` setzt die Variante bewusst fest, s. dortiger
-            // Kommentar). Erst `load_search_spec` bewegt das, und genau so
-            // wird die Anfaengerstufe (hv3 @150) baubar.
+            // Kommentar).
             let (chosen, a) = crate::mcts::search_with_tree_variant(
                 &self.game.state,
                 sims,

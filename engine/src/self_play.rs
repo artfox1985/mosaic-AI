@@ -260,7 +260,7 @@ pub fn run_self_play(
 ///
 /// Warum dieser Einstieg die Variante ueberhaupt braucht: er ist der
 /// `--mode mcts`-Pfad OHNE Label-Netz. Bis 2026-09-12 nahm er sie nicht
-/// entgegen, ein `--heuristik-variante hv3` ohne `--model` haette also still
+/// entgegen, ein `--heuristik-variante` ohne `--model` haette also still
 /// ein hv1-Korpus erzeugt -- genau die Bauform, an der am 2026-08-26 ein
 /// falscher Befund entstand.
 #[allow(clippy::too_many_arguments)]
@@ -346,7 +346,7 @@ pub fn run_self_play_with_net_labels(
 }
 
 /// Wie [`run_self_play_with_net_labels`], aber mit waehlbarer
-/// Heuristik-Variante -- die Voraussetzung fuer ein hv3-Lehrer-Korpus. Die
+/// Heuristik-Variante (Schnittstelle; seit dem Rueckbau von hv3 nur `Hv1`). Die
 /// Heuristik SPIELT, ein Netz LABELT (Bootstrap/rtv); die Variante betrifft
 /// nur die Spielseite.
 ///

@@ -622,7 +622,7 @@ pub struct SearchConfig {
     /// fehlt es, gilt der Env-Default `MOSAIC_TREE_REUSE_ROUND5`,
     /// [`read_tree_reuse_round5_env`], ohne Variable 1).
     pub tree_reuse_round5: bool,
-    /// Heuristik-Variante DIESER SEITE (`hv1` oder `hv3`), aus dem
+    /// Heuristik-Variante DIESER SEITE (nur `hv1`), aus dem
     /// Spec-Pflichtfeld `heuristik_variante`.
     ///
     /// Gelesen wird sie ausschliesslich auf den HEURISTIK-Pfaden des Referees
@@ -804,8 +804,8 @@ impl SearchConfig {
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
-            // Ein prozessweiter Schalter waere fuer eine Partie hv1 GEGEN hv3
-            // unbrauchbar -- er gaelte fuer beide Seiten oder fuer keine.
+            // Ein prozessweiter Schalter waere fuer eine Partie mit zwei
+            // Varianten unbrauchbar -- er gaelte fuer beide Seiten oder keine.
             heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
             // Stilmittel (Schritt 1b): `sims` und `root_noise` haben keinen
             // Env-Knopf -- sie sind heute Parameter des Suchaufrufs und bleiben
@@ -1429,13 +1429,12 @@ impl SearchConfig {
         // es, und ein weggelassenes Pflichtfeld waere ein stiller
         // Vertragsbruch.
         //
-        // Gueltig sind `hv1` (Elo-Anker) und -- seit dem hv3-Port 2026-09-12
-        // -- `hv3`: das hv2-Rezept auf dem HEUTIGEN Motor, samt Phantom-Abzug
-        // A2. `hv2` selbst bleibt ABGEWIESEN und wird NICHT still als hv1
-        // gefahren: sonst laege genau der Fehler vor, gegen den die Kapselung
-        // gebaut ist -- ein Agent, der etwas anderes spielt, als seine Spec
-        // sagt. Das hv2-Artefakt bleibt auf seinem MITGELIEFERTEN Wheel
-        // lauffaehig und ist damit weiter die einzige hv2-Quelle.
+        // Gueltig ist nur `hv1` (Elo-Anker). `hv2` (entfernt 2026-08-26) und `hv3`
+        // (entfernt 2026-12-20, Rueckbau Schritt 6b) bleiben ABGEWIESEN und werden
+        // NICHT still als hv1 gefahren: sonst laege genau der Fehler vor, gegen den
+        // die Kapselung gebaut ist -- ein Agent, der etwas anderes spielt, als seine
+        // Spec sagt. Die Artefakte `hv2_generator`/`hv3_generator` bleiben auf ihrem
+        // MITGELIEFERTEN Wheel lauffaehig.
         //
         // UMBENENNUNG 2026-08-28: die Alt-Namen (`v1`, `v2huelle`) sind hier
         // bewusst KEIN Sonderfall -- die Specs der Artefakte tragen den neuen
@@ -1455,16 +1454,16 @@ impl SearchConfig {
                          jetzt 'hv1'.",
                 "v2huelle" => " Das ist der Name VOR der Umbenennung am 2026-08-28; er \
                                heisst jetzt 'hv2'.",
-                "hv2" => " hv2 wurde am 2026-08-26 aus dem Quellstand entfernt \
-                          (PREREG_heuristic_v2_long_rows.md par.19). Das Artefakt \
-                          models/frozen_heuristics/hv2_generator laeuft weiter auf seinem \
-                          mitgelieferten Wheel; auf dem HEUTIGEN Motor heisst dasselbe \
-                          Rezept 'hv3' (mit Phantom-Abzug A2, also NICHT zuggleich).",
+                "hv2" | "hv3" => " hv2 wurde am 2026-08-26, hv3 am 2026-12-20 aus dem \
+                          Quellstand entfernt (PREREG_heuristic_v2_long_rows.md par.19, \
+                          Rueckbauplan Schritt 6b). Die Artefakte \
+                          models/frozen_heuristics/hv2_generator und hv3_generator laufen \
+                          weiter auf ihrem mitgelieferten Wheel (hv3 ist hier bewusst nicht mehr spielbar).",
                 _ => "",
             };
             return Err(format!(
                 "Spec-Datei {path}: heuristik_variante '{variant_name}' ist in diesem Build \
-                 nicht mehr spielbar -- erlaubt: 'hv1', 'hv3'.{hint}"
+                 nicht mehr spielbar -- erlaubt: 'hv1'.{hint}"
             ));
         };
         // Stilmittel der Stufen (Schritt 1b). Alle sechs OPTIONAL; fehlt

@@ -1279,16 +1279,14 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             spec_with(&[env_on[0], env_on[1], ("start_by_search", "1")]),
             SpecExpect::Accept(|_, c| c.start_by_search == 1),
         ),
-        // ── Variante (UMBENENNUNG 2026-08-28): nur `hv1` und `hv3` sind spielbar, die ALTEN Namen
+        // ── Variante (UMBENENNUNG 2026-08-28): nur `hv1` ist spielbar, die ALTEN Namen
         // (`v1`, `v2huelle`) sind harte Fehler, deren Meldung den NEUEN Namen nennt (ein blosses
         // "unbekannt" waere fuer den Aufrufer nutzlos, der die Umbenennung verpasst hat). Ein
         // stilles Durchwinken als `hv1` waere derselbe Fehler wie 2026-08-26. ──
         spec_row(
-            "heuristik_variante hv3 wird angenommen und landet als solche in der Config",
+            "heuristik_variante hv3 (entfernt 2026-12-20)",
             spec_with(&[("heuristik_variante", r#""hv3""#)]),
-            SpecExpect::Accept(|_, c| {
-                c.heuristic_variant == crate::mcts::HeuristicVariant::Hv3 && c.heuristic_variant.is_hv3()
-            }),
+            reject(&["nicht mehr spielbar", "hv3"]),
         ),
         spec_row(
             "heuristik_variante v1 (Alt-Name)",

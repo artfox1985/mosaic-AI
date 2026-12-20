@@ -55,7 +55,7 @@ pub(super) struct PlayerLoopConfig<'a> {
     pub(super) start_search: Option<StartSearchParams<'a>>,
     /// Heuristik-Variante fuer die TILING-Aufloesung DIESER SEITE
     /// (`resolve_tiling_step_with_variant`). An allen Bestands-Konstruktions-
-    /// stellen `Hv1`; nur der hv3-Self-Play setzt `Hv3`.
+    /// stellen `Hv1` (seit dem Rueckbau von hv3 die einzige Variante).
     pub(super) heuristic_variant: crate::mcts::HeuristicVariant,
     /// `PREREG_round_transition_search_sampling.md` par.16.10: Netz-
     /// Stichentscheid im Tiling DIESER SEITE (aus ihrer `SearchConfig`).

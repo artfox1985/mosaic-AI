@@ -1130,3 +1130,7 @@ gebaute Schritte dienen dann als Vorlage.
 ## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
 
 `models/levels/beginner.spec.json` ist nicht mehr im Baum (entfernt mit Commit `af367a0d`); die gebauten Code-Schritte (`SearchConfig.heuristic_variant`, `PyGame::load_search_spec`, die sechs optionalen Spec-Felder) stehen weiter in `engine/src/net_mcts/search_config.rs` und `engine/src/py.rs`. Die Aussagen "bleibt" in par.13 und im Abschluss gelten nur fuer diese Code-Schritte.
+
+## Rueckbau von hv3 (2026-12-20)
+
+Die Leiter ist UEBERHOLT (Kopf), `models/levels/` und `models/hv3.spec.json` existieren nicht mehr. Auf Nutzer-Anweisung "bau hv3 auch zurueck, die Schwierigkeitsstufen sind ueberholt" ist `HeuristicVariant::Hv3` samt `heuristic_v3.rs`, `plate_builder_v3.rs`, der Startsetzung mit gestreuter Ecke (`choose_start_placement_with_variant`) und dem hv3-Routing im Tiling aus dem Quellstand entfernt (Rueckbauplan Schritt 6b). Eine Spec mit `heuristik_variante: hv3` wird von der Engine abgewiesen; das Artefakt `models/frozen_heuristics/hv3_generator` laeuft nur noch auf seinem mitgelieferten Wheel.

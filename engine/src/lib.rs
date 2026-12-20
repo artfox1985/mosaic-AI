@@ -28,9 +28,6 @@ pub mod factory;
 pub mod feature_formula;
 pub mod features;
 pub mod game;
-/// hv3-Bewertung: das hv2-Rezept auf dem heutigen Motor (Port aus dem mit
-/// Commit 65b48af entfernten `heuristic_v2.rs`).
-pub mod heuristic_v3;
 pub mod input_rescale;
 pub mod knob_registry;
 pub mod margin_booked;
@@ -47,9 +44,6 @@ pub mod net_mcts;
 pub mod net_ort;
 pub mod pending_stage;
 pub mod plate_builder;
-/// hv3-Routing: die Dreiecks-Huelle als Zielzellenkarte (Port der hv2-Teile,
-/// die mit Commit 65b48af aus `plate_builder.rs` entfernt wurden).
-pub mod plate_builder_v3;
 pub mod profiling;
 pub mod color_supply;
 pub mod provocation;
@@ -101,9 +95,9 @@ fn ping(x: i64) -> i64 {
 /// `self_play::run_self_play`-Dokumentation -- Einzelspiel-Flush (JSONL, eine
 /// Zeile je fertigem Spiel) + periodischer Zug-/Spiel-Herzschlag für den
 /// Chunk-Supervisor in `self_play.py`.
-/// `heuristik_variante` (2026-09-12, hv3-Port): NICHT kosmetisch. Dieser
+/// `heuristik_variante` (2026-09-12): NICHT kosmetisch. Dieser
 /// Einstieg ist der `--mode mcts`-Pfad OHNE Label-Netz, und bis hierher nahm
-/// er die Variante gar nicht entgegen -- ein `--heuristik-variante hv3` ohne
+/// er die Variante gar nicht entgegen -- eine `--heuristik-variante` ohne
 /// `--model` haette still ein hv1-Korpus erzeugt. Genau diese Bauform hat am
 /// 2026-08-26 einen falschen Befund produziert (Flag vergessen, Default hv1,
 /// Korpus bitgleich). Unbekannte Werte werden ABGEWIESEN.
@@ -135,11 +129,10 @@ fn self_play_games(
 /// EINE Aufloesung des Spec-/CLI-Variantennamens fuer beide Self-Play-
 /// Einstiege. Zwei Kopien derselben Namensliste waeren zwei Wahrheiten.
 ///
-/// Gueltig: `hv1` (Elo-Anker) und `hv3` (das hv2-Rezept auf dem HEUTIGEN
-/// Motor, `heuristic_v3.rs` + `plate_builder_v3.rs`, also MIT dem
-/// Phantom-Abzug A2). `hv2` selbst bleibt abgewiesen -- das Artefakt
-/// models/frozen_heuristics/hv2_generator ist die einzige hv2-Quelle und
-/// laeuft auf seinem mitgelieferten Wheel.
+/// Gueltig: nur `hv1` (Elo-Anker). `hv2` (entfernt 2026-08-26) und `hv3`
+/// (entfernt 2026-12-20, Rueckbauplan Schritt 6b) bleiben abgewiesen -- die
+/// Artefakte models/frozen_heuristics/hv2_generator und hv3_generator laufen auf
+/// ihrem mitgelieferten Wheel.
 fn resolve_heuristic_variant(name: &str) -> PyResult<crate::mcts::HeuristicVariant> {
     let lower = name.to_ascii_lowercase();
     if let Some(v) = crate::mcts::HeuristicVariant::from_name(&lower) {
@@ -151,13 +144,13 @@ fn resolve_heuristic_variant(name: &str) -> PyResult<crate::mcts::HeuristicVaria
     // Artefakt-Wheel (tools/frozen_name_dialect.py).
     let hint = match lower.as_str() {
         "v1" => " Das ist der Name VOR der Umbenennung am 2026-08-28; er heisst jetzt 'hv1'.",
-        "v2huelle" | "hv2" => {
+        "v2huelle" | "hv2" | "hv3" => {
             " hv2 wurde am 2026-08-26 aus dem Quellstand entfernt              (PREREG_heuristic_v2_long_rows.md par.19); die damit erzeugten Korpora liegen              unveraendert in data/, und das Erzeuger-Artefakt laeuft auf seinem              mitgelieferten Wheel weiter. Auf dem HEUTIGEN Motor heisst dasselbe Rezept              'hv3' -- mit Phantom-Abzug A2, also NICHT zugbgleich."
         }
         _ => "",
     };
     Err(pyo3::exceptions::PyValueError::new_err(format!(
-        "heuristik_variante {name:?} ist in diesem Build nicht spielbar -- erlaubt: hv1, hv3.{hint}"
+        "heuristik_variante {name:?} ist in diesem Build nicht spielbar -- erlaubt: hv1.{hint}"
     )))
 }
 
@@ -204,10 +197,8 @@ fn self_play_games_with_net_labels(
     // Treiber an der Grenze zu einem alten Artefakt-Wheel
     // (tools/frozen_name_dialect.py).
     //
-    // Seit 2026-09-12 ist `hv3` der zweite gueltige Wert: das hv2-Rezept auf
-    // dem HEUTIGEN Motor (`heuristic_v3.rs` + `plate_builder_v3.rs`), also mit
-    // dem Phantom-Abzug A2. Die Namensliste steht an EINER Stelle
-    // ([`resolve_heuristic_variant`]) -- zwei Kopien waeren zwei Wahrheiten.
+    // Die Namensliste steht an EINER Stelle ([`resolve_heuristic_variant`]) --
+    // zwei Kopien waeren zwei Wahrheiten.
     let variant = resolve_heuristic_variant(&heuristik_variante)?;
     py.detach(move || {
         crate::self_play::run_self_play_with_net_labels_with_variant(

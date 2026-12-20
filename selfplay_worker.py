@@ -165,8 +165,8 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
                 heuristik_variante=knobs.heuristik_variante,
             )
         else:
-            # Die Variante gehoert AUCH auf diesen Pfad (2026-09-12, hv3-Port):
-            # ohne sie haette `--heuristik-variante hv3` ohne `--model` still
+            # Die Variante gehoert AUCH auf diesen Pfad (2026-09-12):
+            # ohne sie haette `--heuristik-variante` ohne `--model` still
             # ein hv1-Korpus erzeugt -- genau die Bauform, an der am 2026-08-26
             # ein falscher Befund entstand. Ein Wheel, das den Parameter noch
             # nicht kennt (jedes eingefrorene Artefakt vor diesem Tag), wirft

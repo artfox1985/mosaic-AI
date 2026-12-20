@@ -88,20 +88,16 @@ pub(crate) fn player_total(state: &GameState, pi: usize) -> f64 {
 /// [`player_total`] und damit ueber `Hv1`; die Anker-Invarianz-Pruefung muss
 /// unveraendert durchgehen.
 ///
-/// `Hv3` ist das hv2-Rezept (frueher `v2huelle`) auf dem HEUTIGEN Motor:
-/// dieselben zwei Zusatzsummanden (`heuristic_v3`) und dasselbe Routing
-/// (`plate_builder_v3`), aber mit allen Engine-Korrekturen seit dem
-/// 2026-08-26 -- namentlich dem Phantom-Abzug A2. `hv2` selbst ist NICHT
-/// wieder aufgenommen: das eingefrorene Artefakt
-/// `models/frozen_heuristics/hv2_generator` bleibt die einzige hv2-Quelle und
-/// laeuft auf seinem mitgelieferten Wheel.
+/// `hv3` (das hv2-Rezept auf dem heutigen Motor) ist seit Rueckbau-Schritt 6b
+/// (2026-12-20) entfernt, `hv2` seit 2026-08-26: die eingefrorenen Artefakte
+/// `models/frozen_heuristics/hv2_generator` und `hv3_generator` laufen auf ihrem
+/// mitgelieferten Wheel. Die Variante bleibt als Schnittstelle (Spec-Feld
+/// `heuristik_variante`), gueltig ist nur `hv1`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum HeuristicVariant {
     /// Bestand, byte-identisch. Elo-Anker der gesamten Leiter.
     #[default]
     Hv1,
-    /// hv1 PLUS `heuristic_v3`-Terme PLUS `plate_builder_v3`-Routing.
-    Hv3,
 }
 
 impl HeuristicVariant {
@@ -111,7 +107,6 @@ impl HeuristicVariant {
     pub fn name(self) -> &'static str {
         match self {
             HeuristicVariant::Hv1 => "hv1",
-            HeuristicVariant::Hv3 => "hv3",
         }
     }
 
@@ -122,40 +117,20 @@ impl HeuristicVariant {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "hv1" => Some(HeuristicVariant::Hv1),
-            "hv3" => Some(HeuristicVariant::Hv3),
             _ => None,
         }
     }
-
-    /// Laeuft diese Variante ueber den hv3-Pfad (Zusatzterme UND Routing)?
-    pub fn is_hv3(self) -> bool {
-        matches!(self, HeuristicVariant::Hv3)
-    }
 }
 
-/// Wie [`player_total`], aber mit ausdruecklicher Variante.
-///
-/// `Hv3` addiert genau zwei Summanden. Alles andere bleibt gleich, damit ein
-/// Vergleich hv1 gegen hv3 GENAU diese Terme misst und nicht ein Buendel von
-/// Unterschieden. Der `Hv1`-Arm ist Ausdruck fuer Ausdruck der Rumpf von
-/// [`player_total`] -- der Anker bewegt sich nicht.
+/// Wie [`player_total`], aber mit ausdruecklicher Variante. Mit `Hv1` als einziger
+/// Variante ist das der Rumpf von [`player_total`] -- der Anker bewegt sich nicht.
 pub(crate) fn player_total_with_variant(
     state: &GameState,
     pi: usize,
     variant: HeuristicVariant,
 ) -> f64 {
-    let base = player_total(state, pi);
     match variant {
-        HeuristicVariant::Hv1 => base,
-        HeuristicVariant::Hv3 => {
-            base + crate::heuristic_v3::row_completion_progress(
-                &state.players[pi],
-                &state.scoring_tile_ids,
-            ) + crate::heuristic_v3::plate_independent_l_value(
-                &state.players[pi],
-                &state.scoring_tile_ids,
-            )
-        }
+        HeuristicVariant::Hv1 => player_total(state, pi),
     }
 }
 
@@ -1231,22 +1206,14 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         let action = search_drafting_action(&s, 200, DEFAULT_C, &mut rng).expect("Aktion");
         assert!(drafting_actions(&s).contains(&action), "MCTS-Aktion muss legal sein");
-        // hv3 liefert LEGALE Zuege -- das Routing ist eine Praeferenz, kein
-        // Filter auf der Zugmenge (die Beschneidungs-Bauform ist in
-        // `PREREG_provocation.md` par.7/par.9 als spielzerstoerend gemessen).
-        let mut rng = StdRng::seed_from_u64(1);
-        let action =
-            search_drafting_action_with_variant(&s, 200, DEFAULT_C, &mut rng, HeuristicVariant::Hv3)
-                .expect("Aktion");
-        assert!(drafting_actions(&s).contains(&action), "hv3-Aktion muss legal sein");
     }
 
-    /// **Anker-Invarianz des hv3-Ports** (CLAUDE.md, "Nach jeder
+    /// **Anker-Invarianz der Variantenschnittstelle** (CLAUDE.md, "Nach jeder
     /// Engine-Aenderung: Anker-Invarianz pruefen"): der `Hv1`-Arm ist BITGLEICH
     /// zur Anker-Formel. Nicht "ungefaehr" und nicht "statistisch" --
     /// `assert_eq!` auf `f64`, weil es derselbe Ausdruck sein MUSS.
     ///
-    /// Ohne diesen Test waere eine versehentlich mitgezaehlte hv3-Summe nur in
+    /// Ohne diesen Test waere eine versehentlich mitgezaehlte Zusatzsumme nur in
     /// einer Elo-Messung sichtbar, und dort nicht von Rauschen zu unterscheiden.
     #[test]
     fn hv1_arm_is_bit_identical_to_the_anchor_total() {
@@ -1265,26 +1232,6 @@ mod tests {
                 "der Bestands-Einstieg `evaluate` muss der hv1-Arm sein (seed {seed})"
             );
         }
-        // Gegenprobe (frueher eigener Test): hv3 ist auf mindestens einem
-        // plausiblen Zustand ein ANDERER Wert. Ohne diese Haelfte belegt der
-        // Test oben nur, dass beide Arme dasselbe tun -- also dass hv3 gar nicht
-        // wirkt.
-        //
-        // Geprueft wird auf einem Zustand mit einer angefangenen, erreichbaren
-        // MUSTERREIHE 6 (Index 5) -- bewusst die unterste: nur dort ist
-        // `ROW_CREDIT` von null verschieden (`[0, 0, 0, 1, 3, 5]`), der Term also
-        // unabhaengig davon positiv, welche drei Wertungsplatten dieser Seed
-        // gezogen hat. Musterreihe 6 speist Rasterreihe 5, also Slotreihe 2,
-        // Space 2/3; Pool-Platte 0 ist `[Gelb, Schwarz, Tuerkis, Special]`, ihr
-        // Space 2 nimmt also Tuerkis.
-        let mut s = drafting_state(7);
-        let tile = crate::dome::build_dome_tile_pool()[0].clone();
-        s.players[0].dome_grid.place_dome_tile(tile, 2, 0).expect("Slot (2,0) frei");
-        s.players[0].pattern_lines[5].add_tiles(&[crate::tile::TileColor::Tuerkis]);
-        let hv1 = player_total_with_variant(&s, 0, HeuristicVariant::Hv1);
-        let hv3 = player_total_with_variant(&s, 0, HeuristicVariant::Hv3);
-        assert_ne!(hv1, hv3, "hv3 muss sich von hv1 unterscheiden, sonst wirkt der Port nicht");
-        assert!(hv3 > hv1, "die beiden hv3-Summanden sind nicht-negativ: {hv3} gegen {hv1}");
     }
 
     /// Die Namenszuordnung ist eine Abbildung mit Umkehrung -- zwei Tabellen,
@@ -1292,14 +1239,12 @@ mod tests {
     /// gueltiger Name: das Artefakt ist die einzige hv2-Quelle.
     #[test]
     fn variant_names_round_trip_and_reject_hv2() {
-        for v in [HeuristicVariant::Hv1, HeuristicVariant::Hv3] {
+        for v in [HeuristicVariant::Hv1] {
             assert_eq!(HeuristicVariant::from_name(v.name()), Some(v));
         }
-        for bad in ["hv2", "v1", "v2huelle", "", "HV1"] {
+        for bad in ["hv2", "hv3", "v1", "v2huelle", "", "HV1"] {
             assert_eq!(HeuristicVariant::from_name(bad), None, "{bad} darf nicht aufloesen");
         }
-        assert!(!HeuristicVariant::Hv1.is_hv3());
-        assert!(HeuristicVariant::Hv3.is_hv3());
     }
 
     #[test]
