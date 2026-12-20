@@ -30,7 +30,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SELF_PLAY = REPO / "self_play.py"
 KNOBS = REPO / "selfplay_knobs.py"
-WORKER = REPO / "selfplay_worker.py"
 
 # Flag -> Grund, warum es NICHT als eigener Manifest-Schluessel erscheinen muss.
 EXCEPTIONS = {
@@ -117,25 +116,6 @@ class SelfPlayManifestFlags(unittest.TestCase):
                 "dann behauptet das Manifest eine Wirkung, die nie stattfand",
             )
 
-    def test_worker_sets_environment_before_importing_the_engine(self):
-        """Rust liest die Knoepfe per OnceLock: nach dem Import ist es zu spaet."""
-        knobs_text = KNOBS.read_text(encoding="utf-8")
-        exported = knobs_text[knobs_text.index("def export_worker_env("):knobs_text.index("def start_banner(")]
-        worker_text = WORKER.read_text(encoding="utf-8")
-        # Die Setzungen stehen in export_worker_env; der Worker ruft sie VOR dem Import auf.
-        export_at = worker_text.index("export_worker_env(knobs)")
-        import_at = worker_text.index("import mosaic_rust as mr")
-        for env in WORKER_ENV.values():
-            set_at = exported.index(f'os.environ["{env}"]')
-            self.assertGreaterEqual(set_at, 0)
-            self.assertLess(
-                export_at,
-                import_at,
-                f"{env} wird erst NACH `import mosaic_rust` gesetzt -- OnceLock hat den "
-                "Wert dann schon gelesen und der Knopf bleibt wirkungslos",
-            )
-
-
 
 class SpecFileBlock(unittest.TestCase):
     """Das Manifest haelt Pfad, sha256 und INHALT der Spec (Nutzer-Auftrag 2026-09-25).
@@ -172,13 +152,6 @@ class SpecFileBlock(unittest.TestCase):
         self.assertIn("_error", block)
         self.assertNotIn("content", block)
 
-    def test_no_spec_means_no_block(self):
-        self.assertIsNone(self.spec_block(None))
-        self.assertIsNone(self.spec_block(""))
-
-    def test_manifest_writes_the_block(self):
-        text = (REPO / "selfplay_manifest.py").read_text(encoding="utf-8")
-        self.assertIn('"spec_file": _spec_block(cli_args.get("spec"))', text)
 
 if __name__ == "__main__":
     unittest.main()

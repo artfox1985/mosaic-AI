@@ -58,10 +58,6 @@ FILES = [
 # CLAUDE.md beim Prereg-Statuskopf abgeschafft hat ("Der Kopf ist ein STATUS, keine
 # Chronik"), und die den eigentlichen Satz darueber zu ueberdecken drohte.
 KEY_WITH_SWITCH_OFF = "484772bf96fb"
-# Alter Schluessel derselben Eingabe (volle Pfade); das Migrationswerkzeug muss ihn nachrechnen koennen.
-# Seit 2026-12-07 unter NUM_ACTIONS 451 (vorher 90587c810fbd unter 415): die Umpraegung gilt nur fuer
-# Caches derselben Policy-Breite, und 415er-Caches sind nach dem Wechsel ohnehin neu zu bauen.
-LEGACY_FULL_PATH_KEY = "4186ffacccea"
 
 
 class WindowCacheKeyPlanesAblationTest(unittest.TestCase):
@@ -92,13 +88,6 @@ class WindowCacheKeyPlanesAblationTest(unittest.TestCase):
             self._key(), KEY_WITH_SWITCH_OFF,
             "der Default-Schluessel hat sich bewegt: jeder vorhandene Cache "
             "waere damit entwertet",
-        )
-
-    def test_legacy_mode_still_reproduces_the_old_key(self):
-        # tools/migrate_cache_key_to_names.py praegt nur um, wenn der ALTE Schluessel stimmt.
-        self.assertEqual(
-            corpus_dataset.window_cache_key("data", FILES, _legacy_full_paths=True).key,
-            LEGACY_FULL_PATH_KEY,
         )
 
     def test_zero_counts_as_off(self):

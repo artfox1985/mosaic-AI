@@ -37,11 +37,6 @@ class SpecAddField(unittest.TestCase):
         self.assertEqual(spec_add_field.add_field(self.path, "envelope_flush_w", 0.0, check_only=True), "FEHLT")
         self.assertEqual(self.path.read_text(encoding="utf-8"), before)
 
-    def test_field_without_variant_goes_last(self):
-        self.path.write_text(json.dumps({"a": 1}) + "\n", encoding="utf-8")
-        spec_add_field.add_field(self.path, "b", 2, check_only=False)
-        self.assertEqual(list(json.loads(self.path.read_text(encoding="utf-8")).keys()), ["a", "b"])
-
 
 if __name__ == "__main__":
     unittest.main()

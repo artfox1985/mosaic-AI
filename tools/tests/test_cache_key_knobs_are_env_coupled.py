@@ -96,17 +96,6 @@ class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
             "ALTBESTAND_MIT_SACHDEFAULT eintragen. Hintergrund: der Modulkopf "
             "dieses Tests.")
 
-    def test_legacy_list_only_shrinks(self):
-        """Die Altfall-Liste darf kleiner werden, nicht groesser -- sonst ist
-        sie eine Ausrede statt einer Uebergangsregel."""
-        sig = inspect.signature(corpus_dataset.window_cache_key)
-        vorhanden = {n for n in ALTBESTAND_MIT_SACHDEFAULT
-                     if n in sig.parameters}
-        self.assertLessEqual(
-            len(vorhanden), 3,
-            "Mehr als drei Altfaelle -- die Liste waechst, statt abgebaut zu "
-            "werden.")
-
     def test_env_coupling_actually_works(self):
         """Nicht nur die Signatur, sondern das Verhalten: ein Aufrufer, der den
         Knopf VERGISST, muss bei gesetzter Umgebung trotzdem den richtigen

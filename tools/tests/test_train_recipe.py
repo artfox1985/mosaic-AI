@@ -6,14 +6,14 @@ Gegen den ECHTEN Parser von train.py (per `ast` aus dem Quelltext,
 `source_parser.py`; train.py selbst wird nicht importiert):
 
 * das Rezept setzt die Werte (am Beispiel des v33-Arm-Rezepts aus
-  tools/night_v33_b03_b04.sh, `train_arm`), die Klasse ueberschreibt `common`;
-* ein unbekannter Schluessel bricht ab, `MOSAIC_MOON_TARGET_SOURCE` im env auch
-  (train.py setzt die Variable selbst aus --moon-target-source);
-* ohne Rezept ist das Parse-Ergebnis das bisherige;
-* das Trainings-Manifest traegt `recipe` und `mosaic_env`;
+  tools/night_v33_b03_b04.sh, `train_arm`);
+* `MOSAIC_MOON_TARGET_SOURCE` im env bricht ab (train.py setzt die Variable selbst aus
+  --moon-target-source);
+* das Trainings-Manifest traegt den `recipe`-Block;
 * das Rezept-env greift VOR `import torch` und vor dem ersten Projekt-Import;
 * Code-Review #23: der Ueberschreib-Waechter steht vor dem Datenaufbau und
   laesst --resume durch.
+(Rezept-Mechanik selbst: test_recipe_config.py.)
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from source_parser import module_literal, parser_from_main_block  # noqa: E402
 from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noqa: E402
-                                 apply_to_parser, mosaic_env_snapshot)
+                                 apply_to_parser)
 
 TRAIN = REPO / "train.py"
 
@@ -88,30 +88,8 @@ class RecipeSetsValues(unittest.TestCase):
         self.assertEqual(overrides, {})
         self.assertEqual({k: via[k] for k in plain}, plain)
 
-    def test_class_overrides_common(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), ARM_RECIPE)
-            ns, _ = apply_to_parser(fresh_parser(), ["--recipe", str(path), "--class", "b04"],
-                                    str(path), "b04", tool="train")
-        self.assertEqual((ns.name, ns.val_frac), ("v33-b04", 0.2))
-        self.assertEqual(ns.lr, 5e-05)
-
 
 class RecipeRejects(unittest.TestCase):
-    def test_unknown_key_aborts(self):
-        bad = json.loads(json.dumps(ARM_RECIPE))
-        bad["common"]["epoch"] = 12
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), bad)
-            with self.assertRaises(RecipeError) as ctx:
-                apply_to_parser(fresh_parser(), ["--recipe", str(path), "--class", "b03"],
-                                str(path), "b03", tool="train")
-        self.assertIn("'epoch'", str(ctx.exception))
-
-    def test_self_play_recipe_is_refused(self):
-        with self.assertRaises(RecipeError):
-            apply_to_parser(fresh_parser(), None, str(REPO / "models" / "v34.recipe.json"),
-                            "policy", tool="train")
 
     def test_moon_target_source_env_is_reserved(self):
         reserved_map = module_literal(TRAIN, "RECIPE_RESERVED_ENV")
@@ -127,187 +105,6 @@ class RecipeRejects(unittest.TestCase):
                                            environ=env)
         self.assertEqual(env, {})
 
-    def test_train_sets_the_reserved_variable_itself(self):
-        text = TRAIN.read_text(encoding="utf-8")
-        self.assertIn('os.environ["MOSAIC_MOON_TARGET_SOURCE"] = args.moon_target_source', text)
-
-
-class G2B31AndTowerRecipes(unittest.TestCase):
-    """Die Rezepte der Tuerme (g2-b32/g2-b33/g2-b35-Kandidaten, PREREG_entity_g2_window.md)
-    parsen gegen den echten Parser, ohne zu trainieren, und tragen die Werte von g2-b25
-    (lambda 0,3 je Runde, q 0,25: Trainings-Manifest von g2-b25sN) plus genau die
-    Rollengewichte der Klasse (die Partie-Einheit aus g2-b31 ist zurueckgebaut)."""
-
-    B25 = REPO / "models" / "entity_g2_b25.recipe.json"
-    TOWERS = REPO / "models" / "entity_g2_towers.recipe.json"
-    # Klasse -> (policy_weight, value_weight, points_weight, opp_points_weight)
-    EXPECT = {
-        "actor": (1.0, 0.0, 0.0, 0.0),
-        "critic_row": (0.0, None, None, None),
-        "actor_points": (1.0, 0.0, None, 0.0),
-        "critic_no_opp_row": (0.0, None, None, 0.0),
-    }
-    # Felder, in denen sich die Arme von g2-b25 unterscheiden duerfen.
-    ARM_KEYS = {"policy_weight", "value_weight", "points_weight", "opp_points_weight",
-                "name", "seed", "recipe", "recipe_class"}
-
-    def _parse(self, path, cls, name):
-        argv = ["--recipe", str(path), "--class", cls, "--name", name, "--seed", "1"]
-        ns, overrides = apply_to_parser(fresh_parser(), argv, str(path), cls, tool="train")
-        self.assertEqual(overrides, {})
-        return vars(ns)
-
-    def test_tower_classes_parse_with_role_weights(self):
-        b25 = self._parse(self.B25, "base", "g2-b25s1_p")
-        for cls, (pw, vw, ptw, ow) in self.EXPECT.items():
-            ns = self._parse(self.TOWERS, cls, "g2-bxxs1_p")
-            self.assertEqual((ns["policy_weight"], ns["value_weight"], ns["points_weight"],
-                              ns["opp_points_weight"]),
-                             (pw, vw, ptw, ow), cls)
-            diff = {k for k in b25 if b25[k] != ns[k]} - self.ARM_KEYS
-            self.assertEqual(diff, set(), cls)
-
-    def test_tower_classes_pass_role_weight_check(self):
-        """Jede Klasse besteht train.role_weights_error mit den wirksamen Gewichten (config.py
-        fuer ungesetzte value/points); Quelltextnah gelesen, train.py wird nicht importiert."""
-        cfg = (REPO / "config.py").read_text(encoding="utf-8")
-        import re
-        vw0 = float(re.search(r"^VALUE_WEIGHT\s*=\s*([0-9.]+)", cfg, re.M).group(1))
-        pw0 = float(re.search(r"^POINTS_WEIGHT\s*=\s*([0-9.]+)", cfg, re.M).group(1))
-        for cls, (pw, vw, ptw, ow) in self.EXPECT.items():
-            vw_eff = vw0 if vw is None else vw
-            ptw_eff = pw0 if ptw is None else ptw
-            opp_eff = ptw_eff if ow is None else ow
-            self.assertFalse(pw == 0.0 and vw_eff == 0.0 and ptw_eff == 0.0 and opp_eff == 0.0, cls)
-            self.assertGreaterEqual(min(pw, vw_eff, ptw_eff, opp_eff), 0.0, cls)
-
-
-class G2B35Recipe(unittest.TestCase):
-    """g2-b35 (PREREG_entity_shared_base_towers.md par.3): die drei Klassen parsen gegen den
-    echten Parser und weichen von g2-b25 (Klasse base) nur in den Feldern der Bauform und der
-    Phase ab; die Umgebung ist die von g2-b25."""
-
-    B25 = REPO / "models" / "entity_g2_b25.recipe.json"
-    B35 = REPO / "models" / "entity_g2_b35.recipe.json"
-    COMMON_ARM = {"entity_architecture", "towers_phase", "opp_points_head", "select_by_brier",
-                  "name", "seed", "recipe", "recipe_class"}
-    PHASE1_KEYS = COMMON_ARM | {"value_weight"}
-    PHASE2_KEYS = COMMON_ARM | {"policy_weight", "points_weight", "load"}
-    _parse = G2B31AndTowerRecipes._parse
-
-    def test_phase1_is_b25_with_value_weight_zero(self):
-        b25 = self._parse(self.B25, "base", "g2-b25s1_p")
-        ns = self._parse(self.B35, "phase1", "g2-b35s1_p1")
-        self.assertEqual((ns["entity_architecture"], ns["towers_phase"], ns["value_weight"], ns["load"]),
-                         ("towers", 1, 0.0, "g1-b58"))
-        self.assertFalse(ns["opp_points_head"])
-        self.assertFalse(ns["select_by_brier"])
-        diff = {k for k in b25 if b25[k] != ns[k]} - self.PHASE1_KEYS
-        self.assertEqual(diff, set())
-
-    def test_phase2_classes_freeze_policy_and_points(self):
-        b25 = self._parse(self.B25, "base", "g2-b25s1_p")
-        for cls in ("phase2_row",):
-            ns = self._parse(self.B35, cls, "g2-b35s1_p2row")
-            self.assertEqual((ns["entity_architecture"], ns["towers_phase"], ns["policy_weight"],
-                              ns["points_weight"]),
-                             ("towers", 2, 0.0, 0.0), cls)
-            # Wertgewicht ungesetzt = config.py (VALUE_WEIGHT > 0, towers_config_error verlangt > 0).
-            self.assertIsNone(ns["value_weight"], cls)
-            # --load kommt auf der Kommandozeile (gewaehlte Phase-1-Epoche), nicht aus dem Rezept.
-            self.assertIsNone(ns["load"], cls)
-            self.assertTrue(ns["select_by_brier"], cls)
-            diff = {k for k in b25 if b25[k] != ns[k]} - self.PHASE2_KEYS
-            self.assertEqual(diff, set(), cls)
-
-    def test_env_equals_b25(self):
-        b25 = json.loads(self.B25.read_text(encoding="utf-8"))
-        b35 = json.loads(self.B35.read_text(encoding="utf-8"))
-        self.assertEqual(b35["env"], b25["env"])
-        self.assertEqual(set(b35["classes"]), {"phase1", "phase2_row", "phase2_cold512",
-                                               "phase2_w256", "phase2_w128",
-                                               # Folgearme par.5b (g2-b11, g2-b12, g2-b39, Kendall)
-                                               "phase2_b11", "phase1_b12", "phase1_b39",
-                                               "phase1_b39_fixed", "phase1_kendall", "phase2_row_b39",
-                                               # Ziel-Arme par.5d (g2-b48, g2-b47)
-                                               "phase2_b48a", "phase2_b48b",
-                                               "phase2_b47a", "phase2_b47b", "phase2_b47c",
-                                               "phase2_b47d"})
-
-    def test_followup_classes_change_exactly_their_point(self):
-        """par.5b: jede Folgeklasse weicht von ihrer Bezugsklasse nur in den Feldern ihres Arms ab
-        (Bezug g2-b11: phase2_cold512 = g2-b36; g2-b12/g2-b39/Kendall: phase1; g2-b39 Phase 2:
-        phase2_row)."""
-        meta = {"name", "recipe_class"}
-        cases = (("phase2_b11", "phase2_cold512", "g2-b11s1", {"towers_value_head_hidden": 32}),
-                 ("phase1_b12", "phase1", "g2-b12s1_p1", {"points_weight": 0.0}),
-                 ("phase1_b39", "phase1", "g2-b39s1_p1",
-                  {"opp_points_head": True, "loss_weighting": "uncertainty_heads"}),
-                 ("phase1_b39_fixed", "phase1", "g2-b39s1_p1", {"opp_points_head": True}),
-                 ("phase1_kendall", "phase1", "g2-bxxs1_p1", {"loss_weighting": "uncertainty_heads"}),
-                 ("phase2_row_b39", "phase2_row", "g2-b39s1_p2row", {"opp_points_head": True}),
-                 # g2-b47 (par.5d): Bezug g2-b38 (phase2_w128, 128 kalt), nur das weiche Form-Ziel.
-                 ("phase2_b47a", "phase2_w128", "g2-b47as1", {"margin_form_sigma": 1.0}),
-                 ("phase2_b47b", "phase2_w128", "g2-b47bs1", {"margin_form_sigma": 3.0}),
-                 ("phase2_b47c", "phase2_w128", "g2-b47cs1",
-                  {"margin_form_sigma_by_round": "2.04,1.96,1.80,1.49,0.94"}),
-                 ("phase2_b47d", "phase2_w128", "g2-b47ds1",
-                  {"margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"}))
-        for cls, ref_cls, name, want in cases:
-            ref = self._parse(self.B35, ref_cls, "ref")
-            ns = self._parse(self.B35, cls, name)
-            diff = {k for k in ref if ref[k] != ns[k]} - meta
-            self.assertEqual(diff, set(want), cls)
-            for k, v in want.items():
-                self.assertEqual(ns[k], v, (cls, k))
-        # Bestandsklassen tragen die neuen Knoepfe auf Default.
-        for cls in ("phase1", "phase2_row", "phase2_cold512", "phase2_w256", "phase2_w128"):
-            ns = self._parse(self.B35, cls, "g2-b35s1_x")
-            self.assertEqual((ns["towers_value_head_hidden"], ns["opp_points_head"], ns["loss_weighting"],
-                              ns["margin_form_sigma"], ns["margin_form_sigma_by_round"]),
-                             (None, False, "fixed", None, None), cls)
-
-    @unittest.skipUnless((REPO / "tools" / "chains" / "entity_g2_b35.ps1").exists(),
-                         "Kette beim Wechsel g2 -> g3 geloescht (Commit 3e87761b)")
-    def test_chain_maps_arms_to_existing_classes(self):
-        """tools/chains/entity_g2_b35.ps1: jede Rezeptklasse, die die Kette nennt, steht im Rezept;
-        die Arme b35..b38 behalten ihre Klassen."""
-        import re
-        chain = (REPO / "tools" / "chains" / "entity_g2_b35.ps1").read_text(encoding="utf-8")
-        classes = set(json.loads(self.B35.read_text(encoding="utf-8"))["classes"])
-        named = set(re.findall(r'"b\d\d[a-z]?"\s*=\s*"([a-z0-9_]+)"', chain))
-        self.assertTrue(named)
-        self.assertEqual(named - classes, set())
-        for snippet in ('"b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"',
-                        '"b47a" = "phase2_b47a"; "b47b" = "phase2_b47b"; "b47c" = "phase2_b47c"; '
-                        '"b47d" = "phase2_b47d"',
-                        '"b11" = "phase2_b11"', '"b12" = "phase1_b12"; "b39" = "phase1_b39"',
-                        '"b12" = "phase2_row"; "b39" = "phase2_row_b39"',
-                        '$p2Class = "phase2_$Mask"', '$p1Class = "phase1"'):
-            self.assertIn(snippet, chain)
-
-    def test_width_classes_are_phase2_row_plus_cold_width(self):
-        """par.5b (g2-b36/b37/b38): wie phase2_row, dazu Breite der Wert-Fusion und Kaltstart."""
-        row = self._parse(self.B35, "phase2_row", "g2-b35s1_p2row")
-        self.assertEqual((row["towers_value_width"], row["towers_value_init"]), (None, "copy"))
-        for cls, width, name in (("phase2_cold512", 512, "g2-b36s1"), ("phase2_w256", 256, "g2-b37s1"),
-                                 ("phase2_w128", 128, "g2-b38s1")):
-            ns = self._parse(self.B35, cls, name)
-            self.assertEqual((ns["towers_value_width"], ns["towers_value_init"]), (width, "cold"), cls)
-            diff = {k for k in row if row[k] != ns[k]}
-            self.assertEqual(diff, {"towers_value_width", "towers_value_init", "name", "recipe_class"}, cls)
-
-
-class WithoutRecipeUnchanged(unittest.TestCase):
-    def test_parse_equals_plain_parse_args(self):
-        plain = vars(fresh_parser().parse_args(V33_ARM_ARGV))
-        ns, overrides = apply_to_parser(fresh_parser(), V33_ARM_ARGV, None, None, tool="train")
-        via = vars(ns)
-        self.assertEqual(overrides, {})
-        self.assertEqual({k: via[k] for k in plain}, plain)
-        self.assertEqual(set(via) - set(plain), {"recipe", "recipe_class"})
-        self.assertIs(via["overwrite_model"], False)
-
 
 class ManifestCarriesRecipe(unittest.TestCase):
     def _write(self, recipe_block):
@@ -321,15 +118,6 @@ class ManifestCarriesRecipe(unittest.TestCase):
                                     policy_carriers=None, recipe=recipe_block)
             return json.loads((Path(d) / "manifest_train_vtest_20260927_000000.json")
                               .read_text(encoding="utf-8"))
-
-    def test_without_recipe(self):
-        manifest = self._write(None)
-        old = {"version", "run_timestamp", "cli_args", "git_commit", "git_dirty", "engine_config",
-               "python_constants", "corpus_composition", "policy_carriers"}
-        self.assertTrue(old <= set(manifest))
-        self.assertEqual(set(manifest) - old, {"recipe", "mosaic_env"})
-        self.assertIsNone(manifest["recipe"])
-        self.assertEqual(manifest["mosaic_env"], mosaic_env_snapshot())
 
     def test_with_recipe_block(self):
         block = {"path": "x.recipe.json", "sha256": "0" * 64, "class": "b03",
@@ -349,12 +137,6 @@ class Ordering(unittest.TestCase):
                        "\nfrom neural_net import"):
             self.assertLess(applied, self.text.index(marker),
                             f"Rezept-env muss VOR `{marker.strip()}` stehen")
-
-    def test_single_extra_parser_step(self):
-        """Nur EIN zusaetzlicher Schritt: kein zweites parse_args im __main__-Block."""
-        main = self.text[self.text.index('\nif __name__ == "__main__":\n    parser'):]
-        self.assertNotIn("parser.parse_args(", main)
-        self.assertEqual(main.count("apply_to_parser("), 1)
 
     def test_overwrite_guard_precedes_data_loading_and_spares_resume(self):
         body = self.text[self.text.index("\ndef train("):]

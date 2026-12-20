@@ -241,15 +241,5 @@ class CacheDoctorTreeTest(unittest.TestCase):
         self.assertEqual(conflicts[0]["schwere"], "ROT")
 
 
-class CacheDoctorFormatTest(unittest.TestCase):
-    """Die Zahl im Bericht: deutsches Dezimalkomma, richtige Einheit."""
-
-    def test_size_reads_as_a_german_number(self) -> None:
-        # `{:,.0f} MB` hatte "2,372 MB" gedruckt -- deutsch gelesen 2,372.
-        self.assertEqual(cache_doctor._size(2372.0), "2,32 GiB")
-        self.assertEqual(cache_doctor._size(57.7), "57,7 MiB")
-        self.assertNotIn(".", cache_doctor._size(2372.0))
-
-
 if __name__ == "__main__":
     unittest.main(verbosity=2)

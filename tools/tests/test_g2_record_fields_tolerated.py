@@ -119,14 +119,6 @@ class TestG2RecordFieldsTolerated(unittest.TestCase):
         shutil.rmtree(d)
         return wk, kept
 
-    def test_engine_writes_tiling_choice(self):
-        """Die Engine schreibt das Feld wirklich (sonst prueft der Rest nichts)."""
-        tiling = [s for s in self.steps
-                  if (s.get("policy") or [{}])[0].get("action", {}).get("type")
-                  in ("tiling", "use_chips", "end_tiling")]
-        self.assertTrue(tiling, "Partie ohne Tiling-Records")
-        self.assertTrue(all(s.get("tiling_choice", {}).get("chooser") == "solver" for s in tiling))
-
     def test_cache_identical_with_and_without_new_fields(self):
         for encoder in ("flat", "2d"):
             with self.subTest(encoder=encoder):

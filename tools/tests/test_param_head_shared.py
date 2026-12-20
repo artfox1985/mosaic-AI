@@ -279,8 +279,8 @@ class TrainStep(unittest.TestCase):
     def test_step_moves_head_and_loss_finite(self):
         import dataclasses
         import train
-        import test_towers_followup_arms as fa
-        run = fa._EpochRun()
+        import net_test_helpers as nth
+        run = nth.EpochRun()
         setup = dataclasses.replace(run._setup(), value_weight=1.0, points_weight=0.5)
         net = _net(seed=11, value_head_param="logistic").train()
         before = {k: v.detach().clone() for k, v in net.state_dict().items()}

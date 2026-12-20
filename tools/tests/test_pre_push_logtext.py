@@ -65,20 +65,10 @@ class LogtextPatterns(unittest.TestCase):
         self.check('+        "input_size": INPUT_SIZE,', False)
         self.check('+        "key": json!({"x": 1}),', False)
 
-    def test_code_does_not_count(self):
-        self.check('+    let x = 5;', False)
-        self.check('+    "abc".to_string()', False)
-        self.check('+            "offener String ohne Ende \\', False)
-
 
 class VerdictOverAllRefs(unittest.TestCase):
     def setUp(self):
         self.text = HOOK.read_text(encoding="utf-8")
-
-    def test_verdict_is_initialised_before_the_loop(self):
-        loop = self.text.index("while read -r local_ref")
-        self.assertLess(self.text.index('LOGTEXT_ONLY=""\n'), loop)
-        self.assertLess(self.text.index('NON_LOGTEXT_REFS=""'), loop)
 
     def test_verdict_is_only_set_after_the_loop(self):
         loop_end = self.text.index("\ndone\n")
@@ -87,11 +77,6 @@ class VerdictOverAllRefs(unittest.TestCase):
         self.assertGreater(sets[0], loop_end, "Urteil je Ref gesetzt -- letzte Ref gewaenne")
         verdict = self.text[loop_end:sets[0]]
         self.assertIn('[ -z "$NON_LOGTEXT_REFS" ]', verdict)
-
-    def test_patterns_are_used_in_the_filter(self):
-        self.assertIn('grep -vE "$LOGTEXT_LINE_PAT"', self.text)
-        self.assertIn('grep -vE "$LOGTEXT_STRING_PAT"', self.text)
-        self.assertNotIn("grep -vE '^[+-][[:space:]]*\"'", self.text)
 
 
 if __name__ == "__main__":

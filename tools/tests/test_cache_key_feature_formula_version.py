@@ -128,19 +128,6 @@ class TestFeatureFormulaVersionInBothKeys(unittest.TestCase):
             "MOSAIC_FEATURES_FROM_RUST faerbt den FENSTER-Schluessel nicht -- "
             "zwei Datensaetze unter einem Monolith-Namen.")
 
-    def test_marker_is_in_the_window_material(self):
-        """Der Marker steht woertlich im Schluesselmaterial: ein Mensch, der
-        einen Cache-Namen nachrechnet, muss ihn sehen koennen."""
-        with _CleanEnv():
-            material_record = corpus_dataset.window_cache_key(
-                "data", FILES, **WINDOW_KW).material
-        with _CleanEnv(MOSAIC_FEATURES_FROM_RUST="1"):
-            material_rust = corpus_dataset.window_cache_key(
-                "data", FILES, **WINDOW_KW).material
-        self.assertIn("+featfmt_" + config.FEATURE_FORMULA_VERSION, material_record)
-        self.assertIn("+featsrc_record", material_record)
-        self.assertIn("+featsrc_rust", material_rust)
-
 
 if __name__ == "__main__":
     unittest.main()

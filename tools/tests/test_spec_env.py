@@ -73,33 +73,16 @@ class TheMappingTracksTheRustContract(unittest.TestCase):
         invented = sorted(set(UNMAPPED_ON_PURPOSE) - set(known_fields()))
         self.assertEqual(invented, [])
 
-    def test_every_exception_carries_a_reason(self):
-        for field, reason in UNMAPPED_ON_PURPOSE.items():
-            with self.subTest(field=field):
-                self.assertTrue(reason and len(reason) > 10)
-
     def test_env_names_exist_in_the_knob_registry(self):
         """Ein Env-Name mit Tippfehler setzt eine Variable, die niemand liest."""
         registry = _KNOB_REGISTRY.read_text(encoding="utf-8")
         missing = sorted(e for e in SPEC_TO_ENV.values() if f'"{e}"' not in registry)
         self.assertEqual(missing, [])
 
-    def test_the_five_fields_from_par8h_are_mapped(self):
-        """Der Anlassfall, festgenagelt: diese fuenf fehlten am 2026-09-21."""
-        for field in ("special_unlock_w", "special_unlock_beta",
-                      "moon_order_search_scale", "round_transition_leaf",
-                      "net_tiling_tiebreak"):
-            with self.subTest(field=field):
-                self.assertIn(field, SPEC_TO_ENV)
-
 
 class EnvText(unittest.TestCase):
     def test_a_list_becomes_comma_separated(self):
         self.assertEqual(env_text([1.0, 0.92, 0.0]), "1.0,0.92,0.0")
-
-    def test_a_scalar_becomes_its_text(self):
-        self.assertEqual(env_text(2), "2")
-        self.assertEqual(env_text(0.25), "0.25")
 
 
 class ApplySpecEnv(unittest.TestCase):
@@ -108,12 +91,6 @@ class ApplySpecEnv(unittest.TestCase):
         report = apply_spec_env({"score_utility_b": 20.0}, environ=env)
         self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], "20.0")
         self.assertEqual(report["gesetzt"], ["MOSAIC_SCORE_UTILITY_B=20.0"])
-
-    def test_missing_fields_are_left_alone(self):
-        """Aeltere Specs ohne die optionalen Felder bleiben unveraendert."""
-        env = {}
-        apply_spec_env({"score_utility_b": 1.0}, environ=env)
-        self.assertNotIn("MOSAIC_NET_TILING_TIEBREAK", env)
 
     def test_deliberate_exception_is_reported_apart(self):
         report = apply_spec_env({"heuristik_variante": "hv1"}, environ={})

@@ -10,7 +10,7 @@ Was hier festgenagelt wird:
   3. Schalter aus (Default) = Ausgabenamen und Ausgaben unveraendert, kein Feld im state_dict.
   4. Schalter an = Namen `value_m1`, `value_m2` ganz hinten, ONNX-Export traegt sie mit
      denselben Werten (nur mit onnxruntime).
-  5. Tuerme-Netz: dieselben Namen am Ende, Werte gegen die Formel.
+(Tuerme-Netz-Fall und Randtests des Schalters sind entfernt, Stufe 2 des Test-Reviews 2026-12-20.)
 """
 from __future__ import annotations
 
@@ -58,20 +58,6 @@ class HandComputation(unittest.TestCase):
         self.assertEqual(tuple(heads["value_m1"].shape), (1, 1))
         self.assertGreaterEqual(m2 - m1 * m1, 0.0)
 
-    def test_moments_end_head_ignores_m_now(self):
-        net = _net(target="end")
-        logits = torch.tensor(LOGITS)
-        _, heads = net._margin_value(logits, _flat_m_now_minus_one(), with_moments=True)
-        p = torch.softmax(logits, dim=-1)[0].tolist()
-        m1 = sum(pk * k for pk, k in zip(p, range(-3, 4)))
-        m2 = sum(pk * k * k for pk, k in zip(p, range(-3, 4)))
-        self.assertAlmostEqual(float(heads["value_m1"]), m1, places=5)
-        self.assertAlmostEqual(float(heads["value_m2"]), m2, places=5)
-
-    def test_without_flag_no_moment_keys(self):
-        _, heads = _net()._margin_value(torch.tensor(LOGITS), _flat_m_now_minus_one())
-        self.assertEqual(sorted(heads), ["margin_logits", "value_eu", "value_p"])
-
 
 class Switch(unittest.TestCase):
     def _inputs(self, net, n=3):
@@ -115,20 +101,6 @@ class Switch(unittest.TestCase):
         probs_main = torch.softmax(h["margin_logits"], dim=-1)
         self.assertFalse(torch.allclose(h["value_m1"], (probs_main * x).sum(-1, keepdim=True), atol=1e-4))
 
-    def test_apply_margin_moments_names_file_and_rejects_non_margin(self):
-        from export_onnx import _apply_margin_moments
-        net = _net()
-        self.assertEqual(_apply_margin_moments(net, "v", False), "v")
-        self.assertFalse(net.export_margin_moments)
-        self.assertEqual(_apply_margin_moments(net, "v", True), "v_moments")
-        self.assertTrue(net.export_margin_moments)
-        from neural_net import MosaicEntityNet
-        from config import INPUT_SIZE
-        wdl = MosaicEntityNet(input_size=INPUT_SIZE, d_model=16, entity_layers=1, entity_heads=2,
-                              value_head_variant="wdl")
-        with self.assertRaises(SystemExit):
-            _apply_margin_moments(wdl, "w", True)
-
     def test_onnx_export_carries_moments(self):
         try:
             import onnxruntime as ort
@@ -152,29 +124,6 @@ class Switch(unittest.TestCase):
             ref = dict(zip(names, net(planes, flat)))
         for n in ("value_m1", "value_m2", "value_p"):
             self.assertTrue(torch.allclose(torch.from_numpy(res[n]), ref[n], rtol=1e-4, atol=1e-4), n)
-
-
-class Towers(unittest.TestCase):
-    def test_towers_moments(self):
-        from entity_towers_net import MosaicEntityTowersNet
-        from neural_net import named_outputs
-        from config import INPUT_SIZE
-        net = MosaicEntityTowersNet(input_size=INPUT_SIZE, d_model=16, entity_layers=1, entity_heads=2,
-                                    value_head_variant="margin", margin_k_min=-4, margin_k_max=4,
-                                    margin_target="rest").eval()
-        names = net.output_names()
-        self.assertNotIn("value_m1", names)
-        net.export_margin_moments = True
-        self.assertEqual(net.output_names(), names + ["value_m1", "value_m2"])
-        torch.manual_seed(5)
-        planes = torch.rand(3, net.planes_channels, 6, 6)
-        flat = torch.rand(3, INPUT_SIZE) * 0.2
-        with torch.no_grad():
-            h = named_outputs(net, net(planes, flat))
-        probs = torch.softmax(h["margin_logits"], dim=-1)
-        x = net.margin_k_range.float().view(1, -1) + net.margin_now_from_flat(flat)
-        self.assertTrue(torch.allclose(h["value_m1"], (probs * x).sum(-1, keepdim=True), atol=1e-5))
-        self.assertTrue(torch.allclose(h["value_m2"], (probs * x * x).sum(-1, keepdim=True), atol=1e-4))
 
 
 if __name__ == "__main__":

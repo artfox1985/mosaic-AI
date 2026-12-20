@@ -26,7 +26,7 @@ import torch  # noqa: E402
 
 from policy_certainty import (CERTAINTY_MEASURES, certainty_config_error,  # noqa: E402
                               certainty_weight_factor, target_entropy_certainty)
-from test_towers_followup_arms import _EpochRun, _states_equal  # noqa: E402
+from net_test_helpers import EpochRun, states_equal  # noqa: E402
 
 
 def _targets():
@@ -78,18 +78,18 @@ class Measure(unittest.TestCase):
         self.assertEqual(CERTAINTY_MEASURES, ("target_entropy",))
 
 
-class InEpoch(_EpochRun, unittest.TestCase):
+class InEpoch(EpochRun, unittest.TestCase):
     def _final(self, certainty):
         setup = dataclasses.replace(self._setup(), policy_certainty=certainty)
-        net, _, out = self._run(setup, opt_cls=torch.optim.SGD, lr=0.1)
+        net, out = self._run(setup, opt_cls=torch.optim.SGD, lr=0.1)
         return net.state_dict(), out
 
     def test_knob_off_is_bitwise_existing_behaviour(self):
         import train
         self.assertIsNone(train.LossSetup.__dataclass_fields__["policy_certainty"].default)
         a, _ = self._final(None)
-        b, _ = self._run(self._setup(), opt_cls=torch.optim.SGD, lr=0.1)[0].state_dict(), None
-        self.assertTrue(_states_equal(a, b, list(a)))
+        b = self._run(self._setup(), opt_cls=torch.optim.SGD, lr=0.1)[0].state_dict()
+        self.assertTrue(states_equal(a, b, list(a)))
 
     def test_knob_on_tiny_alpha_matches_existing(self):
         a, _ = self._final(None)
@@ -102,7 +102,7 @@ class InEpoch(_EpochRun, unittest.TestCase):
         a, _ = self._final(None)
         b, out = self._final(("target_entropy", 1.0))
         self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
-        self.assertFalse(_states_equal(a, b, list(a)))
+        self.assertFalse(states_equal(a, b, list(a)))
 
 
 if __name__ == "__main__":

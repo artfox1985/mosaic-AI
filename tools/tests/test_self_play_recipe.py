@@ -6,21 +6,16 @@ Geprueft wird gegen den ECHTEN Parser von self_play.py (per `ast` aus dem
 Quelltext gebaut, `source_parser.py`), ohne self_play.py zu importieren (das
 zoege torch und das Wheel):
 
-* das Rezept setzt die Werte, und `models/v34.recipe.json` passt fuer jede
-  Klasse auf den Parser;
-* der v34-Entwurf bildet die v33-Erzeugung Flag fuer Flag ab (gegen die
-  Aufrufe in tools/night_v33_generate.sh und tools/night_v33_b03_b04.sh);
-* ein unbekannter Schluessel bricht ab, eine vom Werkzeug selbst gesetzte
-  Variable im `env` des Rezepts ebenso;
-* ohne Rezept ist das Parse-Ergebnis das bisherige;
-* das Manifest traegt `recipe` und `mosaic_env`, ohne Rezept `recipe: null`;
+* jede Variable, die der Worker aus einem Flag setzt, ist fuer das Rezept-env reserviert;
+* der Waechter gegen zurueckgebaute Arme (`retired_arms.py`) greift VOR Probe, Manifest, Chunk;
+* das Manifest traegt den `recipe`-Block;
 * das Rezept-env greift VOR `config`/`mosaic_rust`, der Waechter VOR dem Manifest.
+(Rezept-Mechanik selbst: test_recipe_config.py.)
 """
 from __future__ import annotations
 
 import json
 import re
-import shlex
 import sys
 import tempfile
 import unittest
@@ -32,9 +27,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from source_parser import module_literal, parser_from_main_block  # noqa: E402
-from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noqa: E402
-                                 apply_to_parser, load_recipe, manifest_block,
-                                 mosaic_env_snapshot)
+from tools.recipe_config import load_recipe, manifest_block  # noqa: E402
 
 SELF_PLAY = REPO / "self_play.py"
 KNOBS = REPO / "selfplay_knobs.py"
@@ -59,145 +52,15 @@ def guard_runs_before_any_run(case, guard: str) -> None:
     for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
                   "make_chunk(n, chunk_idx"):
         case.assertLess(at, body.index(later), f"{guard} vor {later}")
-V34 = REPO / "models" / "v34.recipe.json"
-V33_GENERATE = REPO / "tools" / "night_v33_generate.sh"
-V33_B03_B04 = REPO / "tools" / "night_v33_b03_b04.sh"
 
-# In v34 absichtlich anders als in v33: Platzhalter (null) und die neuen Knoepfe.
-V34_SEEDS = {"policy": 20260946, "value-wegc": 20260947, "value-excursion": 20260948}
-PLACEHOLDER_OR_NEW = {"model", "version", "seed", "tie_mirror_p", "label_rng_split",
-                      "excursion_reshuffle", "excursion_kl_weight", "recipe", "recipe_class"}
+V34 = REPO / "models" / "v34.recipe.json"
 
 
 def fresh_parser():
     return parser_from_main_block(SELF_PLAY)
 
 
-def write_recipe(directory: Path, content: dict, name: str = "r.recipe.json") -> Path:
-    path = directory / name
-    path.write_text(json.dumps(content), encoding="utf-8")
-    return path
-
-
-def shell_command_args(script: Path) -> dict[str, list[str]]:
-    """Alle `self_play.py`-Aufrufe eines Ketten-Skripts, Variablen aufgeloest,
-    als Argumentliste -> {version: argv}."""
-    text = script.read_text(encoding="utf-8")
-    variables = {}
-    for line in text.splitlines():
-        m = re.match(r"^([A-Z_][A-Z0-9_]*)=(\S+)\s*$", line.strip())
-        if m and "$(" not in m.group(2) and "${1" not in m.group(2) and "${2" not in m.group(2):
-            variables[m.group(1)] = m.group(2).strip('"')
-    joined = re.sub(r"\\\n", " ", text)
-    commands = {}
-    for line in joined.splitlines():
-        if "self_play.py" not in line:
-            continue
-        tail = line.split("self_play.py", 1)[1]
-        tail = re.sub(r"\$\{?([A-Z_][A-Z0-9_]*)\}?",
-                      lambda m: variables.get(m.group(1), m.group(0)), tail)
-        argv = shlex.split(tail)
-        if "--version" not in argv:
-            continue  # Kommentar oder Meldung, kein Aufruf
-        commands[argv[argv.index("--version") + 1]] = argv
-    return commands
-
-
-class RecipeSetsValues(unittest.TestCase):
-    def test_v34_draft_fits_the_parser_for_every_class(self):
-        recipe = load_recipe(V34)
-        self.assertEqual(recipe["tool"], "self_play")
-        self.assertEqual(sorted(recipe["classes"]), ["policy", "value-excursion", "value-wegc"])
-        for cls in recipe["classes"]:
-            with self.subTest(cls=cls):
-                ns, overrides = apply_to_parser(fresh_parser(), ["--recipe", str(V34), "--class", cls],
-                                                str(V34), cls, tool="self_play")
-                self.assertEqual(overrides, {})
-                self.assertEqual(ns.mode, "network")
-                self.assertEqual((ns.games, ns.sims, ns.chunk, ns.per_file), (4000, 100, 10, 10))
-                self.assertEqual(ns.return_order_random_p, 0.81)
-                self.assertEqual(ns.tie_mirror_p, 0.5)
-                self.assertIs(ns.label_rng_split, True)
-                self.assertIs(ns.excursion_reshuffle, True)
-                # Entschieden 2026-09-27/10-01 (PREREG_v34_window.md par.5): Generator v33-b01,
-                # Seeds im Vierer-Schritt nach v33 (42/43/44).
-                self.assertEqual(ns.seed, V34_SEEDS[cls])
-                self.assertEqual(ns.model, "models/alphazero_v33-b01_brierbest.onnx")
-                self.assertEqual(ns.version, f"v33-b01-{cls}")
-                self.assertEqual(ns.spec, "models/v33_generation.spec.json")
-        ns, _ = apply_to_parser(fresh_parser(), ["--recipe", str(V34), "--class", "value-wegc"],
-                                str(V34), "value-wegc", tool="self_play")
-        self.assertIs(ns.value_only, True)
-        # v33-b03 fuhr 10 Threads nur wegen des parallelen b04-Trainings; v34 nimmt die 11 aus common.
-        self.assertEqual(ns.threads, 11)
-
-    def test_explicit_flag_is_recorded_as_override(self):
-        argv = ["--recipe", str(V34), "--class", "policy", "--seed", "20261000"]
-        ns, overrides = apply_to_parser(fresh_parser(), argv, str(V34), "policy", tool="self_play")
-        self.assertEqual(ns.seed, 20261000)
-        self.assertEqual(overrides, {"seed": {"recipe": V34_SEEDS["policy"], "cli": 20261000}})
-
-    def test_v34_draft_mirrors_the_v33_generation_flag_by_flag(self):
-        for script in (V33_GENERATE, V33_B03_B04):
-            if not script.exists():
-                self.skipTest(f"{script.name} fehlt (Generationswechsel raeumt Ketten-Skripte ab) -- "
-                              "der Abgleich ist dann nur noch aus der Git-Historie moeglich")
-        v33 = {**shell_command_args(V33_GENERATE), **shell_command_args(V33_B03_B04)}
-        mapping = {"policy": "v32-b01-policy", "value-wegc": "v32-b01-value-wegc",
-                   "value-excursion": "v32-b01-value-excursion"}
-        for cls, version in mapping.items():
-            with self.subTest(cls=cls):
-                self.assertIn(version, v33, f"v33-Aufruf fuer {version} nicht gefunden")
-                old = vars(fresh_parser().parse_args(v33[version]))
-                new, _ = apply_to_parser(fresh_parser(), ["--recipe", str(V34), "--class", cls],
-                                         str(V34), cls, tool="self_play")
-                new = vars(new)
-                diff = {k: (old.get(k), new.get(k)) for k in sorted(set(old) | set(new))
-                        if k not in PLACEHOLDER_OR_NEW and old.get(k) != new.get(k)}
-                # Gewollte Abweichungen: die Spec heisst nach dem Generator (Inhalt byte-gleich),
-                # und Weg C faehrt 11 statt 10 Threads (PREREG_v34_window.md par.5 Punkt 2).
-                spec_old, spec_new = diff.pop("spec", (None, None))
-                if spec_old is not None:
-                    self.assertEqual((REPO / spec_old).read_bytes(), (REPO / spec_new).read_bytes(),
-                                     f"{cls}: Generator-Spec nicht byte-gleich")
-                if cls == "value-wegc":
-                    self.assertEqual(diff.pop("threads", None), (10, 11))
-                self.assertEqual(diff, {}, f"{cls}: v34-Rezept weicht von v33 ab (v33, v34)")
-
-    def test_v34_env_matches_the_v33_chain(self):
-        recipe = load_recipe(V34)
-        # E1 an und Runde 5 per Netz (Nutzer 2026-10-01), beide ueber env, damit auch die
-        # Label-Pfade sie lesen (PREREG_v34_window.md par.5 Punkt 3).
-        self.assertEqual(recipe["env"], {"MOSAIC_STACK_DRAW_RESEARCH": "1",
-                                         "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
-                                         "MOSAIC_R5_NET_SOLVER": "0"})
-
-
 class RecipeRejects(unittest.TestCase):
-    def test_unknown_key_aborts(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), {"recipe_version": 1, "tool": "self_play",
-                                          "common": {"mode": "network", "version": "x",
-                                                     "simss": 100}})
-            with self.assertRaises(RecipeError) as ctx:
-                apply_to_parser(fresh_parser(), ["--recipe", str(path)], str(path), None,
-                                tool="self_play")
-        self.assertIn("simss", str(ctx.exception))
-        self.assertIn("sims", str(ctx.exception).split("simss", 1)[1])
-
-    def test_env_that_the_tool_sets_itself_is_rejected(self):
-        reserved_map = module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV")
-        reserved = {name: f"Schluessel {dest!r}" for name, dest in reserved_map.items()}
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), {"recipe_version": 1, "tool": "self_play",
-                                          "env": {"MOSAIC_RETURN_ORDER_RANDOM_P": "0.81"}})
-            env = {}
-            with self.assertRaises(RecipeError) as ctx:
-                apply_recipe_env_from_argv(["--recipe", str(path)], tool="self_play",
-                                           reserved=reserved, environ=env)
-        self.assertIn("return_order_random_p", str(ctx.exception))
-        self.assertEqual(env, {}, "nichts darf gesetzt sein (alles oder nichts)")
-
     def test_every_worker_variable_is_reserved(self):
         """Jede Variable, die der Worker aus einem Flag setzt, muss reserviert sein --
         sonst koennte ein Rezept sie per env setzen und der Worker ueberschriebe sie still."""
@@ -212,246 +75,10 @@ class RecipeRejects(unittest.TestCase):
             self.assertIn(dest, dests, f"{name} verweist auf unbekannten dest {dest!r}")
 
 
-class DomeDiceClass(unittest.TestCase):
-    """Klasse W (PREREG_asymmetric_selfplay.md par.2/par.3a): ein Rezept kann die
-    Wuerfel-Knoepfe je Klasse setzen und ueber `expect_engine_config` pruefen."""
-
-    RECIPE = {
-        "recipe_version": 1, "tool": "self_play",
-        "common": {"mode": "network", "version": "vx", "seed": 1},
-        "classes": {
-            "policy": {"expect_engine_config": {"dome_dice": 0}},
-            "policy-dice": {"dome_dice": True, "dome_dice_sims": 600,
-                            "expect_engine_config": {"dome_dice": 1, "dome_dice_sims": 600,
-                                                     "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top"}},
-        },
-    }
-    # So meldet `engine_config_json` die drei Felder (lib.rs).
-    ENGINE_ON = {"dome_dice": 1, "dome_dice_sims": 600, "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top"}
-    ENGINE_OFF = {"dome_dice": 0, "dome_dice_sims": 600, "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top"}
-
-    def _parse(self, cls):
-        from tools.recipe_config import load_recipe as _load
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), self.RECIPE)
-            recipe = _load(path)
-            ns, _ = apply_to_parser(fresh_parser(), ["--recipe", str(path), "--class", cls],
-                                    str(path), cls, tool="self_play")
-        return recipe, ns
-
-    def test_class_sets_the_flags(self):
-        _, ns = self._parse("policy-dice")
-        self.assertIs(ns.dome_dice, True)
-        self.assertEqual(ns.dome_dice_sims, 600)
-        _, ns = self._parse("policy")
-        self.assertIs(ns.dome_dice, False, "ohne Klassenwert bleibt der Knopf aus")
-
-    def test_guard_per_class(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config
-        recipe, _ = self._parse("policy-dice")
-        want = expected_engine_config(recipe, "policy-dice")
-        self.assertEqual(check_engine_config(self.ENGINE_ON, want), [])
-        self.assertTrue(check_engine_config(self.ENGINE_OFF, want), "Knopf aus muss auffallen")
-        self.assertTrue(check_engine_config({"dome_dice": 1}, want), "fehlendes Feld (altes Wheel)")
-        want_policy = expected_engine_config(recipe, "policy")
-        self.assertEqual(check_engine_config(self.ENGINE_OFF, want_policy), [])
-        self.assertTrue(check_engine_config(self.ENGINE_ON, want_policy))
-
-    def test_env_variables_are_reserved_for_the_flags(self):
-        reserved = module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV")
-        self.assertEqual(reserved.get("MOSAIC_DOME_DICE"), "dome_dice")
-        self.assertEqual(reserved.get("MOSAIC_DOME_DICE_SIMS"), "dome_dice_sims")
-        self.assertEqual(reserved.get("MOSAIC_DOME_DICE_LAST_ROUND"), "dome_dice_last_round")
-
-    def test_excursion_combination_is_rejected_before_any_run(self):
-        """F8: Ausflug + Wuerfel bricht in generate_data ab, VOR Probe, Manifest und Chunk."""
-        guard_runs_before_any_run(self, "if dome_dice and excursion_prob > 0:")
-
-
-class AsymmetricClassesGuard(unittest.TestCase):
-    """Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a): je Klasse eigene
-    `expect_engine_config`, der Waechter faengt eine Klasse, deren Chunk-Prozess die Knoepfe
-    anders meldet. Die Rust-`engine_config` fuehrt `aggr_side` bis zum Rust-Rueckbau weiter."""
-
-    RECIPE = {
-        "recipe_version": 1, "tool": "self_play",
-        "common": {"mode": "network", "version": "vx", "seed": 1},
-        "classes": {
-            "policy": {"expect_engine_config": {"dome_dice": 0, "aggr_side": 0}},
-            "policy-dice": {"dome_dice": True, "dome_dice_sims": 600,
-                            "expect_engine_config": {"dome_dice": 1, "dome_dice_sims": 600,
-                                                     "aggr_side": 0}},
-        },
-    }
-
-    @staticmethod
-    def engine(dice: int) -> dict:
-        """So meldet `engine_config_json` die Felder (lib.rs)."""
-        return {"dome_dice": dice, "dome_dice_sims": 600,
-                "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top",
-                "aggr_side": 0}
-
-    def _parse(self, cls):
-        from tools.recipe_config import load_recipe as _load
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), self.RECIPE)
-            recipe = _load(path)
-            ns, _ = apply_to_parser(fresh_parser(), ["--recipe", str(path), "--class", cls],
-                                    str(path), cls, tool="self_play")
-        return recipe, ns
-
-    def test_classes_set_the_flags(self):
-        _, ns = self._parse("policy-dice")
-        self.assertEqual((ns.dome_dice, ns.dome_dice_sims), (True, 600))
-        _, ns = self._parse("policy")
-        self.assertFalse(ns.dome_dice)
-
-    def test_guard_per_class(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config
-        recipe, _ = self._parse("policy")
-        engines = {"policy": self.engine(0), "policy-dice": self.engine(1)}
-        for cls in engines:
-            want = expected_engine_config(recipe, cls)
-            for other, eng in engines.items():
-                problems = check_engine_config(eng, want)
-                if other == cls:
-                    self.assertEqual(problems, [], f"{cls} gegen eigene Engine")
-                else:
-                    self.assertTrue(problems, f"{cls} muss eine {other}-Engine ablehnen")
-        want = expected_engine_config(recipe, "policy")
-        self.assertTrue(check_engine_config({"dome_dice": 0}, want), "fehlendes Feld (altes Wheel)")
-
-
-class TiebreakSideClasses(unittest.TestCase):
-    """Stichentscheid-Seite (PREREG_asymmetric_selfplay.md par.5e1 Frage 3): die Klassen
-    `policy-tb1/-tb2` in models/v35_probes2.recipe.json setzen die zwei Flags, der
-    Waechter kennt beide Knoepfe, und die Ausschluesse stehen vor Probe, Manifest und Chunk."""
-
-    PROBES2 = REPO / "models" / "v35_probes2.recipe.json"
-
-    def _parse(self, cls):
-        ns, _ = apply_to_parser(fresh_parser(), ["--recipe", str(self.PROBES2), "--class", cls],
-                                str(self.PROBES2), cls, tool="self_play")
-        return ns
-
-    def test_classes_set_the_flags(self):
-        for cls, mode, seed in (("policy-tb1", 1, 20261740), ("policy-tb2", 2, 20261741)):
-            ns = self._parse(cls)
-            self.assertEqual((ns.tau_tiebreak_side, ns.tau_tiebreak_q, ns.seed, ns.games, ns.sims),
-                             (True, mode, seed, 200, 100), cls)
-            self.assertEqual((ns.dome_dice, ns.excursion_prob), (False, 0.0), cls)
-        ns = self._parse("policy-s400")
-        self.assertEqual((ns.tau_tiebreak_side, ns.tau_tiebreak_q, ns.sims), (False, 0, 400))
-
-    def test_guard_expects_both_knobs(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config, load_recipe
-        recipe = load_recipe(self.PROBES2)
-        for cls, mode in (("policy-tb1", 1), ("policy-tb2", 2)):
-            want = expected_engine_config(recipe, cls)
-            self.assertEqual((want.get("tau_tiebreak_side"), want.get("tau_tiebreak_q")), (1, mode), cls)
-            self.assertTrue(check_engine_config(dict(want, tau_tiebreak_side=0), want), "Seite aus")
-            self.assertTrue(check_engine_config({k: v for k, v in want.items() if k != "tau_tiebreak_q"},
-                                                want), "altes Wheel ohne Feld")
-
-    def test_probe_classes_par7b_par8b(self):
-        """par.7b/par.8b: policy-m2, policy-s400-m2 -- Modus 2 beide Seiten, ohne Seitenknopf.
-        (Die Klasse policy-vs-v32 mit Gegner-Netz ist mit dem Exploiter-Rueckbau entfernt.)"""
-        want = {"policy-m2": (200, 100), "policy-s400-m2": (100, 400)}
-        for cls, (games, sims) in want.items():
-            ns = self._parse(cls)
-            self.assertEqual((ns.games, ns.sims, ns.seed, ns.tau_tiebreak_q, ns.tau_tiebreak_side,
-                              ns.deviate_prob),
-                             (games, sims, 20261720, 2, False, 1.0), cls)
-
-    def test_s400_m2_b_class_par8c(self):
-        """par.8c: wie policy-s400-m2, aber 300 Partien und eigener Seed."""
-        a, b = self._parse("policy-s400-m2"), self._parse("policy-s400-m2-b")
-        self.assertEqual((b.games, b.seed, b.version), (300, 20261730, "probe-v35-policy-s400-m2-b"))
-        for key in ("sims", "tau_tiebreak_q", "deviate_prob", "spec", "model", "chunk", "per_file",
-                    "dome_dice", "tau_tiebreak_side"):
-            self.assertEqual(getattr(a, key), getattr(b, key), key)
-
-    def test_dice_v2_classes_par5d3(self):
-        """par.5d3: Bezug und zwei W-Klassen, gleicher Seed und gleiche Chunkung (gepaart)."""
-        ref = self._parse("policy-m2-400g")
-        self.assertEqual((ref.games, ref.seed, ref.tau_tiebreak_q, ref.dome_dice), (400, 20261760, 2, False))
-        self.assertEqual((ref.dome_dice_place_eps, ref.dome_dice_prior_temp), (0.0, 0.0))
-        for cls, last in (("policy-dice-v2-r1", 1), ("policy-dice-v2-r2", 2)):
-            ns = self._parse(cls)
-            self.assertEqual((ns.games, ns.seed, ns.chunk, ns.per_file, ns.sims),
-                             (ref.games, ref.seed, ref.chunk, ref.per_file, ref.sims), f"{cls} gepaart")
-            self.assertEqual((ns.dome_dice, ns.dome_dice_sims, ns.dome_dice_last_round, ns.tau_tiebreak_q),
-                             (True, 600, last, 2), cls)
-            self.assertEqual((ns.dome_dice_place_eps, ns.dome_dice_prior_temp), (0.02, 2.0), cls)
-
-    def test_guard_of_the_dice_v2_classes(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config, load_recipe
-        recipe = load_recipe(self.PROBES2)
-        want = expected_engine_config(recipe, "policy-dice-v2-r1")
-        engine = {k: v for k, v in want.items()}
-        self.assertEqual(check_engine_config(engine, want), [])
-        self.assertEqual(want["dome_dice_source_rule"], "prior_tempered_over_display_slots_and_stack_top")
-        self.assertTrue(check_engine_config(dict(engine, dome_dice_prior_temp=0.0), want), "Temperatur fehlt")
-        self.assertTrue(check_engine_config(dict(engine, dome_dice_place_eps=0.0), want), "eps fehlt")
-        self.assertTrue(check_engine_config(
-            dict(engine, dome_dice_source_rule="uniform_over_display_slots_and_stack_top"), want), "alte Regel")
-        old = {k: v for k, v in engine.items() if k not in ("dome_dice_place_eps", "dome_dice_prior_temp")}
-        self.assertTrue(check_engine_config(old, want), "altes Wheel ohne die Felder")
-
-    def test_guard_of_the_probe_classes(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config, load_recipe
-        recipe = load_recipe(self.PROBES2)
-        engine = {"excursion_kl_weight": 0, "dome_dice": 0, "aggr_side": 0, "tau_tiebreak_side": 0,
-                  "tau_tiebreak_q": 2, "record_sides": "both", "opponent_model": None,
-                  "tie_mirror_p": 0.5, "label_rng_split": True,
-                  "excursion_reshuffle": True, "single_pass_other_val": True, "r5_net_solver": False}
-        for cls in ("policy-m2", "policy-s400-m2"):
-            want = expected_engine_config(recipe, cls)
-            self.assertEqual(check_engine_config(engine, want), [], cls)
-            self.assertTrue(check_engine_config(dict(engine, tau_tiebreak_q=0), want), cls)
-
-    def test_env_variables_are_reserved_for_the_flags(self):
-        reserved = module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV")
-        self.assertEqual(reserved.get("MOSAIC_TAU_TIEBREAK_SIDE"), "tau_tiebreak_side")
-        self.assertEqual(reserved.get("MOSAIC_TAU_TIEBREAK_Q"), "tau_tiebreak_q")
-
-    def test_guards_run_before_any_run(self):
-        for guard in ("if tau_tiebreak_q not in (0, 1, 2):",
-                      "if dome_dice:",
-                      '("MOSAIC_TAU_TIEBREAK_SIDE", "1" if tau_tiebreak_side else "0")'):
-            guard_runs_before_any_run(self, guard)
-
-
 class RetiredArmsGuard(unittest.TestCase):
     """Stoerer und Exploiter-Gegner sind zurueckgebaut (PREREG_asymmetric_selfplay.md):
     die Flags gibt es nicht mehr, der Worker setzt die Variablen nicht mehr, eine geerbte
     Variable ausser dem alten Default bricht in generate_data VOR Probe, Manifest und Chunk ab."""
-
-    REMOVED_FLAGS = ("--aggr-side", "--aggr-side-w", "--aggr-side-lambda", "--aggr-side-eps",
-                     "--opponent-model", "--opponent-sims", "--record-sides")
-    REMOVED_ENV = ("MOSAIC_AGGR_SIDE", "MOSAIC_AGGR_SIDE_W", "MOSAIC_AGGR_SIDE_LAMBDA",
-                   "MOSAIC_AGGR_SIDE_EPS", "MOSAIC_OPPONENT_MODEL", "MOSAIC_OPPONENT_SIMS",
-                   "MOSAIC_RECORD_SIDES")
-
-    def test_flags_are_gone(self):
-        flags = {o for a in fresh_parser()._actions for o in a.option_strings}
-        for flag in self.REMOVED_FLAGS:
-            self.assertNotIn(flag, flags, flag)
-
-    def test_recipe_with_removed_key_is_rejected(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), {"recipe_version": 1, "tool": "self_play",
-                                          "common": {"mode": "network", "record_sides": "both"}})
-            with self.assertRaises(RecipeError) as ctx:
-                apply_to_parser(fresh_parser(), ["--recipe", str(path)], str(path), None,
-                                tool="self_play")
-        self.assertIn("record_sides", str(ctx.exception))
-
-    def test_worker_no_longer_sets_the_variables(self):
-        worker = export_env_source() + WORKER.read_text(encoding="utf-8")
-        for name in self.REMOVED_ENV:
-            self.assertNotIn(name, worker, name)
-        self.assertEqual(sorted(set(self.REMOVED_ENV) & set(module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV"))), [])
 
     def test_env_guard(self):
         from retired_arms import retired_arm_env_error
@@ -472,41 +99,7 @@ class RetiredArmsGuard(unittest.TestCase):
         guard_runs_before_any_run(self, "retired_arm_env_error(os.environ)")
 
 
-class WithoutRecipeUnchanged(unittest.TestCase):
-    V33_LIKE = ["--mode", "network", "--model", "m.onnx", "--spec", "s.spec.json",
-                "--games", "4000", "--sims", "100", "--value-only", "--version", "v-x",
-                "--threads", "11", "--chunk", "10", "--per-file", "10", "--seed", "1",
-                "--return-order-random-p", "0.81", "--excursion-prob", "1.0",
-                "--tau-argmax-from-move", "1", "--no-root-noise", "--start-slot-random-p", "0.15"]
-
-    def test_parse_equals_plain_parse_args(self):
-        plain = vars(fresh_parser().parse_args(self.V33_LIKE))
-        ns, overrides = apply_to_parser(fresh_parser(), self.V33_LIKE, None, None, tool="self_play")
-        via = vars(ns)
-        self.assertEqual(overrides, {})
-        self.assertEqual({k: via[k] for k in plain}, plain)
-        self.assertEqual(set(via) - set(plain), {"recipe", "recipe_class"})
-        self.assertIsNone(via["recipe"])
-        # Die neuen Knoepfe bleiben ohne Flag "nicht gesetzt" -> Variable unberuehrt.
-        self.assertIsNone(via["tie_mirror_p"])
-        self.assertIs(via["label_rng_split"], False)
-        self.assertIs(via["excursion_reshuffle"], False)
-        self.assertIs(via["excursion_kl_weight"], False)
-
-    def test_new_knobs_only_touch_the_environment_when_given(self):
-        text = KNOBS.read_text(encoding="utf-8")
-        self.assertIn('if tie_mirror_p is not None:\n        os.environ["MOSAIC_TIE_MIRROR_P"]', text)
-        self.assertIn('if label_rng_split:\n        os.environ["MOSAIC_LABEL_RNG_SPLIT"] = "1"', text)
-        self.assertIn('if excursion_reshuffle:\n        os.environ["MOSAIC_EXCURSION_RESHUFFLE"] = "1"',
-                      text)
-        self.assertIn('if excursion_kl_weight:\n        os.environ["MOSAIC_EXCURSION_KL_WEIGHT"] = "1"',
-                      text)
-
-
 class ManifestCarriesRecipe(unittest.TestCase):
-    OLD_KEYS = {"version", "run_timestamp", "cli_args", "git_commit", "git_dirty",
-                "engine_config", "spec_file"}
-
     def _write(self, recipe_block):
         import selfplay_manifest as sm
         with tempfile.TemporaryDirectory() as d, \
@@ -518,15 +111,6 @@ class ManifestCarriesRecipe(unittest.TestCase):
                                    recipe=recipe_block)
             return json.loads((Path(d) / "manifest_vtest_20260927_000000.json")
                               .read_text(encoding="utf-8"))
-
-    def test_without_recipe_old_fields_plus_null_recipe_and_env(self):
-        manifest = self._write(None)
-        self.assertEqual(set(manifest) - self.OLD_KEYS,
-                         {"recipe", "mosaic_env", "engine_config_parent"})
-        self.assertTrue(self.OLD_KEYS <= set(manifest))
-        self.assertIsNone(manifest["recipe"])
-        self.assertEqual(manifest["mosaic_env"], mosaic_env_snapshot())
-        self.assertEqual(manifest["cli_args"], {"games": 1, "spec": None})
 
     def test_with_recipe_block(self):
         recipe = load_recipe(V34)

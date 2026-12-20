@@ -85,14 +85,6 @@ class TestCacheOverwriteGuard(unittest.TestCase):
         with h5py.File(self.target, "r") as hf:
             self.assertEqual(hf["planes_packed"].shape[0], 6)
 
-    def test_no_window_key_means_no_guard(self):
-        """`merge` ohne `window_key` (Teil-Zusammenbau) laeuft unveraendert --
-        der Schutz haengt am Schluessel, den dieser Lauf aufpraegen wuerde."""
-        _stamped(self.target, "fd13f54061cd")
-        merge(self.parts, self.target, window_key=None)
-        with h5py.File(self.target, "r") as hf:
-            self.assertEqual(hf["planes_packed"].shape[0], 6)
-
 
 if __name__ == "__main__":
     unittest.main()

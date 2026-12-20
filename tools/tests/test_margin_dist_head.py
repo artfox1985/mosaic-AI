@@ -136,17 +136,6 @@ class CacheKeys(unittest.TestCase):
         self.assertNotEqual(b0, b1)
         self.assertEqual((w0, b0), (w2, b2), "nur exakt '1' schaltet ein")
 
-    def test_block_key_source_has_the_marker(self):
-        text = (REPO / "engine" / "py" / "file_cache_key.py").read_text(encoding="utf-8")
-        self.assertIn('material += "|margindist_v1"', text)
-
-    def test_dataset_appends_fields_only_when_active(self):
-        text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
-        build = (REPO / "engine" / "py" / "corpus_build.py").read_text(encoding="utf-8")
-        self.assertIn("margin_eff_final_l = [] if margin_dist_active else None", build)
-        self.assertIn("if getattr(self, 'margin_eff_final', None) is not None:\n            base = base + "
-                      "(self.margin_eff_final[idx], self.margin_now[idx])", text)
-
 
 class Loss(unittest.TestCase):
     def test_target_bins_open_edges_and_mask(self):
@@ -478,8 +467,10 @@ class ValueSubsample(unittest.TestCase):
 
 
 class LossWeighting(unittest.TestCase):
-    """par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte
-    (engine/py/loss_weighting.py, train.py `--loss-weighting`)."""
+    """Nur noch Batch-Hilfen (`_batch`, `_dataset`) fuer die Durchgangs-Tests dieser Datei und
+    net_test_helpers.py. Die Tests der selbstregelnden Verlustgewichte (Kendall, par.4k,
+    engine/py/loss_weighting.py) sind entfernt: nur das geschlossene Tuerme-Rezept nutzte sie
+    (PREREG_entity_aux_heads.md: "hat dort nicht getragen"; Stufe 2 des Test-Reviews, 2026-12-20)."""
 
     K_MIN, K_MAX = -5, 5
     B = 24
@@ -523,180 +514,7 @@ class LossWeighting(unittest.TestCase):
         ds.value_weights = torch.zeros(1) if value_w else None
         return ds
 
-    def _setup(self, loss_weights=None):
-        import train
-        return train.LossSetup(
-            exclude_round5=False, value_weight=0.2, points_weight=0.5, moon_loss_weight=1.0,
-            mse_loss=torch.nn.MSELoss(),
-            margin_dist=(self.K_MIN, self.K_MAX, True), loss_weights=loss_weights)
-
-    def _run(self, mode, batches, ds, net_seed=11, lr=1e-3, opt_cls=torch.optim.Adam):
-        """Ein Durchgang ueber `batches`; Rueckgabe (Netz, Gewichtsobjekt, Ergebnisdict)."""
-        import train
-        from loss_weighting import UncertaintyLossWeights
-        torch.manual_seed(net_seed)
-        net = _margin_net(k_min=self.K_MIN, k_max=self.K_MAX).train()
-        lw = None
-        if mode != "fixed":
-            lw = UncertaintyLossWeights({"value": 0.2, "points": 0.5, "opp_points": 0.5},
-                                        per_round=(mode == "uncertainty_heads_rounds"))
-            opt = opt_cls([{"params": list(net.parameters())},
-                           {"params": lw.parameters(), "weight_decay": 0.0}], lr=lr)
-        else:
-            opt = opt_cls(net.parameters(), lr=lr)
-        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0,
-                                     self._setup(lw))
-        return net, lw, out
-
     # -- Tests -----------------------------------------------------------------------
-    def test_fixed_is_hand_weighted_sum_bit_exact(self):
-        """fixed: Gesamtverlust == p + 0,2 v + 0,5 Punkte + 0,5 Gegnerpunkte, in float32
-        Operation fuer Operation (bitgleich zur Bestandsformel)."""
-        _, _, out = self._run("fixed", [self._batch(1, side_mix=True, subsample=True)],
-                              self._dataset(side_mix=True, subsample=True))
-        f = lambda x: torch.tensor(x, dtype=torch.float32)  # noqa: E731
-        expect = (f(out["t_ploss"]) + 0.2 * f(out["t_vloss"]) + 0.5 * f(out["t_pointsloss"])
-                  + 0.5 * f(out["t_opp_pointsloss"]))
-        self.assertEqual(out["t_loss"], float(expect))
-
-    def test_fixed_source_is_unchanged_expression(self):
-        train = (REPO / "train.py").read_text(encoding="utf-8")
-        # Die Summe steht in train_losses.compose_loss (Ausdruck unveraendert, nur eingerueckt).
-        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
-        self.assertIn("    if _lw is None:\n"
-                      "        loss = (p_loss + loss_setup.value_weight * v_loss\n"
-                      "                + loss_setup.points_weight * points_loss\n"
-                      "                + loss_setup.points_weight * opp_loss)", losses)
-        # g2-b35: der Optimierer bekommt `_opt_params`; ausserhalb von Tuerme-Phase 2 sind das
-        # unveraendert alle Parameter des Netzes.
-        self.assertIn("else list(model.parameters()))", train)
-        self.assertIn("        optimizer = optim.Adam(_opt_params, lr=effective_lr)", train)
-        self.assertIn('loss_weighting="fixed"', train)
-
-    def test_first_step_reproduces_hand_weights(self):
-        """Start s = -ln(Handgewicht), s_r = 0: nach dem ersten Schritt stimmt das Netz mit
-        fixed ueberein (bis auf float32-Rundung von exp(ln w)), fuer beide Arme. SGD statt Adam:
-        Adam normiert Parameter mit Gradient ~0 (z. B. Key-Bias der Attention) auf volle
-        Schrittweite und blaeht dort Rundungsrauschen auf."""
-        batches = [self._batch(2, side_mix=True, subsample=True)]
-        ds = self._dataset(side_mix=True, subsample=True)
-        sgd = dict(lr=0.1, opt_cls=torch.optim.SGD)
-        ref, _, _ = self._run("fixed", batches, ds, **sgd)
-        for mode in ("uncertainty_heads", "uncertainty_heads_rounds"):
-            net, _, _ = self._run(mode, batches, ds, **sgd)
-            for (k, a), b in zip(ref.state_dict().items(), net.state_dict().values()):
-                if a.is_floating_point():
-                    self.assertTrue(torch.allclose(a, b, rtol=0, atol=1e-6), f"{mode}: {k}")
-
-    def test_gradient_flows_into_s(self):
-        from loss_weighting import UncertaintyLossWeights
-        batches = [self._batch(s, side_mix=True, subsample=True) for s in range(3)]
-        ds = self._dataset(side_mix=True, subsample=True)
-        _, lw, out = self._run("uncertainty_heads_rounds", batches, ds)
-        start = UncertaintyLossWeights({"value": 0.2, "points": 0.5, "opp_points": 0.5},
-                                       per_round=True)
-        self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
-        self.assertFalse(torch.equal(lw.log_var.detach(), start.log_var.detach()))
-        self.assertTrue(bool((lw.round_log_var.detach() != 0).all()), "alle Runden im Batch")
-        w = lw.weights()
-        self.assertEqual(set(w), {"value", "points", "opp_points", "value_by_round"})
-        self.assertEqual(len(w["value_by_round"]), 5)
-
-    def test_round_without_rows_contributes_nothing(self):
-        """Batch ohne Runde 3: L_3 = 0, W_3 = 0, s_3 bekommt Gradient exakt 0 und bleibt 0."""
-        from loss_weighting import UncertaintyLossWeights
-        from margin_dist import margin_dist_loss_by_round, margin_dist_loss
-        rounds = torch.tensor([1, 2, 4, 5] * (self.B // 4))
-        b = self._batch(3, rounds=rounds)
-        torch.manual_seed(4)
-        logits = torch.randn(self.B, self.K_MAX - self.K_MIN + 1, requires_grad=True)
-        m_star, m_now, out = b[16], b[17], b[12]
-        l_r, w_r = margin_dist_loss_by_round(logits, m_star, m_now, out, self.K_MIN, self.K_MAX,
-                                             True, rounds)
-        self.assertEqual(float(w_r[2]), 0.0)
-        self.assertEqual(float(l_r[2]), 0.0)
-        lw = UncertaintyLossWeights({"value": 0.2, "points": 0.5}, per_round=True)
-        term = lw.value_rounds_term(l_r, w_r)
-        term.backward()
-        self.assertEqual(float(lw.round_log_var.grad[2]), 0.0)
-        self.assertTrue(bool((lw.round_log_var.grad[[0, 1, 3, 4]] != 0).all()))
-        # s_r = 0: Rundenterm == Kopfterm auf dem Gesamtmittel.
-        mean, _ = margin_dist_loss(logits, m_star, m_now, out, self.K_MIN, self.K_MAX, True)
-        head = lw.head_term("value", mean)
-        self.assertAlmostEqual(float(term), float(head), places=5)
-        # Batch ganz ohne gewichtete Zeile: Term 0, kein NaN.
-        z = lw.value_rounds_term(torch.zeros(5), torch.zeros(5))
-        self.assertEqual(float(z), 0.0)
-
-    def test_by_round_matches_mean_with_side_mix_and_subsample(self):
-        """Verlust je Runde mit Beimischung (M1b) und Stichprobenmaske in rw (M1c):
-        sum W_r L_r / sum W_r == margin_dist_loss mit denselben Argumenten; maskierte Zeilen
-        zaehlen in W_r nicht."""
-        from margin_dist import margin_dist_loss_by_round, margin_dist_loss
-        b = self._batch(5, side_mix=True, subsample=True)
-        torch.manual_seed(6)
-        logits = torch.randn(self.B, self.K_MAX - self.K_MIN + 1)
-        m_star, m_now, out, rounds, mix, sub = b[16], b[17], b[12], b[8], b[18], b[19]
-        rw = (torch.rand(self.B) + 0.5) * sub
-        l_r, w_r = margin_dist_loss_by_round(logits, m_star, m_now, out, self.K_MIN, self.K_MAX,
-                                             True, rounds, rw, side_mix=mix)
-        ref, w_ref = margin_dist_loss(logits, m_star, m_now, out, self.K_MIN, self.K_MAX, True,
-                                      rw, side_mix=mix)
-        self.assertAlmostEqual(float((l_r * w_r).sum() / w_r.sum()), float(ref), places=5)
-        self.assertAlmostEqual(float(w_r.sum()), w_ref, places=4)
-        for r in range(1, 6):
-            self.assertAlmostEqual(float(w_r[r - 1]), float(rw[rounds == r].sum()), places=5)
-
-    def test_train_step_with_side_mix_subsample_and_value_weight(self):
-        """Beide Arme laufen durch `_train_one_epoch` mit allen drei angehaengten Feldern
-        (Beimischung, Stichprobe, Wertgewicht par.5d)."""
-        kw = dict(side_mix=True, subsample=True, value_w=True)
-        batches = [self._batch(7, **kw), self._batch(8, **kw)]
-        for mode in ("uncertainty_heads", "uncertainty_heads_rounds"):
-            net, lw, out = self._run(mode, batches, self._dataset(**kw))
-            self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])), mode)
-            self.assertTrue(all(torch.isfinite(p).all() for p in net.parameters()), mode)
-
-    def test_equilibrium_is_one_over_two_l(self):
-        """Form exp(-s) L + s/2: Minimum bei exp(-s) = 1 / (2 L) (Kendall et al. 2018)."""
-        from loss_weighting import UncertaintyLossWeights
-        lw = UncertaintyLossWeights({"value": 1.0})
-        opt = torch.optim.SGD(lw.parameters(), lr=0.5)
-        for _ in range(500):
-            opt.zero_grad()
-            lw.head_term("value", torch.tensor(4.0)).backward()
-            opt.step()
-        self.assertAlmostEqual(lw.weights()["value"], 1.0 / 8.0, places=4)
-
-    def test_init_weights_state_round_trip_and_guards(self):
-        from loss_weighting import UncertaintyLossWeights
-        lw = UncertaintyLossWeights({"value": 0.2, "points": 0.5}, per_round=True)
-        w = lw.weights()
-        self.assertAlmostEqual(w["value"], 0.2, places=6)
-        self.assertAlmostEqual(w["points"], 0.5, places=6)
-        self.assertEqual([round(x, 6) for x in w["value_by_round"]], [0.2] * 5)
-        with torch.no_grad():
-            lw.log_var += 0.3
-            lw.round_log_var -= 0.1
-        other = UncertaintyLossWeights({"value": 0.2, "points": 0.5}, per_round=True)
-        other.load_state_dict(lw.state_dict())
-        self.assertTrue(torch.equal(other.log_var, lw.log_var))
-        self.assertTrue(torch.equal(other.round_log_var, lw.round_log_var))
-        with self.assertRaises(ValueError):
-            UncertaintyLossWeights({"value": 0.2, "points": 0.5}).load_state_dict(lw.state_dict())
-        with self.assertRaises(ValueError):
-            UncertaintyLossWeights({"value": 0.0})
-
-    def test_train_validation_and_wiring(self):
-        train = (REPO / "train.py").read_text(encoding="utf-8")
-        self.assertIn('if loss_weighting == "uncertainty_heads_rounds" and value_head != "margin":', train)
-        self.assertIn('_resume_fingerprint["loss_weighting"] = loss_weighting', train)
-        self.assertIn('_rs["loss_weights"] = loss_weights.state_dict()', train)
-        self.assertIn('_epoch_entry["loss_weights"] = _lw_now', train)
-        self.assertIn('checkpoint["loss_weighting"] = {', train)
-        # Gegnerpunkte nur mit Kopf (sonst L = 0 und s ohne Untergrenze).
-        self.assertIn('        if opp_points_head:\n            _lw_init["opp_points"] = _lw_init["points"]',
-                      train)
 
 
 class RoleWeightsTraining(unittest.TestCase):
@@ -756,50 +574,6 @@ class RoleWeightsTraining(unittest.TestCase):
         b[index] = fn(b[index])
         return tuple(b)
 
-    def test_actor_points_policy_and_points_on_value_and_opp_off(self):
-        """Policy + points an, Wert + opp_points aus (Klasse actor_points)."""
-        import train
-        role = train.RoleWeights(policy=1.0, value=0.0, points=0.5, opp_points=0.0)
-        batch = self._batch(21)
-        grads, out = self._grads(role, batch)
-        self._assert_dead(grads, "value_head.")
-        self._assert_dead(grads, "opp_points_head.")
-        self._assert_alive(grads, ("policy_head.",))
-        self._assert_alive(grads, ("points_head.",))
-        self._assert_alive(grads, self.TRUNK)
-        # Stillgelegte Verluste werden weiter gemessen.
-        for k in ("t_vloss", "t_opp_pointsloss", "t_loss"):
-            self.assertTrue(math.isfinite(out[k]) and out[k] != 0.0, k)
-        # Rumpf-Gradient haengt nicht an den Zielen der stillgelegten Koepfe.
-        other = self._perturb(self._perturb(batch, self.I_MSTAR, lambda t: -t),
-                              self.I_OPP, lambda t: 1.0 - t)
-        grads2, _ = self._grads(role, other)
-        self.assertTrue(self._trunk_equal(grads, grads2))
-        # Gegenprobe im Bestand (role None): dieselbe Stoerung bewegt den Rumpf-Gradienten.
-        base, _ = self._grads(None, batch)
-        base2, _ = self._grads(None, other)
-        self.assertFalse(self._trunk_equal(base, base2))
-
-    def test_critic_no_opp_value_and_points_on_policy_and_opp_off(self):
-        """Wert + points an, Policy + opp_points aus (Klasse critic_no_opp_*)."""
-        import train
-        role = train.RoleWeights(policy=0.0, value=0.2, points=0.5, opp_points=0.0)
-        batch = self._batch(22)
-        grads, out = self._grads(role, batch)
-        self._assert_dead(grads, "policy_head.")
-        self._assert_dead(grads, "opp_points_head.")
-        self._assert_alive(grads, ("value_head.",))
-        self._assert_alive(grads, ("points_head.",))
-        self._assert_alive(grads, self.TRUNK)
-        self.assertTrue(math.isfinite(out["t_ploss"]) and out["t_ploss"] != 0.0)
-        other = self._perturb(self._perturb(batch, self.I_POLICY, lambda t: t.flip(1)),
-                              self.I_OPP, lambda t: 1.0 - t)
-        grads2, _ = self._grads(role, other)
-        self.assertTrue(self._trunk_equal(grads, grads2))
-        base, _ = self._grads(None, batch)
-        base2, _ = self._grads(None, other)
-        self.assertFalse(self._trunk_equal(base, base2))
-
     def test_actor_and_critic(self):
         """g2-b32 (nur Policy) und g2-b33 (Wert, points, opp_points; Policy aus)."""
         import train
@@ -853,17 +627,6 @@ class RoleWeightsTraining(unittest.TestCase):
             self.assertIn(needle, err, args)
         # Bestand (Defaults) unter selbstregelnden Gewichten bleibt erlaubt.
         self.assertIsNone(train.role_weights_error(1.0, 0.2, 0.5, None, True, "uncertainty_heads"))
-
-    def test_train_wiring_source(self):
-        text = (REPO / "train.py").read_text(encoding="utf-8")
-        # Pruefung vor dem Datenaufbau (vor der RAM-Zeile, die direkt vor dem Laden steht).
-        self.assertLess(text.index("_rw_err = role_weights_error("),
-                        text.index("_sys_mem = _system_mem_info_gb()"))
-        self.assertIn("        role_weights=role_weights,\n    )", text)
-        self.assertIn("policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight", text)
-        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
-        self.assertIn("        if loss_setup.role_weights is not None:\n"
-                      "            loss = role_weighted_loss(", losses)
 
 
 def _margin_net(target="rest", leaf="p", k_min=-3, k_max=3):
@@ -960,7 +723,7 @@ class RoundBlocks(unittest.TestCase):
 
     def setUp(self):
         # Batch-Hilfen der LossWeighting-Tests (gleiches Mini-Netz, gleiches Batch-Tupel).
-        self.lw = LossWeighting("test_fixed_is_hand_weighted_sum_bit_exact")
+        self.lw = LossWeighting()
 
     @staticmethod
     def _is_block(name):
@@ -1276,15 +1039,6 @@ class RoundBlocks(unittest.TestCase):
             with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
                 train.train(name, input_epoch=1, **kw)
             self.assertIn("margin-round-blocks", str(cm.exception), kw)
-
-    def test_train_wiring_source(self):
-        text = (REPO / "train.py").read_text(encoding="utf-8")
-        self.assertIn('    if margin_round_blocks != "none":\n'
-                      '        _cli_args["margin_round_blocks"] = margin_round_blocks', text)
-        self.assertIn('_resume_fingerprint["margin_round_blocks"] = margin_round_blocks', text)
-        self.assertIn('checkpoint["margin_dist"]["round_blocks"] = margin_round_blocks', text)
-        self.assertIn('_epoch_entry["round_blocks_val"] = epoch_val_round_blocks', text)
-        self.assertIn('margin_round_blocks=args.margin_round_blocks', text)
 
 
 class FlatRoundIndex(unittest.TestCase):

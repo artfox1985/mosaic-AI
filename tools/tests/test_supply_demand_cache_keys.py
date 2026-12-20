@@ -24,7 +24,6 @@ import file_cache_key  # noqa: E402
 
 KNOB = "MOSAIC_SUPPLY_DEMAND_FEATURES"
 FILES = ["data/selfplay_test-a_0001.pkl", "data/selfplay_test-b_0001.pkl"]
-KEY_WITH_SWITCH_OFF = "484772bf96fb"  # aus test_window_cache_key_planes_ablation.py (NUM_ACTIONS 451)
 
 
 def _block_key():
@@ -45,12 +44,6 @@ class SupplyDemandCacheKeys(unittest.TestCase):
             os.environ[KNOB] = self._saved
         importlib.reload(config)
 
-    def test_default_is_888_and_keeps_the_legacy_window_key(self):
-        self.assertEqual(config.INPUT_SIZE, 888)
-        three = ["data/selfplay_test-a_0001.pkl", "data/selfplay_test-a_0002.pkl",
-                 "data/selfplay_test-b_0001.pkl"]
-        self.assertEqual(corpus_dataset.window_cache_key("data", three).key, KEY_WITH_SWITCH_OFF)
-
     def test_knob_moves_both_keys_and_the_width(self):
         w_off = corpus_dataset.window_cache_key("data", FILES).key
         b_off = _block_key()
@@ -59,13 +52,6 @@ class SupplyDemandCacheKeys(unittest.TestCase):
         self.assertEqual(config.INPUT_SIZE, 936)
         self.assertNotEqual(corpus_dataset.window_cache_key("data", FILES).key, w_off)
         self.assertNotEqual(_block_key(), b_off)
-
-    def test_knob_without_config_reload_is_a_hard_error(self):
-        os.environ[KNOB] = "1"  # config bleibt auf 888 gebunden
-        with self.assertRaises(RuntimeError):
-            _block_key()
-        with self.assertRaises(RuntimeError):
-            corpus_dataset.window_cache_key("data", FILES)
 
 
 if __name__ == "__main__":

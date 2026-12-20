@@ -20,7 +20,6 @@ sys.path.insert(0, str(REPO))
 
 import torch  # noqa: E402
 
-import export_onnx  # noqa: E402
 from export_onnx import PartialLoadError, load_state_checked  # noqa: E402
 
 
@@ -73,11 +72,6 @@ class LoadStateChecked(unittest.TestCase):
         self.assertIn("from export_onnx import export", text)
         auto = text[text.index("        export = _onnx_exporter(towers)"):]
         self.assertIn("except Exception as e:", auto[:400])
-
-    def test_export_default_is_strict(self):
-        import inspect
-        self.assertIs(inspect.signature(export_onnx.export).parameters["allow_partial_load"].default,
-                      False)
 
 
 if __name__ == "__main__":

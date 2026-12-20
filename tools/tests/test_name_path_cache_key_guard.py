@@ -108,21 +108,6 @@ class TestNamePathCacheKeyGuard(unittest.TestCase):
         # (train.py traegt ihn nur unter `--cache-file` nach).
         self.assertIsNone(dataset.cache_file_info)
 
-    def test_unstamped_old_cache_aborts(self):
-        """Alt-Cache ohne Schluessel-Attribut (vor dem 2026-08-28 gebaut):
-        gleiches Verhalten wie im `--cache-file`-Pfad, also Ablehnung mit
-        Verweis auf `stamp_cache_key.py`. Sein Fenster ist von aussen nicht
-        feststellbar, und zwei Regeln fuer denselben Waechter waeren eine
-        Einladung, den strengeren Pfad zu meiden."""
-        _write_cache(self.cache_path)
-
-        with self.assertRaises(SystemExit) as ctx:
-            corpus_dataset.MosaicDataset(self.data_dir)
-
-        message = str(ctx.exception)
-        self.assertIn("stamp_cache_key.py", message)
-        self.assertIn(corpus_dataset.CACHE_KEY_ATTR, message)
-
 
 if __name__ == "__main__":
     unittest.main()

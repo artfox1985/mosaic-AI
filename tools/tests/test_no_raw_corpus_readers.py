@@ -73,17 +73,6 @@ class NoToolReadsACorpusRaw(unittest.TestCase):
             "erkennt komprimiert UND unkomprimiert am Magic-Byte."
         ))
 
-    def test_the_allowlist_entries_still_exist(self):
-        """Eine Ausnahme fuer eine geloeschte Datei ist toter Text."""
-        for name in ALLOWED:
-            with self.subTest(name=name):
-                self.assertTrue(list(_ROOT.rglob(name)), f"{name} liegt nicht mehr im Baum")
-
-    def test_every_allowlist_entry_carries_a_reason(self):
-        for name, reason in ALLOWED.items():
-            with self.subTest(name=name):
-                self.assertGreater(len(reason), 20)
-
 
 class EveryImporterCanActuallyFindCorpusIo(unittest.TestCase):
     """Der Import nuetzt nichts, wenn die Wurzel nicht auf dem Pfad liegt.

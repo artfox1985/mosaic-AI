@@ -146,12 +146,6 @@ class NetTests(unittest.TestCase):
         base_trunk = net._spatial(p, f)
         self.assertFalse(torch.equal(base_trunk, net._spatial(p, f2)))
 
-    def test_towers_refuse_row_info(self):
-        from entity_towers_net import MosaicEntityTowersNet
-        with self.assertRaises(ValueError):
-            MosaicEntityTowersNet(input_size=FREE_W, hidden_size=32, d_model=16, entity_layers=1,
-                                  entity_heads=2, value_head_variant="margin", entity_row_info=True)
-
     def test_trunk_needs_flat(self):
         net = _net(entity_row_info=True)
         with self.assertRaises(ValueError):

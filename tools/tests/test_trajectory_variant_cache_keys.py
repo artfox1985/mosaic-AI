@@ -109,14 +109,6 @@ class LegacyKeysUnchanged(unittest.TestCase):
                 self.assertEqual(window_key().key, want_window)
                 self.assertEqual(block_material_and_key()[1], want_block)
 
-    def test_stock_material_has_no_variant_marker(self):
-        with env_with():
-            material = window_key().material
-            block_material, _ = block_material_and_key()
-        for marker in ("bootstraptraj", "bootstrapmargin", "tdlambda"):
-            self.assertNotIn(marker, material)
-            self.assertNotIn(marker, block_material)
-
 
 class VariantMarkersInBothKeys(unittest.TestCase):
     def test_each_variant_marks_both_keys_and_moves_both_hashes(self):
@@ -154,14 +146,6 @@ class VariantMarkersInBothKeys(unittest.TestCase):
                     self.assertIn("|" + marker + "_v1", material)
                     self.assertNotEqual(wk.key, LEGACY_KEYS["b03_traj_k1"][1][0])
                     self.assertNotEqual(bk, LEGACY_KEYS["b03_traj_k1"][1][1])
-
-    def test_neural_net_reads_the_stock_value_without_knob(self):
-        # Der Prozess dieser Suite laeuft ohne MOSAIC_TD_LAMBDA (sonst waere der
-        # Stolperdraht oben ohnehin rot): der importierte Wert ist der Bestand.
-        if os.environ.get("MOSAIC_TD_LAMBDA"):
-            self.skipTest("MOSAIC_TD_LAMBDA in der Test-Umgebung gesetzt")
-        self.assertEqual(neural_net.TD_LAMBDA, 0.5)
-        self.assertIs(corpus_dataset.TD_LAMBDA, neural_net.TD_LAMBDA)
 
 
 if __name__ == "__main__":

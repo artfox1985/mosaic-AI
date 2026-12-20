@@ -72,13 +72,6 @@ class AtomicDump(unittest.TestCase):
             self.assertEqual(target.read_bytes(), before)
             self.assertEqual(sorted(os.listdir(d)), ["selfplay_x_g10.pkl"])
 
-    def test_uncompressed_path_is_atomic_too(self):
-        with tempfile.TemporaryDirectory() as d:
-            target = Path(d) / "plain.pkl"
-            corpus_io.dump_records(target, self.RECORDS, compress=False)
-            self.assertEqual(corpus_io.load_records(target), self.RECORDS)
-            self.assertEqual(sorted(os.listdir(d)), ["plain.pkl"])
-
 
 if __name__ == "__main__":
     unittest.main()

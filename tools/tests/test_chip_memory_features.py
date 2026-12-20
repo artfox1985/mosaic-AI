@@ -3,7 +3,7 @@
 
 Bezug: `engine/src/chip_memory.rs` (Regel und Zuschnitt), `engine/py/
 chip_memory_features.py` (Knopf und Wheel-Aufruf), `PREREG_entity_search_generations.md`
-par.4m. Muster: `test_supply_demand_features.py`.
+par.4m.
 
 Geprueft:
   1. Spiegelkonstante 30 und die Breiten 918/966 gegen den Rust-Quelltext,

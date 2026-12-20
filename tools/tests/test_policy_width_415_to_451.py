@@ -5,11 +5,9 @@ Zwei Wege muessen den Wechsel `config.NUM_ACTIONS` 415 -> 451 ueberstehen, ohne 
 
 1. Warmstart (`train.widen_policy_head_rows`): ein 415er-Kopf wird auf 451 Zeilen verbreitert, der
    451er-Modellbau laedt das Ergebnis STRENG, die alten 415 Logits sind exakt die alten, die 36 neuen
-   sind 0. Fuer ein- und zweilagigen Policy-Kopf (Mosaic2DNet) und fuer das Tuerme-Netz (Bauform der
-   g2-Netze).
-2. Export (`export_onnx._export_2d`, `export_towers_onnx.build_towers_model`): die Policy-Breite kommt
-   aus dem Checkpoint; ein 415er- und ein 451er-Kopf exportieren, und der ONNX-Ausgang `policy` hat
-   die Breite des Checkpoints. Ohne `onnx` faellt Teil 2 mit ImportError (kein stiller Skip).
+   sind 0. Fuer ein- und zweilagigen Policy-Kopf (Mosaic2DNet).
+2. Export (`export_onnx._export_2d`): die Policy-Breite kommt aus dem Checkpoint; ein 415er- und
+   ein 451er-Kopf exportieren, und der ONNX-Ausgang `policy` hat die Breite des Checkpoints. Ohne `onnx` faellt Teil 2 mit ImportError (kein stiller Skip).
 """
 from __future__ import annotations
 
@@ -28,26 +26,17 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import config  # noqa: E402
 import neural_net as nn_  # noqa: E402
-from entity_towers_net import MosaicEntityTowersNet  # noqa: E402
 from train import widen_policy_head_rows  # noqa: E402
 
 OLD, NEW = 415, 451
 INPUT = config.INPUT_SIZE  # Margin-Kopf liest m_now aus dem Flachvektor, braucht die echte Breite
 C = nn_.NUM_PLANES_CHANNELS
-TOWERS_SMALL = dict(input_size=INPUT, hidden_size=16, d_model=8, entity_layers=1, entity_heads=2,
-                    value_head_variant="margin", margin_k_min=-5, margin_k_max=5, margin_target="rest",
-                    margin_leaf_mode="p")
 
 
 def _net_2d(num_actions, policy_hidden, seed):
     torch.manual_seed(seed)
     return nn_.Mosaic2DNet(input_size=INPUT, num_actions=num_actions, hidden_size=16,
                            policy_hidden=policy_hidden).eval()
-
-
-def _net_towers(num_actions, seed):
-    torch.manual_seed(seed)
-    return MosaicEntityTowersNet(num_actions=num_actions, **TOWERS_SMALL).eval()
 
 
 def _inputs(b=3, seed=11):
@@ -81,18 +70,12 @@ class WarmstartWidensPolicyHead(unittest.TestCase):
     def test_two_layer_head(self):
         self.assertEqual(self._check(_net_2d(OLD, 8, 1), _net_2d(NEW, 8, 2)), "policy_head.2.weight")
 
-    def test_towers_net(self):
-        self._check(_net_towers(OLD, 3), _net_towers(NEW, 4))
-
     def test_equal_or_narrower_width_is_left_alone(self):
         same = {k: v.clone() for k, v in _net_2d(NEW, 8, 1).state_dict().items()}
         self.assertEqual(widen_policy_head_rows(same, _net_2d(NEW, 8, 2).state_dict()), [])
         wide = {k: v.clone() for k, v in _net_2d(NEW, 8, 1).state_dict().items()}
         self.assertEqual(widen_policy_head_rows(wide, _net_2d(OLD, 8, 2).state_dict()), [])
         self.assertEqual(wide["policy_head.2.weight"].shape[0], NEW)
-
-    def test_config_is_451(self):
-        self.assertEqual(config.NUM_ACTIONS, NEW)
 
 
 class ExportReadsPolicyWidthFromCheckpoint(unittest.TestCase):
@@ -112,16 +95,6 @@ class ExportReadsPolicyWidthFromCheckpoint(unittest.TestCase):
                 self.assertEqual(nn_.policy_width_from_state(ck["model_state"]), width)
                 out = export_onnx._export_2d(f"t_w{width}", ck, 13)
                 self.assertEqual(self._onnx_policy_width(out), width)
-
-    def test_towers_export_builds_415_and_451(self):
-        from export_towers_onnx import build_towers_model
-        for width in (OLD, NEW):
-            with self.subTest(width=width):
-                net = _net_towers(width, 6)
-                ck = {"model_state": net.state_dict(), "hidden_size": TOWERS_SMALL["hidden_size"],
-                      "entity_architecture": "towers"}
-                model, _hp = build_towers_model(ck, f"t_towers_w{width}")
-                self.assertEqual(model.policy_head[-1].out_features, width)
 
 
 if __name__ == "__main__":

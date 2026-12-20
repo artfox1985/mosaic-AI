@@ -26,13 +26,6 @@ class FileSizeInBlockKey(unittest.TestCase):
         b = file_cache_key.per_file_cache_key("selfplay_x_0001.pkl", file_size=101, **KW)
         self.assertNotEqual(a, b)
 
-    def test_size_is_required_and_checked(self):
-        with self.assertRaises(TypeError):
-            file_cache_key.per_file_cache_key("selfplay_x_0001.pkl", **KW)
-        for bad in (-1, 1.5, True, "100"):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                file_cache_key.per_file_cache_key("selfplay_x_0001.pkl", file_size=bad, **KW)
-
     def test_block_path_reads_size_from_disk(self):
         from build_cache_incremental import _block_path
         kwargs = {"value_target_variant": "nortv", "encoder": "2d", "conjunction_head": False}

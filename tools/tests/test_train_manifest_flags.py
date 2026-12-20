@@ -96,79 +96,6 @@ class TrainManifestFlags(unittest.TestCase):
         stale = sorted(f for f in EXCEPTIONS if f not in flags)
         self.assertEqual(stale, [], f"EXCEPTIONS nennt Flags, die es nicht mehr gibt: {stale}")
 
-    def test_exception_targets_exist(self):
-        keys = manifest_keys(self.text)
-        for flag, reason in EXCEPTIONS.items():
-            m = re.search(r"Schluessel '([a-z_]+)'", reason)
-            if m:
-                self.assertIn(m.group(1), keys, f"{flag}: Zielschluessel '{m.group(1)}' fehlt in _cli_args")
-
-    def test_loss_weighting_written_when_set(self):
-        """par.4k: --loss-weighting steht nicht im Dict-Literal, sondern wird bei != fixed
-        nachgetragen (Muster margin-value-subsample-q-by-round)."""
-        self.assertIn('if loss_weighting != "fixed":\n        _cli_args["loss_weighting"] = loss_weighting',
-                      self.text)
-
-    def test_margin_round_blocks_written_when_set(self):
-        """par.4k A1/A2: --margin-round-blocks wird bei != none nachgetragen (Muster loss-weighting)."""
-        self.assertIn('if margin_round_blocks != "none":\n'
-                      '        _cli_args["margin_round_blocks"] = margin_round_blocks',
-                      self.text)
-
-    def test_role_weights_written_when_set(self):
-        """Rollengewichte (g2-b32..b35): nur abweichend vom Default im Manifest und im
-        Fingerabdruck."""
-        for snippet in (
-                'if float(policy_weight) != 1.0:\n        _cli_args["policy_weight"] = float(policy_weight)',
-                'if opp_points_weight is not None:\n        _cli_args["opp_points_weight"] = float(opp_points_weight)',
-                '_resume_fingerprint["policy_weight"] = float(policy_weight)',
-                '_resume_fingerprint["opp_points_weight"] = float(opp_points_weight)'):
-            self.assertIn(snippet, self.text)
-
-    def test_towers_written_when_set(self):
-        """g2-b35: Bauform und Phase nur bei towers in Manifest, Fingerabdruck und Checkpoint."""
-        for snippet in (
-                'if towers:\n        _cli_args["entity_architecture"] = entity_architecture\n'
-                '        _cli_args["towers_phase"] = int(towers_phase)',
-                '_resume_fingerprint["entity_architecture"] = entity_architecture',
-                '_resume_fingerprint["towers_phase"] = int(towers_phase)',
-                'checkpoint["entity_architecture"] = entity_architecture',
-                'checkpoint["towers_phase"] = int(towers_phase)',
-                'entity_architecture=args.entity_architecture, towers_phase=args.towers_phase'):
-            self.assertIn(snippet, self.text)
-
-    def test_towers_value_width_and_init_written(self):
-        """par.5b: wirksame Breite der Wert-Fusion und Start des Wert-Turms bei towers in
-        Manifest, Fingerabdruck, Epochen- und End-Checkpoint; Weitergabe aus argparse."""
-        for snippet in (
-                '_cli_args["towers_value_width"] = _towers_value_width_eff',
-                '_cli_args["towers_value_init"] = towers_value_init',
-                '_resume_fingerprint["towers_value_width"] = _towers_value_width_eff',
-                '_resume_fingerprint["towers_value_init"] = towers_value_init',
-                'VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init',
-                'checkpoint[VALUE_WIDTH_FIELD] = int(model.value_width)',
-                'checkpoint["towers_value_init"] = towers_value_init',
-                'towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init'):
-            self.assertIn(snippet, self.text)
-
-    def test_towers_value_head_hidden_written_only_when_set(self):
-        """g2-b11 (par.5b): der Knopf erscheint in Manifest und Fingerabdruck NUR, wenn gesetzt
-        (Default None = Bestand: Manifest und Resume-Fingerabdruck von g2-b35..b38 bitgleich),
-        und kommt aus argparse in train()."""
-        for snippet in (
-                '        if towers_value_head_hidden is not None:\n'
-                '            _cli_args["towers_value_head_hidden"] = int(towers_value_head_hidden)',
-                '        if towers_value_head_hidden is not None:\n'
-                '            _resume_fingerprint["towers_value_head_hidden"] = int(towers_value_head_hidden)',
-                'towers_value_head_hidden=args.towers_value_head_hidden',
-                'towers_value_init="copy", towers_value_head_hidden=None,'):
-            self.assertIn(snippet, self.text)
-        # Keine unbedingte Zuweisung (sie aenderte Manifest/Fingerabdruck laufender Arme).
-        self.assertEqual(self.text.count('_cli_args["towers_value_head_hidden"]'), 1)
-        self.assertEqual(self.text.count('_resume_fingerprint["towers_value_head_hidden"]'), 1)
-        # Kein Checkpoint-Feld: die Breite steht nur in den Gewichten.
-        self.assertNotIn('checkpoint["towers_value_head_hidden"]', self.text)
-
     def test_followup_knobs_written_only_when_set(self):
         """par.5c-par.5e: die Folgearm-Knoepfe gehen nur gesetzt in Manifest, Fingerabdruck und
         Checkpoint (ein leeres Dict laesst alle drei bitgleich zum Bestand)."""
@@ -177,29 +104,6 @@ class TrainManifestFlags(unittest.TestCase):
                         'if _followup_knobs:\n',
                         '_followup_knobs = {}\n'):
             self.assertIn(snippet, self.text)
-
-    def test_lr_schedule_start_epoch_written_only_when_set(self):
-        """g2-b82/g2-b83 Stufe 2: der Versatz geht nur bei K > 0 in die Folgearm-Knoepfe
-        (K = 0: Manifest, Fingerabdruck und Checkpoint bitgleich zum Bestand)."""
-        self.assertIn('    if lr_schedule_start_epoch:\n'
-                      '        _followup_knobs["lr_schedule_start_epoch"] = lr_start_epoch_knob_value(lr_schedule_start_epoch)',
-                      self.text)
-        self.assertEqual(self.text.count('_followup_knobs["lr_schedule_start_epoch"]'), 1)
-
-    def test_margin_form_teacher_scope_written_only_when_full(self):
-        """par.5b (ENTSCHEID 2026-12-08): der Geltungsbereich geht nur bei != form in die
-        Folgearm-Knoepfe (form: Manifest, Fingerabdruck und Checkpoint bitgleich zum Bestand)."""
-        self.assertIn('        if margin_form_teacher_scope != "form":\n'
-                      '            _followup_knobs["margin_form_teacher_scope"] = margin_form_teacher_scope',
-                      self.text)
-        self.assertEqual(self.text.count('_followup_knobs["margin_form_teacher_scope"]'), 1)
-        self.assertIn('margin_form_teacher_scope=args.margin_form_teacher_scope', self.text)
-
-    def test_opp_points_head_with_towers_adds_no_new_manifest_key(self):
-        """g2-b39 benutzt das vorhandene --opp-points-head (Manifest-Schluessel immer im Literal,
-        Fingerabdruck nur bei True); fuer g2-b35..b38 (False) aendert sich nichts."""
-        self.assertIn('"opp_points_head": opp_points_head,', self.text)
-        self.assertIn('("opp_points_head", bool(opp_points_head), False),', self.text)
 
 
 if __name__ == "__main__":

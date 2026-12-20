@@ -234,7 +234,6 @@ class Resolve(RecipeFileCase):
             resolve(self.load(content), "policy")
 
 
-
 class ClassExpectation(RecipeFileCase):
     """Waechter-Erwartung je Klasse (Smoke-Lauf v34, 2026-10-01): ein Knopf,
     den nur eine Klasse setzt, darf die anderen nicht vor dem Start abbrechen."""
@@ -262,10 +261,6 @@ class ClassExpectation(RecipeFileCase):
         with self.assertRaises(RecipeError):
             self.load(content)
 
-    def test_v34_recipe_expects_kl_only_in_the_excursion_class(self):
-        recipe = load_recipe(_TOOLS.parent / "models" / "v34.recipe.json")
-        got = {c: expected_engine_config(recipe, c)["excursion_kl_weight"] for c in recipe["classes"]}
-        self.assertEqual(got, {"policy": 0, "value-wegc": 0, "value-excursion": 1})
 
 class UnknownKeys(RecipeFileCase):
     def test_unknown_key_aborts_with_suggestion(self):

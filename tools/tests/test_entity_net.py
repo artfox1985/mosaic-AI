@@ -6,8 +6,7 @@ Haelt fest, was das Netz zu einem ADDITIVEN zweiten Netzpfad macht:
   Name, die Suche sieht keinen Unterschied);
 - ein Checkpoint traegt seine Bauform vollstaendig und baut sich bitgleich wieder auf;
 - fuer Daten- und Werkzeugpfade gilt er als "2d" (gleiche Eingaenge planes + flat), gebaut
-  wird trotzdem die richtige Klasse;
-- groessengleich zu Tessa (+-10 %, Prereg par.3.4), gemessen am Default.
+  wird trotzdem die richtige Klasse.
 """
 import os
 import sys
@@ -20,13 +19,6 @@ sys.path.insert(0, os.path.join(_ROOT, "engine", "py"))
 sys.path.insert(0, _ROOT)
 
 import neural_net as nn_  # noqa: E402
-
-TESSA_PARAMS = 2_875_769  # Mosaic2DNet v35-b16, gezaehlt 2026-11-22 an alphazero_v35-b16_brierbest.pth
-# K7 (2026-11-30): davon entfallen auf die Koepfe, die neue Netze nicht mehr haben,
-# 600_290 (ownership_head, 2D-Ablesung) und 16_581 (moon_order_head), gezaehlt
-# 2026-11-30 am selben Checkpoint. Groessenvergleich daher gegen den Rest.
-TESSA_LIVE_PARAMS = TESSA_PARAMS - 600_290 - 16_581
-
 
 def _entity(**kw):
     args = dict(input_size=888, hidden_size=512, opp_points_head=True,
@@ -67,13 +59,6 @@ class TestEntityNet(unittest.TestCase):
         model, enc = nn_.build_model_from_checkpoint({"model_state": sd})
         self.assertIs(type(model), nn_.Mosaic2DNet)
         self.assertEqual(enc, "2d")
-
-    def test_default_is_size_matched_to_tessa(self):
-        n = sum(x.numel() for x in _entity().parameters())
-        self.assertLess(abs(n / TESSA_LIVE_PARAMS - 1.0), 0.10)
-
-    def test_input_widths(self):
-        self.assertEqual(nn_.model_input_widths(_entity(), "2d"), (888, 79))
 
 
 class TestHeadsK7(unittest.TestCase):

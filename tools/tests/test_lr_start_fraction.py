@@ -158,11 +158,11 @@ class EpochCounting(unittest.TestCase):
 class PartialEpochInLoop(unittest.TestCase):
     def test_max_batches_ends_epoch_after_n_batches(self):
         import dataclasses
-        import test_towers_followup_arms as fa
-        run = fa._EpochRun()
+        import net_test_helpers as nth
+        run = nth.EpochRun()
         setup = dataclasses.replace(run._setup(), value_weight=1.0, points_weight=0.5)
         calls = []
-        net = fa._net(seed=11).train()
+        net = nth.make_net(seed=11).train()
         opt = torch.optim.Adam(net.parameters(), lr=1e-3)
         batches = [run._batch(i) for i in range(1, 5)]
         out = train._train_one_epoch(net, batches, run._dataset(), opt, "cpu", "2d", len(batches), 0, setup,
@@ -172,11 +172,11 @@ class PartialEpochInLoop(unittest.TestCase):
 
     def test_default_runs_whole_epoch(self):
         import dataclasses
-        import test_towers_followup_arms as fa
-        run = fa._EpochRun()
+        import net_test_helpers as nth
+        run = nth.EpochRun()
         setup = dataclasses.replace(run._setup(), value_weight=1.0, points_weight=0.5)
         calls = []
-        net = fa._net(seed=11).train()
+        net = nth.make_net(seed=11).train()
         opt = torch.optim.Adam(net.parameters(), lr=1e-3)
         batches = [run._batch(i) for i in range(1, 4)]
         train._train_one_epoch(net, batches, run._dataset(), opt, "cpu", "2d", len(batches), 0, setup,

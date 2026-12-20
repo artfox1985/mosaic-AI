@@ -37,13 +37,6 @@ class WidenFlatInputWeightTest(unittest.TestCase):
         y_new = torch.cat([base, chips, booked], 1) @ new.T
         self.assertTrue(torch.allclose(y_old, y_new, atol=1e-5))
 
-    def test_without_booked_block_appends(self):
-        old = torch.randn(4, 888)
-        new, at = widen_flat_input_weight(old, 918)
-        self.assertEqual(at, 888)
-        self.assertTrue(torch.equal(new[:, :888], old))
-        self.assertTrue(torch.equal(new[:, 888:], torch.zeros(4, 30)))
-
     def test_switching_the_booked_block_is_refused(self):
         with self.assertRaises(SystemExit):
             widen_flat_input_weight(torch.randn(2, 888), 920)

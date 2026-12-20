@@ -7,10 +7,9 @@ Wheel, kein Netz: `net_vs_net_arena_match` liefert feste Records,
 `engine_config_json` eine feste Konfiguration. Der Trend-Log-Eintrag
 (`append_run`) ist abgeklemmt, damit der Test nichts ins Repo schreibt.
 
-Geprueft: das Rezept setzt die Werte, ein unbekannter Schluessel bricht ab,
-das Artefakt traegt `recipe` und `mosaic_env` (ohne Rezept `recipe: null` und
-sonst die bisherigen Felder), der Waechter bricht bei Abweichung VOR dem ersten
-Block ab.
+Geprueft: das Rezept setzt die Werte, das Artefakt traegt `recipe` und `mosaic_env`
+(sonst die bisherigen Felder), der Waechter bricht bei Abweichung VOR dem ersten
+Block ab. (Rezept-Mechanik selbst: test_recipe_config.py.)
 """
 from __future__ import annotations
 
@@ -26,18 +25,8 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
 import paired_gating as pg  # noqa: E402
-from recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noqa: E402
-                           apply_to_parser, load_recipe, manifest_block, mosaic_env_snapshot)
-
-# Feldmenge des Artefakts VOR der Rezeptdatei (run_paired_gating, Stand 2026-09-26).
-OLD_RESULT_KEYS = {
-    "name_a", "name_b", "model_a", "model_b", "spec_a", "spec_b", "sims_a", "sims_b",
-    "c_puct_a", "c_puct_b", "done_pairs", "n_games_total", "a_wins_total", "b_wins_total",
-    "pair_a_sweeps_b", "pair_b_sweeps_c", "pair_splits", "sprt_verdict", "sprt_llr",
-    "sprt_bounds", "sprt_p0", "sprt_p1", "sprt_alpha", "sprt_beta", "report_mcnemar_p",
-    "mean_pair_diff", "ci95", "base_seed", "blocks", "avg_score_a", "avg_score_b",
-    "per_pair_scores", "avg_floor_a", "avg_floor_b", "zerozero_anteil", "laufzeit",
-}
+from recipe_config import (apply_recipe_env_from_argv,  # noqa: E402
+                           apply_to_parser, load_recipe, manifest_block)
 
 GATING_RECIPE = {
     "recipe_version": 1, "tool": "paired_gating",
@@ -80,28 +69,6 @@ class RecipeSetsValues(unittest.TestCase):
         self.assertEqual((ns.sprt_alpha, ns.max_pairs, ns.threads), (1e-12, 5, 1))
         self.assertIs(ns.fixed_length, False)
 
-    def test_unknown_key_aborts(self):
-        bad = json.loads(json.dumps(GATING_RECIPE))
-        bad["common"]["max_pair"] = 200
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), bad)
-            with self.assertRaises(RecipeError) as ctx:
-                apply_to_parser(pg.build_parser(), ["--recipe", str(path), "--class", "s1"],
-                                str(path), "s1", tool="paired_gating")
-        self.assertIn("max_pair", str(ctx.exception))
-
-    def test_without_recipe_parse_unchanged(self):
-        argv = ["--model-a", "a.onnx", "--model-b", "b.onnx", "--sims-a", "400", "--sims-b", "400",
-                "--c-puct", "1.5", "--block-size", "5", "--max-pairs", "200", "--sprt-alpha", "1e-12",
-                "--sprt-beta", "1e-12", "--seed", "1", "--threads", "10", "--log-games",
-                "--no-promote-winner", "--out", "x.json"]
-        plain = vars(pg.build_parser().parse_args(argv))
-        ns, overrides = apply_to_parser(pg.build_parser(), argv, None, None, tool="paired_gating")
-        via = vars(ns)
-        self.assertEqual(overrides, {})
-        self.assertEqual({k: via[k] for k in plain}, plain)
-        self.assertEqual(set(via) - set(plain), {"recipe", "recipe_class"})
-
 
 class ArtifactCarriesRecipe(unittest.TestCase):
     def _run(self, engine_config, **kwargs):
@@ -110,14 +77,6 @@ class ArtifactCarriesRecipe(unittest.TestCase):
             return pg.run_paired_gating("a.onnx", "b.onnx", name_a="A", name_b="B",
                                         sims_a=10, sims_b=10, block_size=5, max_pairs=5,
                                         base_seed=1, threads=1, **kwargs)
-
-    def test_without_recipe_old_fields_plus_null_recipe_and_env(self):
-        result = self._run({})
-        self.assertTrue(OLD_RESULT_KEYS <= set(result))
-        self.assertEqual(set(result) - OLD_RESULT_KEYS, {"recipe", "mosaic_env"})
-        self.assertIsNone(result["recipe"])
-        self.assertEqual(result["mosaic_env"], mosaic_env_snapshot())
-        self.assertEqual(result["pair_splits"], 5)
 
     def test_with_recipe_block_and_green_guard(self):
         with tempfile.TemporaryDirectory() as d:
