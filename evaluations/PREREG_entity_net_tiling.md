@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Arena S am g3-b30 t108/t109 nach g3-b31 (par.4i-h-12); Nutzer-Wort Arena g3-b18 auf Weg-A-Wheel gegen g3-b30 (par.4i-h-12); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1902,6 +1902,8 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   `tiling_leaf_round5` BLEIBT. Grund: +0,52 bei z 2,9 ohne messbare Kosten; es ist der Kandidat fuer die Erzeuger-Spec
   der g4-Schleife (par.4i-g, ST plus H2). Es liegt in `SearchConfig`/`tiling_leaf.rs`, nicht als Zweig einer
   Ausfuehrungsdatei; die Arena-Kette behaelt `-R5` als Beleg der Bauform.
+  **STANDARD seit 2026-12-20** (Nutzer: *"st in runde 5 kannst nun standardmäßig übernehmen"*): ST-Specs der Linie
+  tragen `tiling_leaf_round5` 1 (par.4i-h-12). Engine-Default bleibt aus (Altspecs behalten ihre Bedeutung).
 - **Hebel 3, Loeser-Lernziel-Kopf: in g3 SCHON GEMESSEN, nicht getragen** (`PREREG_entity_solver_target_head.md`
   par.10.3: g3-b19 gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut). Offen ist dort nur eine
   Variante mit staerkerem Signal am Rumpf (Rumpfstand Epoche 4). **Nutzer 2026-12-17: *"ja, epoche 4 mitmessen"*;
@@ -3181,3 +3183,32 @@ Seite heisst jetzt nach ihrem Verzeichnis. Artefakt `evaluations/artifacts/tessa
 jetzt `hv1_anchor_seg2`, `hv5_anchor` heisst `hv1_wega`; beide sind das hv1-Rezept. Regel und Tabelle in
 `docs/generation_naming.md`; Register-Knoten `Heuristik_hv1_anchor_seg2`, Alt-Name per `ANCHOR_ALIASES` gefaltet. Die
 Nennungen oben bleiben im Wortlaut ihres Tages.
+
+### par.4i-h-12 H2 als Standard; Arena S am g3-Netz eingetaktet (2026-12-20)
+
+**H2 Standard** (Nutzer 2026-12-20: *"st in runde 5 kannst nun standardmäßig übernehmen"*). Grundlage: H2-ERGEBNIS in
+par.4i-h-5 (+0,52 je Partie, z 2,93, 80 Bloecke, Kostenfaktor 1,00). Umgesetzt in den Specs, nicht als Engine-Default:
+ein geaenderter Default verschoebe die Bedeutung aller Altspecs und Artefakte. `models/g3-b30s1_st.spec.json` traegt
+jetzt `tiling_leaf_round5` 1 (sonst unveraendert, geprueft), `models/g3-b30s2_st.spec.json` ist neu (Basis-Spec plus
+`tiling_leaf_enumeration` 1 und `tiling_leaf_round5` 1). Jede kuenftige Spec mit ST (Erzeuger-Spec g4 nach par.4i-g,
+`PREREG_entity_g4_experiment_plan.md` par.11d) traegt H2 mit. Nicht angefasst: eingefrorene Champions
+(`models/frozen_champions/*/spec.json`) und Artefakt-Specs gelaufener Arenen.
+
+**Arena S am g3-Netz** (Meldung der Lagebericht-Sitzung g3 auf Nutzer-Wort 2026-12-20: *"melde es der netz-tiling
+sitzung, sie soll es eintakten"*). Frage: traegt Arm S (`two_pass_symmetric` 1) am g3-b30 unter ST? S ist nur am g2-Netz
+gemessen (`PREREG_entity_g3_experiment_plan.md` par.12b, +5,33 je Partie gegen zwei rohe Paesse); die g4-Erzeugung setzt
+S fuer die Haelfte der Partien (`PREREG_entity_g4_experiment_plan.md` par.4c, par.11d). Die Arena laeuft darum VOR der
+Erzeugung.
+- Kette `tools/chains/entity_g3_b30_s_arena.ps1`: Seite A g3-b30sN mit der Spec von t104/t105 plus H2 (Kette prueft das),
+  Seite B dieselbe Spec plus `two_pass_symmetric` 1; dasselbe Netz beidseitig; 200 Paare @400, Block 5, nativ,
+  sequential, sechs Kennzahlen plus Runden und Chips. Tags t108 (Seed 1) / t109 (Seed 2), gegreppt frei; Arena-Seeds
+  gleich t104/t105 (20261433/34). Spec B laedt in der Engine (Probe-Suche, 64 Sims, 2026-12-20).
+- Leseregel: gepoolt 80 Bloecke, B minus A; z >= 2 S traegt, z <= -2 S schadet, sonst kein Nachweis. Kein Elo-Eintrag.
+- Kosten: UNGEPRUEFT fuer g3-b30; Kostentor "S unter ST" an g3-b14 Faktor 1,45 (Angabe der Lagebericht-Sitzung aus
+  `docs/measured_runtimes.md`, nicht nachgelesen).
+- Start: nach dem Kontroll-Training g3-b31 (`-WaitFor logs/g3_b31.status`), auf der Hauptmaschine; ein Seed kann auf die
+  Zweitmaschine.
+
+**Zur Kenntnis aus derselben Meldung (kein Auftrag):** t104/t105 (g3-b30 gegen g3-b18) liefen vor Weg A; g3-b18 liest
+die Loeser-Vorschau, g3-b30 nicht. Eine Arena g3-b18 auf dem Weg-A-Wheel gegen g3-b30 gibt es nicht; ob der Abstand
+von +4,74 je Partie damit kleiner wird, ist offen (Nutzer-Wort).

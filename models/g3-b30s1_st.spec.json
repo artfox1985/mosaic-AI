@@ -32,5 +32,6 @@
   "floor_shaping_w": 0.0,
   "r5_net_sims": 400,
   "pcr_cheap_node_kinds": 1,
-  "tiling_leaf_enumeration": 1
+  "tiling_leaf_enumeration": 1,
+  "tiling_leaf_round5": 1
 }
