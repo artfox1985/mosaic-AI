@@ -11,6 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dashboard_referee_edge as dre  # noqa: E402
 import generate_dashboard as gd  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "probes"))
+import referee_arena_summary as ras  # noqa: E402
+
 
 def write_summary(art: Path, model: str, seed_no: int, seed: str, mean: float, round_diff: float) -> None:
     rows = [{"metric": m, "round": r, "n_boards_per_side": 400, "mean_a": 10.0 + round_diff, "mean_b": 10.0,
@@ -70,6 +73,28 @@ class RefereeEdgeTest(unittest.TestCase):
         margin_row = page.split("6 Margin zum Gegner")[1].split("</tr>")[0]
         self.assertIn("+16.00", margin_row)
         self.assertNotIn("+32.00", margin_row)
+
+
+class FloorFromLogTest(unittest.TestCase):
+    def test_slots_plus_unplaceable_row_match_round_penalty(self):
+        log = [
+            "[R1] ❖ B: Startspielerstein genommen (−2 Pkt am Rundenende → aktuell 5 Pkt)",
+            "[R1] ⚠️  B: 1× auf Strafleiste (Slots 1–1, -1 Pkt Strafe)",
+            "[R1] ⚠️  B: Musterreihe 5 (schwarz) nicht platzierbar → 1× Strafleiste",
+            "[R1] B: Strafe -5 Pkt → 3 Gesamt",
+            "[R2] ⚠️  A: 2× auf Strafleiste (Slots 1–2, -3 Pkt Strafe)",
+            "[R2] ⚠️  A: 3× auf Strafleiste (Slots 3–4, -7 Pkt Strafe)",
+            "[R2] A: Strafe -10 Pkt → 0 Gesamt",
+        ]
+        stones, mismatches = ras.floor_from_log(log, ["A", "B"])
+        self.assertEqual(stones[1][0], 2)
+        self.assertEqual(stones[0][1], 4)
+        self.assertEqual(mismatches, 0)
+
+    def test_missing_stone_is_reported(self):
+        log = ["[R3] A: Strafe -3 Pkt → 0 Gesamt"]
+        _, mismatches = ras.floor_from_log(log, ["A", "B"])
+        self.assertEqual(mismatches, 1)
 
 
 if __name__ == "__main__":

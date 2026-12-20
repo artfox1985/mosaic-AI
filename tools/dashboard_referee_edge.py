@@ -18,7 +18,7 @@ from pathlib import Path
 
 OPPONENT_LABEL = "eingefrorene Tessa (v35-b16_frozen)"
 SUMMARY_RE = re.compile(r"^(?:.*_)?(g(\d+)-b(\d+))s(\d)_vs_v35-b16_frozen_s(\d+)_summary\.json$")
-ROUND_METRICS = ("net", "tiling_points", "special_points", "penalty")
+ROUND_METRICS = ("net", "tiling_points", "special_points", "penalty", "floor_stones")
 # Kennzahlen-Namen der Summary (`anchor_arena._metrics`) -> Namen des Dashboards; ohne Eintrag gleich.
 METRIC_NAMES = {"max_hoehe": "spalten_max_hoehe", "teilspalten_ge3": "spalten_ge3",
                 "teilspalten_ge4": "spalten_ge4"}

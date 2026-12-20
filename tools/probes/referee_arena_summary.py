@@ -13,7 +13,10 @@ Referee-Artefakt:
   Plattenpunkte je Kriterium ueber `plate_points_from_arena.evaluate` (dieselben Regexe wie die Bestandswerkzeuge);
 - je Runde (seit 2026-12-20, fuer das Dashboard): die Posten aus `arena_round_breakdown.parse_game` je Seite und
   gepaart A minus B in denselben Bloecken wie die Margin (Grundmenge Bretter je Seite und Runde, Einheit Punkte bzw.
-  Anzahl je Brett und Runde). `floor_tiles` fehlt: das Referee-Artefakt traegt kein `floor_per_round`.
+  Anzahl je Brett und Runde). Das Referee-Artefakt traegt kein `floor_per_round`; die Strafleiste je Runde wird aus
+  dem Log rekonstruiert (`floor_from_log`): `floor_stones` = Steine am Rundenende (hoechstens 4), `floor_tiles` =
+  deren Strafpunkte ohne Startspielerstein, dieselbe Einheit wie `floor_per_round` der gepaarten Arena. Waechter:
+  Strafleisten-Punkte plus 2 fuer den Startspielerstein der Runde gleich der Zeile "Strafe -N Pkt".
 """
 from __future__ import annotations
 
@@ -32,7 +35,48 @@ from anchor_arena import _metrics  # noqa: E402
 from plate_points_from_arena import evaluate  # noqa: E402
 from arena_round_breakdown import KEYS as ROUND_KEYS, START_SCORE, parse_game  # noqa: E402
 
-ROUND_METRICS = [k for k in ROUND_KEYS if k != "floor_tiles"]
+import re  # noqa: E402
+
+ROUND_METRICS = list(ROUND_KEYS) + ["floor_stones"]
+FLOOR_PENALTIES = (1, 2, 3, 4)  # engine/src/execution.rs add_to_penalty, pen_vals
+MARKER_PENALTY = 2  # engine/src/board.rs FIRST_PLAYER_MARKER_PENALTY
+SLOT_RE = re.compile(r"^\[R(\d)\] ⚠️  (?P<n>.+?): \d+× auf Strafleiste \(Slots \d+–(?P<b>\d+), -?\d+ Pkt Strafe\)")
+UNPLACEABLE_RE = re.compile(r"^\[R(\d)\] ⚠️  (?P<n>.+?): Musterreihe \d \(\S+\) nicht platzierbar → (?P<k>\d+)× Strafleiste")
+ROUND_PENALTY_RE = re.compile(r"^\[R(\d)\] (?P<n>.+?): Strafe -(?P<p>\d+) Pkt → ")
+START_STONE_RE = re.compile(r"^\[R(\d)\] ❖ (?P<n>.+?): Startspielerstein genommen")
+
+
+def floor_from_log(log: list[str], names: list[str]) -> tuple[list[list[int]], int]:
+    """Steine auf der Strafleiste am Ende jeder Runde je Brett, dazu die Zahl der Brett-Runden, deren
+    Rundenstrafe im Log NICHT aus Steinen plus Startspielerstein aufgeht (Waechter, soll 0 sein).
+
+    Quellen im Log: "n× auf Strafleiste (Slots a–b ...)" setzt den Stand auf b (Drafting, Ueberlauf);
+    "Musterreihe ... nicht platzierbar → k× Strafleiste" legt am Rundenende k Steine nach (ohne Slot-Zeile).
+    """
+    idx = {n: i for i, n in enumerate(names)}
+    stones = [[0] * 5 for _ in names]
+    penalty = [[0] * 5 for _ in names]
+    start = [[0] * 5 for _ in names]
+    for line in log:
+        m = SLOT_RE.match(line)
+        if m and m.group("n") in idx:
+            stones[idx[m.group("n")]][int(m.group(1)) - 1] = int(m.group("b"))
+            continue
+        m = UNPLACEABLE_RE.match(line)
+        if m and m.group("n") in idx:
+            i, r = idx[m.group("n")], int(m.group(1)) - 1
+            stones[i][r] = min(len(FLOOR_PENALTIES), stones[i][r] + int(m.group("k")))
+            continue
+        m = ROUND_PENALTY_RE.match(line)
+        if m and m.group("n") in idx:
+            penalty[idx[m.group("n")]][int(m.group(1)) - 1] = int(m.group("p"))
+            continue
+        m = START_STONE_RE.match(line)
+        if m and m.group("n") in idx:
+            start[idx[m.group("n")]][int(m.group(1)) - 1] = 1
+    mismatches = sum(1 for i in range(len(names)) for r in range(5)
+                     if sum(FLOOR_PENALTIES[:stones[i][r]]) + MARKER_PENALTY * start[i][r] != penalty[i][r])
+    return stones, mismatches
 
 
 def round_rows(by_seed: dict[int, list[dict]], seeds: list[int], name_a: str, name_b: str, block: int) -> dict:
@@ -42,14 +86,20 @@ def round_rows(by_seed: dict[int, list[dict]], seeds: list[int], name_a: str, na
     """
     side = {"A": defaultdict(list), "B": defaultdict(list)}
     per_seed_diff: dict[tuple, list[float]] = defaultdict(list)
-    guards = {"games": 0, "balance_ok": 0}
+    guards = {"games": 0, "balance_ok": 0, "floor_mismatch_board_rounds": 0}
     for s in seeds:
         seed_diff: dict[tuple, list[float]] = defaultdict(list)
         for g in by_seed[s]:
             ba = int(g["board_a"])
             names = [name_a, name_b] if ba == 0 else [name_b, name_a]
+            stones, mismatches = floor_from_log(g.get("log") or [], names)
+            guards["floor_mismatch_board_rounds"] += mismatches
+            floor_points = [[sum(FLOOR_PENALTIES[:k]) for k in board] for board in stones]
             per, final, _ = parse_game({"names": names, "log": g.get("log") or [],
-                                        "floor_per_round": [[0] * 5, [0] * 5]})
+                                        "floor_per_round": floor_points})
+            for i in range(2):
+                for r in range(5):
+                    per[i][r]["floor_stones"] = stones[i][r]
             guards["games"] += 1
             guards["balance_ok"] += int(all(
                 g["scores"][i] == max(0, START_SCORE + sum(per[i][r]["net"] for r in range(5)) + (final[i] or 0))

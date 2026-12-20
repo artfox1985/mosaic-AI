@@ -50,7 +50,7 @@ METRICS = [
     ("special_points", "Spezial-Punkte (Kuppel-Bonus)"),
     ("penalty", "Rundenstrafe (positiv gezaehlt, inkl. Startspielerstein)"),
     ("draw_cost", "Kosten gezogener Kuppelplatten (positiv)"),
-    ("floor_tiles", "Steine auf der Strafleiste (Record floor_per_round)"),
+    ("floor_tiles", "Strafleisten-Punkte ohne Startspielerstein (Record floor_per_round, positiv; KEINE Steinzahl)"),
     ("rows_completed", "im Drafting vollgemachte Musterreihen (Anzahl)"),
     ("long_draft_tiles", "Drafting-Zuege in Reihe 4-6 (Anzahl)"),
     ("short_draft_tiles", "Drafting-Zuege in Reihe 1-3 (Anzahl)"),

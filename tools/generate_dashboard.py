@@ -651,10 +651,11 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
     rnd = pc["rounds"]
     rrows = []
     for metric, label, part in (("net", "Margin je Runde", None), ("tiling_points", "Tiling-Punkte", "tiling"),
-                                ("special_points", "Spezial-Punkte", "platten"), ("penalty", "Rundenstrafe", "strafleiste")):
+                                ("special_points", "Spezial-Punkte", "platten"), ("penalty", "Rundenstrafe", "strafleiste"),
+                                ("floor_stones", "Steine Strafleiste", "strafleiste")):
         if metric not in rnd:
             continue
-        flip = metric == "penalty"  # weniger Strafe ist besser: Vorzeichen der Farbe drehen
+        flip = metric in ("penalty", "floor_stones")  # weniger Strafe ist besser: Vorzeichen der Farbe drehen
         cells = "".join(f'<td class="{"pos" if (rnd[metric][r]["diff"] >= 0) != flip else "neg"}">'
                         f'{fmt(rnd[metric][r]["diff"], 2, True)}</td>' if r in rnd[metric] else "<td>-</td>"
                         for r in range(1, 6))
