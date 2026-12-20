@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S gilt fuer ALLE g4-Partien und die Arena-Specs (Nutzer 2026-12-20, par.4c NACHTRAG; am g3-b30 +5,66, z 8,9), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeuger g3-b31 (Formel 2) mit ST, H2 und S, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: S fuer die g4-Partien ausser der Ausflug-Klasse, die spielt Einpass (Nutzer 2026-12-20, par.11d Nr. 6), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 50 (Nutzer, par.11d Nr. 6); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Zwischenstufen-Block (Flach 1822) ist fester Eingang aller g4-Netze, Bau steht aus (par.7 Nr. 12); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- OFFEN: S fuer die g4-Partien ausser der Ausflug-Klasse, die spielt Einpass (Nutzer 2026-12-20, par.11d Nr. 6), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 50 (Nutzer, par.11d Nr. 6); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -573,8 +573,10 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      aus `PREREG_entity_input_sight_gaps.md` (par.7a dort): Eingangsblock `pending_stage` (902 Werte), Flach-Breite
      920 + 902 = 1822. Grundlage ist die Sonde par.6a dort: der Prior des Champions ist an Rotation und
      Rueckgabe-Kopf ueber die erste Stufe bitgleich (488/488, 215/215, 264/264 Paare), die Zwischenknoten sind rund
-     28 % der Drafting-Records; ein Staerke-Nachweis unter Suche fehlt. Gebaut ist nichts: der Python-Encoder baut
-     den Block nicht, es braucht Knopf, `config.INPUT_SIZE`, beide Cache-Schluessel und einen eigenen Cache.
+     28 % der Drafting-Records; ein Staerke-Nachweis unter Suche fehlt. Gebaut 2026-12-20 (par.7b dort): Knopf
+     `MOSAIC_PENDING_STAGE_FEATURES` 1, mit Chip-Gedaechtnis und Rundenabrechnung `config.INPUT_SIZE` 1822, Marker in
+     beiden Cache-Schluesseln, Warmstart 920 -> 1822 fuegt die Nullspalten an der Blockstelle ein; Cache-Bau und
+     Training stehen aus.
      **Form (Nutzer 2026-12-20: "Fester Eingang"):** fester Eingang ALLER g4-Netze, kein Faktor des Trainingsplans,
      kein eigener Kontrast; die Staerke-Frage bleibt bewusst ungemessen.
 
@@ -1183,3 +1185,16 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    g3-Fensters ohne g3-Val (g2-b90sN policy 220, excursion 140, dice 40; g1-b58-g3 policy 200, excursion 200). Das
    ganze g4-Fenster samt Val baut dasselbe Werkzeug nach der Erzeugung (Val 50 je Erzeuger-Seed,
    `random.Random(20261220 + Seed)`; der Seed ist vom Bauer gesetzt, Nutzer-Rueckfrage offen).
+   **Wheel-Wechsel a1f56b5e -> f62b34ef (Tuerme-Rueckbau der Test-Review-Sitzung), Bitgleich-Vergleich 2026-12-20**
+   (`tools/chains/entity_g4_wheel_bitcheck.ps1`, `tools/probes/selfplay_bitcheck.py`, Artefakte
+   `evaluations/artifacts/g4_wheel_bitcheck_{policy,excursion}.json`, Kontrakt-Hash a1741081e1b02a96 auf beiden Wheels):
+   Klasse probe-s1-policy mit gleichen Seeds, 10.282 von 10.282 Records gleich (Grundmenge alle Records, Einheit Records,
+   ausgenommen `game_id`). Ausflugsklasse (Einpass): 95 von 95 gemeinsamen Trajektorien gleich (Grundmenge
+   Trajektorien je `game_seed` und Haupt/Ausflug, ausgenommen `game_id` und `excursion_branch.main_game_id`, beide tragen
+   den Zeitstempel des Laufs). Der Positionsvergleich des Werkzeugs meldet dort UNGLEICH, weil 5 Trajektorien fehlen.
+   **Befund Notdeckel:** der neue Ausflugs-Chunk (50 Haupt- plus 50 Ausflugspartien) riss den Chunk-Notdeckel von 450 s
+   (`selfplay_worker.py:47`); die Rettung meldete "95/50 Spiele gerettet" und schloss mit "50 Spiele" ab, es fehlen 1
+   Hauptpartie und 4 Ausfluege (der Zaehlfehler der Rettung, siehe OFFEN). Laufzeit derselben 50 Policy-Partien 439,0 s
+   gegen 413,7 s im Probe-Chunk (+6 %, Ursache ungeprueft, moeglicherweise OneDrive-Last nach dem Loeschen von 11.948
+   Dateien; Lauf exklusiv, sonst keine Rechenlast laut Prozessliste). Chunk 50 hat damit in der Ausflugsklasse keinen
+   Abstand zum Deckel: Nutzer-Entscheid offen (Chunk verkleinern, Deckel anheben oder Rettung reparieren).

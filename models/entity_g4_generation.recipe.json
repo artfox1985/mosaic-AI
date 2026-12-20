@@ -223,6 +223,44 @@
         "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
         "MOSAIC_DATA_DIR": "data/probe_g4_chunk_onepass"
       }
+    },
+    "bitcheck-s1-policy": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-policy-bitcheck",
+      "seed": 20400000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0
+      },
+      "description": "Bitgleich-Vergleich nach dem Wheel-Wechsel a1f56b5e -> f62b34ef: wie probe-s1-policy, gleiche Seeds, Ausgabe data/probe_g4_bitcheck",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g4_bitcheck"
+      }
+    },
+    "bitcheck-s1-excursion-onepass": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st_onepass.spec.json",
+      "version": "g3-b31s1-excursion-onepass-bitcheck",
+      "seed": 20404000,
+      "games": 50,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": true
+      },
+      "description": "Bitgleich-Vergleich nach dem Wheel-Wechsel a1f56b5e -> f62b34ef: wie probe-s1-excursion-onepass, gleiche Seeds, Ausgabe data/probe_g4_bitcheck",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+        "MOSAIC_DATA_DIR": "data/probe_g4_bitcheck"
+      }
     }
   }
 }
