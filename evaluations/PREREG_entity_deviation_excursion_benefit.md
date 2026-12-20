@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Neuzuschnitt 2026-12-19 (par.10): Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1); Diag-2 (par.10.4b, n 21.776): eine Abweichung kostet -2,82 Punkte je Partie, auf unbesuchte Zuege (40 %) -4,10, monoton im Q-Verlust; vor der Abweichstelle rund 2 % der Zielvarianz (HERLEITUNG, par.10.2). Diag-3 gebaut (par.10.4c), Diag-1 offen. -->
-<!-- OFFEN: Diag-3 probelaufen und laufen lassen (par.10.4c); Leseregel von Diag-3 mit Instrument-Steigung bestaetigen, Nutzer (par.10.4c); Diag-1 bauen und laufen lassen (par.10.4); Leseregel von Diag-1 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1). Diag-2 (par.10.4b, n 21.776): eine Abweichung kostet -2,82 Punkte je Partie, unbesuchte Zuege -4,10. Diag-3 (par.10.4d, n 4.612 Paare): die Suche ordnet Abweichzuege richtig, ueberzeichnet aber die Betraege (Steigung 0,43 statt 1), eingeordnet wie Ausgang 1 (Nutzer). Diag-1 offen. -->
+<!-- OFFEN: Diag-1 bauen und laufen lassen (par.10.4); Leseregel von Diag-1 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -380,7 +380,7 @@ Records): jede Partie hat genau einen Record `rel` 0; er traegt `played_action`,
 `selfplay_g2-b90s1-excursion_20261212_0903_g3510.pkl`: 5 Hauptpartien mit je genau einem Record
 `excursion_branch_site`, 5 Ausfluege mit `excursion_branch` und `deviation` (source excursion) auf jedem Record.
 
-### par.10.4 Erste Schritte: drei Diagnosen ohne Training (Diag-2 gemessen, par.10.4b; Diag-3 und Diag-1 GEPLANT)
+### par.10.4 Erste Schritte: drei Diagnosen ohne Training (Diag-2 gemessen, par.10.4b; Diag-3 gemessen, par.10.4d; Diag-1 GEPLANT)
 
 Gemeinsam: Grundmenge ist der g3-Korpus des Erzeugers g2-b90 (beide Seeds); CI je Datei gebootstrapt wie in
 par.3; jede Sonde schriebe ihr Artefakt mit `laufzeit`-Block nach `evaluations/artifacts/`. Reihenfolge nach
@@ -571,7 +571,7 @@ Nachgerechnet aus den ersten beiden Zeilen: 0,605 x -1,98 + 0,395 x -4,10 = -2,8
   -1,10 Punkte kostet, und unbesuchte Zuege fielen fast ganz weg. Ob das der Policy mehr oder weniger nuetzt,
   misst Diag-2 nicht: Kosten sind kein Nutzen.
 
-### par.10.4c Diag-3: Vorab-Pruefung und Bau (2026-12-20; Probelauf und Lauf stehen aus)
+### par.10.4c Diag-3: Vorab-Pruefung und Bau (2026-12-20; Ergebnis par.10.4d)
 
 **Vorab-Pruefung im Code (geprueft, Fundstellen je Punkt).**
 
@@ -597,14 +597,18 @@ Nachgerechnet aus den ersten beiden Zeilen: 0,605 x -1,98 + 0,395 x -4,10 = -2,8
    `excursion_branch.main_game_id` des Ausflugs und den Record mit `excursion_branch_site` der Hauptpartie (par.9).
    Die Abweichung des Ausflugs schliesst den Suchzug DER AUSFLUGS-SUCHE aus, die in der neu gemischten Welt
    laeuft; ob sie deshalb gelegentlich gleich dem Suchzug der Hauptpartie ist, zaehlt die Sonde
-   (`pair_deviation_equals_search`) und laesst solche Paare weg.
+   (`pair_deviation_equals_search`) und laesst solche Paare weg. Die Hauptpartie spielt ebenfalls ab Halbzug 1
+   argmax (`tau_argmax_from_move` 1 in `data/manifest_g2-b90s1-excursion_20261212_063209.json`, Zeilen 19 und
+   324; s2-Manifest nicht nachgelesen). Beide Fortsetzungen unterscheiden sich damit nicht in der Zugwahl-Regel,
+   sondern im neu gemischten verdeckten Bestand und im Zug in A.
 4. **Unbesuchte Abweichungen** tragen in A `v_mix` (par.10.4a Nr. 3): dort ist (b) keine Schaetzung; die Steigung
    wird nur ueber Paare mit BESUCHTER Abweichung gerechnet, fuer unbesuchte stehen nur die Mittel.
 5. **Zweite Schaetzung von (b).** Der erste Ausflugs-Record traegt eine eigene Suche in der neu gemischten Welt;
    dort ist Eintrag der Abweichung minus Eintrag des Hauptpartie-Suchzugs (`b_exc_u`) eine zweite Schaetzung mit
    anderem Rauschen.
 
-**Was das fuer die Leseregel heisst (Vorschlag des Koordinators, vom Nutzer zu bestaetigen, par.10.5 Nr. 4).**
+**Was das fuer die Leseregel heisst (Vorschlag des Koordinators; vom Nutzer bestaetigt 2026-12-20 mit der Freigabe
+des Hauptlaufs, par.10.5 Nr. 4).**
 Die OLS-Steigung von (a) auf (b) wird durch das Rauschen in (b) zu 0 hin verduennt; "1 im CI" kann daran
 scheitern, ohne dass die Ordnung falsch ist. Vorschlag: entscheidend ist die Steigung mit `b_exc_u` als
 Instrument (cov(a, b_exc) / cov(b_main, b_exc), traegt nur bei unabhaengigen Fehlern der beiden Suchen,
@@ -623,11 +627,103 @@ Dateien (679.355.490 Byte), `..s2-excursion_*.pkl` 700 Dateien (674.011.468 Byte
 python -u tools/probes/excursion_pair_cost.py --corpus "s1=data/selfplay_g2-b90s1-excursion_*.pkl" --corpus "s2=data/selfplay_g2-b90s2-excursion_*.pkl" --spec "s1=models/g2-b90s1.spec.json" --spec "s2=models/g2-b90s2.spec.json" --workers 8 --out evaluations/artifacts/g3_excursion_pair_cost.json
 ```
 
-**Stand:** gebaut und kompiliert, aber an keiner Datei gelaufen. Die Paarbildung ist damit UNGEPRUEFT; der
-Probelauf (`--every 70`) prueft sie an den Zaehlern (`pair_ok`, `excursion_without_main`,
-`main_site_without_excursion`, `legal_equal_share`). Die Hauptmaschine faehrt seit 09:59 die Arena t108 mit
-nativer Inferenz (exklusiv); Probelauf und Lauf laufen deshalb auf der zweiten Maschine (Nutzer 2026-12-20,
-Anweisung `tools/chains/entity_g3_diag3_remote.md`: erst der Probelauf, der Hauptlauf nach eigener Freigabe).
+**Stand:** Probelauf und Hauptlauf gelaufen (zweite Maschine, 2026-12-20, Anweisung
+`tools/chains/entity_g3_diag3_remote.md`; Hauptlauf vom Nutzer freigegeben); Ergebnis par.10.4d.
+
+**Probelauf (Funktionsprobe, KEIN Ergebnis).** `--every 70 --bootstrap 500 --workers 8`, 21 Dateien (s1 11, s2
+10), Artefakt `evaluations/artifacts/g3_excursion_pair_cost_probe.json`. Die Paarbildung traegt:
+- 101 Hauptpartien, 101 Ausfluege (rund 4,8 je Datei, passt zu par.10.3), alle 101 Paare aus derselben Datei;
+- 99 Paare `ok`, 2 mit Abweichung gleich dem Suchzug der Hauptpartie (weggelassen, Punkt 3 oben);
+- 0 Ausfluege ohne Hauptpartie, 0 Abzweigstellen ohne Ausflug, 0 Spielerwechsel, 0 ohne Q, 0 Partien mit
+  fehlender oder doppelter Abzweigstelle oder unfertigem Ende (die Zaehler fehlen im Artefakt, die Sonde fuehrt
+  sie als `Counter`, `tools/probes/excursion_pair_cost.py:111`);
+- `legal_equal_share` 1,0: in A hat der Ausflug in jedem Paar dieselbe Zahl legaler Zuege wie die Hauptpartie.
+
+Form der Daten, nicht zu lesen: 66 von 99 Abweichungen (2/3) waren in der Hauptpartie besucht; Abzweigstellen in
+Runde 1-4 mit 26 / 43 / 22 / 8 Paaren, keine in Runde 5. Die beiden Schaetzungen von (b) korrelieren mit 0,98
+(Paare mit besuchter Abweichung, n 66), Instrument und OLS liegen also nahe beieinander (-0,79 gegen -0,71, CI
+-1,8 bis 2,5; bei n 66 ohne Aussage). Laufzeit 2,6 s Wanduhr, 8 Threads, 0,026 s je Paar.
+
+Planung Hauptlauf, HERLEITUNG aus dem Probelauf (linear in der Dateizahl): 1.401 Dateien geben rund 6.700 Paare,
+davon rund 4.500 mit besuchter Abweichung, in rund 3 Minuten Wanduhr; die CI-Breite der Steigungen faellt mit
+rund 1/sqrt(68) auf etwa ein Achtel (von rund 4,3 auf rund 0,5).
+
+### par.10.4d Diag-3: Ergebnis (2026-12-20)
+
+**Lauf.** Zweite Maschine, alle 1.401 Dateien der Klasse `excursion` (s1 701, s2 700), Bootstrap 2.000 Ziehungen
+ueber die Datei der Hauptpartie, Artefakt `evaluations/artifacts/g3_excursion_pair_cost.json`; 100,5 s Wanduhr,
+645,4 s CPU, 8 Threads, 0,0146 s je Paar, Nebenlast nicht vermerkt.
+
+**Paarbildung.** 7.002 Hauptpartien, 7.000 Ausfluege; 0 Ausfluege ohne Hauptpartie, 2 Abzweigstellen ohne
+Ausflug; 6.872 Paare `ok` und 128 mit Abweichung gleich dem Suchzug der Hauptpartie (zusammen 7.000); 0
+Spielerwechsel, 0 ohne Q, `legal_equal_share` 1,0. 99 der 7.000 Paare liegen in verschiedenen Dateien (Ausflug
+nicht in der Datei seiner Hauptpartie); der Bootstrap zaehlt sie zur Datei der Hauptpartie.
+
+**Gemessene Kosten** (n 6.872 Paare; Einheit je Paar, aus Sicht der Seite am Zug in A; Ausflug minus Hauptpartie):
+
+| Teilmenge | n | Margin (Punkte) | Sieg | `a_u` | vorhergesagt (`b_main_u` bzw. `v_mix`-Abstand) |
+|---|---|---|---|---|---|
+| alle | 6.872 | -2,54 [-3,12; -1,95] | -4,4 Pp. [-5,9; -2,9] | -0,043 [-0,055; -0,031] | - |
+| Abweichung in A besucht (67,1 %) | 4.612 | -2,00 [-2,72; -1,31] | - | -0,0315 [-0,046; -0,017] | -0,0563 [-0,0578; -0,0547] |
+| Abweichung in A unbesucht | 2.260 | -3,66 [-4,72; -2,59] | - | -0,067 [-0,089; -0,045] | -0,047 [-0,049; -0,045] |
+
+Zum Vergleich Diag-2 (ungepaart, Klasse `policy`, andere Grundmenge, par.10.4b): -2,82 gesamt, -1,98 besucht,
+-4,10 unbesucht. Die Groessenordnung stimmt ueberein.
+
+**Steigung von `a_u` auf `b_main_u`** (nur besuchte Abweichungen; entscheidend die Instrument-Steigung, Leseregel
+par.10.4c):
+
+| Teilmenge | n | Instrument | OLS | Korrelation der beiden (b) |
+|---|---|---|---|---|
+| gesamt | 4.612 | **0,43 [0,14; 0,72]** | 0,40 [0,11; 0,68] | 0,94 |
+| s1 | 2.265 | 0,62 [0,18; 1,06] | 0,59 [0,18; 1,01] | 0,95 |
+| s2 | 2.347 | 0,17 [-0,26; 0,58] | 0,13 [-0,25; 0,50] | 0,93 |
+| Runde 1 | 959 | 0,21 [-0,29; 0,73] | 0,21 [-0,29; 0,73] | 0,98 |
+| Runde 2 | 1.706 | 0,69 [0,13; 1,24] | 0,59 [0,08; 1,11] | 0,92 |
+| Runde 3 | 1.346 | 0,69 [0,08; 1,28] | 0,56 [-0,01; 1,08] | 0,91 |
+| Runde 4 | 601 | 0,09 [-0,59; 0,77] | 0,25 [-0,40; 0,89] | 0,94 |
+
+Abzweigstellen nur in Runde 1-4 (1.658 / 2.533 / 1.885 / 796 Paare). Record-Anteil je Runde 1-5:
+- Hauptpartien 19,7 / 22,1 / 21,6 / 20,4 / 16,1 %;
+- Ausfluege 4,4 / 16,3 / 25,8 / 29,5 / 24,1 %.
+
+Der Ausflug verschiebt das Fenster also zu spaeten Runden, wie par.10.4 erwartet.
+
+**Nach der Leseregel.** Gesamt liegt das CI der Instrument-Steigung ueber 0, schliesst die 1 aber AUS. Das ist
+keiner der drei Ausgaenge von par.10.4:
+- Ausgang 1 ("1 im CI") ist es nicht.
+- Ausgang 3 (CI schliesst 0 ein) ist es nicht.
+- Ausgang 2 ("Kosten deutlich groesser als vorhergesagt") ist es erst recht nicht: die Kosten sind KLEINER als
+  vorhergesagt (`a_u` minus `b_main_u` +0,025 [+0,010; +0,039], CI getrennt), und die Steigung liegt unter 1.
+
+In den Teilmengen:
+- s1 sowie Runde 2 und 3 erfuellen Ausgang 1.
+- s2 sowie Runde 1 und 4 sind nicht aufloesbar.
+
+Der Fall "Ordnung traegt, Betraege kleiner als vorhergesagt" ist in der Leseregel nicht vorgesehen.
+
+**Einordnung (Nutzer 2026-12-20, "So einordnen", auf den Vorschlag des Koordinators).** Fuer die Frage von
+par.10.4 zaehlt der Fall wie Ausgang 1: die Ordnung der Suche gilt auch fuer Abweichzuege, und der Ausflug liefert
+dem Wertkopf keine Gegenbeispiele im Sinn von Ausgang 2. Der Abstand der Steigung zu 1 (0,43) ist eine offene
+Kalibrierungsfrage der SUCHE (Lesart unten, Erklaerungen (i) und (ii)), kein Befund ueber den Ausflug.
+
+**Lesart** (Einschaetzungen markiert):
+- Die Wertseite ordnet Abweichzuege gegen den Suchzug richtig herum (Steigung ueber 0, Kosten negativ). Ein Beleg,
+  dass sie gerade die gezogenen Zuege UEBERschaetzt, wie ihn Ausgang 2 als Stoff fuer den Wertkopf verlangt hat,
+  liegt nicht vor.
+- Steigung 0,43: je Einheit vorhergesagter Q-Differenz kommen rund 0,43 an (HERLEITUNG). Die Daten trennen zwei
+  Erklaerungen nicht:
+  - (i) Die Suche ueberzeichnet die Abstaende zwischen Geschwistern. Dazu passt, dass die Division durch s_r
+    (par.10.4c Nr. 2) eine Naeherung ist: s1 hat in Runde 1 s_r 0,41, und Runde 1 hat die flachste Steigung.
+  - (ii) Es bleibt Verduennung. Das Instrument korrigiert nur Fehler, die die beiden Suchen NICHT teilen; beide
+    laufen mit demselben Netz auf fast derselben Stellung (Korrelation 0,94). Ein gemeinsamer Netzfehler steckt
+    in beiden Schaetzungen und verduennt auch die Instrument-Steigung (HERLEITUNG).
+- s1 0,62 gegen s2 0,17: die CIs ueberlappen, ein Test auf den Unterschied ist nicht gerechnet. Die beiden
+  Erzeuger stauchen verschieden (par.10.4c Nr. 2).
+- Unbesuchte Abweichungen kosten im Mittel mehr als der `v_mix`-Abstand vorhersagt (-0,067 gegen -0,047). Die CIs
+  beruehren sich, das ist nicht aufgeloest.
+- Fuer F2 (par.10.5): der Rundenmix ist gemessen (oben). Ob die Ausflugs-Records dem Wertkopf nuetzen, misst
+  Diag-3 nicht.
 
 ### par.10.5 Fragen im neuen Zuschnitt und offene Entscheide
 
@@ -637,7 +733,7 @@ Anweisung `tools/chains/entity_g3_diag3_remote.md`: erst der Probelauf, der Haup
   (`se_registriert` 0,48 Punkte je Partie, 16 Arenen zu 200 Paaren, `PREREG_entity_g3_experiment_plan.md`
   par.13a); ein Tausch von 4.000 aus 26.000 Partien mit 2 Seeds (par.5, par.6) tut das nach par.6 selbst nicht.
   Hier NICHT registriert; erst nach Diag-1 und Diag-2.
-- **F2** neu gefasst: was bringt der Ausflug BEIDEN Koepfen? Mitzufuehren sind der Rundenmix (Diag-3) und die
+- **F2** neu gefasst: was bringt der Ausflug BEIDEN Koepfen? Mitzufuehren sind der Rundenmix (Diag-3, gemessen par.10.4d) und die
   Waehrung des Vergleichs (je Partie, je Record oder je CPU-Stunde; ein Ausflug ist eine Teilpartie).
 - **F3** bleibt: K7 und jeder Motor-Umbau erst nach Diag-2 (liegt seit 2026-12-20 vor, par.10.4b: Vorgabe, wohin
   eine Abweichung heute faellt und was sie kostet; ueber den Nutzen sagt sie nichts).
@@ -655,4 +751,6 @@ Offene Nutzer-Entscheide:
    `excursion` hinaus eine Schicht ohne Weg C erzeugt (zum Beispiel ein Teil der Klasse `policy` mit
    `deviate_prob` 0)? Eine Vergleichsklasse, die bei der Erzeugung fehlt, fehlt der ganzen Generation.
 3. Welches Ergebnis fuehrt zu "bleibt", "aendert sich", "faellt weg" (Beweislast, Punkt 5 oben).
-4. Die Leseregeln von Diag-1 und Diag-3 (par.10.4) bestaetigen oder aendern, bevor die Sonden laufen.
+4. Die Leseregeln von Diag-1 und Diag-3 (par.10.4) bestaetigen oder aendern, bevor die Sonden laufen. Diag-3:
+   bestaetigt 2026-12-20 (Nutzer: "Hauptlauf freigeben" auf die Frage nach Freigabe mit der Instrument-Steigung
+   als entscheidender Leseregel), Fassung par.10.4c. Diag-1 offen.
