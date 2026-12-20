@@ -41,7 +41,7 @@ New-Item -ItemType Directory -Force logs | Out-Null
 $suffix = $(if ($Variant) { "_$Variant" } else { "" })
 $status = "logs/st_cost_gate_s$Seed$suffix.status"
 function Fail([string]$why, [int]$code = 1) {
-    "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status
+    if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }
     Write-Host "FEHLER: $why"
     exit $code
 }
@@ -87,7 +87,7 @@ function Invoke-Arena([string]$nameB, [string]$specB, [string]$out) {
 }
 foreach ($arm in @(@("st-gate-base-b", $Spec, $outBase), @("st-gate-st", $stSpec, $outSt))) {
     if (Test-Path $arm[2]) { Write-Host "=== $($arm[0]) liegt schon: $($arm[2]), uebersprungen"; continue }
-    "laeuft $($arm[0]) seit $(Get-Date -Format s)" | Set-Content $status
+    if (-not $DryRun) { "laeuft $($arm[0]) seit $(Get-Date -Format s)" | Set-Content $status }
     Write-Host "=== $(Get-Date -Format s) $($arm[0]), $Pairs Paare, Arena-Seed $arenaSeed"
     Invoke-Arena $arm[0] $arm[1] $arm[2]
 }

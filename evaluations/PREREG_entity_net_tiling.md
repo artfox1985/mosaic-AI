@@ -3241,6 +3241,12 @@ Spec ohne DAgger-Knoepfe) das Spiel nicht (HERLEITUNG aus der Commit-Liste, nich
   rund Faktor 1,26 je Partie, aber mit anderen Paarungen (t105 g3-b30 gegen g3-b18) und ohne H2; ob t108 Nebenlast
   hatte (Wheel-Bauten der Test-Review-Sitzung am 2026-12-20 vormittags), ist nicht geklaert. Kostentor g3-b14
   (exklusiv): Faktor 1,45. t109 lief auf anderer Hardware und ist nicht vergleichbar.
+  NACHGEMESSEN 2026-12-20 (Nutzer: *"ja, kostentor danach laufen lassen"*), Kostentor exklusiv
+  (`entity_st_cost_gate.ps1 -Field two_pass_symmetric -Variant b30s`, Netz g3-b30s1, Basis = Seite A von t108, Arena-Seed
+  20261401, 10 Paare = 20 Partien je Lauf, @400, 14 Threads, Wheel c0a888fe der Test-Review-Sitzung, keine Nebenlast
+  laut Prozessliste): ohne S 10,61 s, S auf EINER Seite 10,80 s je Partie, **Faktor 1,02** (+0,19 s je Partie;
+  `st_cost_gate_s1_b30s.json`). Am g3-b30 kostet S also praktisch nichts; der Faktor 1,45 am g3-b14 gilt hier nicht
+  (n 20 Partien je Lauf, die Partien beider Laeufe sind verschieden, die Differenz liegt im Bereich der Partielaenge).
 Folge: die g4-Erzeugung mit S fuer die Haelfte der Partien (`PREREG_entity_g4_experiment_plan.md` par.4c, par.11d) hat
 ihre g3-Messung; ob S fuer ALLE Partien oder fuer die Arena-Specs gilt, ist Nutzer-Entscheid.
 
