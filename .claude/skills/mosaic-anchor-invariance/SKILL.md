@@ -153,3 +153,23 @@ Entscheid: Anker neu gesetzt. Seitdem ist `models/frozen_heuristics/hv1_anchor_s
 Fixpunkt (Segment 2, eigenes Register; Alt-Register `archive/elo_history_pre_phantomfix.csv`).
 `hv1_anchor` bleibt als historisches Artefakt liegen. Beide Modi gegen v2 am 2026-09-12 GRUEN
 (`anchor_v2_drift_live_wheel_20260912.json`, `anchor_v2_conservation_20260912.json`).
+
+## Weg A 2026-12-19: Leiter bleibt Segment 2, Drift-Referenz ist `hv1_wega`
+
+Weg A (`1321c799`, Loeser-Vorschau ignoriert die Reihen-Sperre ausserhalb des Tilings) hat den lebenden hv1 vom
+Leiter-Anker entfernt: Drift gegen `hv1_anchor_seg2` ROT ab Schritt 0 (`/scores[0]`), Konservierung GRUEN
+(`PREREG_entity_net_tiling.md` par.4i-h-10 Punkt 8; Bisect der Test-Review-Sitzung 2026-12-20: erster roter Stand
+`1321c799`). Nutzer-Entscheid 2026-12-19: KEINE Neuverankerung, die Leiter bleibt Segment 2 (`ANCHOR_NAME`
+unveraendert); Anker-Kanten laufen gegen das eingefrorene Artefakt mit dessen eigenem Wheel, Kanten gegen Tessa ueber
+den Referee gegen `models/frozen_champions/v35-b16`.
+
+Damit ist die Drift gegen `hv1_anchor_seg2` seitdem **erwartbar ROT** und sagt nichts Neues. Die Drift-Frage nach
+einer Engine-Aenderung ("hat sich der lebende Code bewegt?") beantwortet seitdem `hv1_wega` (hv1, eingefroren auf dem
+Weg-A-Wheel 2026-12-19, `docs/generation_naming.md`):
+
+```bash
+python -X utf8 -u tools/verify_frozen_heuristic.py --artifact-dir models/frozen_heuristics/hv1_wega
+```
+
+ROT gegen `hv1_wega` ist wie oben ein Nutzer-Entscheid, keine Reparatur. Die Konservierung (`--venv`) bleibt fuer
+`hv1_anchor_seg2` die Pruefung, die die Leiter haelt.

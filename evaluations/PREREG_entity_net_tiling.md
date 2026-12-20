@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); g4 trainiert mit Formel 2 (Nutzer 2026-12-20, par.4i-h-13), in den g4-Versuchsplan uebernehmen; Arena S am g3-b30: t108 Hauptmaschine laeuft, t109 auf der zweiten Maschine (tools/chains/entity_g3_b30_s_arena_remote.md, par.4i-h-12); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). Arm S am g3-b30 traegt: +5,66 je Partie (z 8,9, par.4i-h-12); Formel 2 kein Nachweis (par.4i-h-13). -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); g4 trainiert mit Formel 2 (Nutzer 2026-12-20, par.4i-h-13), in den g4-Versuchsplan uebernehmen; Nutzer-Wort S fuer alle Partien und Arena-Specs (S traegt am g3-b30: +5,66 je Partie, z +8,9, par.4i-h-12); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3215,6 +3215,31 @@ von +4,74 je Partie damit kleiner wird, ist offen (Nutzer-Wort).
 ENTSCHIEDEN 2026-12-20 (Nutzer: *"nein ist nicht nötig. der champ wurde ohne weg a eingefroren. somit passt der stand
 noch."*): keine solche Arena. Der Champion g3-b18s2 ist mit dem Wheel vor Weg A eingefroren; t104/t105 messen g3-b30
 gegen g3-b18 in genau diesem Stand.
+
+**ERGEBNIS (2026-12-20): S TRAEGT am g3-b30 unter ST und H2.** Einheit Punkte Margin je Partie, B minus A (mit S minus
+ohne S, dasselbe Netz), Grundmenge je Seed 200 Paare = 400 Partien in 40 Bloecken zu 5 Paaren:
+
+| Seed | Tag | Maschine | Margin | SE | z | Siege A : B | Wanduhr |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | t108 | Haupt | +5,50 | 0,82 | +6,7 | 140 : 260 | 4.502 s, 14 Threads |
+| 2 | t109 | zweite | +5,81 | 0,97 | +6,0 | 153 : 247 | 7.379 s, 16 Threads |
+| gepoolt, 80 Bloecke | | | **+5,66** | **0,63** | **+8,9** | 293 : 507 | |
+
+Gepoolt als Mittel der Seeds (gleiches n), SE aus den Seed-SE. Waechter der Rundenauswertung je Seed 400 von 400.
+Specs geprueft: Seite A von t109 = t105-Spec plus `tiling_leaf_round5` 1, Seite B weicht nur in `two_pass_symmetric` 1
+ab (Pruefsummen der zurueckgemeldeten Artefakte gegen `g3_b30s_t109.sha256` gleich). t109 lief auf dem Wheel der
+zweiten Maschine (pyd a9b3f361..., Quellstand 5d03944b); die Engine-Commits bis HEAD aendern fuer g3-b30 (Formel 1,
+Spec ohne DAgger-Knoepfe) das Spiel nicht (HERLEITUNG aus der Commit-Liste, nicht gemessen; beide Seeds gleichgerichtet).
+- Je Runde (gepoolt, Netto B minus A): R1 +0,13, R2 +0,08, R3 +0,59, R4 +1,50 (z 4,0), R5 +1,76 (z 4,4). Rundenstrafe:
+  R3 +0,43 (z 2,8), R5 -0,65 (z -3,4), ueber die Partie -0,09. Der Gewinn sitzt in R4/R5.
+- Sechs Kennzahlen (s1 / s2, ohne S gegen mit S): volle Spalten 1,26 / 1,22 gegen 1,42 / 1,34; Spalten >= 4 2,34 / 2,31
+  gegen 2,43 / 2,43; volle Reihen 0,21 / 0,21 gegen 0,22 / 0,23; Strafleiste gesamt 8,44 / 8,79 gegen 8,38 / 8,32;
+  Plattenpunkte 12,06 / 10,19 gegen 13,87 / 11,59; eigene Punkte 67,49 / 65,51 gegen 72,99 / 71,32. Je Kriterium
+  gleichgerichtet: Vertikale Reihen +1,15 / +1,44, Spezialfelder +1,45 / +0,77, Eckplatten +0,49 / +0,84.
+- Kosten: auf der Hauptmaschine t108 4.502 s gegen t104 4.596 s (gleiche Seeds, ohne S, ohne H2): kein messbarer
+  Aufpreis (n = 1 Lauf je Seite). t109 ist auf anderer Hardware gelaufen und nicht vergleichbar.
+Folge: die g4-Erzeugung mit S fuer die Haelfte der Partien (`PREREG_entity_g4_experiment_plan.md` par.4c, par.11d) hat
+ihre g3-Messung; ob S fuer ALLE Partien oder fuer die Arena-Specs gilt, ist Nutzer-Entscheid.
 
 ### par.4i-h-13 Arena des Kontroll-Trainings g3-b31 (Formel 2): registriert VOR dem Lauf (2026-12-20)
 
