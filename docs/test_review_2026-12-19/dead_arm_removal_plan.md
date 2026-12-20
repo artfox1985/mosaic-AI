@@ -34,11 +34,11 @@ Zeile in der Prereg im selben Commit und braucht den Nutzer-Entscheid vorher.
 
 | Nr | Frage | Betrifft |
 | --- | --- | --- |
-| E1 | Löschverbot aus den Disruption-Preregs aufheben (Knopf, `provocation.rs` Störungsteil, Vorzugskette)? | Schritt 6 |
+| E1 | **ENTSCHIEDEN 2026-12-20 (Nutzer): aufheben und entfernen** (Preregs `PREREG_opponent_disruption.md` Z.141/303 und `_v2.md` Z.13/416 werden im Rueckbau-Commit angepasst; `opponent_demand_acute`, `floor_line_growth`, `disruption_score` bleiben fuer hv3 und die Denial-Sonde). Löschverbot aus den Disruption-Preregs aufheben (Knopf, `provocation.rs` Störungsteil, Vorzugskette)? | Schritt 6 |
 | E2 | **ENTSCHIEDEN 2026-12-20 (Nutzer): hv3 bleibt.** Bleibt Heuristik hv3 (`plate_builder_v3.rs`)? 0 von 152 Specs und 0 Rezepte setzen sie (Grep, diese Sitzung); sie hält `column_build::cell_value/cell_cost` und `provocation::{opponent_demand_acute, floor_line_growth, disruption_score}` am Leben. | Schritte 5 und 6 |
 | E3 | Türme-Netz zurückbauen (par.13 aufheben)? Zehn alte `.pth` wären danach nicht mehr ladbar. | Schritt 9 |
 | E4 | Einmal-Sonden und K8a/K8b/K9: löschen mit Git-Historie (üblich im Baum, Commits `d55382ee`, `502c7375`; ein `archive/`-Vorbild für Sonden gibt es nicht) oder an Ort und Stelle lassen? | Schritt 8 |
-| E5 | `MOSAIC_PLATTENBAU` und `MOSAIC_ASYM_VORZUG` mit den Vorzugsketten: Entscheid steht laut Karte an der Vorzugskette. | Schritt 6 |
+| E5 | **OFFEN (Nutzer hat die Frage am 2026-12-20 uebersprungen).** `MOSAIC_PLATTENBAU` und `MOSAIC_ASYM_VORZUG` mit den Vorzugsketten: Entscheid steht laut Karte an der Vorzugskette. | Schritt 6 |
 | E6 | `/api/aggression` in `server.py:1889-1945` (GUI-Regler `MOSAIC_AGGR_LAMBDA`, lebt): GUI-Teil, nur mit Entscheid. | Schritt 10 |
 | E7 | `test_g3_training_knobs` (Weight-Decay, Form-Ziel: beide "kein Effekt", nur im g3-Train-Rezept), `test_tiling_module` (D3 negativ, `tiling_module.py` 592 Zeilen, fünf `entity_d3_*`-Ketten) und Ast W (`test_world_check_shadow_eval`, im g4-Plan Z.361 noch geplant). | Schritt 10 |
 
