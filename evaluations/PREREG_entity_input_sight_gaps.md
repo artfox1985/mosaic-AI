@@ -1,0 +1,205 @@
+<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die Vorderseiten der gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit GEMESSEN (par.6a): Prior ueber die erste Stufe bitgleich (488/488, 215/215, 264/264 Paare), Suchwahl wechselt bei der Rotation aus der Auslage in 96 %; Zwischenknoten sind rund 28 % der Drafting-Records. Staerke unter Suche ungemessen. A1 ist fester Eingang aller g4-Netze (Nutzer 2026-12-20, par.7a), kein Kontrast; Bau offen. Block `pending_stage` (Breite 1822) deckt beide Luecken ab (par.3); tiled_max_row durch Formel 2 erledigt (par.4); Chip-Zaehler aus dem Offenen gebaut (par.10). -->
+<!-- OFFEN: Bau von A1 fuer g4 (Python-Encoder, Knopf, config.INPUT_SIZE, beide Cache-Schluessel, Zaehlung pending_stage im g4-Fenster, par.7a); N.2 und Mondreihenfolge von der Sonde nicht gemessen (par.6a); P.13 (Blockliste) zurueckgestellt (par.4) -->
+# PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
+
+## par.1 Auftrag
+
+Nutzer 2026-12-20: Review, ob Mensch (Server-Spiel) und Netz dieselbe Sicht haben, mit dem Handbuch
+(`docs/engine_manual.md`) als Massstab; danach: *"mach eine prereg fuer die befunde aus punkt 1"*, gemeint ist die
+Richtung "das Netz hat weniger, als es rechtmaessig haben duerfte". Nutzer zur Gegenrichtung: ein Rechner merkt sich
+alles und darf alles verwenden; Posten, die nur die GUI nicht zeigt, sind kein Befund.
+
+## par.2 Befunde (Review 2026-12-20, drei Lese-Agenten, tragende Stellen vom Koordinator nachgeprueft)
+
+Referenz: das Champion-Netz `g3-b18s2_leafeu` liest 2 Tensoren: Planes 79 x 36 und Flach 920 (888 Basis, 30
+Chip-Gedaechtnis, 2 offene Rundenabrechnung; `models/alphazero_g3-b18s2_leafeu.onnx.ref.txt`, `config.py:60-94`).
+Nicht im Eingang: E4 (`supply_demand`), `pending_stage`, `chip_stage`, Reihen-Info, Tuerme. Ein g3-b18-Trainings-
+Manifest fehlt im Baum; die Breite stuetzt sich auf das ONNX und das Schwester-Manifest g3-b16s2 (ungeprueft, ob b18
+dieselbe Umgebung trug).
+
+| Nr. | Luecke | Beleg | Regelstelle |
+| --- | --- | --- | --- |
+| N.1 | `pending_dome_choice`, `pending_moon_order`, `pending_return_order` sind kein Eingabeblock: an Rotation, Rueckgabe-Kopf, Mondreihenfolge und Wahl nach dem Aufhoeren fehlt die schwebende erste Stufe; bei der Mondreihenfolge liegen die Reststeine "in der Hand" (`moves.rs:117-148`), das Netz sieht eine Fabrik mit verschwundenen Steinen | 0 Treffer in `features.rs` (grep, Koordinator); `pending_stage.rs:5-17`; `docs/architecture_reference.md` "Offene Sichtluecke" (F3) | der Spieler kennt seine eigene Wahl |
+| N.2 | Vorderseiten der eigenen gezogenen Platten nach dem Aufhoeren: der 920er Eingang traegt nur Typzaehler (gezogen, davon Wild, davon Spezial, `features.rs` ab :529) und indirekt die Maske; die Wahlaktionen laufen ueber `pending_index` | Agent-Befund, Zaehler gelesen; Block-Inhalt ab Index 516 in `pending_stage.rs` | `engine_manual.md:96-100` |
+| N.3 | `tiled_max_row` unter Formel 1 (Champion hat kein `feature_formula`-Metadatum): ausserhalb des Tilings steht der Wert der Vorrunde statt -1 | `features.rs:475-477, 562-564` (Agent) | `engine_manual.md:142-145` |
+| P.13 | Blockstruktur des Stapels: Tiefe nur des ersten eigenen Blocks, keine Blockliste fester Laenge, Verschachtelung eigen/fremd fehlt | Agent, `features.rs` Abschnitt 15/16/18 | Gedaechtnis des Ruecklegers |
+
+Nicht aufgenommen: P.4 (Log, Nutzer-Entscheid 2026-09-05), Rechenvorspruenge (Solver, `col_f_max`, Chip-Gedaechtnis,
+Beutel/Turm je Farbe: Nutzer 2026-12-20, ein Rechner darf alles verwenden). Der Turm liegt laut Nutzerregel nicht offen,
+ist aber mitzaehlbar; das Netz bekommt ihn exakt (`PREREG_stack_top_feature.md:405-410`).
+
+Gegenrichtung (Mensch sieht mehr als am Tisch): im Server behoben, siehe par.8.
+
+## par.3 Was es schon gibt
+
+Der Block `pending_stage` (Flach 902 Werte, `pending_stage.rs`) macht die erste Stufe sichtbar: Flags fuer die fuenf
+Stufen, gewaehlte Platte mit Farbmuster, Rueckgabe-Kopf, Stapelwahl nach dem Aufhoeren, bekannte gezogene Platten
+(Indizes 516-879), Chip-Einzelwahl (880-901). Er haengt an, wenn das MODELL die Breite verlangt: Basis + Block = 1790,
+mit Chip-Gedaechtnis und Rundenabrechnung 1822 (Breiten 920/968/1822/1870, `chip_memory.rs:62`, vom Koordinator gelesen). Records tragen `pending_stage` laut
+`PREREG_entity_search_generations.md` par.10.23 seit der g2-Erzeugung (fuer die g3-Korpora ungeprueft). Die Verdeckung
+vor dem Aufhoeren (K2/K3) gilt unveraendert; der Block liest nur bekannte Platten (`known_drawn_mask`).
+
+Vormessung: der Netz-Prior der Rotation war bei suchfreier Linie ueber alle ersten Stufen BITGLEICH
+(`evaluations/artifacts/hidden_stage_probe_20261123.json`, `pending_stage.rs:12-17`). Das sagt, dass der Prior die
+Stufe nicht kennt; es sagt nichts ueber den Wert dieser Kenntnis unter Suche.
+
+## par.4 Arme
+
+- **A1 (Hauptarm):** Eingang um `pending_stage` erweitern (Flach 1822). Deckt N.1 und N.2 ab.
+- **A2 (zurueckgestellt):** Blockliste fester Laenge (P.13), additiv, eigene Breite. War an "A1 traegt" gebunden; da A1 ohne Kontrast kommt (par.7a), gibt es dieses Signal nicht. Nicht bauen ohne neuen Entscheid.
+- **A3 (Design-Kodierung): GESTRICHEN (Nutzer 2026-12-20, nach dem Nachlesen; vorher am selben Tag "kommt mit g4").**
+  Abschnitt 18 kodiert die vier geordneten eigenen Designs als `tile_id / 17`; Design 0 und "Position fehlt" sind
+  beide 0,0, was der Nachbar-Abschnitt 15 aufloest (Typwert 0 genau dann, wenn die Position fehlt,
+  `features.rs` `ORDERED_DESIGN_NORM`). Das ist Kodierungsguete, keine Sichtluecke. Grund der Streichung
+  (`PREREG_dome_return_order.md`, 2D-Linie v28 bis v30, fuer die Entity-Linie ungemessen): die Werte kamen "ohne
+  Erwartung eines Arena-Effekts" (par.12.5 dort); das A/B zur Rueckgabe-Reihenfolge ergab 74:76 in beiden Seeds,
+  p = 1,0 (par.9 dort); Obergrenze der ganzen Entscheidung rund 0,005 Siegwahrscheinlichkeit je Partie (0,26
+  Abweichungen je Partie mal Median-Spannweite 0,0188, par.12.5 dort, Herleitung). Eine kategoriale Form kostete 76
+  bis 116 Eingangswerte. Die alte Form bleibt. Nicht gefunden (gesucht in `PREREG_dome_return_order.md` und
+  `PREREG_v30_window.md`): ein Beleg, dass die vier Werte je genutzt werden; belegt sind nur Spaltennormen ungleich 0.
+- **N.3 ist kein Arm:** g4 laeuft mit Formel 2 (`PREREG_entity_g4_experiment_plan.md` Nr. 10, Nutzer 2026-12-20), die
+  die Rauschspur ausserhalb des Tilings beseitigt (`features.rs:562-564`). Zu pruefen im g4-Manifest: Metadatum
+  `feature_formula` 2 gesetzt.
+
+## par.5 Hypothesen (Herleitung, NICHT gemessen)
+
+H1: an den Zwischenknoten (Spec `node_kind_net_sims`: `rotation` 64, `moon_order` 96, `stack_sub` 200,
+`models/g3-b18s2.spec.json:23-29`) liefert die Suche aus dem Netz einen Prior, der von der gewaehlten ersten Stufe
+unabhaengig ist; die Suche gleicht das mit Simulationen aus, A1 spart diese oder macht sie genauer. H2: der Nutzen ist
+klein, weil die Zwischenknoten wenige Entscheidungen je Partie stellen. Beides ist offen; die Sonde (par.6) entscheidet,
+ob sich ein Training ueberhaupt lohnt.
+
+## par.6 Sonde vor dem Training (kein Training, nur Lesen und Rechnen)
+
+1. Anteil der Zwischenknoten an den Entscheidungen: n, Grundmenge und Einheit werden im Ergebnis genannt (Vorschlag:
+   Records eines g3-Self-Play-Fensters, Einheit Entscheid je Knotenart; Gegenprobe gegen den Verbraucher: der Knopf
+   `node_kind_net_sims` zaehlt Knoten, nicht Records).
+2. Erweiterung von `tools/probes/hidden_stage_probe.py` auf `moon_order`, Rueckgabe-Kopf und Stapelwahl nach dem
+   Aufhoeren: ist der Prior bitgleich ueber verschiedene erste Stufen, und wie weit weicht ein Lehrer (mehr Sims) davon
+   ab? Ausgabe als Abweichung in nats je Knotenart.
+3. Rueckfrage gegen die Regel "Infrastruktur bewerten" (`CLAUDE.md` Teil 4): Nutznießer ist der Arm A1; ohne gemessene
+   Abweichung in 2. wird A1 nicht gebaut.
+
+### par.6a ERGEBNIS der Sonde (2026-12-20)
+
+Sonde `tools/probes/intermediate_node_sight_probe.py` (von einem Agenten gebaut, Methode der Tessa-Sonde vom
+2026-11-23 aus git `44a2ac7d`), Artefakt `evaluations/artifacts/intermediate_node_sight_probe_20261220.json`; die
+Zahlen unten hat der Koordinator am Artefakt nachgelesen. Modell `alphazero_g3-b18s2_leafeu.onnx`, Spec
+`g3-b18s2.spec.json`. Laufzeit 875 s Wanduhr, GEBREMST (Nebenlast), keine Planungsgroesse.
+
+**Korpus (Einschraenkung):** `selfplay_g3-b20s{1,2}-dagger-r1b_*`, 200 Dateien, 2.000 Partien, 409.438 Records, davon
+312.736 Drafting-Records. Das sind DAgger-Partien (Schueler g3-b20, Policy-Ziel vom Lehrer g3-b18s1 bei 400 Sims),
+kein reines Self-Play des Champions; ein solches Fenster fand der Agent nicht. Gegenprobe der Anteile auf jeder 11.
+Datei von `selfplay_g2-b90s1-policy_*` (207.345 Records): aehnlich (Rotation Auslage 7,01 %, Mond 14,32 %).
+
+**Teil A, Haeufigkeit** (Einheit Records, Grundmenge 312.736 Drafting-Records):
+
+| Knotenart | Records | je Partie | Anteil | traegt `pending_stage` |
+| --- | --- | --- | --- | --- |
+| Rotation aus der Auslage | 22.952 | 11,48 | 7,34 % | alle |
+| Rotation Stapelplatte | 9.048 | 4,52 | 2,89 % | alle |
+| Mondreihenfolge | 44.646 | 22,32 | 14,28 % | alle |
+| Rueckgabe-Kopf | 2.462 | 1,23 | 0,79 % | alle |
+| Stapel-Slot (Wahl nach dem Aufhoeren) | 9.048 | 4,52 | 2,89 % | keiner |
+
+Zusammen rund 28 % der Drafting-Records. Abgleich mit dem Verbraucher: `node_kind_net_sims` budgetiert Knoten der
+Suche, gezaehlt sind Records (ein Record je gespieltem Entscheid); das passt fuer "wie oft steht der Spieler an so
+einem Knoten", nicht fuer die Zahl der Knoten im Baum.
+
+**Teil C, Blindheit direkt** (je Art 100 Records, je Record die tatsaechliche erste Stufe plus Alternativen mit
+gleicher legaler Menge; Suche mit der Champion-Spec, Sims je Knotenart 64/96/200):
+
+| Knotenart | Prior ueber erste Stufen bitgleich (Paare) | Suchwahl wechselt ueber die ersten Stufen | Wechsel bei Seed-Wiederholung |
+| --- | --- | --- | --- |
+| Rotation aus der Auslage | 488 von 488 | 96 % | 1 % |
+| Rotation Stapelplatte | 215 von 215 | 15 % | 5 % |
+| Rueckgabe-Kopf | 264 von 264 | 56 % | 4 % |
+
+Der Netz-Prior des Champions ist an allen drei Knotenarten von der ersten Stufe unabhaengig (max. Abweichung 0,0),
+waehrend die richtige zweite Stufe von ihr abhaengt. Damit ist N.1 fuer den Champion GEMESSEN, nicht nur gelesen.
+Mondreihenfolge: in Teil C nicht pruefbar (keine zwei Alternativen mit gleicher legaler Menge), Stapel-Slot ebenso
+(keine einzeln umschreibbare schwebende Wahl); N.2 ist damit von dieser Sonde NICHT gemessen.
+
+**Teil B** (Prior gegen Suchziel, je Art n = 2.000): Top-1-Uebereinstimmung Rotation Auslage 0,429, Rotation Stapel
+0,398 (bei 4 Optionen), Mond 0,627/0,663, Rueckgabe-Kopf 0,686, Stapel-Slot 0,584; Steinzuege als Massstab 0,458 bei
+weit mehr Optionen. KL in nats steht im Artefakt, ist wegen der verschiedenen Optionszahlen nicht quer vergleichbar.
+
+**Was die Sonde NICHT zeigt:** den Staerke-Verlust im Spiel. Der Champion spielt diese Knoten mit Suche, und nach der
+Rotation liegt die Platte auf dem Brett, der Blattwert sieht sie also. Der im Artefakt stehende q-Verlust (Prior-Argmax
+gegen Suchwahl, Mittel 0,026 / 0,036 / 0,004) ist der Verlust eines Spielers OHNE Suche an diesen Knoten, also eine
+obere Schranke, kein Mass fuer den Champion. Was A1 unter Suche bringt (gesparte Sims oder bessere Wahl), entscheidet
+erst der Kontrast par.7. Ungeprueft: Legalitaet der Alternativen am Rueckgabe-Kopf (0 Suchfehler belegt sie nicht),
+279 nicht baubare Records bei der Stapel-Rotation, Verteilung der Stichprobe ueber Runden, keine Konfidenzintervalle.
+
+**Lesart nach par.6 Nr. 3:** die Abweichung ist gemessen, die Bedingung fuer den Bau von A1 ist erfuellt; die Aufnahme
+in g4 bleibt Nutzer-Entscheid.
+
+## par.7 Kontrast (nur nach der Sonde und Nutzer-Entscheid)
+
+Gepaart gegen den Champion-Rumpf, gleiches Fenster, Seeds nach Versuchsplan (ein Lauf = eine Zelle mit 2 Seeds),
+Arena mit Blockgroesse 5, Auswertung auf Block-Ebene, Standard-Kennzahlen des Messberichts. Aufnahme in g4 nur nach
+der Regel von `PREREG_entity_g4_experiment_plan.md` par.9 Nr. 2; Schwelle und Fenster werden VOR dem Start hier
+eingetragen (nicht hier neu gesetzt). "Default aus heisst bitgleich": ohne den neuen Eingang bleibt das Training
+unveraendert (Gewichte-Hash nach einer Epoche mit festem Seed, vorher/nachher).
+
+### par.7a ENTSCHEID: A1 kommt in g4 (Nutzer 2026-12-20: *"ja, nimm den zwischenstufen-block in g4 auf"*)
+
+Arm A1 (Eingangsblock `pending_stage`, Flach-Breite 1822) ist fuer g4 aufgenommen; gegengezogen in
+`PREREG_entity_g4_experiment_plan.md` par.7 Nr. 12. Gebaut ist noch nichts. Bau-Umfang nach Lage im Baum:
+
+- **Engine:** der Block und seine Erkennung an der Breite sind da (`pending_stage::flat_blocks`); der Suchpfad
+  liest die Stufe aus dem Zustand (`features.rs:2296-2298`, `EnvStage::from_state`). Ob das fuer alle Knotenarten
+  der Suche gilt, ist am Lauf zu pruefen (Paritaetstest Direktpfad gegen Record-Pfad).
+- **Python/Training:** der Python-Encoder baut den Block NICHT (`engine/py/chip_memory_features.py:17-18`,
+  `margin_booked_features.py:43` fuehrt 1790/1838/1820/1868 als reine Engine-Breiten). Fuer g4 braucht es den Bau
+  ueber den Rust-Encoder (`MOSAIC_FEATURES_FROM_RUST` 1) samt Knopf, `config.INPUT_SIZE`, BEIDEN Cache-Schluesseln
+  (Monolith und Val-Cache) und dem Nachweis "Default aus heisst bitgleich".
+- **Records:** das Feld `pending_stage` tragen alle Rotations-, Mond- und Rueckgabe-Records der Stichprobe (par.6a);
+  Stapel-Slot-Records tragen es nicht, dort kommt die Sicht aus `pending_stack_draw` und `stack_draw_stopped`. Ob
+  ALLE Fensterbestandteile von g4 (auch der Altbestand g2-b90, g1-b58) das Feld tragen, ist vor dem Cache-Bau zu
+  zaehlen.
+
+**FORM ENTSCHIEDEN (Nutzer 2026-12-20: *"Fester Eingang"*):** der Block ist fester Eingang ALLER g4-Netze, ein
+Korrektheits-Entscheid wie Formel 2, kein Faktor im Trainingsplan. Der Kontrast par.7 entfaellt damit fuer g4; die
+Staerke-Frage dieser Prereg bleibt BEWUSST ungemessen. Einschaetzung des Koordinators (Herleitung, nicht gemessen):
+Effekt unter Suche vermutlich unter der Arena-Aufloesung; Gruende dafuer (Suche gleicht den Prior aus, Blattwert sieht
+die gelegte Platte) und dagegen (Sims an den Zwischenknoten, unlernbares Policy-Ziel auf rund 28 % der
+Drafting-Records, Blattwert AM Zwischenknoten ungeprueft). Risiko ohne Kontrast: der Flach-Eingang waechst von 920 auf
+1822 Werte; eine Verschiebung des Trainings dadurch waere in g4 nicht von anderen Aenderungen zu trennen.
+
+## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
+
+Mensch sieht weniger Information, als er am Tisch haette, wenn der Server sie ausliefert. Behoben:
+
+- `_rust_view_state` entfernt `pending_stage` aus der Anzeige-Sicht (traegt `return_order` und `rest_in_draw_order`
+  eines mehrstufigen KI-Zugs; das Frontend liest das Feld nicht).
+- `_redact_ai_action`: `ai_action` von `/api/ai/move` und `/api/ai/start_tile` ohne Rueckgabe-Reihenfolge (auch
+  verschachtelt) und ohne Beschreibung "Rueckgabe: Ziehposition n zuerst".
+- Route `/static/log/<name>`: das Log der LAUFENDEN Partie geht ohne die Rueckgabe-Reihenfolge in den `#a`-Zeilen
+  hinaus; nach `# SPIELENDE` bleibt es vollstaendig. Geprueft mit einem Unit-Aufruf der Helfer und dem Flask-Testclient
+  (kein Lauf mit echter KI-Partie).
+
+**Bewusst NICHT geaendert:** der KI-Debugger (`/api/ai/debug*`, Schalter standardmaessig an) ist ein gewolltes Werkzeug
+(`docs/architecture_reference.md`, Zeile `state_to_view_json`); der Inhalt seiner Analyse (determinisierte Zustaende?)
+ist ungeprueft. Der Seed im Kopf der GUI ist ein Datenpfad, kein Befund. Der Lehrer-/Tipp-Modus rechnet auf dem wahren
+Zustand, ist opt-in und markiert die Partie als ungewertet.
+
+## par.9 Nicht geprueft
+
+Python-Encoder und Paritaetstests (`direct_matches_json_path_*`), die Innenseite von `player_scoring_features` und
+`tiling_solver`, ob jeder Netzaufruf im Live-Spiel auf einem determinisierten Zustand laeuft, die Wirkung von N.1 und
+N.2 auf Elo, ob `/api/ai/move`-Zwischenstaende im Lauf wirklich `pending_stage` fuellten (nur Code-Pfad).
+
+## par.10 Chip-Zaehler aus dem Offenen (gebaut 2026-12-20)
+
+Befund des Reviews: `serialize::hidden_bonus_chip_kind_counts` (Quelle von Block 1 des Chip-Gedaechtnisses und des
+Record-Felds `hidden_bonus_chip_kinds`) zaehlte den WAHREN verdeckten Bestand (`bonus_chip_pool` plus unaufgedeckte
+Fabrik-Chips). Das war nur richtig, solange die verdeckte Buchfuehrung keine weitere Senke hat.
+
+Bau: die Funktion rechnet jetzt nur aus dem Offenen: voller Vorrat (`chip_memory::full_pool_kind_counts`) minus
+aufgedeckte Fabrik-Chips, minus beide Haende, minus beide Ausgaben; sie liest keinen verdeckten Bestand mehr. Die
+Zaehlung aus der Wahrheit steht nur noch als Test-Vergleichswert (`hidden_bonus_chip_kind_counts_from_truth`,
+`#[cfg(test)]`). Wertgleich zum Bestand, solange der Test
+`chip_memory::tests::hidden_counts_follow_from_public_information` gruen ist (ganze Zufallspartien, 12 Seeds, mehr als
+1.000 Zustaende; dazu neu: Offenes uebersteigt nie den Vorrat, also keine Saettigung in echten Partien). Kein neuer
+Eingang, keine Breite, kein Knopf; ein Wheel-Neubau steht aus.
