@@ -152,13 +152,15 @@
 //! danach; die Rueckgabe-Reihenfolge ist seine eigene Wahl (dem Gegner
 //! verborgen, aber der Block steht im Ego-Vektor des Entscheiders); die
 //! Mond-Reststeine lagen offen auf der Sonnenseite und sind jetzt in seiner
-//! Hand. BENANNTE GRENZE: der Block kennt seinen Entscheider nicht (die
-//! Pending-Felder tragen keinen Spieler); er beschreibt die Stufe des Spielers
+//! Hand. Der Block kennt seinen Entscheider nicht (die Pending-Felder tragen
+//! keinen Spieler); er beschreibt die Stufe des Spielers
 //! `state.current_player`, denn zwischen zwei Stufen faellt kein
-//! `switch_player()`. Ein Aufrufer, der `current_player` kuenstlich dreht
-//! (Gegner-Pass der Suche, `net_mcts.rs` "flipped"), zeigt dem Gegner-Blick
-//! dieselbe Stufe -- bei einem Netz mit diesem Block in der Suche waere das
-//! zu bedenken (heute faehrt kein solches Netz in der Suche).
+//! `switch_player()`. Der Gegner-Pass der Suche dreht `current_player`
+//! kuenstlich (`net_mcts.rs` "flipped") und bekaeme sonst dieselbe Stufe in
+//! den Vektor des Gegners; er baut seine Merkmale darum ueber
+//! `features::features_for_net_other_view`, das den Block auf 0 setzt
+//! ([`clear_block_for_other_view`], seit 2026-12-20,
+//! `PREREG_entity_input_sight_gaps.md` par.7b).
 
 use crate::dome::{DomeTile, SpaceType, NUM_DOME_TILE_DESIGNS};
 use crate::moves::PendingDomeChoice;
@@ -525,6 +527,72 @@ pub fn pending_stage_values(state: &GameState, stage: EnvStage) -> Vec<f32> {
     out
 }
 
+/// Setzt den Block in einem fertig gebauten Merkmalsvektor (Flachteil am Ende,
+/// `features::features_for_layout`) auf 0, fuer den Gegner-Pass der Suche
+/// (`features::features_for_net_other_view`). Die Lage folgt derselben
+/// Breiten-Zerlegung wie der Bau: hinter dem Block stehen nur Chip-Gedaechtnis,
+/// offene Rundenabrechnung und (S3) der Chip-Stufen-Block. Ohne Block in der
+/// Modell-Breite geschieht nichts.
+pub fn clear_block_for_other_view(f: &mut [f32], flat_width: usize) {
+    let chip_stage_base = crate::chip_stage::chip_stage_base_width(flat_width);
+    let model_width = chip_stage_base.unwrap_or(flat_width);
+    let block_width = crate::features::solver_free_legacy_width(model_width).unwrap_or(model_width);
+    let blocks = flat_blocks(block_width);
+    if !blocks.pending_stage {
+        return;
+    }
+    let tail = if blocks.chip_memory { crate::chip_memory::CHIP_MEMORY_VALUES } else { 0 }
+        + if blocks.margin_booked { crate::margin_booked::MARGIN_BOOKED_VALUES } else { 0 }
+        + if chip_stage_base.is_some() { crate::chip_stage::CHIP_STAGE_VALUES } else { 0 };
+    let Some(end) = f.len().checked_sub(tail) else { return };
+    let Some(start) = end.checked_sub(PENDING_STAGE_VALUES) else { return };
+    f[start..end].fill(0.0);
+}
+
+/// Record-Pfad des Blocks fuer den Python-Encoder (`lib.rs`
+/// `pending_stage_values_from_json`, `engine/py/pending_stage_features.py`;
+/// `PREREG_entity_input_sight_gaps.md` par.7a): dieselben 902 Werte, die der
+/// Suchpfad einem Modell mit Block gibt (`features::append_flat_blocks` mit
+/// [`EnvStage::from_state`]), aus einem Zustands-JSON von
+/// `serialize::state_to_json`.
+///
+/// Drei Dinge stehen nicht (oder nicht direkt) im Zustand, den `json_to_state`
+/// liefert, und werden hier nachgezogen:
+/// * die schwebenden Wahlen: aus dem Record-Feld `pending_stage`
+///   (`serialize::apply_record_pending_stage`);
+/// * das K2-Tor des Spielers am Zug (`GameState::stack_stop_node`): es steht
+///   nicht im JSON, folgt aber aus zwei Feldern, die NUR bei gesetztem Tor
+///   geschrieben werden (`stack_draw_stopped`, `stack_faces_hidden`). Ohne
+///   beide ist die Stapel-Stufe des Blocks ohnehin 0, mit Tor wie ohne;
+/// * die Herkunft der gezogenen Platten liest `json_to_state` selbst
+///   (`pending_stack_draw_known`).
+///
+/// Sicht: `json_to_state` wuerfelt die verdeckten Bestaende; der Block liest
+/// davon nichts (nur Auslage, gezogene Platten, die schwebenden Wahlen), das
+/// Ergebnis haengt darum nicht vom RNG ab. Ohne offene Stufe und ohne gezogene
+/// Platten kommt der Nullblock ohne Zustandsbau zurueck (der haeufige Fall im
+/// Cache-Bau). Die Stufen, die nur `BatchEnv` kennt (Startsetzung, Chip-
+/// Einzelwahl), stehen in keinem Record und bleiben 0, wie im Suchpfad.
+/// Bitgleichheit zum Suchpfad: Test `json_path_matches_search_path`.
+pub fn pending_stage_values_from_json(v: &serde_json::Value) -> Result<Vec<f32>, String> {
+    let stage_open = v.get("pending_stage").is_some_and(|x| !x.is_null());
+    let drawn = v.get("pending_stack_draw").and_then(|x| x.as_array()).is_some_and(|a| !a.is_empty());
+    if !stage_open && !drawn {
+        return Ok(vec![0.0; PENDING_STAGE_VALUES]);
+    }
+    use rand::SeedableRng;
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0);
+    let mut state = crate::serialize::json_to_state(v, &mut rng)?;
+    crate::serialize::apply_record_pending_stage(&mut state, v)?;
+    let faces_hidden = v.get("stack_faces_hidden").and_then(|x| x.as_bool()).unwrap_or(false);
+    let cp = state.current_player;
+    if cp >= state.stack_stop_node.len() {
+        return Err(format!("current_player {cp} ausserhalb 0..1"));
+    }
+    state.stack_stop_node[cp] = state.stack_draw_stopped || faces_hidden;
+    Ok(pending_stage_values(&state, EnvStage::from_state(&state)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -679,5 +747,138 @@ mod tests {
             assert!(seen.insert(key), "Platte {} hat ein doppeltes Muster", t.tile_id);
         }
         assert_eq!(seen.len(), NUM_DOME_TILE_DESIGNS);
+    }
+
+    /// Record-Pfad gegen Suchpfad ueber ganze Zufallspartien, mit K2-Tor und Zusatzknoten fuer
+    /// beide Sitze (Stapelzug Teilzug fuer Teilzug, Rueckgabe- und Mondknoten) und ohne. Jede Stufe des
+    /// Blocks, die der Suchpfad schreiben kann, muss dabei vorkommen, sonst
+    /// prueft der Test sie nicht.
+    #[test]
+    fn json_path_matches_search_path() {
+        use crate::game::{drafting_actions, Game, TilingMove};
+        use crate::serialize::state_to_json;
+        use crate::state::{setup_new_game, Phase};
+        use crate::tiling_solver::TilingStep;
+        use rand::rngs::StdRng;
+        use rand::seq::IndexedRandom;
+        use rand::SeedableRng;
+
+        let mut checked = 0usize;
+        let mut seen = [0usize; 7];
+        for seed in 0..12u64 {
+            let gate = seed % 3 != 0;
+            let mut rng = StdRng::seed_from_u64(4100 + seed);
+            let mut game = Game { state: setup_new_game(["P1".into(), "P2".into()], 0, &mut rng) };
+            for p in game.state.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            game.state.stack_stop_node = [gate; crate::state::NUM_PLAYERS];
+            game.state.extended_action_nodes = [gate; crate::state::NUM_PLAYERS];
+            for _ in 0..6000 {
+                let s = &game.state;
+                let live = pending_stage_values(s, EnvStage::from_state(s));
+                let via_json = pending_stage_values_from_json(&state_to_json(s, true)).expect("Record-Pfad");
+                assert_eq!(live, via_json, "seed {seed}, Runde {}, Phase {:?}", s.round_number, s.phase);
+                assert_eq!(live.len(), PENDING_STAGE_VALUES);
+                checked += 1;
+                for (k, flag) in [
+                    FLAG_DOME_ROTATION_FROM_DISPLAY,
+                    FLAG_DOME_ROTATION_FROM_STACK,
+                    FLAG_RETURN_ORDER,
+                    FLAG_MOON_ORDER,
+                    FLAG_STACK_CHOICE_AFTER_STOP,
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    if live[flag] == 1.0 {
+                        seen[k] += 1;
+                    }
+                }
+                if live[KNOWN_DRAWN_PLATES_OFFSET..FLAG_CHIP_SELECTION].iter().any(|x| *x != 0.0) {
+                    seen[5] += 1;
+                }
+                if live.iter().all(|x| *x == 0.0) {
+                    seen[6] += 1;
+                }
+                match game.state.phase {
+                    Phase::Drafting => {
+                        let actions = drafting_actions(&game.state);
+                        let Some(a) = actions.choose(&mut rng).cloned() else { break };
+                        game.apply_drafting(&a).expect("Aktion aus drafting_actions");
+                    }
+                    Phase::Tiling => {
+                        let pi = game.state.current_player;
+                        match crate::self_play::resolve_tiling_step(&game.state, pi, None) {
+                            TilingStep::Place(ta) => {
+                                game.apply_single_tiling(pi, &ta).expect("Loeser-Zug");
+                            }
+                            TilingStep::Chips { row, chips } => {
+                                crate::round_end::apply_bonus_chips_with(&mut game.state.players[pi], row, &chips);
+                            }
+                            TilingStep::End => {
+                                game.apply_tiling(&TilingMove::EndTiling { player: pi }, &mut rng).expect("EndTiling");
+                            }
+                        }
+                    }
+                    _ => break,
+                }
+            }
+        }
+        assert!(checked > 1500, "zu wenige Zustaende: {checked}");
+        let names = [
+            "Rotation Auslage",
+            "Rotation Stapel",
+            "Rueckgabe-Kopf",
+            "Mondreihenfolge",
+            "Stapelwahl nach Aufhoeren",
+            "bekannte gezogene Platten",
+            "Nullblock",
+        ];
+        for (n, name) in seen.iter().zip(names) {
+            assert!(*n > 0, "Stufe '{name}' kam in keinem Zustand vor (gezaehlt {seen:?})");
+        }
+        // Gegner-Pass: an jeder Breite mit Block ist genau der Block 0 und der
+        // Rest unveraendert; ohne Block aendert sich nichts.
+        let mut open = None;
+        let mut rng = StdRng::seed_from_u64(4100);
+        let mut game = Game { state: setup_new_game(["P1".into(), "P2".into()], 0, &mut rng) };
+        for p in game.state.players.iter_mut() {
+            p.start_tile_pending = false;
+        }
+        for _ in 0..6000 {
+            if game.state.phase != Phase::Drafting {
+                break;
+            }
+            if pending_stage_values(&game.state, EnvStage::from_state(&game.state)).iter().any(|x| *x != 0.0) {
+                open = Some(game.state.clone());
+                break;
+            }
+            let actions = drafting_actions(&game.state);
+            let Some(a) = actions.choose(&mut rng).cloned() else { break };
+            game.apply_drafting(&a).expect("Aktion aus drafting_actions");
+        }
+        let open = open.expect("keine offene Stufe in der ersten Draftingphase");
+        for w in [1790usize, 1838, 1820, 1868, 1792, 1840, 1822, 1870] {
+            let full = crate::features::features_for_layout(crate::net::InputLayout::Flat(w), &open);
+            assert_eq!(full.len(), w);
+            let mut cleared = full.clone();
+            clear_block_for_other_view(&mut cleared, w);
+            let start = crate::features::INPUT_SIZE
+                + if flat_blocks(w).supply_demand { crate::supply_demand::SUPPLY_DEMAND_VALUES } else { 0 };
+            assert!(full[start..start + PENDING_STAGE_VALUES].iter().any(|x| *x != 0.0), "Breite {w}: Testannahme");
+            assert!(cleared[start..start + PENDING_STAGE_VALUES].iter().all(|x| *x == 0.0), "Breite {w}");
+            assert_eq!(cleared[..start], full[..start], "Breite {w}: davor");
+            assert_eq!(cleared[start + PENDING_STAGE_VALUES..], full[start + PENDING_STAGE_VALUES..], "Breite {w}: dahinter");
+        }
+        for w in [888usize, 936, 918, 966, 890, 938, 920, 968, 796, 828, 924, 954] {
+            let full = crate::features::features_for_layout(crate::net::InputLayout::Flat(w), &open);
+            let mut cleared = full.clone();
+            clear_block_for_other_view(&mut cleared, w);
+            assert_eq!(cleared, full, "Breite {w} hat keinen Block");
+        }
+        // Unlesbares JSON mit offener Stufe: Fehler, kein stiller Nullblock.
+        let bad = serde_json::json!({ "pending_stage": { "dome_choice": null }, "round": 1 });
+        assert!(pending_stage_values_from_json(&bad).is_err());
     }
 }

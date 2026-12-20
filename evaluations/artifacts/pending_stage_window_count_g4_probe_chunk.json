@@ -1,0 +1,67 @@
+{
+  "probe": "pending_stage_window_count",
+  "glob": "data/probe_g4_chunk/selfplay_*.pkl",
+  "unit": "Anzahl Records",
+  "population": "alle Records der gelesenen Dateien",
+  "total": {
+    "files": 16,
+    "records": 30503,
+    "drafting_records": 23014,
+    "field_pending_stage": 5749,
+    "flag_moon_order": 3328,
+    "block_nonzero": 6667,
+    "flag_rotation_display": 1596,
+    "flag_stack_choice_after_stop": 691,
+    "flag_return_first": 161,
+    "flag_rotation_stack": 664,
+    "known_drawn_before_stop": 227
+  },
+  "per_class": {
+    "g3-b31s1-dice-v2-r1-probe": {
+      "files": 5,
+      "records": 10118,
+      "drafting_records": 7673,
+      "field_pending_stage": 1857,
+      "flag_moon_order": 1108,
+      "block_nonzero": 2140,
+      "flag_rotation_display": 498,
+      "flag_stack_choice_after_stop": 229,
+      "flag_return_first": 49,
+      "flag_rotation_stack": 202,
+      "known_drawn_before_stop": 54
+    },
+    "g3-b31s1-excursion-probe": {
+      "files": 6,
+      "records": 10103,
+      "drafting_records": 7520,
+      "field_pending_stage": 1907,
+      "flag_moon_order": 1093,
+      "block_nonzero": 2218,
+      "flag_rotation_display": 537,
+      "flag_stack_choice_after_stop": 223,
+      "flag_rotation_stack": 223,
+      "flag_return_first": 54,
+      "known_drawn_before_stop": 88
+    },
+    "g3-b31s1-policy-probe": {
+      "files": 5,
+      "records": 10282,
+      "drafting_records": 7821,
+      "field_pending_stage": 1985,
+      "flag_moon_order": 1127,
+      "block_nonzero": 2309,
+      "flag_rotation_display": 561,
+      "flag_stack_choice_after_stop": 239,
+      "flag_rotation_stack": 239,
+      "flag_return_first": 58,
+      "known_drawn_before_stop": 85
+    }
+  },
+  "laufzeit": {
+    "wanduhr_s": 56.6,
+    "cpu_s": 36.4,
+    "threads": 1,
+    "s_je_partie": null,
+    "lastlage": "exklusiv"
+  }
+}

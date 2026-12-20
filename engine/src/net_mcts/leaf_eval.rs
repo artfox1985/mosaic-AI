@@ -363,7 +363,7 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
         note_other_pass();
         let mut flipped = state.clone();
         flipped.current_player = 1 - state.current_player;
-        let other_feats = crate::features::features_for_net(net, &flipped);
+        let other_feats = crate::features::features_for_net_other_view(net, &flipped);
         // Task #81: Batch=2 (`eval_pair` buendelt Mover+Gegner-Pass). Task #28:
         // `eval_pair_ex` (siehe Kommentar oben zu `eval_ex`). Weg V
         // (Verschraenkung, `net_batcher.rs`): `try_batched_pair_ex` versucht

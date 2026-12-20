@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die Vorderseiten der gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit GEMESSEN (par.6a): Prior ueber die erste Stufe bitgleich (488/488, 215/215, 264/264 Paare), Suchwahl wechselt bei der Rotation aus der Auslage in 96 %; Zwischenknoten sind rund 28 % der Drafting-Records. Staerke unter Suche ungemessen. A1 ist fester Eingang aller g4-Netze (Nutzer 2026-12-20, par.7a), kein Kontrast; Bau offen. Block `pending_stage` (Breite 1822) deckt beide Luecken ab (par.3); tiled_max_row durch Formel 2 erledigt (par.4); Chip-Zaehler aus dem Offenen gebaut (par.10). -->
-<!-- OFFEN: Bau von A1 fuer g4 (Python-Encoder, Knopf, config.INPUT_SIZE, beide Cache-Schluessel, Zaehlung pending_stage im g4-Fenster, par.7a); N.2 und Mondreihenfolge von der Sonde nicht gemessen (par.6a); P.13 (Blockliste) zurueckgestellt (par.4) -->
+<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die Vorderseiten der gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit GEMESSEN (par.6a): Prior ueber die erste Stufe bitgleich (488/488, 215/215, 264/264 Paare), Suchwahl wechselt bei der Rotation aus der Auslage in 96 %; Zwischenknoten sind rund 28 % der Drafting-Records. Staerke unter Suche ungemessen. A1 ist fester Eingang aller g4-Netze (Nutzer 2026-12-20, par.7a), kein Kontrast; gebaut und gegen den Suchpfad geprueft (par.7b), Block in 29,0 % der Drafting-Records des g4-Probe-Chunks belegt. Block `pending_stage` (Breite 1822) deckt beide Luecken ab (par.3); tiled_max_row durch Formel 2 erledigt (par.4); Chip-Zaehler aus dem Offenen gebaut (par.10). -->
+<!-- OFFEN: Cache-Bau und Training bei Breite 1822 stehen aus, dabei SHA-Beleg 'Default aus heisst bitgleich' und native Inferenz bei 1822 pruefen (par.7b); Altbestand des g4-Fensters nur als Stichprobe gezaehlt (par.7b); N.2 und Mondreihenfolge von der Sonde nicht gemessen (par.6a); P.13 (Blockliste) zurueckgestellt (par.4) -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -145,7 +145,7 @@ unveraendert (Gewichte-Hash nach einer Epoche mit festem Seed, vorher/nachher).
 ### par.7a ENTSCHEID: A1 kommt in g4 (Nutzer 2026-12-20: *"ja, nimm den zwischenstufen-block in g4 auf"*)
 
 Arm A1 (Eingangsblock `pending_stage`, Flach-Breite 1822) ist fuer g4 aufgenommen; gegengezogen in
-`PREREG_entity_g4_experiment_plan.md` par.7 Nr. 12. Gebaut ist noch nichts. Bau-Umfang nach Lage im Baum:
+`PREREG_entity_g4_experiment_plan.md` par.7 Nr. 12. Gebaut am selben Tag (par.7b). Bau-Umfang nach Lage im Baum VOR dem Bau:
 
 - **Engine:** der Block und seine Erkennung an der Breite sind da (`pending_stage::flat_blocks`); der Suchpfad
   liest die Stufe aus dem Zustand (`features.rs:2296-2298`, `EnvStage::from_state`). Ob das fuer alle Knotenarten
@@ -166,6 +166,54 @@ Effekt unter Suche vermutlich unter der Arena-Aufloesung; Gruende dafuer (Suche 
 die gelegte Platte) und dagegen (Sims an den Zwischenknoten, unlernbares Policy-Ziel auf rund 28 % der
 Drafting-Records, Blattwert AM Zwischenknoten ungeprueft). Risiko ohne Kontrast: der Flach-Eingang waechst von 920 auf
 1822 Werte; eine Verschiebung des Trainings dadurch waere in g4 nicht von anderen Aenderungen zu trennen.
+
+### par.7b BAU von A1 (2026-12-20)
+
+Gebaut und geprueft; trainiert ist damit noch kein Netz, und kein Cache ist gebaut.
+
+- **Knopf:** `MOSAIC_PENDING_STAGE_FEATURES` 1 (Register `engine/src/knob_registry.rs`, `docs/knobs.md`). Mit den
+  g4-Knoepfen (`MOSAIC_CHIP_MEMORY_FEATURES` 1, `MOSAIC_MARGIN_NOW_BOOKED` 1) ist `config.INPUT_SIZE` 1822, ohne den
+  Knopf unveraendert (888 bzw. 920). Nicht kombinierbar mit `MOSAIC_NO_SOLVER_INPUTS` (die Engine kennt diese Breiten
+  nicht, `features.rs` `solver_free_legacy_width`) und mit `MOSAIC_CHIP_STAGE_FEATURES` (der Python-Encoder baut diese
+  Paarung nicht); beides bricht mit Meldung ab (`pending_stage_features.pending_stage_config_error`).
+- **Python:** Baustein `engine/py/pending_stage_features.py`; die Regel bleibt in Rust, der Block kommt aus dem
+  Wheel-Export `pending_stage_values_from_json`. Reihenfolge wie die Engine: Basis, (E4), Block, Chip-Gedaechtnis,
+  Rundenabrechnung. Marker in BEIDEN Cache-Schluesseln (`|pendingstage_v1`, `+pendingstage_v1`), nur gesetzt, wenn
+  der Knopf an ist.
+- **Record-Pfad gleich Suchpfad:** der Export baut den Zustand aus dem Record, zieht die schwebenden Wahlen aus dem
+  Feld `pending_stage` nach und leitet das Stapel-Tor aus `stack_draw_stopped` / `stack_faces_hidden` ab. Test
+  `pending_stage::tests::json_path_matches_search_path`: 12 Zufallspartien (8 mit Zusatzknoten und Stapel-Tor, 4
+  ohne), jeder Zustand Wert fuer Wert gleich; jede der fuenf Stufen und die bekannten gezogenen Platten kommen vor.
+- **Gegner-Pass der Suche:** die Suche dreht fuer den zweiten Netzaufruf `current_player` auf einer Kopie. Der Block
+  gehoert dem Entscheider (eigene Rueckgabe-Reihenfolge, eigene bekannte gezogene Platten) und stuende sonst im
+  Vektor des Gegners. Der Gegner-Pass baut seine Merkmale darum ueber `features::features_for_net_other_view`, das
+  den Block nullt (fuenf Aufrufstellen in `net_mcts.rs`, `net_mcts/node.rs`, `leaf_eval.rs`, `tiling_leaf.rs`). Fuer
+  jede Breite ohne Block Wert fuer Wert der Bestand (Test im selben Testfall, 12 Breiten). Eingetragen in
+  `docs/architecture_reference.md`, Abschnitt "Wo der Code Information ABSICHTLICH vernichtet".
+- **Warmstart 920 -> 1822:** `train.py` `widen_flat_input_weight` fuegt die 902 Nullspalten an der Stelle des Blocks
+  ein (Index 888, mit E4 936); Chip-Gedaechtnis und Rundenabrechnung behalten ihre Gewichte
+  (`tools/tests/test_pending_stage_features.py`). Nicht gebaut: E4 oder Rundenabrechnung im selben Schritt neu
+  (bricht ab).
+- **Encoder am Stueck:** `neural_net.state_to_tensor` bei Breite 1822 mit Formel 2 und `MOSAIC_FEATURES_FROM_RUST` 1
+  gegen die drei Einzel-Exporte, n = 6.002 Records (Grundmenge: je die erste Datei der drei Klassen des
+  g4-Probe-Chunks, Einheit Records): 0 Abweichungen, 1.317 Records mit Block ungleich 0.
+- **Zaehlung** (`tools/probes/pending_stage_window_count.py`, Einheit Records, Block je Record ueber den Export):
+
+  | Korpus | Dateien | Records | Drafting | Feld `pending_stage` | Block ungleich 0 | Feld gegen Flag |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | g4-Probe-Chunk (g3-b31s1, alle Dateien, `pending_stage_window_count_g4_probe_chunk.json`) | 16 | 30.503 | 23.014 | 5.749 | 6.667 | 0 Abweichungen |
+  | Altbestand des g4-Fensters, STICHPROBE: je Klasse die ersten 2 Dateien, 8 Klassen aus g2-b90 und g1-b58 (`pending_stage_window_count_g4_old_stock_sample.json`) | 16 | 31.283 | 23.761 | 5.957 | 6.813 | 0 Abweichungen |
+
+  Je Stufe im Probe-Chunk: Mondreihenfolge 3.328, Rotation Auslage 1.596, Stapelwahl nach Aufhoeren 691, Rotation
+  Stapel 664, Rueckgabe-Kopf 161, bekannte gezogene Platten vor dem Aufhoeren 227. Der Block ist damit in 6.667 von
+  23.014 Drafting-Records belegt (29,0 %). Der Altbestand ist NICHT ganz gezaehlt; die Stichprobe zeigt das Feld in
+  allen acht Klassen.
+- **Abnahme:** Rust-Suite 581 bestanden, 0 fehlgeschlagen, 9 ignoriert (samt Beispielen und Benches); Wheel neu
+  gebaut; Anker-Drift gegen `hv1_wega` GRUEN und Konservierung `hv1_anchor_seg2` GRUEN, je 1.763 Schritte
+  (`anchor_drift_hv1_wega_20261220_pending_stage.json`, `anchor_conservation_seg2_20261220_pending_stage.json`).
+- **Nicht geprueft:** "Default aus heisst bitgleich" als SHA-256 der Gewichte nach einer Epoche (belegt ist nur:
+  Breite, Cache-Schluessel und Warmstart sind ohne Knopf unveraendert); ein Training oder Cache-Bau bei 1822; native
+  Inferenz (`MOSAIC_ENTITY_NATIVE` 1) bei 1822; die Wirkung des genullten Gegner-Passes auf die Spielstaerke.
 
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
 

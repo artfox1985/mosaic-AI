@@ -1,0 +1,143 @@
+{
+  "probe": "pending_stage_window_count",
+  "glob": "data/selfplay_g*.pkl",
+  "classes": [
+    "g1-b58-g3-excursion",
+    "g1-b58-g3-policy",
+    "g2-b90s1-dice-v2-r1",
+    "g2-b90s1-excursion",
+    "g2-b90s1-policy",
+    "g2-b90s2-dice-v2-r1",
+    "g2-b90s2-excursion",
+    "g2-b90s2-policy"
+  ],
+  "max_files_per_class": 2,
+  "unit": "Anzahl Records",
+  "population": "alle Records der gelesenen Dateien",
+  "total": {
+    "files": 16,
+    "records": 31283,
+    "drafting_records": 23761,
+    "field_pending_stage": 5957,
+    "flag_moon_order": 3424,
+    "block_nonzero": 6813,
+    "flag_rotation_display": 1660,
+    "flag_stack_choice_after_stop": 705,
+    "flag_rotation_stack": 672,
+    "flag_return_first": 201,
+    "known_drawn_before_stop": 151
+  },
+  "per_class": {
+    "g1-b58-g3-excursion": {
+      "files": 2,
+      "records": 3526,
+      "drafting_records": 2622,
+      "field_pending_stage": 677,
+      "flag_moon_order": 392,
+      "block_nonzero": 764,
+      "flag_rotation_display": 184,
+      "flag_stack_choice_after_stop": 78,
+      "flag_rotation_stack": 78,
+      "flag_return_first": 23,
+      "known_drawn_before_stop": 9
+    },
+    "g1-b58-g3-policy": {
+      "files": 2,
+      "records": 4058,
+      "drafting_records": 3122,
+      "field_pending_stage": 791,
+      "flag_rotation_display": 228,
+      "block_nonzero": 901,
+      "flag_moon_order": 451,
+      "flag_stack_choice_after_stop": 92,
+      "flag_return_first": 20,
+      "flag_rotation_stack": 92,
+      "known_drawn_before_stop": 18
+    },
+    "g2-b90s1-dice-v2-r1": {
+      "files": 2,
+      "records": 4084,
+      "drafting_records": 3130,
+      "field_pending_stage": 755,
+      "flag_moon_order": 447,
+      "block_nonzero": 877,
+      "flag_rotation_display": 201,
+      "flag_stack_choice_after_stop": 99,
+      "flag_rotation_stack": 79,
+      "flag_return_first": 28,
+      "known_drawn_before_stop": 23
+    },
+    "g2-b90s1-excursion": {
+      "files": 2,
+      "records": 3766,
+      "drafting_records": 2828,
+      "field_pending_stage": 701,
+      "flag_moon_order": 386,
+      "block_nonzero": 804,
+      "flag_rotation_display": 204,
+      "flag_stack_choice_after_stop": 86,
+      "flag_rotation_stack": 86,
+      "flag_return_first": 25,
+      "known_drawn_before_stop": 17
+    },
+    "g2-b90s1-policy": {
+      "files": 2,
+      "records": 4120,
+      "drafting_records": 3145,
+      "field_pending_stage": 811,
+      "flag_moon_order": 466,
+      "block_nonzero": 930,
+      "flag_rotation_display": 225,
+      "flag_stack_choice_after_stop": 95,
+      "flag_return_first": 25,
+      "flag_rotation_stack": 95,
+      "known_drawn_before_stop": 24
+    },
+    "g2-b90s2-dice-v2-r1": {
+      "files": 2,
+      "records": 4044,
+      "drafting_records": 3090,
+      "field_pending_stage": 746,
+      "flag_rotation_display": 202,
+      "block_nonzero": 853,
+      "flag_moon_order": 443,
+      "flag_stack_choice_after_stop": 91,
+      "flag_rotation_stack": 78,
+      "flag_return_first": 23,
+      "known_drawn_before_stop": 16
+    },
+    "g2-b90s2-excursion": {
+      "files": 2,
+      "records": 3569,
+      "drafting_records": 2672,
+      "field_pending_stage": 675,
+      "flag_moon_order": 385,
+      "block_nonzero": 782,
+      "flag_rotation_display": 181,
+      "flag_stack_choice_after_stop": 79,
+      "flag_rotation_stack": 79,
+      "flag_return_first": 30,
+      "known_drawn_before_stop": 28
+    },
+    "g2-b90s2-policy": {
+      "files": 2,
+      "records": 4116,
+      "drafting_records": 3152,
+      "field_pending_stage": 801,
+      "flag_moon_order": 454,
+      "block_nonzero": 902,
+      "flag_rotation_display": 235,
+      "flag_stack_choice_after_stop": 85,
+      "flag_rotation_stack": 85,
+      "flag_return_first": 27,
+      "known_drawn_before_stop": 16
+    }
+  },
+  "laufzeit": {
+    "wanduhr_s": 42.4,
+    "cpu_s": 35.5,
+    "threads": 1,
+    "s_je_partie": null,
+    "lastlage": "neben tools_index-Generator"
+  }
+}

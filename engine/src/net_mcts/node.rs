@@ -475,7 +475,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
             note_other_pass();
             let mut flipped = state.clone();
             flipped.current_player = 1 - state.current_player;
-            let other_feats = crate::features::features_for_net(net, &flipped);
+            let other_feats = crate::features::features_for_net_other_view(net, &flipped);
             // Task #81: Batch=2 (`eval_pair`). Weg V (Verschraenkung,
             // `net_batcher.rs`): `try_batched_pair_ex` versucht ZUERST den
             // registrierten Sammel-Faden -- `None` (Knopf aus ist der
@@ -536,7 +536,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
             let mut flipped = state.clone();
             flipped.current_player = 1 - state.current_player;
             let feats_value = crate::features::features_for_net(net_value, &state);
-            let other_feats_value = crate::features::features_for_net(net_value, &flipped);
+            let other_feats_value = crate::features::features_for_net_other_view(net_value, &flipped);
             let (
                 (_v_logits, value, _v_moon, points, opp_points, ownership),
                 (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),

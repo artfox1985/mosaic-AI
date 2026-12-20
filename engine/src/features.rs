@@ -2214,6 +2214,24 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
     })
 }
 
+/// Wie [`features_for_net`], fuer den GEGNER-PASS der Suche: die Aufrufer
+/// drehen `current_player` auf einer Kopie und fragen das Netz nach dem Blick
+/// der anderen Seite. Der Zwischenstufen-Block (`pending_stage.rs`) gehoert dem
+/// Entscheider (eigene Rueckgabe-Reihenfolge, eigene bekannte gezogene Platten)
+/// und stuende sonst unveraendert im Vektor des Gegners; dieser Einstieg setzt
+/// ihn auf 0 (`pending_stage::clear_block_for_other_view`). Fuer jede
+/// Modell-Breite ohne den Block Wert fuer Wert gleich [`features_for_net`].
+pub fn features_for_net_other_view(net: &crate::net::Net, flipped: &GameState) -> Vec<f32> {
+    let mut f = features_for_net(net, flipped);
+    let flat_width = match net.layout() {
+        crate::net::InputLayout::Flat(n) => n,
+        crate::net::InputLayout::PlanesPlusFlat { flat, .. } => flat,
+        _ => return f,
+    };
+    crate::pending_stage::clear_block_for_other_view(&mut f, flat_width);
+    f
+}
+
 /// Reine Dispatch-Logik hinter [`features_for_net`], von der ONNX-Datei
 /// entkoppelt (nimmt ein bereits bekanntes `InputLayout` statt eines
 /// geladenen `Net`) -- damit ohne ONNX-Fixture unit-testbar (siehe

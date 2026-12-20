@@ -907,6 +907,11 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _chip_memory_key
     if _chip_memory_key():
         cache_key_material += "+chipmemory_v1"
+    # g4: Zwischenstufen-Block, 902 Werte hinter Basis/E4 im Flachvektor. Steht auch im
+    # BLOCK-Schluessel (`file_cache_key._pending_stage_key`). Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _pending_stage_key
+    if _pending_stage_key():
+        cache_key_material += "+pendingstage_v1"
     # par.6c: offene Rundenabrechnung, 2 Werte ganz hinten im Flachvektor UND
     # `margin_now` mit Buchung. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._margin_booked_key`). Nur ANHAENGEN, wenn gesetzt.

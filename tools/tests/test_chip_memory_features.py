@@ -52,8 +52,8 @@ class MirrorsMatchRust(unittest.TestCase):
         self.assertEqual(2 * kinds, cmf.CHIP_MEMORY_VALUES)
         self.assertEqual(int(re.search(r"pub const INPUT_SIZE: usize = (\d+)", feats).group(1)),
                          cmf.BASE_WIDTH)
-        self.assertEqual(cmf.CHIP_MEMORY_PY_WIDTHS, (918, 966))
-        # Die Engine kennt dieselben beiden Breiten (plus die Zwischenstufen-Breiten).
+        self.assertEqual(cmf.CHIP_MEMORY_PY_WIDTHS, (918, 966, 1820, 1868))  # seit g4 auch mit Zwischenstufen-Block
+        # Die Engine kennt dieselben Breiten (plus die Zwischenstufen-Breiten, seit g4 auch in Python).
         self.assertIn("INPUT_SIZE + CHIP_MEMORY_VALUES", src)
         self.assertIn("SUPPLY_DEMAND_INPUT_SIZE + CHIP_MEMORY_VALUES", src)
 

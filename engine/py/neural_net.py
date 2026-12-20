@@ -25,7 +25,10 @@ from file_cache_key import td_lambda_from_env as _td_lambda_from_env
 # E4-Arm: gemeinsame Schaltstelle fuer beide Bauer (Rust und Zwilling), damit sie
 # nicht auseinanderlaufen. Die Regel selbst steckt in engine/src/supply_demand.rs.
 from supply_demand_features import append_supply_demand
-# Ast C (par.4m): Chip-Gedaechtnis, GANZ HINTEN, direkt nach E4 (Reihenfolge der
+# g4 (PREREG_entity_input_sight_gaps.md par.7a): Zwischenstufen-Block, 902 Werte, hinter Basis und E4,
+# VOR dem Chip-Gedaechtnis (Reihenfolge `pending_stage::flat_blocks`). Regel in engine/src/pending_stage.rs.
+from pending_stage_features import append_pending_stage, width_without_pending_stage, PENDING_STAGE_PY_WIDTHS
+# Ast C (par.4m): Chip-Gedaechtnis, direkt nach E4 bzw. dem Zwischenstufen-Block (Reihenfolge der
 # Engine, features.rs). Regel in engine/src/chip_memory.rs.
 from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
 # Offene Rundenabrechnung (par.6c): 2 Werte GANZ HINTEN, hinter dem Chip-Gedaechtnis.
@@ -200,7 +203,9 @@ def state_to_tensor_rust(data):
     # und bitgleich zu dem, was die Suche fuer ein 936er-Modell anhaengt
     # (features.rs::features_for_layout). Bei 888 ein No-Op ohne Wheel-Aufruf.
     _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
-    _v = append_supply_demand(_v, data, _w0)
+    _v = append_supply_demand(_v, data, width_without_pending_stage(_w0))  # E4 entscheidet an der Restbreite
+    # g4: Zwischenstufen-Block (902) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
+    _v = append_pending_stage(_v, data, _w0)
     # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
     # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
     _v = append_chip_memory(_v, data, _w0)
@@ -782,7 +787,9 @@ def _state_to_tensor_python_full(data):
     # Ueberlauf) ist eine Spielregel und kommt aus dem Wheel
     # (`supply_demand_values_from_json`). Bei INPUT_SIZE 888 ein No-Op.
     _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
-    features = append_supply_demand(features, data, _w0)
+    features = append_supply_demand(features, data, width_without_pending_stage(_w0))  # Restbreite
+    # g4: Zwischenstufen-Block (902) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
+    features = append_pending_stage(features, data, _w0)
     # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
     # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
     features = append_chip_memory(features, data, _w0)
@@ -2830,6 +2837,11 @@ _FLAT_BLOCK_BOUNDARIES = {
     CHIP_MEMORY_PY_WIDTHS[0]: (888, CHIP_MEMORY_PY_WIDTHS[0]),
     CHIP_MEMORY_PY_WIDTHS[1]: (888, 936, CHIP_MEMORY_PY_WIDTHS[1]),
 }
+# g4: Zwischenstufen-Block (902) VOR dem Chip-Gedaechtnis: Basis, [E4], Block, [Chip-Gedaechtnis].
+_FLAT_BLOCK_BOUNDARIES[888 + 902] = (888, 888 + 902)
+_FLAT_BLOCK_BOUNDARIES[936 + 902] = (888, 936, 936 + 902)
+_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[2]] = (888, 888 + 902, CHIP_MEMORY_PY_WIDTHS[2])
+_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[3]] = (888, 936, 936 + 902, CHIP_MEMORY_PY_WIDTHS[3])
 # Offene Rundenabrechnung (par.6c): jede Breite oben plus 2, die Grenzen der Breite
 # ohne Buchung bleiben gueltige Schnitte (920 -> 918 ist Basis + Chip-Gedaechtnis).
 for _w_booked in MARGIN_BOOKED_PY_WIDTHS:
@@ -2847,6 +2859,7 @@ del _w_stage
 _SOLVER_FREE_BLOCK_BOUNDARIES = {
     w - SOLVER_INPUT_VALUES: tuple(b - SOLVER_INPUT_VALUES for b in bs)
     for w, bs in _FLAT_BLOCK_BOUNDARIES.items()
+    if w not in PENDING_STAGE_PY_WIDTHS  # die Variante ohne Loeser-Werte gibt es mit dem Block nicht
 }
 
 
@@ -2880,9 +2893,10 @@ def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
         raise RuntimeError(
             f"Modell verlangt {model_width} Flachwerte, geliefert werden {delivered} "
             f"(config.INPUT_SIZE={INPUT_SIZE}). Ein Vorderschnitt auf {model_width} "
-            f"schnitte einen Anhang-Block (E4 / Chip-Gedaechtnis / Rundenabrechnung) an oder "
+            f"schnitte einen Anhang-Block (E4 / Zwischenstufen-Block / Chip-Gedaechtnis / Rundenabrechnung) an oder "
             f"lieferte den falschen Block. Knoepfe MOSAIC_SUPPLY_DEMAND_FEATURES / "
-            f"MOSAIC_CHIP_MEMORY_FEATURES / MOSAIC_MARGIN_NOW_BOOKED passend zum Modell setzen."
+            f"MOSAIC_PENDING_STAGE_FEATURES / MOSAIC_CHIP_MEMORY_FEATURES / MOSAIC_MARGIN_NOW_BOOKED "
+            f"passend zum Modell setzen."
         )
 
 

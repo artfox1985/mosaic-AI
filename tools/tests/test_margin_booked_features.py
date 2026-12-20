@@ -106,7 +106,8 @@ class MirrorsMatchRust(unittest.TestCase):
         self.assertIsNotNone(m, "Breiten-Test in margin_booked.rs nicht gefunden")
         rust_widths = tuple(int(x) for x in m.group(1).split(","))
         self.assertEqual(rust_widths, mbf.MARGIN_BOOKED_WIDTHS)
-        self.assertEqual(mbf.MARGIN_BOOKED_PY_WIDTHS, (890, 938, 920, 968))
+        # seit g4 baut Python alle acht (Zwischenstufen-Block), Reihenfolge wie Rust
+        self.assertEqual(mbf.MARGIN_BOOKED_PY_WIDTHS, rust_widths)
         import config
         self.assertEqual(mbf.MARGIN_BOOKED_SCALE, config.FLAT_SCORE_SCALE)
         # Keine Buchungs-Breite ist eine Bestandsbreite.

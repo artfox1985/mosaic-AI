@@ -351,7 +351,7 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
             .map(|p| {
                 let mut flipped = p.child_state.clone();
                 flipped.current_player = 1 - p.child_state.current_player;
-                crate::features::features_for_net(net_policy, &flipped)
+                crate::features::features_for_net_other_view(net_policy, &flipped)
             })
             .collect();
         let other_feats_refs: Vec<&[f32]> = other_feats.iter().map(|v| v.as_slice()).collect();

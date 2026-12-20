@@ -74,6 +74,15 @@ _CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" 
 # margin_booked_features.margin_booked_active (exakt "1"); Gleichlauf-Pruefung
 # margin_booked_features.margin_booked_key. Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" else 0
+# g4, Zwischenstufen-Block "pending stage" (PREREG_entity_input_sight_gaps.md par.7a, engine/src/pending_stage.rs,
+# engine/py/pending_stage_features.py): mit MOSAIC_PENDING_STAGE_FEATURES=1 haengt der Python-Encoder 902 Werte
+# hinter Basis und (falls an) E4 an, VOR Chip-Gedaechtnis und Buchung (Reihenfolge wie pending_stage::flat_blocks).
+# Breiten: 888 + 902 = 1790, mit E4 1838, mit Chip-Gedaechtnis 1820 / 1868, je mit Buchung +2 (1792, 1840, 1822, 1870).
+# Die Engine erkennt den Block an der Flach-Breite (pending_stage::pending_stage_wanted), nicht an diesem Knopf.
+# Nicht kombinierbar mit MOSAIC_NO_SOLVER_INPUTS und MOSAIC_CHIP_STAGE_FEATURES
+# (pending_stage_features.pending_stage_config_error). Gleichlauf-Pruefung pending_stage_features.pending_stage_key.
+# Auch dieser Knopf muss VOR dem Prozessstart stehen (Bindung beim Import). Exakt "1", nichts sonst.
+_PENDING_STAGE_EXTRA = 902 if os.environ.get("MOSAIC_PENDING_STAGE_FEATURES") == "1" else 0
 # S3 des Netz-Tilings, Eingangsblock "offene Chip-Stufe" (PREREG_entity_net_tiling.md par.4i-h-7, engine/src/chip_stage.rs,
 # engine/py/chip_stage_features.py): mit MOSAIC_CHIP_STAGE_FEATURES=1 haengt der Python-Encoder 36 Werte GANZ HINTEN an
 # (888 -> 924, mit E4 972, mit Chip-Gedaechtnis 954, beides 1002). Nicht kombinierbar mit MOSAIC_MARGIN_NOW_BOOKED
@@ -91,7 +100,7 @@ _CHIP_STAGE_EXTRA = 36 if os.environ.get("MOSAIC_CHIP_STAGE_FEATURES") == "1" el
 NO_SOLVER_INPUTS = os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1"
 SOLVER_INPUT_VALUES = 92
 _SOLVER_INPUT_DELTA = -SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0
-INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _CHIP_STAGE_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
+INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _PENDING_STAGE_EXTRA + _CHIP_STAGE_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
                         # +11 Kuppelstapel-Wissen aus `dome_pool_view` (Praefixlaenge; eigene Bloecke Laenge/Spezial/Wild;
                         #  Typenfolge der obersten 4 Positionen des obersten eigenen Blocks; fremde Bloecke Laenge/Spezial/Wild)
                         #  -- Variante B, PREREG_dome_stack_information_sets.md par.7/par.15f, PREREG_v28_window.md par.6, 2026-09-11: 744 -> 755

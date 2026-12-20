@@ -9,13 +9,14 @@ den Knopf, der ihn im Python-Encoder einschaltet. Muster:
 
 Der Knopf `MOSAIC_CHIP_MEMORY_FEATURES` wirkt NUR in Python (Cache-Bau,
 Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 30 (888 -> 918, mit E4
-936 -> 966) und laesst `neural_net.state_to_tensor` den Block anhaengen. Die
+936 -> 966, mit Zwischenstufen-Block 1790 -> 1820, 1838 -> 1868) und laesst `neural_net.state_to_tensor` den Block anhaengen. Die
 Engine braucht ihn nicht: sie erkennt ein Chip-Modell an seiner Flach-Breite
 (`chip_memory.rs::chip_memory_wanted`, exakt 918 / 966 / 1820 / 1868).
 
-Reihenfolge wie die Engine (`features.rs`, Bau-Eintrag par.4m): der Block haengt
-GANZ HINTEN, hinter Basis und E4. Den Zwischenstufen-Block (1790/1838) baut der
-Python-Encoder nicht; die Breiten 1820/1868 kommen hier darum nicht vor.
+Reihenfolge wie die Engine (`pending_stage::flat_blocks`): hinter Basis, E4 und
+(falls an) dem Zwischenstufen-Block (`pending_stage_features.py`, 902 Werte), vor
+der offenen Rundenabrechnung. Breiten: 918, 966; mit Zwischenstufen-Block 1820,
+1868 (Knopf `MOSAIC_PENDING_STAGE_FEATURES`).
 
 Importarm (kein torch, kein neural_net), aus denselben Gruenden wie
 `supply_demand_features.py`.
@@ -25,6 +26,8 @@ from __future__ import annotations
 import json
 import os
 
+from pending_stage_features import PENDING_STAGE_VALUES
+
 # Spiegel von `chip_memory.rs::CHIP_MEMORY_VALUES` (2 Bloecke x 15 Chip-Arten).
 # `tools/tests/test_chip_memory_features.py` haelt den Spiegel gegen den
 # Rust-Quelltext.
@@ -33,10 +36,13 @@ CHIP_MEMORY_VALUES = 30
 # `supply_demand_features` (dort gegen Rust geprueft).
 BASE_WIDTH = 888
 SUPPLY_DEMAND_WIDTH = 48
-# Die beiden Flach-Breiten mit diesem Block, die der Python-Encoder bauen kann.
+# Die vier Flach-Breiten mit diesem Block, die der Python-Encoder bauen kann (Reihenfolge wie
+# `chip_memory.rs::CHIP_MEMORY_WIDTHS`): Basis, Basis + E4, je mit Zwischenstufen-Block.
 LEN_BASE_WITH_CHIP_MEMORY = BASE_WIDTH + CHIP_MEMORY_VALUES
 LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY = BASE_WIDTH + SUPPLY_DEMAND_WIDTH + CHIP_MEMORY_VALUES
-CHIP_MEMORY_PY_WIDTHS = (LEN_BASE_WITH_CHIP_MEMORY, LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY)
+CHIP_MEMORY_PY_WIDTHS = (LEN_BASE_WITH_CHIP_MEMORY, LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY,
+                         LEN_BASE_WITH_CHIP_MEMORY + PENDING_STAGE_VALUES,
+                         LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY + PENDING_STAGE_VALUES)
 
 
 def chip_memory_features_active() -> bool:
@@ -51,17 +57,20 @@ def chip_memory_features_active() -> bool:
 def expected_input_size() -> int:
     """Die Breite, die `config.INPUT_SIZE` nach beiden Knoepfen haben MUSS.
 
-    Gemeinsame Rechnung fuer alle Gleichlauf-Pruefungen (E4, Ast C und die
-    offene Rundenabrechnung `margin_booked_features`): jede pruefte sonst nur
+    Gemeinsame Rechnung fuer alle Gleichlauf-Pruefungen (E4, Ast C, die
+    offene Rundenabrechnung `margin_booked_features` und der Zwischenstufen-Block): jede pruefte sonst nur
     ihren eigenen Knopf und hielte die Breite der anderen fuer einen Fehler.
     """
     from supply_demand_features import supply_demand_features_active
     from margin_booked_features import margin_booked_active, MARGIN_BOOKED_VALUES
+    from pending_stage_features import pending_stage_features_active
     width = BASE_WIDTH
     if supply_demand_features_active():
         width += SUPPLY_DEMAND_WIDTH
     if chip_memory_features_active():
         width += CHIP_MEMORY_VALUES
+    if pending_stage_features_active():
+        width += PENDING_STAGE_VALUES
     if margin_booked_active():
         width += MARGIN_BOOKED_VALUES
     from chip_stage_features import chip_stage_features_active, CHIP_STAGE_VALUES
@@ -118,13 +127,14 @@ def chip_memory_values(data) -> list:
 
 def append_chip_memory(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Chip-Breite ist
-    (918 oder 966, oder dieselben mit der offenen Rundenabrechnung dahinter,
-    920/968: entschieden wird an der Breite OHNE deren 2 Werte, wie
-    `pending_stage::flat_blocks`); sonst unveraendert zurueck.
+    (918, 966, 1820 oder 1868, oder dieselben mit der offenen Rundenabrechnung
+    dahinter, 920/968/1822/1870: entschieden wird an der Breite OHNE deren 2
+    Werte, wie `pending_stage::flat_blocks`); sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
-    `append_supply_demand`. Die Laenge vorher wird GEPRUEFT: sie muss genau
-    `input_size - 30` sein (888 bzw. 936 mit E4), sonst saesse der Block an
+    `append_pending_stage`. Die Laenge vorher wird GEPRUEFT: sie muss genau
+    `input_size - 30` sein (888 bzw. 936 mit E4, mit Zwischenstufen-Block 1790
+    bzw. 1838), sonst saesse der Block an
     falscher Stelle.
     """
     from margin_booked_features import width_without_margin_booked

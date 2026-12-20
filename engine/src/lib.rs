@@ -2583,6 +2583,25 @@ fn chip_memory_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
         .map_err(|e| PyValueError::new_err(format!("Chip-Gedaechtnis: {e}")))
 }
 
+/// Zwischenstufen-Block (`pending_stage.rs`, `PREREG_entity_input_sight_gaps.md`
+/// par.7a, Knopf `MOSAIC_PENDING_STAGE_FEATURES`) als EIGENER Block: 902 Werte
+/// (schwebende erste Stufe von Rotation, Rueckgabe-Kopf, Mondreihenfolge und
+/// die Stapel-Stufe), die ein Modell mit Block-Breite (1790, 1838, mit
+/// Chip-Gedaechtnis 1820, 1868, jeweils auch + 2) hinter Basis bzw. E4 erwartet.
+/// Liest das Record-Feld `pending_stage`. Bitgleich zum Suchpfad
+/// (`features::append_flat_blocks`), Test
+/// `pending_stage::tests::json_path_matches_search_path`.
+///
+/// Rein additiv: kein Spielpfad liest diesen Export, er setzt keinen Knopf.
+#[pyfunction]
+fn pending_stage_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
+    use pyo3::exceptions::PyValueError;
+    let parsed: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    crate::pending_stage::pending_stage_values_from_json(&parsed)
+        .map_err(|e| PyValueError::new_err(format!("Zwischenstufen-Block: {e}")))
+}
+
 /// Offene Rundenabrechnung als verbuchter Stand (`margin_booked.rs`,
 /// `PREREG_entity_search_generations.md` par.6c, Knopf `MOSAIC_MARGIN_NOW_BOOKED`)
 /// als EIGENER Block: 2 Werte `[d_ego / 100, d_opp / 100]` (gebuchter Abzug der
@@ -3249,6 +3268,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(supply_demand_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(margin_booked_values_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(pending_stage_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(pending_settlement_deductions_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_planes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(not_deckel_diagnostics_json, m)?)?;

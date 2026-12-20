@@ -706,8 +706,17 @@ def widen_flat_input_weight(old_weight, new_width: int):
     E4 und Chip-Gedaechtnis (Reihenfolge der Python-Bauer und von `pending_stage::flat_blocks`). Tragen alte und
     neue Breite diesen Block (890 -> 920 bei g2-b14), kommen die neuen Spalten VOR ihn; sonst haengten die
     Buchungs-Gewichte an den ersten zwei Chip-Werten und die Buchung bekaeme Null (Fund 2026-12-03 beim Paket
-    fuer die zweite Maschine). Ohne Buchungs-Block bleibt das Anhaengen am Ende (Bestand)."""
+    fuer die zweite Maschine). Ohne Buchungs-Block bleibt das Anhaengen am Ende (Bestand).
+
+    Zwischenstufen-Block (g4, 902 Werte, `pending_stage_features`): bekommt der neue Eingang ihn und der alte nicht
+    (z.B. 920 -> 1822), werden die 902 Nullspalten an der Blockstelle eingefuegt (Index 888, mit E4 936), die
+    Rueckgabe nennt DIESE Stelle; Chip-Gedaechtnis und Buchung wandern mit ihren Gewichten dahinter."""
     from margin_booked_features import MARGIN_BOOKED_VALUES, width_without_margin_booked
+    from pending_stage_features import pending_stage_gained, widen_with_pending_stage
+    if pending_stage_gained(old_weight.shape[1], new_width):
+        # g4: der Zwischenstufen-Block sitzt hinter Basis und E4, VOR Chip-Gedaechtnis und Buchung
+        # (Baustein `pending_stage_features`, damit die alten Spalten an ihren Werten bleiben).
+        return widen_with_pending_stage(old_weight, new_width, widen_flat_input_weight)
     old_width = old_weight.shape[1]
     pad = torch.zeros(old_weight.shape[0], new_width - old_width, dtype=old_weight.dtype, device=old_weight.device)
     old_booked = width_without_margin_booked(old_width) != old_width

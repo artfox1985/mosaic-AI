@@ -172,6 +172,21 @@ def _chip_memory_key() -> bool:
     return chip_memory_key()
 
 
+def _pending_stage_key() -> bool:
+    """Liest `MOSAIC_PENDING_STAGE_FEATURES` fuer BEIDE Cache-Schluessel (g4).
+
+    `PREREG_entity_input_sight_gaps.md` par.7a: mit dem Knopf traegt jeder Block 902
+    Flachwerte mehr (Zwischenstufen-Block, `engine/src/pending_stage.rs`). Muster
+    `_chip_memory_key`: Marker versioniert die FORMEL (`_v1`), die Gleichlauf-Pruefung
+    `pending_stage_features.pending_stage_key` bricht ab, wenn Knopf und
+    `config.INPUT_SIZE` auseinanderlaufen oder eine nicht gebaute Knopfpaarung
+    gesetzt ist. Nur ANGEHAENGT, wenn gesetzt: alle vorhandenen Bloecke behalten ihren
+    Schluessel.
+    """
+    from pending_stage_features import pending_stage_key
+    return pending_stage_key()
+
+
 def _margin_booked_key() -> bool:
     """Liest `MOSAIC_MARGIN_NOW_BOOKED` fuer BEIDE Cache-Schluessel (par.6c).
 
@@ -722,6 +737,10 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _chip_memory_key():
         material += "|chipmemory_v1"
+    # g4: Zwischenstufen-Block im Flachvektor (`_pending_stage_key`). Nur ANGEHAENGT,
+    # wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
+    if _pending_stage_key():
+        material += "|pendingstage_v1"
     # par.6c: offene Rundenabrechnung im Flachvektor und in `margin_now`
     # (`_margin_booked_key`). Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes
     # vorhandenen Blocks bleibt.

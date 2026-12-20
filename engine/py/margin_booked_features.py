@@ -22,8 +22,9 @@ Das Modell liest m_now im Graphen an seiner Flach-Breite
 ebenso (`margin_booked.rs::margin_booked_wanted`, `entity_infer.rs`).
 
 Reihenfolge der Bloecke, festgelegt (Engine `pending_stage::flat_blocks`):
-Basis 888, E4 48, (Zwischenstufen-Block 902, baut Python nicht), Chip-Gedaechtnis
-30, offene Rundenabrechnung 2. Python-Breiten: 890, 938, 920, 968.
+Basis 888, E4 48, Zwischenstufen-Block 902 (`pending_stage_features.py`),
+Chip-Gedaechtnis 30, offene Rundenabrechnung 2. Python-Breiten: 890, 938, 920, 968,
+mit Zwischenstufen-Block 1792, 1840, 1822, 1870.
 
 Importarm (kein torch, kein neural_net), aus denselben Gruenden wie
 `chip_memory_features.py`.
@@ -33,25 +34,30 @@ from __future__ import annotations
 import json
 import os
 
+from pending_stage_features import PENDING_STAGE_VALUES
+
 # Spiegel von `margin_booked.rs::MARGIN_BOOKED_VALUES` und `MARGIN_BOOKED_SCALE`;
 # `tools/tests/test_margin_booked_features.py` haelt sie gegen den Rust-Quelltext.
 MARGIN_BOOKED_VALUES = 2
 MARGIN_BOOKED_SCALE = 100.0
-# Bestandsbreiten ohne diesen Block (Basis, E4, Chip-Gedaechtnis, Spiegel von
-# `chip_memory_features`), und die Zwischenstufen-Breiten, die nur die Engine baut.
-_PY_WIDTHS_WITHOUT_BOOKING = (888, 936, 918, 966)
-_ENGINE_ONLY_WIDTHS_WITHOUT_BOOKING = (1790, 1838, 1820, 1868)
-# Die vier Flach-Breiten mit diesem Block, die der Python-Encoder bauen kann.
-MARGIN_BOOKED_PY_WIDTHS = tuple(w + MARGIN_BOOKED_VALUES for w in _PY_WIDTHS_WITHOUT_BOOKING)
-# Alle acht Breiten der Engine (`margin_booked.rs::MARGIN_BOOKED_WIDTHS`), fuer die
-# Auslese im Modell: dieselbe Erkennung wie `entity_infer.rs::margin_now_from_flat`.
-MARGIN_BOOKED_WIDTHS = MARGIN_BOOKED_PY_WIDTHS + tuple(
-    w + MARGIN_BOOKED_VALUES for w in _ENGINE_ONLY_WIDTHS_WITHOUT_BOOKING)
-# S4-Eingangsvariante (`config.NO_SOLVER_INPUTS`): dieselben vier Python-Breiten, je um die 92
-# Loeser-Werte kuerzer (Spiegel `config.SOLVER_INPUT_VALUES`, im Test dagegen gehalten). Bewusst NICHT
-# in `MARGIN_BOOKED_WIDTHS` (die Tabelle spiegelt `margin_booked.rs` und ist im Test festgenagelt).
+# Breiten ohne diesen Block, in der Reihenfolge von `margin_booked.rs::MARGIN_BOOKED_WIDTHS`
+# (Basis, E4, Chip-Gedaechtnis, beides; danach dieselben mit Zwischenstufen-Block, Spiegel von
+# `chip_memory_features` und `pending_stage_features`).
+_WIDTHS_WITHOUT_BOOKING_NO_PENDING = (888, 936, 918, 966)
+_WIDTHS_WITHOUT_BOOKING_PENDING = tuple(w + PENDING_STAGE_VALUES for w in (888, 936, 888 + 30, 936 + 30))
+# Die vier Breiten mit diesem Block OHNE Zwischenstufen-Block (Bestand).
+_PY_WIDTHS_NO_PENDING = tuple(w + MARGIN_BOOKED_VALUES for w in _WIDTHS_WITHOUT_BOOKING_NO_PENDING)
+# Alle acht Flach-Breiten mit diesem Block, die der Python-Encoder bauen kann (seit dem
+# Zwischenstufen-Block alle der Engine: `margin_booked.rs::MARGIN_BOOKED_WIDTHS`, gleiche
+# Reihenfolge); die Auslese im Modell erkennt wie `entity_infer.rs::margin_now_from_flat`.
+MARGIN_BOOKED_PY_WIDTHS = _PY_WIDTHS_NO_PENDING + tuple(
+    w + MARGIN_BOOKED_VALUES for w in _WIDTHS_WITHOUT_BOOKING_PENDING)
+MARGIN_BOOKED_WIDTHS = MARGIN_BOOKED_PY_WIDTHS
+# S4-Eingangsvariante (`config.NO_SOLVER_INPUTS`): dieselben vier Bestands-Breiten, je um die 92
+# Loeser-Werte kuerzer (Spiegel `config.SOLVER_INPUT_VALUES`, im Test dagegen gehalten). Mit dem
+# Zwischenstufen-Block gibt es die Variante nicht (`pending_stage_features.pending_stage_config_error`).
 _SOLVER_INPUT_VALUES = 92
-MARGIN_BOOKED_WIDTHS_NO_SOLVER = tuple(w - _SOLVER_INPUT_VALUES for w in MARGIN_BOOKED_PY_WIDTHS)
+MARGIN_BOOKED_WIDTHS_NO_SOLVER = tuple(w - _SOLVER_INPUT_VALUES for w in _PY_WIDTHS_NO_PENDING)
 
 
 def is_margin_booked_width(width: int) -> bool:
@@ -134,8 +140,8 @@ def pending_settlement_deductions(data) -> list:
 
 
 def append_margin_booked(features: list, data, input_size: int) -> list:
-    """Haengt den Block an `features`, wenn `input_size` eine Python-Buchungs-
-    Breite ist (890/938/920/968); sonst unveraendert zurueck.
+    """Haengt den Block an `features`, wenn `input_size` eine Buchungs-Breite ist
+    (890/938/920/968, mit Zwischenstufen-Block 1792/1840/1822/1870); sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
     `append_chip_memory`. Die Laenge vorher wird GEPRUEFT (`input_size - 2`),
