@@ -43,21 +43,19 @@ class TestCandidate(unittest.TestCase):
 
 class TestSample(unittest.TestCase):
     def test_equal_per_round_and_cap(self):
-        s = vt.draw_sample(_cands(), per_round=20, max_per_game_round=1, sample_seed=7)
-        self.assertEqual(len(s), 100)
-        for r in vt.ROUNDS:
-            sub = [c for c in s if c["round"] == r]
-            self.assertEqual(len(sub), 20)
-            self.assertEqual(len({c["game_id"] for c in sub}), 20)  # Deckel 1 je Partie und Runde
-
-    def test_cap_two(self):
-        s = vt.draw_sample(_cands(), per_round=20, max_per_game_round=2, sample_seed=7)
-        for r in vt.ROUNDS:
-            sub = [c for c in s if c["round"] == r]
-            counts = {}
-            for c in sub:
-                counts[c["game_id"]] = counts.get(c["game_id"], 0) + 1
-            self.assertLessEqual(max(counts.values()), 2)
+        for cap in (1, 2):
+            with self.subTest(max_per_game_round=cap):
+                s = vt.draw_sample(_cands(), per_round=20, max_per_game_round=cap, sample_seed=7)
+                self.assertEqual(len(s), 100)
+                for r in vt.ROUNDS:
+                    sub = [c for c in s if c["round"] == r]
+                    self.assertEqual(len(sub), 20)
+                    counts = {}
+                    for c in sub:
+                        counts[c["game_id"]] = counts.get(c["game_id"], 0) + 1
+                    self.assertLessEqual(max(counts.values()), cap)  # Deckel je Partie und Runde
+                    if cap == 1:
+                        self.assertEqual(len(counts), 20)
 
     def test_deterministic_and_seed_sensitive(self):
         a = vt.draw_sample(_cands(), 10, 1, 3)
@@ -89,16 +87,12 @@ class TestSeedsAndActions(unittest.TestCase):
 
 
 class TestBlockStats(unittest.TestCase):
-    def test_fraction_independent_blocks(self):
-        flags = [True, False, False, True]
-        blocks = ["a", "b", "c", "d"]
-        r = vt.block_fraction(flags, blocks)
+    def test_fraction(self):
+        # Ein Element je Block: SE = sqrt(G/(G-1) * sum (k - p)^2) / N = sqrt(4/3 * 1) / 4
+        r = vt.block_fraction([True, False, False, True], ["a", "b", "c", "d"])
         self.assertEqual((r["n"], r["k"], r["n_bloecke"]), (4, 2, 4))
         self.assertAlmostEqual(r["anteil"], 0.5)
-        # Ein Element je Block: SE = sqrt(G/(G-1) * sum (k - p)^2) / N = sqrt(4/3 * 1) / 4
         self.assertAlmostEqual(r["se"], math.sqrt(4 / 3) / 4)
-
-    def test_fraction_clustered(self):
         # zwei Bloecke, je zwei gleiche Werte: Cluster-SE groesser als naive
         r = vt.block_fraction([True, True, False, False], ["a", "a", "b", "b"])
         self.assertAlmostEqual(r["anteil"], 0.5)

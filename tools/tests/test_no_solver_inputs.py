@@ -59,18 +59,17 @@ class ConfigWidths(unittest.TestCase):
             "print(json.dumps([config.INPUT_SIZE, config.LEGACY_INPUT_SIZE, config.NO_SOLVER_INPUTS,"
             " config.FLAT_OPP_SCORE_INDEX, config.FLAT_EGO_SCORE_INDEX]))")
 
-    def test_without_knob_nothing_changes(self):
-        self.assertEqual(run_py(self.CODE), [888, 888, False, 140, 88])
-        self.assertEqual(run_py(self.CODE, **{KNOB: "0"}), [888, 888, False, 140, 88], "nur exakt '1' schaltet")
-
-    def test_with_knob_width_is_smaller_by_the_removed_values(self):
-        self.assertEqual(run_py(self.CODE, **{KNOB: "1"}), [796, 888, True, 139, 88])
-
-    def test_with_all_other_blocks(self):
-        env = {KNOB: "1", "MOSAIC_SUPPLY_DEMAND_FEATURES": "1", "MOSAIC_CHIP_MEMORY_FEATURES": "1",
-               "MOSAIC_MARGIN_NOW_BOOKED": "1"}
-        got = run_py(self.CODE, **env)
-        self.assertEqual(got[:3], [876, 968, True])  # 888 + 48 + 30 + 2 = 968, minus 92
+    def test_config_widths_by_knob(self):
+        with self.subTest(case="without_knob_nothing_changes"):
+            self.assertEqual(run_py(self.CODE), [888, 888, False, 140, 88])
+            self.assertEqual(run_py(self.CODE, **{KNOB: "0"}), [888, 888, False, 140, 88], "nur exakt '1' schaltet")
+        with self.subTest(case="with_knob_width_is_smaller_by_the_removed_values"):
+            self.assertEqual(run_py(self.CODE, **{KNOB: "1"}), [796, 888, True, 139, 88])
+        with self.subTest(case="with_all_other_blocks"):
+            env = {KNOB: "1", "MOSAIC_SUPPLY_DEMAND_FEATURES": "1", "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+                   "MOSAIC_MARGIN_NOW_BOOKED": "1"}
+            got = run_py(self.CODE, **env)
+            self.assertEqual(got[:3], [876, 968, True])  # 888 + 48 + 30 + 2 = 968, minus 92
 
     def test_widths_mirror_rust(self):
         import re
@@ -98,23 +97,21 @@ class EncoderTwin(unittest.TestCase):
         "print(json.dumps(out))\n"
     )
 
-    def test_knob_vector_is_legacy_vector_without_the_92_positions(self):
+    def test_twin_and_positions_carry_values(self):
         import neural_net
-        off = run_py(self.CODE)
-        on = run_py(self.CODE, **{KNOB: "1"})
-        self.assertGreaterEqual(len(off), 5)
-        self.assertEqual(len(off), len(on))
-        drop = set(neural_net.SOLVER_INPUT_INDICES)
-        for i, (a, b) in enumerate(zip(off, on)):
-            self.assertEqual(len(a), 888, f"Zustand {i}: Bestandsbreite")
-            self.assertEqual(len(b), 796, f"Zustand {i}: Variantenbreite")
-            self.assertEqual([x for j, x in enumerate(a) if j not in drop], b, f"Zustand {i}")
-
-    def test_the_removed_positions_are_not_constant_in_the_legacy_vector(self):
-        """Nachweis, dass die Stellen etwas tragen (sonst waere die Streichung ein leerer Test)."""
-        import neural_net
-        off = run_py(self.CODE)
-        self.assertTrue(any(v[j] != 0.0 for v in off for j in neural_net.SOLVER_INPUT_INDICES))
+        off = run_py(self.CODE)   # ein Lauf fuer beide Pruefungen
+        with self.subTest(case="knob_vector_is_legacy_vector_without_the_92_positions"):
+            on = run_py(self.CODE, **{KNOB: "1"})
+            self.assertGreaterEqual(len(off), 5)
+            self.assertEqual(len(off), len(on))
+            drop = set(neural_net.SOLVER_INPUT_INDICES)
+            for i, (a, b) in enumerate(zip(off, on)):
+                self.assertEqual(len(a), 888, f"Zustand {i}: Bestandsbreite")
+                self.assertEqual(len(b), 796, f"Zustand {i}: Variantenbreite")
+                self.assertEqual([x for j, x in enumerate(a) if j not in drop], b, f"Zustand {i}")
+        with self.subTest(case="the_removed_positions_are_not_constant_in_the_legacy_vector"):
+            # Nachweis, dass die Stellen etwas tragen (sonst waere die Streichung ein leerer Test).
+            self.assertTrue(any(v[j] != 0.0 for v in off for j in neural_net.SOLVER_INPUT_INDICES))
 
     def test_drop_helper_on_tensor_and_list(self):
         import torch
@@ -137,19 +134,19 @@ class CacheKeys(unittest.TestCase):
         "print(json.dumps([wk.material, wk.key, bk]))\n"
     )
 
-    def test_marker_in_both_keys_only_when_set(self):
-        off_m, off_k, off_b = run_py(self.CODE)
-        zero_m, zero_k, zero_b = run_py(self.CODE, **{KNOB: "0"})
-        on_m, on_k, on_b = run_py(self.CODE, **{KNOB: "1"})
-        self.assertNotIn("nosolverinputs", off_m)
-        self.assertEqual((off_k, off_b), (zero_k, zero_b), "nur exakt '1' schaltet")
-        self.assertIn("+nosolverinputs_v1", on_m)
-        self.assertNotEqual(off_k, on_k)
-        self.assertNotEqual(off_b, on_b)
-
-    def test_block_key_material_carries_the_marker(self):
-        text = (REPO / "engine" / "py" / "file_cache_key.py").read_text(encoding="utf-8")
-        self.assertIn('material += "|nosolverinputs_v1"', text)
+    def test_marker_in_both_keys(self):
+        with self.subTest(case="marker_in_both_keys_only_when_set"):
+            off_m, off_k, off_b = run_py(self.CODE)
+            zero_m, zero_k, zero_b = run_py(self.CODE, **{KNOB: "0"})
+            on_m, on_k, on_b = run_py(self.CODE, **{KNOB: "1"})
+            self.assertNotIn("nosolverinputs", off_m)
+            self.assertEqual((off_k, off_b), (zero_k, zero_b), "nur exakt '1' schaltet")
+            self.assertIn("+nosolverinputs_v1", on_m)
+            self.assertNotEqual(off_k, on_k)
+            self.assertNotEqual(off_b, on_b)
+        with self.subTest(case="block_key_material_carries_the_marker"):
+            text = (REPO / "engine" / "py" / "file_cache_key.py").read_text(encoding="utf-8")
+            self.assertIn('material += "|nosolverinputs_v1"', text)
 
     def test_knob_and_config_must_agree(self):
         code = ("import file_cache_key\n"
@@ -169,34 +166,33 @@ class Warmstart(unittest.TestCase):
         import train
         cls.train = train
 
-    def test_slice_drops_exactly_the_solver_columns(self):
-        import torch
-        import neural_net
-        w = torch.arange(888, dtype=torch.float32).repeat(5, 1) + torch.arange(5).unsqueeze(1) * 1000
-        got = self.train.narrow_flat_input_weight(w, 796, "slice")
-        self.assertEqual(tuple(got.shape), (5, 796))
-        keep = [i for i in range(888) if i not in set(neural_net.SOLVER_INPUT_INDICES)]
-        self.assertTrue(torch.equal(got, w[:, keep]))
-
-    def test_fresh_returns_none_and_wrong_widths_abort(self):
-        import torch
-        w = torch.zeros(4, 888)
-        self.assertIsNone(self.train.narrow_flat_input_weight(w, 796, "fresh"))
-        with self.assertRaises(SystemExit):
-            self.train.narrow_flat_input_weight(w, 800, "slice")
-        with self.assertRaises(SystemExit):
-            self.train.narrow_flat_input_weight(torch.zeros(4, 794), 702, "slice")
-
-    def test_mode_env(self):
-        from unittest import mock
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("MOSAIC_NO_SOLVER_WARMSTART", None)
-            self.assertEqual(self.train.solver_free_warmstart_mode(), "fresh")
-        with mock.patch.dict(os.environ, {"MOSAIC_NO_SOLVER_WARMSTART": "slice"}):
-            self.assertEqual(self.train.solver_free_warmstart_mode(), "slice")
-        with mock.patch.dict(os.environ, {"MOSAIC_NO_SOLVER_WARMSTART": "zero"}):
+    def test_warmstart(self):
+        with self.subTest(case="slice_drops_exactly_the_solver_columns"):
+            import torch
+            import neural_net
+            w = torch.arange(888, dtype=torch.float32).repeat(5, 1) + torch.arange(5).unsqueeze(1) * 1000
+            got = self.train.narrow_flat_input_weight(w, 796, "slice")
+            self.assertEqual(tuple(got.shape), (5, 796))
+            keep = [i for i in range(888) if i not in set(neural_net.SOLVER_INPUT_INDICES)]
+            self.assertTrue(torch.equal(got, w[:, keep]))
+        with self.subTest(case="fresh_returns_none_and_wrong_widths_abort"):
+            import torch
+            w = torch.zeros(4, 888)
+            self.assertIsNone(self.train.narrow_flat_input_weight(w, 796, "fresh"))
             with self.assertRaises(SystemExit):
-                self.train.solver_free_warmstart_mode()
+                self.train.narrow_flat_input_weight(w, 800, "slice")
+            with self.assertRaises(SystemExit):
+                self.train.narrow_flat_input_weight(torch.zeros(4, 794), 702, "slice")
+        with self.subTest(case="mode_env"):
+            from unittest import mock
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("MOSAIC_NO_SOLVER_WARMSTART", None)
+                self.assertEqual(self.train.solver_free_warmstart_mode(), "fresh")
+            with mock.patch.dict(os.environ, {"MOSAIC_NO_SOLVER_WARMSTART": "slice"}):
+                self.assertEqual(self.train.solver_free_warmstart_mode(), "slice")
+            with mock.patch.dict(os.environ, {"MOSAIC_NO_SOLVER_WARMSTART": "zero"}):
+                with self.assertRaises(SystemExit):
+                    self.train.solver_free_warmstart_mode()
 
 
 class ModelWidthReaders(unittest.TestCase):

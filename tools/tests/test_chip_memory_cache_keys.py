@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Ast-C-Knopf in BEIDEN Cache-Schluesseln, Default unberuehrt.
+"""Flachvektor-Knoepfe (Ast C Chip-Gedaechtnis, E4 Angebots-Bedarfs-Block) in BEIDEN
+Cache-Schluesseln, Default unberuehrt.
 
 `feedback_feature_knob_belongs_in_both_cache_keys`: mit `MOSAIC_CHIP_MEMORY_FEATURES`
-aendern sich Block- UND Fenster-Schluessel. (Der Default-Schluessel steht auf dem
-Stolperdraht `KEY_WITH_SWITCH_OFF` in test_window_cache_key_planes_ablation.py.) `config` bindet die Breite beim
-Import, deshalb wird es fuer den Knopf-Fall neu geladen und am Ende zurueckgesetzt.
-Muster: test_supply_demand_cache_keys.py.
+bzw. `MOSAIC_SUPPLY_DEMAND_FEATURES` aendern sich Block- UND Fenster-Schluessel.
+(Der Default-Schluessel steht auf dem Stolperdraht `KEY_WITH_SWITCH_OFF` in
+test_window_cache_key_planes_ablation.py.) `config` bindet die Breite beim Import,
+deshalb wird es fuer den Knopf-Fall neu geladen und am Ende zurueckgesetzt.
+(E4 stand bis 2026-12-20 in test_supply_demand_cache_keys.py, einer fast
+wortgleichen Kopie dieser Vorlage; seither eine Zeile der Knopftabelle unten.)
 """
 import importlib
 import os
@@ -48,21 +51,30 @@ class ChipMemoryCacheKeys(unittest.TestCase):
         importlib.reload(config)
 
     def test_knob_moves_both_keys_and_the_width(self):
+        """(Knopf, Breite des Flachvektors mit dem Knopf allein). Je Knopf: andere
+        Fenster- und Block-Schluessel als im Default."""
         w_off = corpus_dataset.window_cache_key("data", FILES).key
         b_off = _block_key()
+        on = {}
+        for knob, width in ((KNOB, 918), (E4_KNOB, 936)):
+            with self.subTest(knob=knob):
+                os.environ.pop(KNOB, None)
+                os.environ.pop(E4_KNOB, None)
+                os.environ[knob] = "1"
+                importlib.reload(config)
+                self.assertEqual(config.INPUT_SIZE, width)
+                on[knob] = (corpus_dataset.window_cache_key("data", FILES).key, _block_key())
+                self.assertNotEqual(on[knob][0], w_off)
+                self.assertNotEqual(on[knob][1], b_off)
+        # Mit beiden zusammen: 966, und wieder ein eigener Schluessel je Kombination.
         os.environ[KNOB] = "1"
-        importlib.reload(config)
-        self.assertEqual(config.INPUT_SIZE, 918)
-        w_on = corpus_dataset.window_cache_key("data", FILES).key
-        b_on = _block_key()
-        self.assertNotEqual(w_on, w_off)
-        self.assertNotEqual(b_on, b_off)
-        # Mit E4 zusammen: 966, und wieder ein eigener Schluessel je Kombination.
         os.environ[E4_KNOB] = "1"
         importlib.reload(config)
         self.assertEqual(config.INPUT_SIZE, 966)
-        self.assertNotIn(corpus_dataset.window_cache_key("data", FILES).key, (w_off, w_on))
-        self.assertNotIn(_block_key(), (b_off, b_on))
+        windows = [w_off] + [w for w, _ in on.values()]
+        blocks = [b_off] + [b for _, b in on.values()]
+        self.assertNotIn(corpus_dataset.window_cache_key("data", FILES).key, windows)
+        self.assertNotIn(_block_key(), blocks)
 
     def test_knob_without_config_reload_is_a_hard_error(self):
         os.environ[KNOB] = "1"  # config bleibt auf 888 gebunden

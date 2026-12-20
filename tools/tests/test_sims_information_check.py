@@ -53,19 +53,21 @@ def _u(m):
 
 
 class EffectiveMarginTest(unittest.TestCase):
-    def test_sign_from_mover_view(self):
-        self.assertEqual(sic.effective_margin({"player": 0, "scores": [60, 50], "winner": 0}), 10.0)
-        self.assertEqual(sic.effective_margin({"player": 1, "scores": [60, 50], "winner": 0}), -10.0)
+    # (Fall, Record, erwarteter effective_margin); None = unbekannt
+    MARGIN_CASES = (
+        ("mover_0_leads", {"player": 0, "scores": [60, 50], "winner": 0}, 10.0),
+        ("mover_1_trails", {"player": 1, "scores": [60, 50], "winner": 0}, -10.0),
+        ("tie_mover_is_winner", {"player": 1, "scores": [40, 40], "winner": 1}, 1.0),
+        ("tie_mover_is_loser", {"player": 0, "scores": [40, 40], "winner": 1}, -1.0),
+        ("unknown_without_scores", {"player": 0, "winner": 0}, None),
+        ("unknown_without_winner", {"player": 0, "scores": [1, 0]}, None),
+        ("unknown_incomplete", {"player": 0, "scores": [1, 0], "winner": 0, "completed": False}, None),
+    )
 
-    def test_tie_follows_winner(self):
-        self.assertEqual(sic.effective_margin({"player": 1, "scores": [40, 40], "winner": 1}), 1.0)
-        self.assertEqual(sic.effective_margin({"player": 0, "scores": [40, 40], "winner": 1}), -1.0)
-
-    def test_unknown(self):
-        self.assertIsNone(sic.effective_margin({"player": 0, "winner": 0}))
-        self.assertIsNone(sic.effective_margin({"player": 0, "scores": [1, 0]}))
-        self.assertIsNone(sic.effective_margin(
-            {"player": 0, "scores": [1, 0], "winner": 0, "completed": False}))
+    def test_effective_margin_cases(self):
+        for name, rec, want in self.MARGIN_CASES:
+            with self.subTest(case=name):
+                self.assertEqual(sic.effective_margin(rec), want)
 
     def test_realized_utility(self):
         self.assertAlmostEqual(sic.realized_utility({"player": 0, "scores": [60, 50], "winner": 0}, K),
@@ -81,7 +83,7 @@ class EffectiveMarginTest(unittest.TestCase):
 
 
 class PairedRowsTest(unittest.TestCase):
-    def test_win_mode_unchanged(self):
+    def test_win_mode_unchanged_and_is_default(self):
         rows, skipped = sic.paired_rows(_games([0.7, 0.4]), _games([0.8, 0.3]))
         self.assertEqual(skipped, {})
         self.assertEqual([r["y"] for r in rows], [1.0, 0.0])
@@ -90,14 +92,12 @@ class PairedRowsTest(unittest.TestCase):
         self.assertAlmostEqual(e["brier_low"], ((0.7 - 1) ** 2 + 0.4 ** 2) / 2, places=12)
         self.assertAlmostEqual(e["brier_high"], ((0.8 - 1) ** 2 + 0.3 ** 2) / 2, places=12)
         self.assertAlmostEqual(e["abs_move"]["mean"], 0.1, places=12)
-
-    def test_default_target_is_win(self):
-        a = sic.paired_rows(_games([0.7, 0.4]), _games([0.8, 0.3]))
+        # Standard-Ziel ist "win": ausdrueckliches target="win" liefert dasselbe
         b = sic.paired_rows(_games([0.7, 0.4]), _games([0.8, 0.3]), target="win")
-        self.assertEqual(a, b)
-        self.assertEqual(sic.summarize(a[0], ["f0.pkl"]), sic.summarize(b[0], ["f0.pkl"], target="win"))
+        self.assertEqual((rows, skipped), b)
+        self.assertEqual(res, sic.summarize(b[0], ["f0.pkl"], target="win"))
 
-    def test_u_mode(self):
+    def test_u_mode_and_tie(self):
         rows, _ = sic.paired_rows(_games([0.7, 0.4]), _games([0.8, 0.3]), target="u", k=K)
         self.assertAlmostEqual(rows[0]["y"], _u(10.0), places=12)
         self.assertAlmostEqual(rows[1]["y"], _u(-10.0), places=12)
@@ -109,6 +109,11 @@ class PairedRowsTest(unittest.TestCase):
         self.assertAlmostEqual(e["brier_high"], want_high, places=12)
         self.assertAlmostEqual(e["diff_low_minus_high"]["mean"], want_low - want_high, places=12)
         self.assertAlmostEqual(e["abs_move"]["mean"], 0.1, places=12)
+        # Gleichstand zaehlt im Modus u (Sieger entscheidet das Vorzeichen)
+        g, h = _games([0.6, 0.5], scores=(40, 40), winner=1), _games([0.6, 0.5], scores=(40, 40), winner=1)
+        rows, _ = sic.paired_rows(g, h, target="u", k=K)
+        self.assertAlmostEqual(rows[0]["y"], _u(-1.0), places=12)  # Spieler 0, Sieger 1
+        self.assertAlmostEqual(rows[1]["y"], _u(1.0), places=12)
 
     def test_u_mode_skips_incomplete_and_needs_k(self):
         g = _games([0.7, 0.4])
@@ -120,12 +125,6 @@ class PairedRowsTest(unittest.TestCase):
         self.assertEqual(skipped, {"no_outcome": 1})
         with self.assertRaises(ValueError):
             sic.paired_rows(g, h, target="u")
-
-    def test_tie_counts_in_u_but_not_in_win_without_winner(self):
-        g, h = _games([0.6, 0.5], scores=(40, 40), winner=1), _games([0.6, 0.5], scores=(40, 40), winner=1)
-        rows, _ = sic.paired_rows(g, h, target="u", k=K)
-        self.assertAlmostEqual(rows[0]["y"], _u(-1.0), places=12)  # Spieler 0, Sieger 1
-        self.assertAlmostEqual(rows[1]["y"], _u(1.0), places=12)
 
 
 if __name__ == "__main__":

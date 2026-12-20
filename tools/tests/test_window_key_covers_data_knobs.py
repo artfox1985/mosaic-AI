@@ -110,6 +110,15 @@ class WindowKeyCoversDataKnobs(unittest.TestCase):
         self.body = text[start:end]
 
     def test_every_data_knob_appears_in_the_window_key(self):
+        # Der Schluessel wird an EINER Stelle gebaut; bedingte Marker haengen daran.
+        # Faellt diese Vorbedingung, ist der Aufbau umgebaut worden -- dann ist die
+        # Textsuche unten nicht mehr verlaesslich und dieser Waechter braucht eine
+        # neue Bauform.
+        self.assertIn("cache_key_material = (", self.body)
+        self.assertTrue(
+            re.search(r"cache_key_material \+= ", self.body),
+            "erwartet mindestens einen bedingten Marker (`cache_key_material += ...`)",
+        )
         missing = [k for k in DATA_KNOBS if k not in self.body]
         self.assertEqual(
             missing, [],
@@ -147,19 +156,6 @@ class WindowKeyCoversDataKnobs(unittest.TestCase):
             unexpected, [],
             "Diese Knoepfe stehen als bewusste Ausnahme in NOT_IN_KEY, tauchen aber "
             f"im Schluessel auf -- Liste oder Code korrigieren: {unexpected}",
-        )
-
-    def test_key_material_is_a_single_expression(self):
-        """Der Schluessel wird an EINER Stelle gebaut; bedingte Marker haengen daran.
-
-        Faellt dieser Test, ist der Aufbau umgebaut worden -- dann ist auch die
-        Textsuche oben nicht mehr verlaesslich und dieser Waechter braucht eine
-        neue Bauform.
-        """
-        self.assertIn("cache_key_material = (", self.body)
-        self.assertTrue(
-            re.search(r"cache_key_material \+= ", self.body),
-            "erwartet mindestens einen bedingten Marker (`cache_key_material += ...`)",
         )
 
 

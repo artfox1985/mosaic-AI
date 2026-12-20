@@ -78,20 +78,25 @@ class DashboardTest(unittest.TestCase):
     def page(self, tasks=(), pc=None):
         return gd.render_page(gd.load_preregs(), list(tasks), pc, NOW)
 
-    def test_parse_status_variants(self):
-        r = gd.parse_status("x", "laeuft cache seit 2026-12-14T20:56:45\n")
-        self.assertEqual((r.state, r.step, r.when), ("laeuft", "cache", "2026-12-14T20:56:45"))
-        f = gd.parse_status("x", "fertig 2026-12-14T09:31:24 wanduhr_s 5052.4")
-        self.assertEqual((f.state, f.wall_s), ("fertig", 5052.4))
-        e = gd.parse_status("x", "FEHLER divergenz 1 2026-12-14T18:59:07")
-        self.assertTrue(e.state == "FEHLER" and "divergenz" in e.step)
-        self.assertEqual(gd.parse_status("x", "").state, "unbekannt")
-
-    def test_status_pattern_placeholders(self):
-        rx, _ = gd.status_pattern("g3_b14_s$Seed")
-        self.assertTrue(rx.fullmatch("g3_b14_s1"))
-        self.assertFalse(rx.fullmatch("g3_b15_s1"))
-        self.assertIsNone(gd.status_pattern("$name"))  # nur Platzhalter: kein Muster
+    def test_status_parsing(self):
+        """`parse_status` (Zeilenvarianten) und `status_pattern` (Platzhalter): reine Funktionen."""
+        with self.subTest(case="parse_laeuft"):
+            r = gd.parse_status("x", "laeuft cache seit 2026-12-14T20:56:45\n")
+            self.assertEqual((r.state, r.step, r.when), ("laeuft", "cache", "2026-12-14T20:56:45"))
+        with self.subTest(case="parse_fertig"):
+            f = gd.parse_status("x", "fertig 2026-12-14T09:31:24 wanduhr_s 5052.4")
+            self.assertEqual((f.state, f.wall_s), ("fertig", 5052.4))
+        with self.subTest(case="parse_fehler"):
+            e = gd.parse_status("x", "FEHLER divergenz 1 2026-12-14T18:59:07")
+            self.assertTrue(e.state == "FEHLER" and "divergenz" in e.step)
+        with self.subTest(case="parse_empty"):
+            self.assertEqual(gd.parse_status("x", "").state, "unbekannt")
+        with self.subTest(case="pattern_placeholder"):
+            rx, _ = gd.status_pattern("g3_b14_s$Seed")
+            self.assertTrue(rx.fullmatch("g3_b14_s1"))
+            self.assertFalse(rx.fullmatch("g3_b15_s1"))
+        with self.subTest(case="pattern_only_placeholder"):
+            self.assertIsNone(gd.status_pattern("$name"))  # nur Platzhalter: kein Muster
 
     def test_new_chain_is_task_and_finish_moves_it(self):
         write_prereg(self.ev, "alpha", "OFFEN", "Frage alpha")
@@ -158,11 +163,6 @@ class DashboardTest(unittest.TestCase):
         # Teil "strafleiste" wird dem Prereg per Stichwort zugeordnet
         self.assertIn('href="../evaluations/PREREG_eps.md"', page.split("Aktive Aufgaben")[0])
 
-    def test_explicit_dashboard_tag_overrides_keywords(self):
-        write_prereg(self.ev, "zeta", "OFFEN", "Strafleiste senken",
-                     extra="<!-- DASHBOARD: teile=spalten,tiling -->")
-        self.assertEqual(gd.load_preregs()["zeta"].parts, {"spalten", "tiling"})
-
     def test_open_line_makes_prereg_active_and_marks_user_wait(self):
         write_prereg(self.ev, "eta", "OFFEN", "Frage eta",
                      extra="<!-- OFFEN: Messung laeuft; Verdikt beim Nutzer -->")
@@ -176,16 +176,25 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("wartet auf Nutzer", card)
         self.assertIn("theta", active.split("ohne laufende Aufgabe")[1])  # eingeklappt
 
-    def test_user_wait_keyword_only_without_open_line_and_not_for_dated_decisions(self):
+    def test_prereg_side_rules(self):
+        """Nebenregeln von `load_preregs`: explizites DASHBOARD-Tag und Nutzer-Wartekennzeichen."""
+        write_prereg(self.ev, "zeta", "OFFEN", "Strafleiste senken",
+                     extra="<!-- DASHBOARD: teile=spalten,tiling -->")
         write_prereg(self.ev, "iota", "OFFEN", "Frage", extra="")
         (self.ev / "PREREG_kappa.md").write_text(
             "<!-- STATUS: OFFEN | Frage: F | Beleg: Verdikt liegt beim Nutzer. -->\n", encoding="utf-8")
         (self.ev / "PREREG_lambda.md").write_text(
             "<!-- STATUS: OFFEN | Frage: F | Beleg: Nutzer-Entscheid 2026-12-11 gefallen. -->\n", encoding="utf-8")
         pr = gd.load_preregs()
-        self.assertEqual(pr["kappa"].user_wait, "Stichwort")
-        self.assertEqual(pr["lambda"].user_wait, "")
-        self.assertEqual(pr["iota"].user_wait, "")
+        cases = [
+            ("explicit_dashboard_tag_overrides_keywords", pr["zeta"].parts, {"spalten", "tiling"}),
+            ("user_wait_keyword", pr["kappa"].user_wait, "Stichwort"),
+            ("user_wait_not_for_dated_decisions", pr["lambda"].user_wait, ""),
+            ("user_wait_empty_without_keyword", pr["iota"].user_wait, ""),
+        ]
+        for name, got, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(got, expected)
 
     def test_no_artifacts_still_renders(self):
         self.assertIn("Kein Tessa-Gate-Artefakt", self.page())

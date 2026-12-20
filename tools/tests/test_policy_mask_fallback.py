@@ -31,27 +31,26 @@ class FallbackMask(unittest.TestCase):
     def setUp(self):
         self.text = CORPUS_DATASET.read_text(encoding="utf-8")
 
-    def test_mask_sits_between_return_order_mask_and_append(self):
-        ret = self.text.index('if step.get("return_order_randomized") is True:')
-        fb = self.text.index('if step.get("fallback_random_action") is True:')
-        append = self.text.index("polw_l.append(np.float32(pol_w))")
-        self.assertLess(ret, fb)
-        self.assertLess(fb, append)
-        self.assertEqual(self.text.count('step.get("fallback_random_action")'), 1)
-
-    def test_mask_zeroes_pol_w_without_ptv_exception(self):
-        m = re.search(r'( *)if step\.get\("fallback_random_action"\) is True:\n\1    pol_w = 0\.0\n',
-                      self.text)
-        self.assertIsNotNone(m, "Maske setzt pol_w nicht direkt auf 0.0")
-        line = self.text[m.start():m.end()]
-        self.assertNotIn("_IGNORE_PTV", line)
-
-    def test_only_comments_between_the_two_masks(self):
-        ret = self.text.index('if step.get("return_order_randomized") is True:')
-        fb = self.text.index('if step.get("fallback_random_action") is True:')
-        between = self.text[ret:fb].splitlines()[2:]  # nach Bedingung und pol_w-Zeile
-        code = [ln for ln in between if ln.strip() and not ln.strip().startswith("#")]
-        self.assertEqual(code, [], f"zwischen den Masken steht Code: {code}")
+    def test_mask_position_and_form(self):
+        with self.subTest(case="mask_sits_between_return_order_mask_and_append"):
+            ret = self.text.index('if step.get("return_order_randomized") is True:')
+            fb = self.text.index('if step.get("fallback_random_action") is True:')
+            append = self.text.index("polw_l.append(np.float32(pol_w))")
+            self.assertLess(ret, fb)
+            self.assertLess(fb, append)
+            self.assertEqual(self.text.count('step.get("fallback_random_action")'), 1)
+        with self.subTest(case="mask_zeroes_pol_w_without_ptv_exception"):
+            m = re.search(r'( *)if step\.get\("fallback_random_action"\) is True:\n\1    pol_w = 0\.0\n',
+                          self.text)
+            self.assertIsNotNone(m, "Maske setzt pol_w nicht direkt auf 0.0")
+            line = self.text[m.start():m.end()]
+            self.assertNotIn("_IGNORE_PTV", line)
+        with self.subTest(case="only_comments_between_the_two_masks"):
+            ret = self.text.index('if step.get("return_order_randomized") is True:')
+            fb = self.text.index('if step.get("fallback_random_action") is True:')
+            between = self.text[ret:fb].splitlines()[2:]  # nach Bedingung und pol_w-Zeile
+            code = [ln for ln in between if ln.strip() and not ln.strip().startswith("#")]
+            self.assertEqual(code, [], f"zwischen den Masken steht Code: {code}")
 
 
 if __name__ == "__main__":

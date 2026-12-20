@@ -85,13 +85,12 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual([c[0] for c in calls], [5, 5, 5, 5])
         self.assertEqual([r["is_start"] for r in got["rows"]], [True, False, True, True])
         self.assertEqual([r["game_id"] for r in got["rows"]], ["g1", "g1", "g1", "g2"])
-
-    def test_collect_max_states_stops(self):
-        f = self._dump("c.pkl", [_record("g", 0)] * 5)
+        # max_states bricht ab
+        f = self._dump("c2.pkl", [_record("g", 0)] * 5)
         got = probe.collect([f], lambda s, p: _cmp(0), log=lambda *a, **k: None, max_states=2)
         self.assertEqual(len(got["rows"]), 2)
 
-    def test_summarize_numbers_with_n_and_base(self):
+    def _summarize_numbers_with_n_and_base(self):
         rows = _rows([
             ("g1", 0, True, dict(gain=2)),
             ("g1", 0, False, dict(gain=0)),
@@ -117,7 +116,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(s["kosten"]["aufzaehlung_schritte"]["n"], 4)
         self.assertFalse(s["schwelle_nullbefund"]["gewinn_je_partie_unter_0_2"])
 
-    def test_summarize_handles_empty_and_no_torn(self):
+    def _summarize_handles_empty_and_no_torn(self):
         s = probe.summarize([])
         self.assertEqual(s["entscheide"]["wert"], 0)
         self.assertIsNone(s["vollstaendige_aufzaehlung"]["wert"])
@@ -125,7 +124,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(s["gerissen_abstand_gross_gegen_standard"]["n"], 0)
         self.assertIsNone(s["gerissen_abstand_gross_gegen_standard"]["wert"])
 
-    def test_summarize_skips_rows_without_stock_choice(self):
+    def _summarize_skips_rows_without_stock_choice(self):
         no_choice = _cmp(0)
         no_choice["bestand"].update({"has_choice": False, "first_step": None, "final_score": None, "points": None})
         no_choice.update({"same_step": False, "gain": None, "gain_big": None, "gap_big_vs_enumeration": 0})
@@ -138,6 +137,11 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual((s["gewinn_je_entscheid"]["wert"], s["gewinn_je_entscheid"]["n"]), (2.0, 1))
         self.assertEqual((s["gewinn_je_partie"]["wert"], s["gewinn_je_partie"]["n"]), (2.0, 1))
         self.assertEqual(s["eigener_endstand"]["bestand"]["n"], 1)
+
+    def test_summarize_cases(self):
+        for name in ("numbers_with_n_and_base", "handles_empty_and_no_torn", "skips_rows_without_stock_choice"):
+            with self.subTest(case=name):
+                getattr(self, "_summarize_" + name)()
 
     def test_main_writes_result_with_runtime_block(self):
         self._dump("c.pkl", [_record("g1", 0), _record("g1", 1)])

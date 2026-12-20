@@ -94,31 +94,34 @@ class Moments(unittest.TestCase):
 
 class Seam(unittest.TestCase):
     def test_no_seam(self):
-        # A1 = Hauptausgang plus fester Versatz in allen Runden: gleiche Steigungen auf beiden
-        # Seiten jeder Grenze, deterministisch keine Naht (Differenz exakt 0 in jeder Ziehung).
-        d, _ = _synthetic(seed=1)
-        d["value_eu"] = d["value_eu_main"] + 0.01
-        res, _, _, names = rsm.analyse_dump(d, draws=400)
-        self.assertEqual(names, ["a1", "main"])
-        self.assertEqual(res["readings_mode"], "a1_and_main")
-        self.assertEqual(res["verdict_naht"], "keine Naht")
-        b = res["boundaries"]["R1->R2"]
-        self.assertAlmostEqual(b["a_slope_diff_a1_minus_main"]["diff"], 0.0, places=9)
-        self.assertEqual(b["n_pairs"], 40 * 8 * 2)
-        self.assertEqual(b["order_violations"], 0)
-        self.assertEqual(b["same_file_violations"], 0)
-        self.assertEqual(res["n_games_reconstructed"], 40 * 8)
-
-    def test_no_seam_independent_noise(self):
-        # A1 eine zweite, unabhaengig verrauschte, gleich kalibrierte Vorhersage (statistischer
-        # Nullfall, fester Seed). Hinweis: unter dieser Nullhypothese meldet eine EINZELNE Grenze
-        # in rund 4 Prozent der Seeds eine Naht (60 Seeds x 4 Grenzen, am 2026-12-02 gezaehlt);
-        # die Regel "an mindestens einer Grenze" hat ohne Mehrfachkorrektur entsprechend mehr.
-        d, rng = _synthetic(seed=4)
-        u = rsm.utility(d["margin_eff_final"])
-        d["value_eu"] = 0.5 * (u + rng.normal(0.0, 0.15, u.size)) + 0.5
-        res, _, _, _ = rsm.analyse_dump(d, draws=400)
-        self.assertEqual(res["verdict_naht"], "keine Naht")
+        # Zwei Nullfaelle, beide Verdikt "keine Naht":
+        #  offset: A1 = Hauptausgang plus fester Versatz in allen Runden, gleiche Steigungen auf
+        #    beiden Seiten jeder Grenze, deterministisch keine Naht (Differenz exakt 0).
+        #  independent_noise: A1 eine zweite, unabhaengig verrauschte, gleich kalibrierte
+        #    Vorhersage (statistischer Nullfall, fester Seed). Hinweis: unter dieser
+        #    Nullhypothese meldet eine EINZELNE Grenze in rund 4 Prozent der Seeds eine Naht
+        #    (60 Seeds x 4 Grenzen, am 2026-12-02 gezaehlt); die Regel "an mindestens einer
+        #    Grenze" hat ohne Mehrfachkorrektur entsprechend mehr.
+        for case in ("offset", "independent_noise"):
+            with self.subTest(case=case):
+                if case == "offset":
+                    d, _ = _synthetic(seed=1)
+                    d["value_eu"] = d["value_eu_main"] + 0.01
+                else:
+                    d, rng = _synthetic(seed=4)
+                    u = rsm.utility(d["margin_eff_final"])
+                    d["value_eu"] = 0.5 * (u + rng.normal(0.0, 0.15, u.size)) + 0.5
+                res, _, _, names = rsm.analyse_dump(d, draws=400)
+                self.assertEqual(res["verdict_naht"], "keine Naht", case)
+                if case == "offset":
+                    self.assertEqual(names, ["a1", "main"])
+                    self.assertEqual(res["readings_mode"], "a1_and_main")
+                    b = res["boundaries"]["R1->R2"]
+                    self.assertAlmostEqual(b["a_slope_diff_a1_minus_main"]["diff"], 0.0, places=9)
+                    self.assertEqual(b["n_pairs"], 40 * 8 * 2)
+                    self.assertEqual(b["order_violations"], 0)
+                    self.assertEqual(b["same_file_violations"], 0)
+                    self.assertEqual(res["n_games_reconstructed"], 40 * 8)
 
     def test_built_in_seam_is_detected(self):
         d, _ = _synthetic(seed=2)
@@ -139,20 +142,23 @@ class Seam(unittest.TestCase):
         self.assertTrue(b["b_jump_a1_minus_main"]["winner"]["sig_neg"])
         self.assertTrue(b["b_jump_a1_minus_main"]["loser"]["sig_pos"])
 
-    def test_without_blocks_only_main(self):
-        d, _ = _synthetic(seed=4)
-        d["value_eu"] = d.pop("value_eu_main")
-        res, _, _, names = rsm.analyse_dump(d, draws=100)
-        self.assertEqual(names, ["main"])
-        self.assertTrue(res["verdict_naht"].startswith("nicht anwendbar"))
-        self.assertNotIn("a_slope_diff_a1_minus_main", res["boundaries"]["R1->R2"])
-
-    def test_feed_dump_with_equal_main_is_main_only(self):
-        d, _ = _synthetic(seed=5)
-        d["value_eu"] = d["value_eu_main"].copy()
-        readings, mode = rsm.readings_of(d)
-        self.assertEqual(list(readings), ["main"])
-        self.assertEqual(mode, "main_only_equal_to_value_eu")
+    def test_main_only_readings(self):
+        # Ohne Bloecke bzw. wenn value_eu gleich dem Hauptausgang ist: nur "main" auslesen.
+        for case, mode in (("without_blocks", "main_only_no_blocks"),
+                           ("feed_dump_equal_main", "main_only_equal_to_value_eu")):
+            with self.subTest(case=case):
+                d, _ = _synthetic(seed=4 if case == "without_blocks" else 5)
+                if case == "without_blocks":
+                    d["value_eu"] = d.pop("value_eu_main")
+                else:
+                    d["value_eu"] = d["value_eu_main"].copy()
+                readings, got_mode = rsm.readings_of(d)
+                self.assertEqual(list(readings), ["main"], case)
+                self.assertEqual(got_mode, mode, case)
+                res, _, _, names = rsm.analyse_dump(d, draws=100)
+                self.assertEqual(names, ["main"], case)
+                self.assertTrue(res["verdict_naht"].startswith("nicht anwendbar"), case)
+                self.assertNotIn("a_slope_diff_a1_minus_main", res["boundaries"]["R1->R2"], case)
 
     def test_pooling_adds_moments(self):
         d, rng = _synthetic(seed=6)

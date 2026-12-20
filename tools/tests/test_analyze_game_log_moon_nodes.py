@@ -98,57 +98,46 @@ NEXT_ACTION = _line("[R1] 🌙 Spieler 1: 1 (1)× schwarz von GF → Reihe 2 [1/
 LINES = [ACTION, STACK, NEXT_ACTION]
 
 
+def _case(order, nodes_by_line, p=1):
+    """Ein Stein (Spieler `p`, Restreihenfolge `order`) und die Knotenzeilen je Logzeile."""
+    stone = _stone(order, p=p)
+    return stone, {0: [stone], **nodes_by_line}
+
+
 class DeriveMoonOrderTest(unittest.TestCase):
     """Ableitung ohne Engine: Regel wie `PendingMoonOrder::resolved_bottom_up`
     (engine/src/moves.rs:132-136), Entfernen des ERSTEN Vorkommens
     (engine/src/game.rs:1145, 1154)."""
 
-    def test_non_canonical_choice_is_derived(self):
-        stone = _stone(["türkis", "gelb", "blau"])
-        rep = _bare_replayer({0: [stone], 1: [_node("türkis"), _node("blau")]})
-        self.assertEqual(rep.derive_moon_order_from_nodes(LINES, 0, stone),
-                         ["gelb", "blau", "türkis"])
-
-    def test_duplicate_colours_remove_first_occurrence(self):
-        # g11 R3: Rest (türkis, gelb, gelb), zweimal gelb gewaehlt.
-        stone = _stone(["türkis", "gelb", "gelb"])
-        rep = _bare_replayer({0: [stone], 1: [_node("gelb"), _node("gelb")]})
-        self.assertEqual(rep.derive_moon_order_from_nodes(LINES, 0, stone),
-                         ["türkis", "gelb", "gelb"])
-
-    def test_without_node_lines_none(self):
-        stone = _stone(["türkis", "gelb", "blau"])
-        rep = _bare_replayer({0: [stone]})
-        self.assertIsNone(rep.derive_moon_order_from_nodes(LINES, 0, stone))
-
-    def test_nodes_of_other_player_are_not_used(self):
-        stone = _stone(["türkis", "gelb", "blau"], p=1)
-        rep = _bare_replayer({0: [stone], 1: [_node("türkis", p=0), _node("blau", p=0)]})
-        self.assertIsNone(rep.derive_moon_order_from_nodes(LINES, 0, stone))
-
-    def test_foreign_node_stops_the_scan(self):
-        # Erst ein fremder Knoten, dann ein eigener: der eigene liegt hinter der
-        # Sperre und zaehlt nicht.
-        stone = _stone(["türkis", "gelb", "blau"], p=1)
-        rep = _bare_replayer({0: [stone], 1: [_node("türkis", p=0), _node("blau", p=1)]})
-        self.assertIsNone(rep.derive_moon_order_from_nodes(LINES, 0, stone))
-
-    def test_nodes_after_the_stack_line_belong_elsewhere(self):
-        # Knoten vor der NAECHSTEN Aktionszeile gehoeren nicht zu diesem Zug:
-        # die Suche endet an der Mond-Stapel-Zeile.
-        stone = _stone(["türkis", "gelb", "blau"])
-        rep = _bare_replayer({0: [stone], 2: [_node("türkis"), _node("blau")]})
-        self.assertIsNone(rep.derive_moon_order_from_nodes(LINES, 0, stone))
-
-    def test_colour_outside_the_rest_falls_back(self):
-        stone = _stone(["türkis", "gelb", "blau"])
-        rep = _bare_replayer({0: [stone], 1: [_node("rot"), _node("blau")]})
-        self.assertIsNone(rep.derive_moon_order_from_nodes(LINES, 0, stone))
-
-    def test_hint_without_two_rest_tiles_none(self):
-        stone = _stone(["gelb"])
-        rep = _bare_replayer({0: [stone], 1: [_node("gelb")]})
-        self.assertIsNone(rep.derive_moon_order_from_nodes(LINES, 0, stone))
+    def test_derive_cases(self):
+        canonical = ["türkis", "gelb", "blau"]
+        # (Fall, (Stein, Hinweise), erwartete abgeleitete Reihenfolge; None = Rueckfall)
+        cases = [
+            ("non_canonical_choice_is_derived",
+             _case(canonical, {1: [_node("türkis"), _node("blau")]}), ["gelb", "blau", "türkis"]),
+            # g11 R3: Rest (türkis, gelb, gelb), zweimal gelb gewaehlt.
+            ("duplicate_colours_remove_first_occurrence",
+             _case(["türkis", "gelb", "gelb"], {1: [_node("gelb"), _node("gelb")]}),
+             ["türkis", "gelb", "gelb"]),
+            ("without_node_lines_none", _case(canonical, {}), None),
+            ("nodes_of_other_player_are_not_used",
+             _case(canonical, {1: [_node("türkis", p=0), _node("blau", p=0)]}), None),
+            # Erst ein fremder Knoten, dann ein eigener: der eigene liegt hinter der
+            # Sperre und zaehlt nicht.
+            ("foreign_node_stops_the_scan",
+             _case(canonical, {1: [_node("türkis", p=0), _node("blau", p=1)]}), None),
+            # Knoten vor der NAECHSTEN Aktionszeile gehoeren nicht zu diesem Zug:
+            # die Suche endet an der Mond-Stapel-Zeile.
+            ("nodes_after_the_stack_line_belong_elsewhere",
+             _case(canonical, {2: [_node("türkis"), _node("blau")]}), None),
+            ("colour_outside_the_rest_falls_back",
+             _case(canonical, {1: [_node("rot"), _node("blau")]}), None),
+            ("hint_without_two_rest_tiles_none", _case(["gelb"], {1: [_node("gelb")]}), None),
+        ]
+        for name, (stone, hints), expected in cases:
+            with self.subTest(case=name):
+                rep = _bare_replayer(hints)
+                self.assertEqual(rep.derive_moon_order_from_nodes(LINES, 0, stone), expected)
 
 
 class _FakeGame:
@@ -181,30 +170,26 @@ class CandidateListTest(unittest.TestCase):
         rep.resolve_stone(LINES, 0, m, False, 1)
         return [c[0][4] for c in seen["calls"]], rep
 
-    def test_nodes_put_the_played_order_first(self):
-        stone = _stone(["türkis", "gelb", "blau"])
-        orders, rep = self._candidates({0: [stone], 1: [_node("türkis"), _node("blau")]})
-        self.assertEqual(orders, [["gelb", "blau", "türkis"], ["türkis", "gelb", "blau"]])
-        self.assertEqual(rep.moon_order_from_nodes, 1)
-
-    def test_without_nodes_list_is_unchanged(self):
-        stone = _stone(["türkis", "gelb", "blau"])
-        orders, rep = self._candidates({0: [stone]})
-        self.assertEqual(orders, [["türkis", "gelb", "blau"]])
-        self.assertEqual(rep.moon_order_from_nodes, 0)
-
-    def test_without_nodes_hint_then_canonical(self):
-        # Bestandsfall mit abweichendem Hinweis (Mensch ueber die API):
-        # erst Hinweis, dann kanonisch -- wie vor dem Fix.
-        stone = _stone(["blau", "gelb", "türkis"])
-        orders, _ = self._candidates({0: [stone]})
-        self.assertEqual(orders, [["blau", "gelb", "türkis"], ["türkis", "gelb", "blau"]])
-
-    def test_foreign_nodes_leave_list_unchanged(self):
-        stone = _stone(["türkis", "gelb", "blau"], p=1)
-        orders, rep = self._candidates({0: [stone], 1: [_node("türkis", p=0), _node("blau", p=0)]})
-        self.assertEqual(orders, [["türkis", "gelb", "blau"]])
-        self.assertEqual(rep.moon_order_from_nodes, 0)
+    def test_candidate_lists(self):
+        canonical = ["türkis", "gelb", "blau"]
+        # (Fall, (Stein, Hinweise), erwartete Kandidatenreihenfolgen, erwartete Knoten-Zaehlung)
+        cases = [
+            ("nodes_put_the_played_order_first",
+             _case(canonical, {1: [_node("türkis"), _node("blau")]}),
+             [["gelb", "blau", "türkis"], ["türkis", "gelb", "blau"]], 1),
+            ("without_nodes_list_is_unchanged", _case(canonical, {}), [canonical], 0),
+            # Bestandsfall mit abweichendem Hinweis (Mensch ueber die API):
+            # erst Hinweis, dann kanonisch -- wie vor dem Fix.
+            ("without_nodes_hint_then_canonical", _case(["blau", "gelb", "türkis"], {}),
+             [["blau", "gelb", "türkis"], ["türkis", "gelb", "blau"]], 0),
+            ("foreign_nodes_leave_list_unchanged",
+             _case(canonical, {1: [_node("türkis", p=0), _node("blau", p=0)]}), [canonical], 0),
+        ]
+        for name, (_stone_, hints), expected_orders, expected_count in cases:
+            with self.subTest(case=name):
+                orders, rep = self._candidates(hints)
+                self.assertEqual(orders, expected_orders)
+                self.assertEqual(rep.moon_order_from_nodes, expected_count)
 
 
 def _write_log(directory: pathlib.Path, body: str) -> pathlib.Path:
@@ -230,24 +215,27 @@ class RealReplayTest(unittest.TestCase):
         self.assertEqual(li, len(lines))
         self.assertEqual(rep.moon_order_from_nodes, 3)
 
-    def test_b_without_node_lines_old_behaviour(self):
-        # Knotenzeilen entfernt: der Hinweis traegt nur die kanonische Folge, die
-        # das Original nicht reproduziert -- Abbruch an derselben Stelle wie im
-        # Bestand (Original-Zeile 8, erste Mond-Stapel-Abweichung).
-        body = "\n".join(l for l in EXCERPT.split("\n") if "choose_moon_top" not in l)
-        rep, _lines, li, div = _replay(body)
-        self.assertIsNotNone(div)
-        self.assertIn("Original-Zeile 8", div)
-        self.assertEqual(rep.moon_order_from_nodes, 0)
-
-    def test_c_nodes_of_other_player_are_ignored(self):
-        body = EXCERPT.replace('"type":"choose_moon_top"},"id":410,"p":1',
-                               '"type":"choose_moon_top"},"id":410,"p":0')
-        body = body.replace('"type":"choose_moon_top"},"id":406,"p":1',
-                            '"type":"choose_moon_top"},"id":406,"p":0')
-        rep, _lines, li, div = _replay(body)
-        self.assertIsNotNone(div)
-        self.assertIn("Original-Zeile 8", div)
+    def test_b_c_without_usable_nodes_old_behaviour(self):
+        # Ohne verwertbare Knoten traegt der Hinweis nur die kanonische Folge, die das
+        # Original nicht reproduziert -- Abbruch an derselben Stelle wie im Bestand
+        # (Original-Zeile 8, erste Mond-Stapel-Abweichung).
+        other_player = EXCERPT.replace('"type":"choose_moon_top"},"id":410,"p":1',
+                                       '"type":"choose_moon_top"},"id":410,"p":0')
+        other_player = other_player.replace('"type":"choose_moon_top"},"id":406,"p":1',
+                                            '"type":"choose_moon_top"},"id":406,"p":0')
+        # (Fall, Log, Knoten-Zaehlung pruefen?)
+        cases = [
+            ("b_without_node_lines_old_behaviour",
+             "\n".join(l for l in EXCERPT.split("\n") if "choose_moon_top" not in l), True),
+            ("c_nodes_of_other_player_are_ignored", other_player, False),
+        ]
+        for name, body, check_count in cases:
+            with self.subTest(case=name):
+                rep, _lines, li, div = _replay(body)
+                self.assertIsNotNone(div)
+                self.assertIn("Original-Zeile 8", div)
+                if check_count:
+                    self.assertEqual(rep.moon_order_from_nodes, 0)
 
 
 class WorkaroundSwitchTest(unittest.TestCase):

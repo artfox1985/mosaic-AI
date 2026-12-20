@@ -43,14 +43,14 @@ def real_game() -> dict:
 
 
 class ParseTest(unittest.TestCase):
-    def test_tiling_s0_fields(self):
-        r = cu.parse_tiling_s0(TILING_S0)
-        self.assertEqual(r[0][3], {"completions": 2, "spent": 5, "held_end": 1})
-        self.assertEqual(r[1][5], {"completions": 3, "spent": 7, "held_end": 0})
-        self.assertEqual(set(r), {0, 1})
-
-    def test_no_line_gives_none(self):
-        self.assertIsNone(cu.parse_tiling_s0("[R1] NetzA: rot → Slot (0,0) Space 1"))
+    def test_parse_tiling_s0(self):
+        with self.subTest(case="tiling_s0_fields"):
+            r = cu.parse_tiling_s0(TILING_S0)
+            self.assertEqual(r[0][3], {"completions": 2, "spent": 5, "held_end": 1})
+            self.assertEqual(r[1][5], {"completions": 3, "spent": 7, "held_end": 0})
+            self.assertEqual(set(r), {0, 1})
+        with self.subTest(case="no_line_gives_none"):
+            self.assertIsNone(cu.parse_tiling_s0("[R1] NetzA: rot → Slot (0,0) Space 1"))
 
     def test_game_stats_board0(self):
         st = cu.game_chip_stats(real_game())
@@ -59,15 +59,15 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([st[0][r]["completions"] for r in cu.ROUNDS], [0, 0, 2, 0, 1])
         self.assertEqual([st[0][r]["held_end"] for r in cu.ROUNDS], [2, 4, 1, 3, 2])
 
-    def test_balance_holds_on_real_line(self):
-        st = cu.game_chip_stats(real_game())
-        self.assertEqual(cu.balance_violations(st[0]), 0)
-        self.assertEqual(cu.balance_violations(st[1]), 0)
-
-    def test_balance_detects_break(self):
-        st = cu.game_chip_stats(real_game())
-        st[0][3]["held_end"] += 1
-        self.assertGreater(cu.balance_violations(st[0]), 0)
+    def test_balance(self):
+        with self.subTest(case="balance_holds_on_real_line"):
+            st = cu.game_chip_stats(real_game())
+            self.assertEqual(cu.balance_violations(st[0]), 0)
+            self.assertEqual(cu.balance_violations(st[1]), 0)
+        with self.subTest(case="balance_detects_break"):
+            st = cu.game_chip_stats(real_game())
+            st[0][3]["held_end"] += 1
+            self.assertGreater(cu.balance_violations(st[0]), 0)
 
     def test_analyze_two_models(self):
         g1 = real_game()

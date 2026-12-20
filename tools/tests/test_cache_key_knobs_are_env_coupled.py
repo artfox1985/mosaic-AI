@@ -63,17 +63,6 @@ ALTBESTAND_MIT_SACHDEFAULT = {
 
 
 class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
-    def test_moon_target_source_asks_the_environment(self):
-        """Der Knopf aus dem Vorfall: Default muss None sein."""
-        sig = inspect.signature(corpus_dataset.window_cache_key)
-        p = sig.parameters["moon_target_source"]
-        self.assertIsNone(
-            p.default,
-            "moon_target_source hat wieder einen Sachwert als Default. Genau so "
-            "hat b04 am 2026-09-16 b03s Monolithen ueberschrieben: fuenf von "
-            "sieben Aufrufern reichen den Knopf nicht durch, und der Default "
-            "ist der Schluessel eines anderen Datensatzes.")
-
     def test_no_new_knob_with_a_concrete_default(self):
         """Neue Knoepfe muessen None-Default haben oder ausdruecklich als
         Altbestand eingetragen sein."""
@@ -95,6 +84,13 @@ class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
             "Vorbild moon_target_source) oder mit Begruendung in "
             "ALTBESTAND_MIT_SACHDEFAULT eintragen. Hintergrund: der Modulkopf "
             "dieses Tests.")
+        # Der Knopf aus dem Vorfall: Default muss None sein (kein Altbestand-Eintrag).
+        self.assertIsNone(
+            sig.parameters["moon_target_source"].default,
+            "moon_target_source hat wieder einen Sachwert als Default. Genau so "
+            "hat b04 am 2026-09-16 b03s Monolithen ueberschrieben: fuenf von "
+            "sieben Aufrufern reichen den Knopf nicht durch, und der Default "
+            "ist der Schluessel eines anderen Datensatzes.")
 
     def test_env_coupling_actually_works(self):
         """Nicht nur die Signatur, sondern das Verhalten: ein Aufrufer, der den

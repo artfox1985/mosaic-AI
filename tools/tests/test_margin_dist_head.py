@@ -66,45 +66,44 @@ def _step(player, scores, winner, state_scores=(0, 0), unclamped=None, completed
 
 
 class Targets(unittest.TestCase):
-    def test_effective_margin_sign_and_ties(self):
-        from corpus_dataset import effective_margin_of_step
-        self.assertEqual(effective_margin_of_step(_step(0, (70, 61), 0)), 9.0)
-        self.assertEqual(effective_margin_of_step(_step(1, (70, 61), 0)), -9.0)
-        # Gleichstand: der Startspielerstein entscheidet, `winner` sagt welcher Sitz.
-        self.assertEqual(effective_margin_of_step(_step(0, (50, 50), 0)), 1.0)
-        self.assertEqual(effective_margin_of_step(_step(1, (50, 50), 0)), -1.0)
-        self.assertEqual(effective_margin_of_step(_step(1, (50, 50), 1)), 1.0)
-
-    def test_clamped_scores_not_unclamped(self):
-        """Geklemmt 0:0 bei ungeklemmt -3:-1: Gleichstand im geklemmten Stand; der
-        ungeklemmte Stand haette den falschen Sieger (determine_winner klemmt)."""
-        from corpus_dataset import effective_margin_of_step, final_margin_of_step
-        st = _step(0, (0, 0), 0, unclamped=(-3, -1))
-        self.assertEqual(final_margin_of_step(st), -2.0)
-        self.assertEqual(effective_margin_of_step(st), 1.0)
-
-    def test_sign_equals_winner_always(self):
-        from corpus_dataset import effective_margin_of_step
+    def test_targets(self):
+        from corpus_dataset import (effective_margin_of_step, final_margin_of_step,
+                                    margin_now_of_step)
         import random
-        rng = random.Random(4711)
-        for _ in range(2000):
-            a, b = rng.randint(0, 120), rng.randint(0, 120)
-            w = 0 if a > b else 1 if b > a else rng.randint(0, 1)
-            for p in (0, 1):
-                m = effective_margin_of_step(_step(p, (a, b), w))
-                self.assertNotEqual(m, 0.0)
-                self.assertEqual(m > 0, w == p)
-
-    def test_unknown_outcome_is_nan(self):
-        from corpus_dataset import effective_margin_of_step
-        self.assertTrue(math.isnan(effective_margin_of_step({"player": 0, "state": {}})))
-        self.assertTrue(math.isnan(effective_margin_of_step(_step(0, (10, 5), 0, completed=False))))
-        self.assertEqual(effective_margin_of_step(_step(0, (10, 5), 0, completed=True)), 5.0)
-
-    def test_margin_now_from_state(self):
-        from corpus_dataset import margin_now_of_step
-        self.assertEqual(margin_now_of_step(_step(0, (1, 1), 0, state_scores=(23, 30))), -7.0)
-        self.assertEqual(margin_now_of_step(_step(1, (1, 1), 0, state_scores=(23, 30))), 7.0)
+        # (Fall, Record, erwarteter effektiver Margin M*); Gleichstand: der Startspielerstein
+        # entscheidet, `winner` sagt welcher Sitz.
+        cases = [
+            ("sign_seat0", _step(0, (70, 61), 0), 9.0),
+            ("sign_seat1", _step(1, (70, 61), 0), -9.0),
+            ("tie_seat0", _step(0, (50, 50), 0), 1.0),
+            ("tie_seat1_loses", _step(1, (50, 50), 0), -1.0),
+            ("tie_seat1_wins", _step(1, (50, 50), 1), 1.0),
+            ("completed_true", _step(0, (10, 5), 0, completed=True), 5.0),
+            # Geklemmt 0:0 bei ungeklemmt -3:-1: Gleichstand im geklemmten Stand; der
+            # ungeklemmte Stand haette den falschen Sieger (determine_winner klemmt).
+            ("clamped_not_unclamped", _step(0, (0, 0), 0, unclamped=(-3, -1)), 1.0),
+        ]
+        for name, rec, want in cases:
+            with self.subTest(case=name):
+                self.assertEqual(effective_margin_of_step(rec), want)
+        with self.subTest(case="clamped_final_margin_is_unclamped_difference"):
+            self.assertEqual(final_margin_of_step(_step(0, (0, 0), 0, unclamped=(-3, -1))), -2.0)
+        with self.subTest(case="unknown_outcome_is_nan"):
+            self.assertTrue(math.isnan(effective_margin_of_step({"player": 0, "state": {}})))
+            self.assertTrue(math.isnan(effective_margin_of_step(_step(0, (10, 5), 0, completed=False))))
+        with self.subTest(case="sign_equals_winner_always"):
+            rng = random.Random(4711)
+            for _ in range(2000):
+                a, b = rng.randint(0, 120), rng.randint(0, 120)
+                w = 0 if a > b else 1 if b > a else rng.randint(0, 1)
+                for p in (0, 1):
+                    m = effective_margin_of_step(_step(p, (a, b), w))
+                    self.assertNotEqual(m, 0.0)
+                    self.assertEqual(m > 0, w == p)
+        for name, player, want in (("margin_now_seat0", 0, -7.0), ("margin_now_seat1", 1, 7.0)):
+            with self.subTest(case=name):
+                self.assertEqual(margin_now_of_step(
+                    _step(player, (1, 1), 0, state_scores=(23, 30))), want)
 
 
 class CacheKeys(unittest.TestCase):
@@ -119,18 +118,14 @@ class CacheKeys(unittest.TestCase):
         wk = corpus_dataset.window_cache_key("data", self.FILES, **self.WINDOW_KW)
         return wk.key, wk.material, per_file_cache_key(self.FILES[0], **self.BLOCK_KW)
 
-    def test_without_knob_no_marker(self):
-        with _Env(ENV, None):
-            _, material, _ = self._keys()
-        self.assertNotIn("margindist", material)
-
     def test_knob_changes_both_keys_from_the_environment(self):
         with _Env(ENV, None):
-            w0, _, b0 = self._keys()
+            w0, material0, b0 = self._keys()
         with _Env(ENV, "1"):
             w1, material, b1 = self._keys()
         with _Env(ENV, "0"):
             w2, _, b2 = self._keys()
+        self.assertNotIn("margindist", material0, "ohne Knopf kein Marker")
         self.assertIn("+margindist_v1", material)
         self.assertNotEqual(w0, w1)
         self.assertNotEqual(b0, b1)
@@ -372,17 +367,27 @@ class ValueSubsample(unittest.TestCase):
         self.assertTrue(torch.equal(a, b))
         self.assertEqual(wa, wb)
 
-    def test_q_one_does_not_touch_the_batch(self):
-        """Bei q = 1 ruft train.py die Maske gar nicht auf; ohne Aufruf haengt der
-        Datensatz kein Feld an (Tupel-Form und Verlust bitgleich zu M1)."""
+    def test_subsample_wiring_pins(self):
+        """Bei q = 1 ruft train.py die Maske gar nicht auf; ohne Aufruf haengt der Datensatz kein
+        Feld an (Tupel-Form und Verlust bitgleich zu M1). Die Zeilen-Stichprobe ist der einzige
+        Weg: dieselbe Funktion, derselbe Aufrufer (die Partie-Einheit 'game' aus g2-b31 ist
+        zurueckgebaut). Funktionswerte der Maske: test_fraction_..., test_epoch_and_seed_...."""
         train = (REPO / "train.py").read_text(encoding="utf-8")
-        self.assertIn('if value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
-                      '            _sub_frac = dataset.set_value_subsample_epoch(', train)
         ds_text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
         slots = (REPO / "engine" / "py" / "corpus_cache_io.py").read_text(encoding="utf-8")
-        self.assertIn("ds.value_subsample_w = None", slots)
-        self.assertIn("if getattr(self, 'value_subsample_w', None) is not None:\n"
-                      "            base = base + (self.value_subsample_w[idx],)", ds_text)
+        with self.subTest(case="q_one_does_not_touch_the_batch"):
+            self.assertIn('if value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
+                          '            _sub_frac = dataset.set_value_subsample_epoch(', train)
+            self.assertIn("ds.value_subsample_w = None", slots)
+            self.assertIn("if getattr(self, 'value_subsample_w', None) is not None:\n"
+                          "            base = base + (self.value_subsample_w[idx],)", ds_text)
+        with self.subTest(case="row_unit_unchanged"):
+            self.assertIn('elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
+                          '            _sub_frac = dataset.set_value_subsample_epoch(\n'
+                          '                float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))',
+                          train)
+            self.assertIn("self.value_subsample_w = value_subsample_mask(self.game_index, q, epoch, seed)",
+                          ds_text)
 
     def test_fraction_close_to_q_and_counts_per_game(self):
         import math as _m
@@ -447,23 +452,6 @@ class ValueSubsample(unittest.TestCase):
         for ln in train.splitlines():
             if "s_value_sub" in ln:
                 self.assertNotIn("rw", ln.replace("s_value_sub", ""), ln)
-
-    def test_row_unit_unchanged(self):
-        """Die Zeilen-Stichprobe ist der einzige Weg: dieselbe Funktion, derselbe Aufrufer
-        (die Partie-Einheit 'game' aus g2-b31 ist zurueckgebaut)."""
-        train = (REPO / "train.py").read_text(encoding="utf-8")
-        self.assertIn('elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
-                      '            _sub_frac = dataset.set_value_subsample_epoch(\n'
-                      '                float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))',
-                      train)
-        ds_text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
-        self.assertIn("self.value_subsample_w = value_subsample_mask(self.game_index, q, epoch, seed)",
-                      ds_text)
-        # Funktionswerte der Zeilen-Maske wie im Bestand (Anteil, Zaehlung je Partie: oben).
-        from margin_dist import value_subsample_mask
-        _, _, g = self._games([50] * 40, seed=2)
-        self.assertTrue(torch.equal(value_subsample_mask(g, 0.25, 0, 1),
-                                    value_subsample_mask(g, 0.25, 0, 1)))
 
 
 class LossWeighting(unittest.TestCase):
@@ -698,12 +686,10 @@ class Head(unittest.TestCase):
             a, b = net(planes, flat), model(planes, flat)
         for ta, tb in zip(a, b):
             self.assertTrue(torch.equal(ta, tb))
-
-    def test_wdl_state_still_detected_as_wdl(self):
-        from neural_net import value_head_variant_from_state, margin_head_kwargs_from_state
-        state = {"value_head.2.weight": torch.zeros(2, 64)}
-        self.assertEqual(value_head_variant_from_state(state), "wdl")
-        self.assertEqual(margin_head_kwargs_from_state(state), {})
+        # Ein WDL-state_dict wird weiter als WDL erkannt (2D-Pfad).
+        wdl_state = {"value_head.2.weight": torch.zeros(2, 64)}
+        self.assertEqual(value_head_variant_from_state(wdl_state), "wdl")
+        self.assertEqual(margin_head_kwargs_from_state(wdl_state), {})
 
 
 def _rb_net(mode, k_min=-5, k_max=5, leaf="p"):
@@ -763,71 +749,70 @@ class RoundBlocks(unittest.TestCase):
         return net, out
 
     # -- Bauform und Ausgaenge -------------------------------------------------------
-    def test_output_names_are_additive(self):
-        base = _rb_net("none").output_names()
-        self.assertEqual(_rb_net("leaf").output_names(),
-                         base + ["margin_round_logits", "margin_leaf_logits", "value_p_main",
-                                 "value_eu_main"])
-        self.assertEqual(_rb_net("feed").output_names(), base + ["margin_round_logits"])
-        self.assertNotIn("margin_round_mode", _rb_net("none").state_dict())
-        with self.assertRaises(ValueError):
-            _rb_net("both")
-        from neural_net import MosaicEntityNet
-        from config import INPUT_SIZE
-        with self.assertRaises(ValueError):
-            MosaicEntityNet(input_size=INPUT_SIZE, d_model=16, entity_layers=1, entity_heads=2,
-                            value_head_variant="wdl", margin_round_blocks="leaf")
+    def test_build_form(self):
+        with self.subTest(case="output_names_are_additive"):
+            base = _rb_net("none").output_names()
+            self.assertEqual(_rb_net("leaf").output_names(),
+                             base + ["margin_round_logits", "margin_leaf_logits", "value_p_main",
+                                     "value_eu_main"])
+            self.assertEqual(_rb_net("feed").output_names(), base + ["margin_round_logits"])
+            self.assertNotIn("margin_round_mode", _rb_net("none").state_dict())
+            with self.assertRaises(ValueError):
+                _rb_net("both")
+            from neural_net import MosaicEntityNet
+            from config import INPUT_SIZE
+            with self.assertRaises(ValueError):
+                MosaicEntityNet(input_size=INPUT_SIZE, d_model=16, entity_layers=1, entity_heads=2,
+                                value_head_variant="wdl", margin_round_blocks="leaf")
+        with self.subTest(case="leaf_init_of_shared_modules_equals_none"):
+            # Bloecke werden zuletzt angelegt: bei gleichem Seed starten Rumpf und alle Koepfe
+            # von A1 genau wie ohne Bloecke.
+            torch.manual_seed(3)
+            a = _rb_net("none").state_dict()
+            torch.manual_seed(3)
+            b = _rb_net("leaf").state_dict()
+            for k, v in a.items():
+                self.assertTrue(torch.equal(v, b[k]), k)
 
-    def test_leaf_init_of_shared_modules_equals_none(self):
-        """Bloecke werden zuletzt angelegt: bei gleichem Seed starten Rumpf und alle Koepfe
-        von A1 genau wie ohne Bloecke."""
-        torch.manual_seed(3)
-        a = _rb_net("none").state_dict()
-        torch.manual_seed(3)
-        b = _rb_net("leaf").state_dict()
-        for k, v in a.items():
-            self.assertTrue(torch.equal(v, b[k]), k)
-
-    def test_leaf_routing_by_round(self):
-        """A1: `value`/`value_p`/`value_eu` lesen in R1..R4 den Block der Runde, in R5 den
-        Hauptausgang; *_main ist immer der Hauptausgang; Runde aus dem Flachvektor."""
+    def test_value_routing(self):
+        """A1 (leaf): `value`/`value_p`/`value_eu` lesen in R1..R4 den Block der Runde, in R5 den
+        Hauptausgang; *_main ist immer der Hauptausgang; Runde aus dem Flachvektor.
+        A2 (feed): `value` liest den Hauptausgang."""
         from neural_net import named_outputs
         rounds = torch.arange(24) % 5 + 1
-        torch.manual_seed(5)
-        net = _rb_net("leaf", self.K_MIN, self.K_MAX).eval()
-        _, planes, states = self._inputs(rounds)
-        with torch.no_grad():
-            h = named_outputs(net, net(planes, states))
-            bp, beu = net.margin_round_values(h["margin_round_logits"], states)
-            _, main = net._margin_value(h["margin_logits"], states)
-        self.assertTrue(torch.equal(net.round_from_flat(states).view(-1).long(), rounds))
-        for i, r in enumerate(rounds.tolist()):
-            if r <= 4:
-                self.assertTrue(torch.equal(h["margin_leaf_logits"][i], h["margin_round_logits"][i, r - 1]))
-                self.assertAlmostEqual(float(h["value_p"][i]), float(bp[i, r - 1]), places=6)
-                self.assertAlmostEqual(float(h["value_eu"][i]), float(beu[i, r - 1]), places=6)
-            else:
-                self.assertTrue(torch.equal(h["margin_leaf_logits"][i], h["margin_logits"][i]))
-            self.assertAlmostEqual(float(h["value"][i]), 2.0 * float(h["value_p"][i]) - 1.0, places=6)
-        self.assertTrue(torch.equal(h["value_p_main"], main["value_p"]))
-        self.assertTrue(torch.equal(h["value_eu_main"], main["value_eu"]))
-        # Blattwert eu: `value` = 2 V_EU - 1 des gewaehlten Logits.
-        net_eu = _rb_net("leaf", self.K_MIN, self.K_MAX, leaf="eu").eval()
-        with torch.no_grad():
-            he = named_outputs(net_eu, net_eu(planes, states))
-        self.assertTrue(torch.allclose(he["value"], 2.0 * he["value_eu"] - 1.0, atol=1e-6))
-
-    def test_feed_value_reads_main_head(self):
-        from neural_net import named_outputs
-        rounds = torch.arange(24) % 5 + 1
-        net = _rb_net("feed", self.K_MIN, self.K_MAX).eval()
-        _, planes, states = self._inputs(rounds)
-        with torch.no_grad():
-            h = named_outputs(net, net(planes, states))
-            v, main = net._margin_value(h["margin_logits"], states)
-        self.assertTrue(torch.equal(h["value"], v))
-        self.assertTrue(torch.equal(h["value_p"], main["value_p"]))
-        self.assertEqual(net.value_head[0].in_features, 512 + 4 * (self.K_MAX - self.K_MIN + 1))
+        with self.subTest(case="leaf_routing_by_round"):
+            torch.manual_seed(5)
+            net = _rb_net("leaf", self.K_MIN, self.K_MAX).eval()
+            _, planes, states = self._inputs(rounds)
+            with torch.no_grad():
+                h = named_outputs(net, net(planes, states))
+                bp, beu = net.margin_round_values(h["margin_round_logits"], states)
+                _, main = net._margin_value(h["margin_logits"], states)
+            self.assertTrue(torch.equal(net.round_from_flat(states).view(-1).long(), rounds))
+            for i, r in enumerate(rounds.tolist()):
+                if r <= 4:
+                    self.assertTrue(torch.equal(h["margin_leaf_logits"][i], h["margin_round_logits"][i, r - 1]))
+                    self.assertAlmostEqual(float(h["value_p"][i]), float(bp[i, r - 1]), places=6)
+                    self.assertAlmostEqual(float(h["value_eu"][i]), float(beu[i, r - 1]), places=6)
+                else:
+                    self.assertTrue(torch.equal(h["margin_leaf_logits"][i], h["margin_logits"][i]))
+                self.assertAlmostEqual(float(h["value"][i]), 2.0 * float(h["value_p"][i]) - 1.0, places=6)
+            self.assertTrue(torch.equal(h["value_p_main"], main["value_p"]))
+            self.assertTrue(torch.equal(h["value_eu_main"], main["value_eu"]))
+            # Blattwert eu: `value` = 2 V_EU - 1 des gewaehlten Logits.
+            net_eu = _rb_net("leaf", self.K_MIN, self.K_MAX, leaf="eu").eval()
+            with torch.no_grad():
+                he = named_outputs(net_eu, net_eu(planes, states))
+            self.assertTrue(torch.allclose(he["value"], 2.0 * he["value_eu"] - 1.0, atol=1e-6))
+        with self.subTest(case="feed_value_reads_main_head"):
+            net = _rb_net("feed", self.K_MIN, self.K_MAX).eval()
+            _, planes, states = self._inputs(rounds)
+            with torch.no_grad():
+                h = named_outputs(net, net(planes, states))
+                v, main = net._margin_value(h["margin_logits"], states)
+            self.assertTrue(torch.equal(h["value"], v))
+            self.assertTrue(torch.equal(h["value_p"], main["value_p"]))
+            self.assertEqual(net.value_head[0].in_features, 512 + 4 * (self.K_MAX - self.K_MIN + 1))
 
     # -- Gradientenfluss ---------------------------------------------------------------
     def _block_loss(self, net, rounds, seed=0):
@@ -839,52 +824,50 @@ class RoundBlocks(unittest.TestCase):
                                            self.K_MIN, self.K_MAX, True, rounds)
         return l_r, w_r, h, b
 
-    def test_blocks_give_no_gradient_to_trunk(self):
-        """A1 und A2: der Blockverlust allein erreicht keinen Parameter ausserhalb der Bloecke
-        (Rumpf, Hauptausgang, andere Koepfe: Gradient None oder exakt 0)."""
-        rounds = torch.arange(24) % 5 + 1
-        for mode in ("leaf", "feed"):
-            net = _rb_net(mode, self.K_MIN, self.K_MAX).train()
-            net.zero_grad()
-            l_r, _, _, _ = self._block_loss(net, rounds)
-            l_r.sum().backward()
-            n_block = 0
-            for name, p in net.named_parameters():
-                if self._is_block(name):
-                    n_block += int(p.grad is not None and bool((p.grad != 0).any()))
-                else:
-                    self.assertTrue(p.grad is None or bool((p.grad == 0).all()), f"{mode}: {name}")
-            self.assertGreater(n_block, 0, mode)
-
-    def test_feed_main_head_gives_no_gradient_to_blocks(self):
-        """A2: der Verlust des Hauptausgangs (der die Rundenverteilungen liest) erreicht die
-        Bloecke nicht, wohl aber Rumpf und Hauptausgang."""
+    def test_gradient_flow(self):
         from margin_dist import margin_dist_loss
         rounds = torch.arange(24) % 5 + 1
-        net = _rb_net("feed", self.K_MIN, self.K_MAX).train()
-        net.zero_grad()
-        _, _, h, b = self._block_loss(net, rounds)
-        loss, _ = margin_dist_loss(h["margin_logits"], b[16], b[17], b[12], self.K_MIN,
-                                   self.K_MAX, True)
-        loss.backward()
-        for name, p in net.named_parameters():
-            if self._is_block(name):
-                self.assertTrue(p.grad is None or bool((p.grad == 0).all()), name)
-        self.assertTrue(bool((net.value_head[0].weight.grad != 0).any()))
-        self.assertTrue(bool((net.conv.embed.weight.grad != 0).any()))
-
-    def test_block_r_learns_only_from_round_r(self):
-        """Nur Zeilen der Runde 2 und 5 im Batch: Gradient nur in Block 2 (Index 1); R5
-        erreicht keinen Block."""
-        rounds = torch.tensor([2, 5] * 12)
-        net = _rb_net("leaf", self.K_MIN, self.K_MAX).train()
-        net.zero_grad()
-        l_r, w_r, _, _ = self._block_loss(net, rounds)
-        self.assertEqual([float(x) > 0 for x in w_r], [False, True, False, False])
-        l_r.sum().backward()
-        for i, blk in enumerate(net.margin_round_heads):
-            has = any(p.grad is not None and bool((p.grad != 0).any()) for p in blk.parameters())
-            self.assertEqual(has, i == 1, f"Block {i + 1}")
+        with self.subTest(case="blocks_give_no_gradient_to_trunk"):
+            # A1 und A2: der Blockverlust allein erreicht keinen Parameter ausserhalb der Bloecke
+            # (Rumpf, Hauptausgang, andere Koepfe: Gradient None oder exakt 0).
+            for mode in ("leaf", "feed"):
+                net = _rb_net(mode, self.K_MIN, self.K_MAX).train()
+                net.zero_grad()
+                l_r, _, _, _ = self._block_loss(net, rounds)
+                l_r.sum().backward()
+                n_block = 0
+                for name, p in net.named_parameters():
+                    if self._is_block(name):
+                        n_block += int(p.grad is not None and bool((p.grad != 0).any()))
+                    else:
+                        self.assertTrue(p.grad is None or bool((p.grad == 0).all()), f"{mode}: {name}")
+                self.assertGreater(n_block, 0, mode)
+        with self.subTest(case="feed_main_head_gives_no_gradient_to_blocks"):
+            # A2: der Verlust des Hauptausgangs (der die Rundenverteilungen liest) erreicht die
+            # Bloecke nicht, wohl aber Rumpf und Hauptausgang.
+            net = _rb_net("feed", self.K_MIN, self.K_MAX).train()
+            net.zero_grad()
+            _, _, h, b = self._block_loss(net, rounds)
+            loss, _ = margin_dist_loss(h["margin_logits"], b[16], b[17], b[12], self.K_MIN,
+                                       self.K_MAX, True)
+            loss.backward()
+            for name, p in net.named_parameters():
+                if self._is_block(name):
+                    self.assertTrue(p.grad is None or bool((p.grad == 0).all()), name)
+            self.assertTrue(bool((net.value_head[0].weight.grad != 0).any()))
+            self.assertTrue(bool((net.conv.embed.weight.grad != 0).any()))
+        with self.subTest(case="block_r_learns_only_from_round_r"):
+            # Nur Zeilen der Runde 2 und 5 im Batch: Gradient nur in Block 2 (Index 1); R5
+            # erreicht keinen Block.
+            rounds25 = torch.tensor([2, 5] * 12)
+            net = _rb_net("leaf", self.K_MIN, self.K_MAX).train()
+            net.zero_grad()
+            l_r, w_r, _, _ = self._block_loss(net, rounds25)
+            self.assertEqual([float(x) > 0 for x in w_r], [False, True, False, False])
+            l_r.sum().backward()
+            for i, blk in enumerate(net.margin_round_heads):
+                has = any(p.grad is not None and bool((p.grad != 0).any()) for p in blk.parameters())
+                self.assertEqual(has, i == 1, f"Block {i + 1}")
 
     def test_block_loss_matches_per_round_hand_computation(self):
         """L_r == margin_dist_loss auf den Zeilen der Runde r mit den Logits von Block r,
@@ -906,35 +889,34 @@ class RoundBlocks(unittest.TestCase):
             self.assertAlmostEqual(float(w_r[r - 1]), w_ref, places=4)
 
     # -- Trainingsschleife -------------------------------------------------------------
-    def test_leaf_training_leaves_trunk_and_main_bit_identical(self):
-        """A1 durch `_train_one_epoch` (Beimischung, Stichprobe, Wertgewicht): nach drei
-        Adam-Schritten sind ALLE Parameter ausserhalb der Bloecke torch.equal zum Lauf
-        ohne Bloecke -- die Bloecke aendern am Rumpf und am Hauptausgang nichts."""
+    def test_training_loop(self):
         kw = dict(side_mix=True, subsample=True, value_w=True)
-        batches = self._batches(3, **kw)
-        ds = self.lw._dataset(**kw)
-        ref, out_ref = self._train("none", batches, ds)
-        net, out = self._train("leaf", batches, ds)
-        ref_sd = ref.state_dict()
-        for k, v in net.state_dict().items():
-            if k.startswith("margin_round_"):
-                continue
-            self.assertTrue(torch.equal(v, ref_sd[k]), k)
-        self.assertEqual(out_ref["t_round_block_loss"], 0)
-        self.assertGreater(out["t_round_block_loss"], 0.0)
-        self.assertEqual(out["t_ploss"], out_ref["t_ploss"])
-        self.assertEqual(out["t_vloss"], out_ref["t_vloss"])
-
-    def test_feed_trains_and_blocks_move(self):
-        kw = dict(side_mix=True, subsample=True, value_w=True)
-        batches = self._batches(2, **kw)
-        torch.manual_seed(11)
-        start = {k: v.clone() for k, v in _rb_net("feed", self.K_MIN, self.K_MAX).state_dict().items()}
-        net, out = self._train("feed", batches, self.lw._dataset(**kw))
-        self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
-        moved = [k for k, v in net.state_dict().items()
-                 if k.startswith("margin_round_heads.") and not torch.equal(v, start[k])]
-        self.assertTrue(moved)
+        with self.subTest(case="leaf_training_leaves_trunk_and_main_bit_identical"):
+            # A1 durch `_train_one_epoch` (Beimischung, Stichprobe, Wertgewicht): nach drei
+            # Adam-Schritten sind ALLE Parameter ausserhalb der Bloecke torch.equal zum Lauf
+            # ohne Bloecke -- die Bloecke aendern am Rumpf und am Hauptausgang nichts.
+            batches = self._batches(3, **kw)
+            ds = self.lw._dataset(**kw)
+            ref, out_ref = self._train("none", batches, ds)
+            net, out = self._train("leaf", batches, ds)
+            ref_sd = ref.state_dict()
+            for k, v in net.state_dict().items():
+                if k.startswith("margin_round_"):
+                    continue
+                self.assertTrue(torch.equal(v, ref_sd[k]), k)
+            self.assertEqual(out_ref["t_round_block_loss"], 0)
+            self.assertGreater(out["t_round_block_loss"], 0.0)
+            self.assertEqual(out["t_ploss"], out_ref["t_ploss"])
+            self.assertEqual(out["t_vloss"], out_ref["t_vloss"])
+        with self.subTest(case="feed_trains_and_blocks_move"):
+            batches = self._batches(2, **kw)
+            torch.manual_seed(11)
+            start = {k: v.clone() for k, v in _rb_net("feed", self.K_MIN, self.K_MAX).state_dict().items()}
+            net, out = self._train("feed", batches, self.lw._dataset(**kw))
+            self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
+            moved = [k for k, v in net.state_dict().items()
+                     if k.startswith("margin_round_heads.") and not torch.equal(v, start[k])]
+            self.assertTrue(moved)
 
     def test_validation_reports_block_brier_per_round(self):
         import train
@@ -1005,29 +987,26 @@ class RoundBlocks(unittest.TestCase):
         for n, a, b in zip(names, res, ref):
             self.assertTrue(torch.allclose(torch.from_numpy(a), b, atol=1e-5), n)
 
-    def test_check_round_fields_aborts_on_mismatch(self):
+    def test_aborts_on_mismatch_and_incompatible_flags(self):
         import train
         from config import INPUT_SIZE
-
-        class _Ds:
-            pass
-        ds = _Ds()
-        ds.rounds = torch.tensor([1, 2, 3, 4, 5], dtype=torch.int8)
-        ds.states = torch.zeros(5, INPUT_SIZE, dtype=torch.float16)
-        ds.states[:, 0] = (ds.rounds.float() / 6.0).half()
-        train.check_round_fields(ds, None)          # fp16-Rundung wie im Cache: kein Abbruch
-        ds.states[2, 0] = torch.tensor(4.0 / 6.0).half()
-        with self.assertRaises(SystemExit):
-            train.check_round_fields(ds, None)
-        ds.states[2, 0] = torch.tensor(3.0 / 6.0).half()
-        ds.rounds[0] = 0
-        with self.assertRaises(SystemExit):
-            train.check_round_fields(ds, None)
-
-    def test_train_aborts_on_incompatible_flags(self):
-        """Abbruch VOR dem Datenaufbau: ohne Margin-Kopf, mit --loss-weighting != fixed, mit
-        Warmstart, mit unbekanntem Modus."""
-        import train
+        with self.subTest(case="check_round_fields_aborts_on_mismatch"):
+            class _Ds:
+                pass
+            ds = _Ds()
+            ds.rounds = torch.tensor([1, 2, 3, 4, 5], dtype=torch.int8)
+            ds.states = torch.zeros(5, INPUT_SIZE, dtype=torch.float16)
+            ds.states[:, 0] = (ds.rounds.float() / 6.0).half()
+            train.check_round_fields(ds, None)          # fp16-Rundung wie im Cache: kein Abbruch
+            ds.states[2, 0] = torch.tensor(4.0 / 6.0).half()
+            with self.assertRaises(SystemExit):
+                train.check_round_fields(ds, None)
+            ds.states[2, 0] = torch.tensor(3.0 / 6.0).half()
+            ds.rounds[0] = 0
+            with self.assertRaises(SystemExit):
+                train.check_round_fields(ds, None)
+        # Abbruch VOR dem Datenaufbau: ohne Margin-Kopf, mit --loss-weighting != fixed, mit
+        # Warmstart, mit unbekanntem Modus.
         name = "zz-unittest-rblocks-never-written"
         cases = [dict(value_head="wdl", margin_round_blocks="leaf"),
                  dict(value_head="margin", margin_round_blocks="feed",
@@ -1035,18 +1014,20 @@ class RoundBlocks(unittest.TestCase):
                  dict(value_head="margin", margin_round_blocks="leaf", load_version="x"),
                  dict(value_head="margin", margin_round_blocks="both")]
         for kw in cases:
-            env = "1" if kw["value_head"] == "margin" else None
-            with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
-                train.train(name, input_epoch=1, **kw)
-            self.assertIn("margin-round-blocks", str(cm.exception), kw)
+            with self.subTest(case="train_aborts_on_incompatible_flags", kw=kw):
+                env = "1" if kw["value_head"] == "margin" else None
+                with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
+                    train.train(name, input_epoch=1, **kw)
+                self.assertIn("margin-round-blocks", str(cm.exception), kw)
 
 
-class FlatRoundIndex(unittest.TestCase):
-    """Stelle der Runde im Flachvektor (`config.FLAT_ROUND_INDEX`) an echten Records."""
+class FlatIndices(unittest.TestCase):
+    """Stellen der Runde (`config.FLAT_ROUND_INDEX`) und des angezeigten Punktestands
+    (`FLAT_EGO_SCORE_INDEX`, `FLAT_OPP_SCORE_INDEX`) im Flachvektor an echten Records."""
 
     VAL_LIST = REPO / "data" / "window_entity_g1_k12_val.txt"
 
-    def test_index_matches_state_round(self):
+    def test_indices_match_state(self):
         try:
             import mosaic_rust  # noqa: F401
         except ImportError:
@@ -1059,52 +1040,27 @@ class FlatRoundIndex(unittest.TestCase):
             self.skipTest("Korpusdatei fehlt")
         from corpus_io import load_records_fh
         from neural_net import state_to_tensor_rust
-        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
+        from config import (FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_ROUND_INDEX,
+                            FLAT_ROUND_SCALE, FLAT_SCORE_SCALE)
         with open(path, "rb") as fh:
             records = load_records_fh(fh)
         seen = set()
-        for step in records[::7]:
-            st = step["state"]
-            x = state_to_tensor_rust(st)
-            # fp16 wie im Cache
-            v = float(torch.tensor(float(x[FLAT_ROUND_INDEX])).half())
-            self.assertEqual(round(v * FLAT_ROUND_SCALE), int(st.get("round", 0)))
-            seen.add(int(st.get("round", 0)))
-        self.assertEqual(seen, {1, 2, 3, 4, 5})
-
-
-class FlatScoreIndex(unittest.TestCase):
-    """Stelle des angezeigten Punktestands im Flachvektor an echten Records."""
-
-    VAL_LIST = REPO / "data" / "window_entity_g1_k12_val.txt"
-
-    def test_index_matches_player_scores(self):
-        try:
-            import mosaic_rust  # noqa: F401
-        except ImportError:
-            self.skipTest("kein Wheel")
-        if not self.VAL_LIST.exists():
-            self.skipTest("keine Val-Liste")
-        name = self.VAL_LIST.read_text(encoding="utf-8").split()[0]
-        path = REPO / "data" / name
-        if not path.exists():
-            self.skipTest("Korpusdatei fehlt")
-        from corpus_io import load_records_fh
-        from neural_net import state_to_tensor_rust
-        from config import FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_SCORE_SCALE
-        with open(path, "rb") as fh:
-            records = load_records_fh(fh)
         checked = nonzero = 0
         for step in records[::7]:
             st = step["state"]
             cp = int(st["current_player"])
             x = state_to_tensor_rust(st)
+            # fp16 wie im Cache
+            v = float(torch.tensor(float(x[FLAT_ROUND_INDEX])).half())
+            self.assertEqual(round(v * FLAT_ROUND_SCALE), int(st.get("round", 0)))
+            seen.add(int(st.get("round", 0)))
             self.assertEqual(round(float(x[FLAT_EGO_SCORE_INDEX]) * FLAT_SCORE_SCALE),
                              int(st["players"][cp]["score"]))
             self.assertEqual(round(float(x[FLAT_OPP_SCORE_INDEX]) * FLAT_SCORE_SCALE),
                              int(st["players"][1 - cp]["score"]))
             checked += 1
             nonzero += int(st["players"][cp]["score"] != st["players"][1 - cp]["score"])
+        self.assertEqual(seen, {1, 2, 3, 4, 5})
         self.assertGreater(checked, 20)
         self.assertGreater(nonzero, 5, "Stichprobe ohne unterschiedliche Punktestaende")
 

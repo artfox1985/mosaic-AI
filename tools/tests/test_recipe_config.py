@@ -131,50 +131,35 @@ class LoadRecipe(RecipeFileCase):
         self.assertEqual(recipe.path, str(path))
         self.assertEqual(dict(recipe), BASE_RECIPE)
 
-    def test_wrong_version_aborts(self):
-        with self.assertRaises(RecipeError) as ctx:
-            self.load(base_content(recipe_version=2))
-        self.assertIn("recipe_version", str(ctx.exception))
+    def load_rejections(self):
+        """(Fall, Rezeptinhalt oder Rohtext, Teilstrings der Fehlermeldung)."""
+        no_tool = base_content()
+        del no_tool["tool"]
+        misspelled = base_content()
+        misspelled["comon"] = {"games": 1}
+        # Ohne den Haken gewinnt in json.loads still die zweite Zeile.
+        duplicate = ('{"recipe_version": 1, "tool": "mini", '
+                     '"common": {"games": 1, "games": 2}}')
+        return [
+            ("wrong_version", base_content(recipe_version=2), ["recipe_version"]),
+            ("missing_tool", no_tool, []),
+            ("unknown_section_with_suggestion", misspelled, ["comon", "common"]),
+            ("duplicate_key", duplicate, ["games"]),
+            ("env_name_without_prefix", base_content(env={"PATH": "x"}), ["PATH"]),
+            ("env_bool", base_content(env={"MOSAIC_X": True}), []),
+            ("env_variable_in_argument_section",
+             base_content(common_extra={"MOSAIC_X": "1"}), ["env"]),
+            ("reserved_dest", base_content(common_extra={"recipe": "other.json"}), []),
+            ("empty_classes_section", base_content(classes={}), []),
+        ]
 
-    def test_missing_tool_aborts(self):
-        content = base_content()
-        del content["tool"]
-        with self.assertRaises(RecipeError):
-            self.load(content)
-
-    def test_unknown_section_aborts_with_suggestion(self):
-        content = base_content()
-        content["comon"] = {"games": 1}
-        with self.assertRaises(RecipeError) as ctx:
-            self.load(content)
-        self.assertIn("comon", str(ctx.exception))
-        self.assertIn("common", str(ctx.exception))
-
-    def test_duplicate_key_aborts(self):
-        """Ohne den Haken gewinnt in json.loads still die zweite Zeile."""
-        text = ('{"recipe_version": 1, "tool": "mini", '
-                '"common": {"games": 1, "games": 2}}')
-        with self.assertRaises(RecipeError) as ctx:
-            load_recipe(self.write(text))
-        self.assertIn("games", str(ctx.exception))
-
-    def test_env_name_without_prefix_is_rejected_on_load(self):
-        with self.assertRaises(RecipeError) as ctx:
-            self.load(base_content(env={"PATH": "x"}))
-        self.assertIn("PATH", str(ctx.exception))
-
-    def test_env_bool_is_rejected_on_load(self):
-        with self.assertRaises(RecipeError):
-            self.load(base_content(env={"MOSAIC_X": True}))
-
-    def test_env_variable_in_argument_section_points_to_env(self):
-        with self.assertRaises(RecipeError) as ctx:
-            self.load(base_content(common_extra={"MOSAIC_X": "1"}))
-        self.assertIn("env", str(ctx.exception))
-
-    def test_reserved_dest_in_recipe_is_rejected(self):
-        with self.assertRaises(RecipeError):
-            self.load(base_content(common_extra={"recipe": "other.json"}))
+    def test_load_rejections(self):
+        for case, content, fragments in self.load_rejections():
+            with self.subTest(case=case):
+                with self.assertRaises(RecipeError) as ctx:
+                    self.load(content)
+                for fragment in fragments:
+                    self.assertIn(fragment, str(ctx.exception))
 
     def test_byte_order_mark_is_tolerated(self):
         path = self.dir / "bom.recipe.json"
@@ -183,40 +168,41 @@ class LoadRecipe(RecipeFileCase):
         recipe = load_recipe(path)
         self.assertEqual(recipe.sha256, hashlib.sha256(raw).hexdigest())
 
-    def test_empty_classes_section_is_rejected(self):
-        with self.assertRaises(RecipeError):
-            self.load(base_content(classes={}))
-
 
 class Resolve(RecipeFileCase):
-    def test_class_overrides_common(self):
-        args, env = resolve(self.load(), "policy")
-        self.assertEqual(args, {"mode": "network", "games": 4000, "sims": 100, "c_puct": 2.0})
-        self.assertEqual(env["MOSAIC_RETURN_ORDER_MODE"], "1")      # Klasse gewinnt
-        self.assertEqual(env["MOSAIC_STACK_DRAW_RESEARCH"], "1")    # aus common
+    def test_class_resolution(self):
+        """Klasse gewinnt gegen `common` (Argumente wie env); Meta-Schluessel
+        der Klasse (`description`, `env`) sind keine Argumente."""
+        cases = [
+            ("policy", {"mode": "network", "games": 4000, "sims": 100, "c_puct": 2.0},
+             {"MOSAIC_STACK_DRAW_RESEARCH": "1", "MOSAIC_RETURN_ORDER_MODE": "1"}),
+            ("value", {"mode": "network", "games": 4000, "sims": 50, "value_only": True},
+             {"MOSAIC_STACK_DRAW_RESEARCH": "1", "MOSAIC_RETURN_ORDER_MODE": "0"}),
+        ]
+        for class_name, want_args, want_env in cases:
+            with self.subTest(class_name=class_name):
+                args, env = resolve(self.load(), class_name)
+                self.assertEqual(args, want_args)
+                self.assertEqual(env, want_env)
 
-    def test_class_value_beats_common_value(self):
-        args, _env = resolve(self.load(), "value")
-        self.assertEqual(args["sims"], 50)
-        self.assertTrue(args["value_only"])
-
-    def test_class_meta_keys_are_not_arguments(self):
-        args, _env = resolve(self.load(), "value")
-        self.assertNotIn("description", args)
-        self.assertNotIn("env", args)
-
-    def test_missing_class_lists_the_available_ones(self):
-        with self.assertRaises(RecipeError) as ctx:
-            resolve(self.load(), "sockel")
-        message = str(ctx.exception)
-        self.assertIn("sockel", message)
-        self.assertIn("policy", message)
-        self.assertIn("value", message)
-
-    def test_no_class_chosen_although_classes_exist(self):
-        with self.assertRaises(RecipeError) as ctx:
-            resolve(self.load(), None)
-        self.assertIn("policy", str(ctx.exception))
+    def test_class_selection_errors(self):
+        """(Fall, Rezept hat Klassen, gewaehlte Klasse, Teilstrings der Meldung).
+        Still nur `common` zu fahren hiesse: `--class` wirkungslos, unbemerkt."""
+        cases = [
+            ("missing_class_lists_the_available_ones", True, "sockel",
+             ["sockel", "policy", "value"]),
+            ("no_class_chosen_although_classes_exist", True, None, ["policy"]),
+            ("class_chosen_but_recipe_has_none", False, "policy", []),
+        ]
+        for case, has_classes, class_name, fragments in cases:
+            with self.subTest(case=case):
+                content = base_content()
+                if not has_classes:
+                    del content["classes"]
+                with self.assertRaises(RecipeError) as ctx:
+                    resolve(self.load(content), class_name)
+                for fragment in fragments:
+                    self.assertIn(fragment, str(ctx.exception))
 
     def test_without_classes_only_common_applies(self):
         content = base_content()
@@ -225,13 +211,6 @@ class Resolve(RecipeFileCase):
         args, env = resolve(recipe, None)
         self.assertEqual(args, content["common"])
         self.assertEqual(env, content["env"])
-
-    def test_class_chosen_but_recipe_has_none(self):
-        """Still nur `common` zu fahren hiesse: `--class` wirkungslos, unbemerkt."""
-        content = base_content()
-        del content["classes"]
-        with self.assertRaises(RecipeError):
-            resolve(self.load(content), "policy")
 
 
 class ClassExpectation(RecipeFileCase):
@@ -250,9 +229,8 @@ class ClassExpectation(RecipeFileCase):
                          {"tie_mirror_p": 0.5, "excursion_kl_weight": 1})
         self.assertEqual(expected_engine_config(recipe, "policy"),
                          {"tie_mirror_p": 0.5, "excursion_kl_weight": 0})
-
-    def test_class_expectation_is_not_an_argument(self):
-        args, _env = resolve(self.load(self.content()), "value")
+        # die Erwartung ist kein Argument des Werkzeugs
+        args, _env = resolve(recipe, "value")
         self.assertNotIn("expect_engine_config", args)
 
     def test_class_expectation_must_be_an_object(self):
@@ -262,47 +240,39 @@ class ClassExpectation(RecipeFileCase):
             self.load(content)
 
 
-class UnknownKeys(RecipeFileCase):
-    def test_unknown_key_aborts_with_suggestion(self):
-        recipe = self.load(base_content(common_extra={"gmes": 10}))
-        with self.assertRaises(RecipeError) as ctx:
-            apply_to_parser(make_parser(), [], recipe, "policy")
-        message = str(ctx.exception)
-        self.assertIn("gmes", message)
-        self.assertIn("games", message)
-
-    def test_flag_spelling_suggests_the_dest(self):
-        recipe = self.load(base_content(common_extra={"c-puct": 2.0}))
-        with self.assertRaises(RecipeError) as ctx:
-            apply_to_parser(make_parser(), [], recipe, "value")
-        self.assertIn("c_puct", str(ctx.exception))
-
-    def test_all_problems_are_reported_at_once(self):
-        recipe = self.load(base_content(common_extra={"gmes": 10, "simz": 5}))
-        with self.assertRaises(RecipeError) as ctx:
-            apply_to_parser(make_parser(), [], recipe, "value")
-        self.assertIn("gmes", str(ctx.exception))
-        self.assertIn("simz", str(ctx.exception))
-
-    def test_help_is_not_a_recipe_key(self):
-        recipe = self.load(base_content(common_extra={"help": True}))
-        with self.assertRaises(RecipeError):
-            apply_to_parser(make_parser(), [], recipe, "value")
+class ApplyRejections(RecipeFileCase):
+    def test_apply_to_parser_rejections(self):
+        """(Fall, Zusatzschluessel in `common`, Klasse, Kwargs, Teilstrings der Meldung)."""
+        cases = [
+            ("unknown_key_with_suggestion", {"gmes": 10}, "policy", {}, ["gmes", "games"]),
+            ("flag_spelling_suggests_the_dest", {"c-puct": 2.0}, "value", {}, ["c_puct"]),
+            ("all_problems_are_reported_at_once", {"gmes": 10, "simz": 5}, "value", {},
+             ["gmes", "simz"]),
+            ("help_is_not_a_recipe_key", {"help": True}, "value", {}, []),
+            ("tool_mismatch", {}, "policy", {"tool": "train"}, ["train"]),
+        ]
+        for case, extra, class_name, kwargs, fragments in cases:
+            with self.subTest(case=case):
+                recipe = self.load(base_content(common_extra=extra))
+                with self.assertRaises(RecipeError) as ctx:
+                    apply_to_parser(make_parser(), [], recipe, class_name, **kwargs)
+                for fragment in fragments:
+                    self.assertIn(fragment, str(ctx.exception))
 
 
 class ApplyToParser(RecipeFileCase):
     def test_recipe_values_become_defaults(self):
-        namespace, overrides = apply_to_parser(make_parser(), [], self.load(), "policy")
-        self.assertEqual(namespace.mode, "network")
-        self.assertEqual(namespace.games, 4000)
-        self.assertEqual(namespace.c_puct, 2.0)
-        self.assertEqual(namespace.sims, 100)
-        self.assertEqual(overrides, {})
-
-    def test_required_flag_is_satisfied_by_the_recipe(self):
-        """`--mode` ist Pflicht; das Rezept liefert ihn, argv ist leer."""
-        namespace, _ = apply_to_parser(make_parser(), [], self.load(), "value")
-        self.assertEqual(namespace.mode, "network")
+        """`--mode` ist Pflicht; das Rezept liefert ihn, argv ist leer. Ein Rezept
+        als Text (Pfad) wird geladen."""
+        path = self.write(base_content())
+        for recipe in (self.load(), str(path)):
+            with self.subTest(recipe=type(recipe).__name__):
+                namespace, overrides = apply_to_parser(make_parser(), [], recipe, "policy")
+                self.assertEqual(namespace.mode, "network")
+                self.assertEqual(namespace.games, 4000)
+                self.assertEqual(namespace.c_puct, 2.0)
+                self.assertEqual(namespace.sims, 100)
+                self.assertEqual(overrides, {})
 
     def test_required_flag_stays_required_without_recipe(self):
         quiet_parse_failure(self, lambda: apply_to_parser(make_parser(), [], None, None))
@@ -313,27 +283,34 @@ class ApplyToParser(RecipeFileCase):
         self.assertEqual(namespace.games, 100)
         self.assertEqual(overrides, {})
 
-    def test_cli_override_is_detected_and_logged(self):
-        namespace, overrides = apply_to_parser(make_parser(), ["--games", "10"],
-                                               self.load(), "policy")
-        self.assertEqual(namespace.games, 10)
-        self.assertEqual(overrides, {"games": {"recipe": 4000, "cli": 10}})
-
-    def test_explicit_flag_with_equal_value_is_still_logged(self):
-        """Der Wertvergleich wuerde das uebersehen; die Marke nicht."""
-        _ns, overrides = apply_to_parser(make_parser(), ["--games", "4000"],
-                                         self.load(), "policy")
-        self.assertEqual(overrides, {"games": {"recipe": 4000, "cli": 4000}})
-
-    def test_equals_form_is_detected(self):
-        _ns, overrides = apply_to_parser(make_parser(), ["--c-puct=3"], self.load(), "policy")
-        self.assertEqual(overrides, {"c_puct": {"recipe": 2.0, "cli": 3.0}})
-
-    def test_flag_outside_the_recipe_is_not_an_override(self):
-        namespace, overrides = apply_to_parser(make_parser(), ["--spec", "x.spec.json"],
-                                               self.load(), "policy")
-        self.assertEqual(namespace.spec, "x.spec.json")
-        self.assertEqual(overrides, {})
+    def test_cli_overrides(self):
+        """(Fall, Zusatzschluessel in `common`, Klasse, argv, erwartete Namespace-Werte,
+        erwartete `overrides`). Der Wertvergleich wuerde einen wiederholten gleichen
+        Wert uebersehen; die Marke nicht."""
+        cases = [
+            ("cli_override_is_detected", {}, "policy", ["--games", "10"],
+             {"games": 10}, {"games": {"recipe": 4000, "cli": 10}}),
+            ("explicit_flag_with_equal_value", {}, "policy", ["--games", "4000"],
+             {"games": 4000}, {"games": {"recipe": 4000, "cli": 4000}}),
+            ("equals_form", {}, "policy", ["--c-puct=3"],
+             {"c_puct": 3.0}, {"c_puct": {"recipe": 2.0, "cli": 3.0}}),
+            ("flag_outside_the_recipe_is_no_override", {}, "policy",
+             ["--spec", "x.spec.json"], {"spec": "x.spec.json"}, {}),
+            ("store_true_switched_on_by_cli", {"no_root_noise": False}, "value",
+             ["--no-root-noise"], {"no_root_noise": True},
+             {"no_root_noise": {"recipe": False, "cli": True}}),
+            ("shared_dest_overridden_by_the_other_flag", {"promote_winner": False}, "value",
+             ["--promote-winner"], {"promote_winner": True},
+             {"promote_winner": {"recipe": False, "cli": True}}),
+        ]
+        for case, extra, class_name, argv, want_attrs, want_overrides in cases:
+            with self.subTest(case=case):
+                recipe = self.load(base_content(common_extra=extra))
+                namespace, overrides = apply_to_parser(make_parser(), argv, recipe, class_name)
+                for attr, want in want_attrs.items():
+                    self.assertEqual(getattr(namespace, attr), want)
+                    self.assertIs(type(getattr(namespace, attr)), type(want))
+                self.assertEqual(overrides, want_overrides)
 
     def test_parser_keeps_recipe_defaults_after_the_probe(self):
         parser = make_parser()
@@ -341,56 +318,27 @@ class ApplyToParser(RecipeFileCase):
         self.assertEqual(parser.get_default("games"), 4000)
         self.assertEqual(parser.get_default("c_puct"), 2.0)
 
-    def test_tool_mismatch_aborts(self):
-        with self.assertRaises(RecipeError) as ctx:
-            apply_to_parser(make_parser(), [], self.load(), "policy", tool="train")
-        self.assertIn("train", str(ctx.exception))
-
-    def test_path_is_loaded_when_given_as_text(self):
-        path = self.write(base_content())
-        namespace, _ = apply_to_parser(make_parser(), [], str(path), "policy")
-        self.assertEqual(namespace.games, 4000)
-
 
 class SwitchesAndTypes(RecipeFileCase):
-    def test_store_true_from_recipe(self):
-        namespace, overrides = apply_to_parser(make_parser(), [], self.load(), "value")
-        self.assertIs(namespace.value_only, True)
-        self.assertEqual(overrides, {})
-
-    def test_store_true_switched_on_by_cli_is_an_override(self):
-        recipe = self.load(base_content(common_extra={"no_root_noise": False}))
-        namespace, overrides = apply_to_parser(make_parser(), ["--no-root-noise"], recipe, "value")
-        self.assertIs(namespace.no_root_noise, True)
-        self.assertEqual(overrides, {"no_root_noise": {"recipe": False, "cli": True}})
-
-    def test_shared_dest_store_false_from_recipe(self):
-        recipe = self.load(base_content(common_extra={"promote_winner": False}))
-        namespace, overrides = apply_to_parser(make_parser(), [], recipe, "value")
-        self.assertIs(namespace.promote_winner, False)
-        self.assertEqual(overrides, {})
-
-    def test_shared_dest_overridden_by_the_other_flag(self):
-        recipe = self.load(base_content(common_extra={"promote_winner": False}))
-        namespace, overrides = apply_to_parser(make_parser(), ["--promote-winner"], recipe, "value")
-        self.assertIs(namespace.promote_winner, True)
-        self.assertEqual(overrides, {"promote_winner": {"recipe": False, "cli": True}})
-
-    def test_int_is_accepted_for_float(self):
-        recipe = self.load(base_content(common_extra={"c_puct": 2}))
-        namespace, _ = apply_to_parser(make_parser(), [], recipe, "value")
-        self.assertEqual(namespace.c_puct, 2.0)
-        self.assertIsInstance(namespace.c_puct, float)
-
-    def test_null_where_the_default_is_none(self):
-        recipe = self.load(base_content(common_extra={"pcr_full_prob": None}))
-        namespace, _ = apply_to_parser(make_parser(), [], recipe, "value")
-        self.assertIsNone(namespace.pcr_full_prob)
-
-    def test_list_argument(self):
-        recipe = self.load(base_content(common_extra={"profile": [1, 0.5, 0]}))
-        namespace, _ = apply_to_parser(make_parser(), [], recipe, "value")
-        self.assertEqual(namespace.profile, [1.0, 0.5, 0.0])
+    def test_values_from_the_recipe(self):
+        """(Fall, Zusatzschluessel, Klasse, Attribut, erwarteter Wert); Rezeptwerte
+        sind nie ein Override."""
+        cases = [
+            ("store_true", {}, "value", "value_only", True),
+            ("shared_dest_store_false", {"promote_winner": False}, "value",
+             "promote_winner", False),
+            ("int_is_accepted_for_float", {"c_puct": 2}, "value", "c_puct", 2.0),
+            ("null_where_the_default_is_none", {"pcr_full_prob": None}, "value",
+             "pcr_full_prob", None),
+            ("list_argument", {"profile": [1, 0.5, 0]}, "value", "profile", [1.0, 0.5, 0.0]),
+        ]
+        for case, extra, class_name, attr, want in cases:
+            with self.subTest(case=case):
+                recipe = self.load(base_content(common_extra=extra))
+                namespace, overrides = apply_to_parser(make_parser(), [], recipe, class_name)
+                self.assertEqual(getattr(namespace, attr), want)
+                self.assertIs(type(getattr(namespace, attr)), type(want))
+                self.assertEqual(overrides, {})
 
     def test_wrong_type_aborts(self):
         cases = [
@@ -418,39 +366,61 @@ class SwitchesAndTypes(RecipeFileCase):
 
 
 class CommandLineConsistency(RecipeFileCase):
-    def test_recipe_on_the_command_line_must_be_the_applied_one(self):
-        recipe = self.load()
-        other = self.write(base_content(), name="other.recipe.json")
-        with self.assertRaises(RecipeError):
-            apply_to_parser(make_parser(), ["--recipe", str(other), "--class", "policy"],
-                            recipe, "policy")
-
-    def test_class_on_the_command_line_must_be_the_applied_one(self):
-        recipe = self.load()
-        with self.assertRaises(RecipeError):
-            apply_to_parser(make_parser(), ["--recipe", recipe.path, "--class", "value"],
-                            recipe, "policy")
-
-    def test_matching_command_line_is_accepted(self):
-        recipe = self.load()
-        namespace, _ = apply_to_parser(make_parser(),
-                                       ["--recipe", recipe.path, "--class", "policy"],
-                                       recipe, "policy")
-        self.assertEqual(namespace.recipe_class, "policy")
-
-    def test_recipe_on_the_command_line_but_not_applied(self):
-        """Der Vorab-Parse fehlt: dann waere `env` nie gesetzt worden."""
-        path = self.write(base_content())
-        with self.assertRaises(RecipeError):
-            apply_to_parser(make_parser(), ["--mode", "mcts", "--recipe", str(path)], None, None)
+    def test_command_line_against_the_applied_recipe(self):
+        """(Fall, argv aus (angewandtes Rezept, anderes Rezept), uebergebenes Rezept
+        ja/nein, uebergebene Klasse, soll abbrechen?). Der Vorab-Parse fehlt: dann
+        waere `env` nie gesetzt worden."""
+        cases = [
+            ("recipe_on_the_command_line_must_be_the_applied_one",
+             lambda recipe, other: ["--recipe", str(other), "--class", "policy"],
+             True, "policy", True),
+            ("class_on_the_command_line_must_be_the_applied_one",
+             lambda recipe, other: ["--recipe", recipe.path, "--class", "value"],
+             True, "policy", True),
+            ("recipe_on_the_command_line_but_not_applied",
+             lambda recipe, other: ["--mode", "mcts", "--recipe", str(other)],
+             False, None, True),
+            ("matching_command_line_is_accepted",
+             lambda recipe, other: ["--recipe", recipe.path, "--class", "policy"],
+             True, "policy", False),
+        ]
+        for case, make_argv, pass_recipe, class_name, aborts in cases:
+            with self.subTest(case=case):
+                recipe = self.load()
+                other = self.write(base_content(), name="other.recipe.json")
+                argv = make_argv(recipe, other)
+                applied = recipe if pass_recipe else None
+                if aborts:
+                    with self.assertRaises(RecipeError):
+                        apply_to_parser(make_parser(), argv, applied, class_name)
+                else:
+                    namespace, _ = apply_to_parser(make_parser(), argv, applied, class_name)
+                    self.assertEqual(namespace.recipe_class, "policy")
 
 
 class ApplyEnv(unittest.TestCase):
-    def test_only_mosaic_names(self):
-        environ = {}
-        with self.assertRaises(RecipeError):
-            apply_env({"PATH": "x"}, environ=environ)
-        self.assertEqual(environ, {})
+    def test_rejections_set_nothing(self):
+        """(Fall, abzubildende Variablen, Kwargs, Umgebung vorher, Teilstring der
+        Meldung). Alles-oder-nichts: nach jeder Ablehnung ist die Umgebung
+        unveraendert."""
+        reserved = {"MOSAIC_RETURN_ORDER_RANDOM_P": "Schluessel return_order_random_p nehmen"}
+        cases = [
+            ("only_mosaic_names", {"PATH": "x"}, {}, {}, "PATH"),
+            ("bool_value", {"MOSAIC_A": True}, {}, {}, "MOSAIC_A"),
+            ("none_value", {"MOSAIC_A": None}, {}, {}, "MOSAIC_A"),
+            ("list_value", {"MOSAIC_A": [1, 2]}, {}, {}, "MOSAIC_A"),
+            ("double_source", {"MOSAIC_A": "2", "MOSAIC_B": "3"}, {}, {"MOSAIC_A": "1"},
+             "MOSAIC_A"),
+            ("reserved_name_with_hint", {"MOSAIC_RETURN_ORDER_RANDOM_P": "0.81"},
+             {"reserved": reserved}, {}, "return_order_random_p"),
+        ]
+        for case, mapping, kwargs, before, fragment in cases:
+            with self.subTest(case=case):
+                environ = dict(before)
+                with self.assertRaises(RecipeError) as ctx:
+                    apply_env(mapping, environ=environ, **kwargs)
+                self.assertIn(fragment, str(ctx.exception))
+                self.assertEqual(environ, before)
 
     def test_values_become_text(self):
         environ = {}
@@ -458,38 +428,20 @@ class ApplyEnv(unittest.TestCase):
         self.assertEqual(environ, {"MOSAIC_A": "1", "MOSAIC_B": "0.81", "MOSAIC_C": "x"})
         self.assertEqual(len(report["set"]), 3)
 
-    def test_bool_and_list_values_are_rejected(self):
-        for value in (True, None, [1, 2]):
-            with self.subTest(value=value):
-                with self.assertRaises(RecipeError):
-                    apply_env({"MOSAIC_A": value}, environ={})
-
-    def test_double_source_aborts_and_sets_nothing(self):
-        environ = {"MOSAIC_A": "1"}
-        with self.assertRaises(RecipeError) as ctx:
-            apply_env({"MOSAIC_A": "2", "MOSAIC_B": "3"}, environ=environ)
-        self.assertIn("MOSAIC_A", str(ctx.exception))
-        self.assertEqual(environ, {"MOSAIC_A": "1"})     # alles-oder-nichts
-
-    def test_same_value_is_no_conflict(self):
-        environ = {"MOSAIC_A": "1"}
-        report = apply_env({"MOSAIC_A": 1}, environ=environ)
-        self.assertEqual(report["unchanged"], ["MOSAIC_A"])
-
-    def test_allow_existing_replaces_and_reports(self):
-        environ = {"MOSAIC_A": "1"}
-        report = apply_env({"MOSAIC_A": "2"}, allow_existing=True, environ=environ)
-        self.assertEqual(environ["MOSAIC_A"], "2")
-        self.assertEqual(report["replaced"], ["MOSAIC_A: 1 -> 2"])
-
-    def test_reserved_name_is_rejected_with_hint(self):
-        reserved = {"MOSAIC_RETURN_ORDER_RANDOM_P": "Schluessel return_order_random_p nehmen"}
-        environ = {}
-        with self.assertRaises(RecipeError) as ctx:
-            apply_env({"MOSAIC_RETURN_ORDER_RANDOM_P": "0.81"}, reserved=reserved,
-                      environ=environ)
-        self.assertIn("return_order_random_p", str(ctx.exception))
-        self.assertEqual(environ, {})
+    def test_existing_variables(self):
+        """(Fall, Umgebung vorher, Abbildung, Kwargs, Umgebung nachher, Meldeschluessel, Meldung)."""
+        cases = [
+            ("same_value_is_no_conflict", {"MOSAIC_A": "1"}, {"MOSAIC_A": 1}, {},
+             {"MOSAIC_A": "1"}, "unchanged", ["MOSAIC_A"]),
+            ("allow_existing_replaces_and_reports", {"MOSAIC_A": "1"}, {"MOSAIC_A": "2"},
+             {"allow_existing": True}, {"MOSAIC_A": "2"}, "replaced", ["MOSAIC_A: 1 -> 2"]),
+        ]
+        for case, before, mapping, kwargs, after, key, want in cases:
+            with self.subTest(case=case):
+                environ = dict(before)
+                report = apply_env(mapping, environ=environ, **kwargs)
+                self.assertEqual(environ, after)
+                self.assertEqual(report[key], want)
 
 
 class EarlyEnvFromArgv(RecipeFileCase):
@@ -503,13 +455,11 @@ class EarlyEnvFromArgv(RecipeFileCase):
         self.assertEqual(result["class"], "policy")
         self.assertIsInstance(result["recipe"], Recipe)
 
-    def test_without_recipe_nothing_happens(self):
+    def test_without_a_recipe_argument(self):
         environ = {}
         self.assertIsNone(apply_recipe_env_from_argv(["--games", "5"], environ=environ))
         self.assertEqual(environ, {})
-
-    def test_class_without_recipe_aborts(self):
-        with self.assertRaises(RecipeError):
+        with self.assertRaises(RecipeError):      # `--class` ohne Rezept
             apply_recipe_env_from_argv(["--class", "policy"], environ={})
 
     def test_tool_mismatch_aborts_before_setting_env(self):
@@ -545,63 +495,57 @@ class ManifestBlock(RecipeFileCase):
         self.assertEqual(list(block["mosaic_env"]), ["MOSAIC_A", "MOSAIC_B"])
         self.assertNotIn("PATH", block["mosaic_env"])
         json.dumps(block)  # muss ins Manifest passen
-
-    def test_plain_dict_is_hashed_from_the_file(self):
-        path = self.write(base_content())
-        block = manifest_block(base_content(), path, None, {}, environ={})
-        self.assertEqual(block["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+        # der Schnappschuss selbst: sortiert und auf MOSAIC_* gefiltert
+        snapshot = mosaic_env_snapshot({"MOSAIC_Z": "1", "OTHER": "2", "MOSAIC_A": "3"})
+        self.assertEqual(list(snapshot.items()), [("MOSAIC_A", "3"), ("MOSAIC_Z", "1")])
+        # ein einfaches dict statt Recipe wird aus der Datei gehasht
+        plain = manifest_block(base_content(), path, None, {}, environ={})
+        self.assertEqual(plain["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
 
     def test_no_recipe_means_no_block(self):
         self.assertIsNone(manifest_block(None, None, None, {}))
-
-    def test_env_snapshot_is_sorted_and_filtered(self):
-        snapshot = mosaic_env_snapshot({"MOSAIC_Z": "1", "OTHER": "2", "MOSAIC_A": "3"})
-        self.assertEqual(list(snapshot.items()), [("MOSAIC_A", "3"), ("MOSAIC_Z", "1")])
 
 
 class CheckEngineConfig(unittest.TestCase):
     ENGINE = {"input_size": 888, "num_actions": 414, "active_leaf": "Net",
               "use_gumbel_search": True, "gumbel_c_scale": 0.1 + 0.2}
 
-    def test_match_is_empty(self):
-        expected = {"input_size": 888, "num_actions": 414.0, "active_leaf": "Net",
-                    "use_gumbel_search": True}
-        self.assertEqual(check_engine_config(self.ENGINE, expected), [])
-
-    def test_numbers_are_compared_as_floats(self):
-        self.assertEqual(check_engine_config(self.ENGINE, {"gumbel_c_scale": 0.3}), [])
-        self.assertEqual(check_engine_config(self.ENGINE, {"input_size": "888"}), [])
-
-    def test_deviation_is_found(self):
-        deviations = check_engine_config(self.ENGINE, {"input_size": 755, "num_actions": 414})
-        self.assertEqual(len(deviations), 1)
-        self.assertIn("input_size", deviations[0])
-
-    def test_missing_key_is_a_deviation(self):
-        deviations = check_engine_config(self.ENGINE, {"contract_hash": "abc"})
-        self.assertEqual(len(deviations), 1)
-        self.assertIn("contract_hash", deviations[0])
-
-    def test_bool_is_not_a_number(self):
-        self.assertEqual(len(check_engine_config({"flag": 1}, {"flag": True})), 1)
-
-    def test_paths_are_compared_normalized(self):
-        """par.7b: ein Modellpfad kommt unter Windows mit Rueckstrichen aus pathlib,
-        das Rezept schreibt Vorwaertsstriche; ein anderes Modell bleibt eine Abweichung."""
+    def test_engine_config_cases(self):
+        """(Fall, Ist-Konfiguration, Erwartung, Zahl der Abweichungen, Teilstring der
+        ersten Abweichung). Zahlen werden als float verglichen, bool ist keine Zahl,
+        Pfade werden normalisiert (par.7b: ein Modellpfad kommt unter Windows mit
+        Rueckstrichen aus pathlib, das Rezept schreibt Vorwaertsstriche; ein anderes
+        Modell bleibt eine Abweichung); das `_error`-dict aus
+        selfplay_manifest._engine_config darf nicht als gruen durchgehen."""
         import os
-        got = {"label_model": os.path.normpath("models/alphazero_v32-b01_brierbest.onnx")}
-        self.assertEqual(check_engine_config(got, {"label_model": "models/alphazero_v32-b01_brierbest.onnx"}), [])
-        self.assertEqual(len(check_engine_config(got, {"label_model": "models/alphazero_v33-b01.onnx"})), 1)
-        self.assertEqual(len(check_engine_config({"label_model": None},
-                                                 {"label_model": "models/x.onnx"})), 1)
-        self.assertEqual(check_engine_config({"label_model": None}, {"label_model": None}), [])
-
-    def test_error_dict_is_not_green(self):
-        """Das `_error`-dict aus selfplay_manifest._engine_config darf nicht
-        als gruen durchgehen."""
-        deviations = check_engine_config({"_error": "altes Wheel"}, {"input_size": 888})
-        self.assertEqual(len(deviations), 1)
-        self.assertIn("_error", deviations[0])
+        got_path = {"label_model": os.path.normpath("models/alphazero_v32-b01_brierbest.onnx")}
+        cases = [
+            ("match_is_empty", self.ENGINE,
+             {"input_size": 888, "num_actions": 414.0, "active_leaf": "Net",
+              "use_gumbel_search": True}, 0, None),
+            ("float_tolerance", self.ENGINE, {"gumbel_c_scale": 0.3}, 0, None),
+            ("number_as_text", self.ENGINE, {"input_size": "888"}, 0, None),
+            ("deviation_is_found", self.ENGINE, {"input_size": 755, "num_actions": 414}, 1,
+             "input_size"),
+            ("missing_key_is_a_deviation", self.ENGINE, {"contract_hash": "abc"}, 1,
+             "contract_hash"),
+            ("bool_is_not_a_number", {"flag": 1}, {"flag": True}, 1, None),
+            ("path_normalized", got_path,
+             {"label_model": "models/alphazero_v32-b01_brierbest.onnx"}, 0, None),
+            ("other_model_is_a_deviation", got_path,
+             {"label_model": "models/alphazero_v33-b01.onnx"}, 1, None),
+            ("none_against_a_path", {"label_model": None}, {"label_model": "models/x.onnx"},
+             1, None),
+            ("none_against_none", {"label_model": None}, {"label_model": None}, 0, None),
+            ("error_dict_is_not_green", {"_error": "altes Wheel"}, {"input_size": 888}, 1,
+             "_error"),
+        ]
+        for case, got, expected, count, fragment in cases:
+            with self.subTest(case=case):
+                deviations = check_engine_config(got, expected)
+                self.assertEqual(len(deviations), count)
+                if fragment is not None:
+                    self.assertIn(fragment, deviations[0])
 
 
 if __name__ == "__main__":

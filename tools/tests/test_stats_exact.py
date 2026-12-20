@@ -54,39 +54,33 @@ class TheFormulaIsCorrect(unittest.TestCase):
                 with self.subTest(k=k, n=n):
                     self.assertAlmostEqual(binom_p_two_sided(k, n), brute_force(k, n), places=12)
 
-    def test_no_observation_cannot_be_rejected(self):
-        self.assertEqual(binom_p_two_sided(0, 0), 1.0)
-
-    def test_a_perfect_split_is_the_least_surprising(self):
-        self.assertEqual(binom_p_two_sided(50, 100), 1.0)
-
-    def test_it_is_symmetric(self):
+    def test_known_values_and_properties_beyond_the_enumeration(self):
+        """Was die Aufzaehlung (n <= 20) nicht erreicht: Randwerte, Symmetrie bis
+        n = 101 und die Obergrenze 1 bis n = 39."""
+        for name, k, n in (("no_observation_cannot_be_rejected", 0, 0),
+                           ("a_perfect_split_is_the_least_surprising", 50, 100)):
+            with self.subTest(case=name):
+                self.assertEqual(binom_p_two_sided(k, n), 1.0)
         for n in (7, 20, 101):
             for k in range(n + 1):
-                with self.subTest(k=k, n=n):
+                with self.subTest(case="symmetric", k=k, n=n):
                     self.assertAlmostEqual(binom_p_two_sided(k, n),
                                            binom_p_two_sided(n - k, n), places=12)
-
-    def test_it_never_exceeds_one(self):
         for n in range(0, 40):
             for k in range(n + 1):
-                self.assertLessEqual(binom_p_two_sided(k, n), 1.0)
+                with self.subTest(case="never_exceeds_one", k=k, n=n):
+                    self.assertLessEqual(binom_p_two_sided(k, n), 1.0)
 
 
 class TheThreeNamesAreTheSameTest(unittest.TestCase):
     """Die Namen sagen, was der Aufrufer MEINT -- gerechnet wird dasselbe."""
 
-    def test_mcnemar_is_the_binomial_over_discordant_pairs(self):
+    def test_mcnemar_and_sign_test_are_the_binomial_over_discordant_pairs(self):
         for b in range(0, 25):
             for c in range(0, 25):
                 with self.subTest(b=b, c=c):
                     self.assertEqual(mcnemar_exact_p(b, c), binom_p_two_sided(b, b + c))
-
-    def test_sign_test_is_the_same(self):
-        for a in range(0, 25):
-            for b in range(0, 25):
-                with self.subTest(a=a, b=b):
-                    self.assertEqual(sign_test_p(a, b), mcnemar_exact_p(a, b))
+                    self.assertEqual(sign_test_p(b, c), mcnemar_exact_p(b, c))
 
 
 class NoToolKeepsItsOwnCopy(unittest.TestCase):

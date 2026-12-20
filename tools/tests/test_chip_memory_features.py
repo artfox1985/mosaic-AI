@@ -68,24 +68,24 @@ class KnobSemantics(unittest.TestCase):
             if v is not None:
                 os.environ[k] = v
 
-    def test_only_exact_one_switches_on(self):
-        os.environ.pop(KNOB, None)
-        self.assertFalse(cmf.chip_memory_features_active())
-        for off in ("", "0", "true", "yes", " 1"):
-            os.environ[KNOB] = off
-            self.assertFalse(cmf.chip_memory_features_active(), repr(off))
-        os.environ[KNOB] = "1"
-        self.assertTrue(cmf.chip_memory_features_active())
-
-    def test_expected_width_combines_both_knobs(self):
-        for e4, chip, want in ((None, None, 888), ("1", None, 936), (None, "1", 918), ("1", "1", 966)):
-            os.environ.pop(E4_KNOB, None)
+    def test_knob_and_expected_width(self):
+        with self.subTest(case="only_exact_one_switches_on"):
             os.environ.pop(KNOB, None)
-            if e4:
-                os.environ[E4_KNOB] = e4
-            if chip:
-                os.environ[KNOB] = chip
-            self.assertEqual(cmf.expected_input_size(), want, (e4, chip))
+            self.assertFalse(cmf.chip_memory_features_active())
+            for off in ("", "0", "true", "yes", " 1"):
+                os.environ[KNOB] = off
+                self.assertFalse(cmf.chip_memory_features_active(), repr(off))
+            os.environ[KNOB] = "1"
+            self.assertTrue(cmf.chip_memory_features_active())
+        for e4, chip, want in ((None, None, 888), ("1", None, 936), (None, "1", 918), ("1", "1", 966)):
+            with self.subTest(case="expected_width_combines_both_knobs", e4=e4, chip=chip):
+                os.environ.pop(E4_KNOB, None)
+                os.environ.pop(KNOB, None)
+                if e4:
+                    os.environ[E4_KNOB] = e4
+                if chip:
+                    os.environ[KNOB] = chip
+                self.assertEqual(cmf.expected_input_size(), want, (e4, chip))
 
     def test_key_guard_fires_when_knob_and_config_disagree(self):
         import config
@@ -137,23 +137,24 @@ class AppendSwitch(unittest.TestCase):
             self.assertEqual(out[:before], base)
             self.assertEqual(out[before:], [0.5] * cmf.CHIP_MEMORY_VALUES)
 
-    def test_wrong_length_before_is_an_error(self):
-        sys.modules["mosaic_rust"] = _FakeWheel(cmf.CHIP_MEMORY_VALUES)
-        # 966 ohne vorher angehaengten E4-Block: der Chip-Block saesse auf 888.
-        with self.assertRaises(RuntimeError):
-            cmf.append_chip_memory([0.0] * 888, {}, 966)
-        with self.assertRaises(RuntimeError):
-            cmf.append_chip_memory([0.0] * 936, {}, 918)
-
-    def test_missing_export_is_a_hard_error(self):
-        sys.modules["mosaic_rust"] = types.ModuleType("mosaic_rust")
-        with self.assertRaises(RuntimeError):
-            cmf.chip_memory_values({})
-
-    def test_wrong_block_length_is_a_hard_error(self):
-        sys.modules["mosaic_rust"] = _FakeWheel(cmf.CHIP_MEMORY_VALUES - 1)
-        with self.assertRaises(RuntimeError):
-            cmf.chip_memory_values({})
+    def test_hard_errors(self):
+        # (Fall, Fake-Wheel, Aufruf); jeder Fall muss RuntimeError werfen
+        cases = [
+            # 966 ohne vorher angehaengten E4-Block: der Chip-Block saesse auf 888.
+            ("wrong_length_before_966", _FakeWheel(cmf.CHIP_MEMORY_VALUES),
+             lambda: cmf.append_chip_memory([0.0] * 888, {}, 966)),
+            ("wrong_length_before_918", _FakeWheel(cmf.CHIP_MEMORY_VALUES),
+             lambda: cmf.append_chip_memory([0.0] * 936, {}, 918)),
+            ("missing_export", types.ModuleType("mosaic_rust"),
+             lambda: cmf.chip_memory_values({})),
+            ("wrong_block_length", _FakeWheel(cmf.CHIP_MEMORY_VALUES - 1),
+             lambda: cmf.chip_memory_values({})),
+        ]
+        for name, wheel, call in cases:
+            with self.subTest(case=name):
+                sys.modules["mosaic_rust"] = wheel
+                with self.assertRaises(RuntimeError):
+                    call()
 
 
 class CropRefusesBrokenBlocks(unittest.TestCase):
@@ -176,23 +177,21 @@ class CropRefusesBrokenBlocks(unittest.TestCase):
         out, _ = self.nn.crop_features_to_model(self._model(model_width), "2d", flats)
         return out
 
-    def test_legacy_crops_still_work(self):
+    def test_crops(self):
+        # Alte Schnitte funktionieren weiter: Vorderschnitt, keine Umordnung.
         for delivered, model_width in ((936, 888), (918, 888), (966, 888), (888, 888),
                                        (888, 794), (966, 794), (936, 936), (918, 918),
                                        (966, 966), (966, 936)):
-            out = self._crop(delivered, model_width)
-            self.assertEqual(out.shape[1], model_width, (delivered, model_width))
-            self.assertEqual(out[0, -1].item(), model_width - 1, "Vorderschnitt, keine Umordnung")
-
-    def test_wrong_or_cut_blocks_are_refused(self):
+            with self.subTest(case="legacy_crop", delivered=delivered, model_width=model_width):
+                out = self._crop(delivered, model_width)
+                self.assertEqual(out.shape[1], model_width, (delivered, model_width))
+                self.assertEqual(out[0, -1].item(), model_width - 1, "Vorderschnitt, keine Umordnung")
+        # Falsche oder angeschnittene Bloecke, und ein breiteres Modell als geliefert, sind Fehler.
         for delivered, model_width in ((966, 918), (936, 918), (936, 900), (918, 900),
-                                       (966, 950), (1000, 918)):
-            with self.assertRaises(RuntimeError, msg=(delivered, model_width)):
-                self._crop(delivered, model_width)
-
-    def test_model_wider_than_delivered_stays_an_error(self):
-        with self.assertRaises(RuntimeError):
-            self._crop(888, 918)
+                                       (966, 950), (1000, 918), (888, 918)):
+            with self.subTest(case="refused", delivered=delivered, model_width=model_width):
+                with self.assertRaises(RuntimeError):
+                    self._crop(delivered, model_width)
 
 
 def _kind_from_colors(colors):
@@ -219,11 +218,9 @@ class ParityOnRealStates(unittest.TestCase):
         import neural_net
         cls.nn = neural_net
 
-    def test_states_cover_spent_chips(self):
+    def test_block_matches_independent_oracle(self):
         with_spent = [s for s in self.states if any(p.get("spent_bonus_chips") for p in s["players"])]
         self.assertGreater(len(with_spent), 0, "Partie ohne ausgegebene Chips, Orakel prueft Block 2 nicht")
-
-    def test_block_matches_independent_oracle(self):
         full = self.states[0]["hidden_bonus_chip_kinds"]
         self.assertEqual(self.states[0]["round"], 1)
         self.assertEqual(sum(full), 20, "Rundenbeginn 1: der ganze Vorrat ist verdeckt")

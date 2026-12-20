@@ -1,0 +1,125 @@
+Stufe 3 (VERDICHTEN), Python-Guards, 2026-12-20
+Nur tools/tests/ geaendert; Produktionscode unveraendert.
+Zaehlung: t = Testmethoden (`def test_`, zur Laufzeit gezaehlt), sub = ausgefuehrte subTest-Zeilen,
+f = Faelle = Tests ohne subTest + subTest-Zeilen (Grundmenge: je Datei, Einheit: Testfall).
+Vorher = Stand nach Stufe 2 (aktuelle Dateien, nicht die Zahlen des Berichts), Messung per
+Skript mit TestResult.addSubTest-Zaehler. Alle Dateien einzeln gruen
+(`python -X utf8 -m unittest discover -s tools/tests -p "<datei>.py"`, Exit 0).
+f faellt, wo eine reine Vorbedingung (z.B. KNOWN_FIELDS lesbar) als Assertion in den Host wanderte;
+jede Eingabe/Erwartung bleibt als Zeile oder Assertion erhalten.
+
+DATEI                                   t vorher->nachher   f vorher->nachher
+test_recipe_config                      71 -> 27            85 -> 83
+test_spec_env                           12 -> 9             12 -> 11
+test_window_key_covers_data_knobs        4 -> 3              4 -> 3
+test_cache_key_knobs_are_env_coupled     4 -> 3              4 -> 3
+test_cache_key_path_form                 4 -> 2              4 -> 8
+test_chip_memory_cache_keys              2 -> 2              2 -> 3   (nimmt E4 auf)
+test_supply_demand_cache_keys            1 -> Datei entfernt (Inhalt = Zeile E4 in chip_memory)
+test_silent_skip_rule                   12 -> 4             19 -> 18
+test_pre_push_logtext                    4 -> 3              4 -> 12
+test_export_partial_load                 6 -> 4              6 -> 6
+Unveraendert (nichts zusammenzulegen): test_self_play_recipe 7, test_train_recipe 6,
+test_paired_gating_recipe 4, test_selfplay_manifest_flags 5, test_train_manifest_flags 3,
+test_spec_add_field 3, test_g2_record_fields_tolerated 1, test_window_cache_key_planes_ablation 3,
+test_cache_key_feature_formula_version 2, test_cache_overwrite_guard 3, test_cache_doctor 5,
+test_name_path_cache_key_guard 2, test_trajectory_variant_cache_keys 3, test_block_key_file_size 2,
+test_corpus_io_atomic 3, test_policy_width_415_to_451 4, test_widen_flat_input_weight 2.
+SUMME der 27 Dateien: 178 -> 115 Testmethoden (Datei supply_demand eingerechnet).
+
+== Namen alt -> neu (Datei: alt -> neu) ==
+
+test_recipe_config.py
+  LoadRecipe: test_wrong_version_aborts, test_missing_tool_aborts, test_unknown_section_aborts_with_suggestion,
+    test_duplicate_key_aborts, test_env_name_without_prefix_is_rejected_on_load, test_env_bool_is_rejected_on_load,
+    test_env_variable_in_argument_section_points_to_env, test_reserved_dest_in_recipe_is_rejected,
+    test_empty_classes_section_is_rejected  -> test_load_rejections (9 Zeilen)
+  Resolve: test_class_overrides_common, test_class_value_beats_common_value, test_class_meta_keys_are_not_arguments
+    -> test_class_resolution (2 Zeilen: policy, value; exakter Vergleich von args und env)
+  Resolve: test_missing_class_lists_the_available_ones, test_no_class_chosen_although_classes_exist,
+    test_class_chosen_but_recipe_has_none -> test_class_selection_errors (3 Zeilen)
+  ClassExpectation: test_class_expectation_is_not_an_argument -> Assertion in
+    test_class_extends_and_overrides_the_recipe_wide_expectation
+  UnknownKeys (Klasse umbenannt ApplyRejections): test_unknown_key_aborts_with_suggestion, test_flag_spelling_suggests_the_dest,
+    test_all_problems_are_reported_at_once, test_help_is_not_a_recipe_key, ApplyToParser.test_tool_mismatch_aborts
+    -> test_apply_to_parser_rejections (5 Zeilen)
+  ApplyToParser: test_recipe_values_become_defaults, test_required_flag_is_satisfied_by_the_recipe,
+    test_path_is_loaded_when_given_as_text -> test_recipe_values_become_defaults (2 Zeilen: Recipe-Objekt, Pfadtext;
+    Pflicht-Flag --mode wird bei leerem argv vom Rezept geliefert = Assertion mode == "network")
+  ApplyToParser/SwitchesAndTypes: test_cli_override_is_detected_and_logged, test_explicit_flag_with_equal_value_is_still_logged,
+    test_equals_form_is_detected, test_flag_outside_the_recipe_is_not_an_override,
+    test_store_true_switched_on_by_cli_is_an_override, test_shared_dest_overridden_by_the_other_flag
+    -> test_cli_overrides (6 Zeilen)
+  SwitchesAndTypes: test_store_true_from_recipe, test_shared_dest_store_false_from_recipe, test_int_is_accepted_for_float,
+    test_null_where_the_default_is_none, test_list_argument -> test_values_from_the_recipe (5 Zeilen)
+  CommandLineConsistency: test_recipe_on_the_command_line_must_be_the_applied_one, test_class_on_the_command_line_must_be_the_applied_one,
+    test_matching_command_line_is_accepted, test_recipe_on_the_command_line_but_not_applied
+    -> test_command_line_against_the_applied_recipe (4 Zeilen, davon 1 positive)
+  ApplyEnv: test_only_mosaic_names, test_bool_and_list_values_are_rejected (3 subTests), test_double_source_aborts_and_sets_nothing,
+    test_reserved_name_is_rejected_with_hint -> test_rejections_set_nothing (6 Zeilen; Umgebung nach Ablehnung stets unveraendert)
+  ApplyEnv: test_same_value_is_no_conflict, test_allow_existing_replaces_and_reports -> test_existing_variables (2 Zeilen)
+  EarlyEnvFromArgv: test_without_recipe_nothing_happens, test_class_without_recipe_aborts -> test_without_a_recipe_argument
+  ManifestBlock: test_plain_dict_is_hashed_from_the_file, test_env_snapshot_is_sorted_and_filtered
+    -> Assertionen in test_block_carries_sha256_content_overrides_and_env
+  CheckEngineConfig: test_match_is_empty, test_numbers_are_compared_as_floats, test_deviation_is_found,
+    test_missing_key_is_a_deviation, test_bool_is_not_a_number, test_paths_are_compared_normalized,
+    test_error_dict_is_not_green -> test_engine_config_cases (11 Zeilen)
+  Unveraendert: test_sha256_is_over_the_file_bytes, test_byte_order_mark_is_tolerated, test_without_classes_only_common_applies,
+    test_class_extends_and_overrides..., test_class_expectation_must_be_an_object, test_required_flag_stays_required_without_recipe,
+    test_without_recipe_it_is_a_plain_parse, test_parser_keeps_recipe_defaults_after_the_probe, test_wrong_type_aborts (13 Zeilen),
+    test_values_become_text, test_sets_the_class_env_and_ignores_other_flags, test_tool_mismatch_aborts_before_setting_env,
+    test_early_result_feeds_apply_to_parser, test_no_recipe_means_no_block
+
+test_spec_env.py
+  test_known_fields_is_readable -> erste Assertion in test_every_known_field_is_decided
+  test_deliberate_exception_is_reported_apart, test_unknown_field_is_reported_loudly -> test_unmapped_fields_are_reported_apart (2 Zeilen)
+  test_existing_environment_wins_when_asked, test_spec_wins_by_default -> test_existing_environment_against_the_spec (2 Zeilen)
+
+test_window_key_covers_data_knobs.py
+  test_key_material_is_a_single_expression -> Vorbedingung am Anfang von test_every_data_knob_appears_in_the_window_key
+
+test_cache_key_knobs_are_env_coupled.py
+  test_moon_target_source_asks_the_environment -> Assertion am Ende von test_no_new_knob_with_a_concrete_default
+    (Default von moon_target_source muss None sein, auch wenn jemand ihn in ALTBESTAND eintraegt)
+
+test_cache_key_path_form.py
+  test_three_path_forms_give_one_key, test_helper_normalizes_relative_and_absolute_input,
+  test_helper_key_is_independent_of_the_working_directory -> test_every_path_form_gives_one_key (7 Zeilen:
+    roh/helfer je basename/relativ/absolut plus Helfer-Basename aus anderem Arbeitsverzeichnis)
+
+test_chip_memory_cache_keys.py / test_supply_demand_cache_keys.py
+  test_supply_demand_cache_keys.test_knob_moves_both_keys_and_the_width -> Zeile (E4_KNOB, 936) in
+    test_chip_memory_cache_keys.test_knob_moves_both_keys_and_the_width (Zeile (KNOB, 918) = bisheriger Chip-Fall;
+    Kombination beider = 966 bleibt); Datei test_supply_demand_cache_keys.py entfernt
+    (docs/tools_index.md ist generiert und zieht beim naechsten Lauf nach).
+
+test_silent_skip_rule.py
+  test_return_pattern_matches, test_trigger_matches -> test_both_halves_match
+  test_plain_return_on_its_own_line, test_return_ok_unit, test_let_else_form, test_panic_instead_of_return_is_not_flagged,
+    test_a_return_with_a_value_is_not_a_skip -> test_return_forms (5 Zeilen)
+  test_known_triggers (5 Zeilen), test_ordinary_line_is_no_trigger -> test_trigger_lines (6 Zeilen)
+  test_recognises_the_usual_openers (4 Zeilen), test_does_not_trip_on_a_similar_name,
+    test_does_not_trip_on_production_code -> test_module_start_lines (6 Zeilen)
+
+test_pre_push_logtext.py
+  test_log_lines_and_comments_count, test_pure_string_continuation_counts -> test_logtext_lines_count (7 Zeilen)
+  test_match_arms_and_json_keys_do_not_count: 4 Assertionen jetzt 4 subTest-Zeilen (Name unveraendert)
+
+test_export_partial_load.py
+  test_shape_mismatch_aborts, test_missing_key_aborts, test_unexpected_key_aborts -> test_incomplete_checkpoints_abort (3 Zeilen)
+
+== Bewusst NICHT zusammengelegt (Regel 4) ==
+- test_paired_gating_recipe.test_main_writes_recipe_into_the_artifact: Bericht nennt es "durch test_with_recipe_block_and_green_guard
+  ueberdeckt", aber nur teilweise; es prueft die main()-Verdrahtung (Rezept-env vorab, --out, base_seed, overrides == {}).
+- test_self_play_recipe (7) und test_train_recipe (6): die Reste sind je ein eigener Invarianten-Typ (Reservierung, Waechter-Reihenfolge,
+  Manifest, Ordering); Ordering-Tests bleiben getrennt (Dauer-Invarianten mit eigener Meldung).
+- test_spec_env.test_mapping_invents_no_fields / test_exceptions_are_real_fields: gleiche Form, aber Waechter mit eigener Meldung, nicht im [M]-Urteil.
+- test_train_manifest_flags.test_followup_knobs_written_only_when_set: im Bericht als Stufe-1/2-DELETE (Zeilenform-Pin) gefuehrt, steht noch;
+  nicht Stufe 3, nicht angefasst.
+- test_window_cache_key_planes_ablation, test_cache_key_feature_formula_version, test_cache_overwrite_guard, test_cache_doctor,
+  test_name_path_cache_key_guard, test_trajectory_variant_cache_keys, test_block_key_file_size, test_corpus_io_atomic,
+  test_policy_width_415_to_451, test_widen_flat_input_weight: im Bericht ohne [M]; Setups teuer oder Waechter (cache_overwrite 4,2 s, block_key 4,7 s
+  wegen echtem Merge/Ladeaufbau) und je ein eigener Invarianten-Typ.
+- Nicht angefasst (Auftrag): test_lr_start_fraction, test_file_row_weight, test_g3_training_knobs, test_no_raw_corpus_readers.
+- Hilfsnamen in test_train_recipe (fresh_parser, ARM_RECIPE, write_recipe) bleiben: test_lr_start_fraction, test_param_head_shared,
+  test_towers_value_arms importieren sie.

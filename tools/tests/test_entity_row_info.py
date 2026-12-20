@@ -46,36 +46,28 @@ def _net(**kw):
 
 
 class ColumnLayoutTests(unittest.TestCase):
-    def test_full_and_free_bases(self):
-        self.assertEqual(eri.pattern_row_base(FULL_W), (91, 143))
-        self.assertTrue(nn_.is_solver_free_width(FREE_W))
-        self.assertFalse(nn_.is_solver_free_width(FULL_W))
-        self.assertEqual(eri.pattern_row_base(FREE_W), (90, 141))
-
-    def test_free_layout_matches_free_indices_for_all_widths(self):
-        """Die loeserfreie Lage ist die Position der vollen Spalte in `free_indices` (nicht hart kodiert)."""
-        for full_w in (888, 890, 918, 920, 936, 938, 966, 968):
-            free = tm.free_indices(full_w)
-            full_cols = eri.row_columns(full_w)
-            free_cols = eri.row_columns(full_w - nn_.SOLVER_INPUT_VALUES)
-            for pl in (0, 1):
-                for r in range(6):
-                    for k in range(6):
-                        self.assertEqual(free_cols[pl][r][k], free.index(full_cols[pl][r][k]),
-                                         f"Breite {full_w} Spieler {pl} Reihe {r} Wert {k}")
-
-    def test_same_result_on_full_and_free_vector(self):
-        planes = _planes(8)
-        full = _flat(8, FULL_W)
-        free = full[:, list(tm.free_indices(FULL_W))]
-        self.assertTrue(torch.equal(eri.row_info_planes(full, planes), eri.row_info_planes(free, planes)))
-
-    def test_layer_equals_function(self):
-        planes, free = _planes(5), _flat(5, FREE_W)
-        planes_form = eri.row_info_planes(free, planes)                       # [B,16,6,6]
-        tokens = eri.RowInfoLayer(FREE_W)(free, planes)                       # [B,36,16]
-        self.assertEqual(tuple(tokens.shape), (5, 36, 16))
-        self.assertTrue(torch.equal(tokens, planes_form.reshape(5, 16, 36).transpose(1, 2)))
+    def test_full_vs_free_layout(self):
+        with self.subTest(case="full_and_free_bases"):
+            self.assertEqual(eri.pattern_row_base(FULL_W), (91, 143))
+            self.assertTrue(nn_.is_solver_free_width(FREE_W))
+            self.assertFalse(nn_.is_solver_free_width(FULL_W))
+            self.assertEqual(eri.pattern_row_base(FREE_W), (90, 141))
+        with self.subTest(case="free_layout_matches_free_indices_for_all_widths"):
+            # Die loeserfreie Lage ist die Position der vollen Spalte in `free_indices` (nicht hart kodiert).
+            for full_w in (888, 890, 918, 920, 936, 938, 966, 968):
+                free = tm.free_indices(full_w)
+                full_cols = eri.row_columns(full_w)
+                free_cols = eri.row_columns(full_w - nn_.SOLVER_INPUT_VALUES)
+                for pl in (0, 1):
+                    for r in range(6):
+                        for k in range(6):
+                            self.assertEqual(free_cols[pl][r][k], free.index(full_cols[pl][r][k]),
+                                             f"Breite {full_w} Spieler {pl} Reihe {r} Wert {k}")
+        with self.subTest(case="same_result_on_full_and_free_vector"):
+            planes = _planes(8)
+            full = _flat(8, FULL_W)
+            free = full[:, list(tm.free_indices(FULL_W))]
+            self.assertTrue(torch.equal(eri.row_info_planes(full, planes), eri.row_info_planes(free, planes)))
 
     def test_shape_and_channel_order(self):
         planes, free = _planes(3), _flat(3, FREE_W)
@@ -86,6 +78,12 @@ class ColumnLayoutTests(unittest.TestCase):
         free[:, 141 + 6 * 5] = 1.0                          # Reihe 5 des Gegners voll
         ri = eri.row_info_planes(free, planes)
         self.assertTrue(torch.all(ri[:, 8 + 1, 5] == 1.0))  # Gegner: Kanaele 8-15, Kanal 1 = voll
+        # Die Schicht ist die Funktion in Token-Form [B,36,16]
+        planes, free = _planes(5), _flat(5, FREE_W)
+        planes_form = eri.row_info_planes(free, planes)                       # [B,16,6,6]
+        tokens = eri.RowInfoLayer(FREE_W)(free, planes)                       # [B,36,16]
+        self.assertEqual(tuple(tokens.shape), (5, 36, 16))
+        self.assertTrue(torch.equal(tokens, planes_form.reshape(5, 16, 36).transpose(1, 2)))
 
 
 class ConfigErrorTests(unittest.TestCase):
@@ -99,29 +97,29 @@ class ConfigErrorTests(unittest.TestCase):
 
 
 class NetTests(unittest.TestCase):
-    def test_default_off_changes_nothing(self):
-        """Ohne Knopf: gleiche Schluessel und Formen wie das Bestandsnetz, kein Marker, gleiche Gewichte."""
-        torch.manual_seed(7)
-        a = _net()
-        torch.manual_seed(7)
-        b = _net(entity_row_info=False)
-        sa, sb = a.state_dict(), b.state_dict()
-        self.assertEqual(list(sa), list(sb))
-        self.assertNotIn(eri.ROW_INFO_MARKER_KEY, sa)
-        self.assertFalse(any("row_info" in k for k in sa))
-        self.assertEqual(tuple(sa["conv.embed.weight"].shape), (16, 79))
-        for k in sa:
-            self.assertTrue(torch.equal(sa[k], sb[k]), k)
-        self.assertNotIn("entity_row_info", nn_.entity_hparams_from_state(sa))
-
-    def test_knob_on_widens_embed_and_sets_marker(self):
-        net = _net(entity_row_info=True)
-        sd = net.state_dict()
-        self.assertIn(eri.ROW_INFO_MARKER_KEY, sd)
-        self.assertEqual(tuple(sd["conv.embed.weight"].shape), (16, 79 + 16))
-        hp = nn_.entity_hparams_from_state(sd)
-        self.assertEqual((hp["planes_channels"], hp["entity_row_info"]), (79, True))
-        self.assertEqual(nn_.model_input_widths(net, "2d"), (FREE_W, 79))      # Eingabe-Kanaele ohne die 16
+    def test_state_dict_knob_off_and_on(self):
+        with self.subTest(case="default_off_changes_nothing"):
+            # Ohne Knopf: gleiche Schluessel und Formen wie das Bestandsnetz, kein Marker, gleiche Gewichte.
+            torch.manual_seed(7)
+            a = _net()
+            torch.manual_seed(7)
+            b = _net(entity_row_info=False)
+            sa, sb = a.state_dict(), b.state_dict()
+            self.assertEqual(list(sa), list(sb))
+            self.assertNotIn(eri.ROW_INFO_MARKER_KEY, sa)
+            self.assertFalse(any("row_info" in k for k in sa))
+            self.assertEqual(tuple(sa["conv.embed.weight"].shape), (16, 79))
+            for k in sa:
+                self.assertTrue(torch.equal(sa[k], sb[k]), k)
+            self.assertNotIn("entity_row_info", nn_.entity_hparams_from_state(sa))
+        with self.subTest(case="knob_on_widens_embed_and_sets_marker"):
+            net = _net(entity_row_info=True)
+            sd = net.state_dict()
+            self.assertIn(eri.ROW_INFO_MARKER_KEY, sd)
+            self.assertEqual(tuple(sd["conv.embed.weight"].shape), (16, 79 + 16))
+            hp = nn_.entity_hparams_from_state(sd)
+            self.assertEqual((hp["planes_channels"], hp["entity_row_info"]), (79, True))
+            self.assertEqual(nn_.model_input_widths(net, "2d"), (FREE_W, 79))      # Eingabe-Kanaele ohne die 16
 
     def test_checkpoint_roundtrip_is_bitwise(self):
         torch.manual_seed(3)
@@ -169,22 +167,22 @@ class WarmstartTests(unittest.TestCase):
         gap = max(float((x - y).abs().max()) for x, y in zip(outs_a, outs_b))
         self.assertLess(gap, 1e-5, f"max. Abweichung {gap}")
 
-    def test_checkpoint_with_marker_into_net_without_knob_is_refused(self):
-        sd = _net(entity_row_info=True).state_dict()
-        with self.assertRaises(ValueError):
-            eri.row_info_warmstart(sd, _net().state_dict(), False)
-
-    def test_no_knob_leaves_state_untouched(self):
-        sd = _net().state_dict()
-        out, msg = eri.row_info_warmstart(sd, _net().state_dict(), False)
-        self.assertIs(out, sd)
-        self.assertIsNone(msg)
-
-    def test_checkpoint_with_marker_into_net_with_knob_is_untouched(self):
-        sd = _net(entity_row_info=True).state_dict()
-        out, msg = eri.row_info_warmstart(sd, _net(entity_row_info=True).state_dict(), True)
-        self.assertIs(out, sd)
-        self.assertIsNone(msg)
+    def test_warmstart_marker_rules(self):
+        # (Fall, Quelle mit Knopf, Ziel mit Knopf, Knopf an, erwartet Abbruch)
+        cases = [("checkpoint_with_marker_into_net_without_knob_is_refused", True, False, False, True),
+                 ("no_knob_leaves_state_untouched", False, False, False, False),
+                 ("checkpoint_with_marker_into_net_with_knob_is_untouched", True, True, True, False)]
+        for name, src_knob, dst_knob, flag, refused in cases:
+            with self.subTest(case=name):
+                sd = _net(entity_row_info=src_knob).state_dict()
+                dst = _net(entity_row_info=dst_knob).state_dict()
+                if refused:
+                    with self.assertRaises(ValueError):
+                        eri.row_info_warmstart(sd, dst, flag)
+                else:
+                    out, msg = eri.row_info_warmstart(sd, dst, flag)
+                    self.assertIs(out, sd)
+                    self.assertIsNone(msg)
 
 
 class OnnxTests(unittest.TestCase):

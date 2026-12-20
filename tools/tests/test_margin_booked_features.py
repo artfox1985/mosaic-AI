@@ -115,34 +115,34 @@ class MirrorsMatchRust(unittest.TestCase):
 
 
 class KnobSemantics(_EnvGuard):
-    def test_only_exact_one_switches_on(self):
-        self.assertFalse(mbf.margin_booked_active())
-        for off in ("", "0", "true", " 1"):
-            os.environ[KNOB] = off
-            self.assertFalse(mbf.margin_booked_active(), repr(off))
-        os.environ[KNOB] = "1"
-        self.assertTrue(mbf.margin_booked_active())
-
-    def test_expected_width_for_all_eight_combinations(self):
-        for e4 in (False, True):
-            for chip in (False, True):
-                for booked in (False, True):
-                    for k in ALL_KNOBS:
-                        os.environ.pop(k, None)
-                    if e4:
-                        os.environ[E4_KNOB] = "1"
-                    if chip:
-                        os.environ[CHIP_KNOB] = "1"
-                    if booked:
-                        os.environ[KNOB] = "1"
-                    want = 888 + 48 * e4 + 30 * chip + 2 * booked
-                    self.assertEqual(cmf.expected_input_size(), want, (e4, chip, booked))
-
-    def test_width_without_booking(self):
-        for w in (890, 938, 920, 968, 1792, 1840, 1822, 1870):
-            self.assertEqual(mbf.width_without_margin_booked(w), w - 2)
-        for w in (888, 936, 918, 966, 889, 891):
-            self.assertEqual(mbf.width_without_margin_booked(w), w)
+    def test_knob_and_widths(self):
+        with self.subTest(case="only_exact_one_switches_on"):
+            self.assertFalse(mbf.margin_booked_active())
+            for off in ("", "0", "true", " 1"):
+                os.environ[KNOB] = off
+                self.assertFalse(mbf.margin_booked_active(), repr(off))
+            os.environ[KNOB] = "1"
+            self.assertTrue(mbf.margin_booked_active())
+            os.environ.pop(KNOB)
+        with self.subTest(case="expected_width_for_all_eight_combinations"):
+            for e4 in (False, True):
+                for chip in (False, True):
+                    for booked in (False, True):
+                        for k in ALL_KNOBS:
+                            os.environ.pop(k, None)
+                        if e4:
+                            os.environ[E4_KNOB] = "1"
+                        if chip:
+                            os.environ[CHIP_KNOB] = "1"
+                        if booked:
+                            os.environ[KNOB] = "1"
+                        want = 888 + 48 * e4 + 30 * chip + 2 * booked
+                        self.assertEqual(cmf.expected_input_size(), want, (e4, chip, booked))
+        with self.subTest(case="width_without_booking"):
+            for w in (890, 938, 920, 968, 1792, 1840, 1822, 1870):
+                self.assertEqual(mbf.width_without_margin_booked(w), w - 2, w)
+            for w in (888, 936, 918, 966, 889, 891):
+                self.assertEqual(mbf.width_without_margin_booked(w), w, w)
 
     def test_key_guard_fires_when_knob_and_config_disagree(self):
         import config
@@ -191,19 +191,19 @@ class AppendChain(_EnvGuard):
             self.assertIs(mbf.append_margin_booked(base, {}, w), base)
         self.assertEqual(fake.calls["booked"], 0)
 
-    def test_wrong_length_before_is_an_error(self):
-        sys.modules["mosaic_rust"] = _FakeWheel()
-        with self.assertRaises(RuntimeError):
-            mbf.append_margin_booked([0.0] * 888, {}, 920)  # Chip-Block fehlt davor
-        with self.assertRaises(RuntimeError):
-            mbf.append_margin_booked([0.0] * 918, {}, 890)
-
-    def test_missing_export_is_a_hard_error(self):
-        sys.modules["mosaic_rust"] = types.ModuleType("mosaic_rust")
-        with self.assertRaises(RuntimeError):
-            mbf.append_margin_booked([0.0] * 888, {}, 890)
-        with self.assertRaises(RuntimeError):
-            mbf.pending_settlement_deductions({})
+    def test_hard_errors(self):
+        with self.subTest(case="wrong_length_before_is_an_error"):
+            sys.modules["mosaic_rust"] = _FakeWheel()
+            with self.assertRaises(RuntimeError):
+                mbf.append_margin_booked([0.0] * 888, {}, 920)  # Chip-Block fehlt davor
+            with self.assertRaises(RuntimeError):
+                mbf.append_margin_booked([0.0] * 918, {}, 890)
+        with self.subTest(case="missing_export_is_a_hard_error"):
+            sys.modules["mosaic_rust"] = types.ModuleType("mosaic_rust")
+            with self.assertRaises(RuntimeError):
+                mbf.append_margin_booked([0.0] * 888, {}, 890)
+            with self.assertRaises(RuntimeError):
+                mbf.pending_settlement_deductions({})
 
 
 class MarginNowOfStep(_EnvGuard):
@@ -211,27 +211,29 @@ class MarginNowOfStep(_EnvGuard):
         return {"player": player,
                 "state": {"players": [{"score": 17}, {"score": 29}], "current_player": player}}
 
-    def test_without_knob_unchanged_and_wheel_untouched(self):
+    def test_margin_now_without_and_with_knob(self):
         import corpus_dataset
-        fake = _FakeWheel()
-        sys.modules["mosaic_rust"] = fake
-        self.assertEqual(corpus_dataset.margin_now_of_step(self._step(0)), -12.0)
-        self.assertEqual(corpus_dataset.margin_now_of_step(self._step(1)), 12.0)
-        self.assertEqual(fake.calls["ded"], 0)
-
-    def test_with_knob_adds_deductions_by_player_index(self):
-        import corpus_dataset
-        sys.modules["mosaic_rust"] = _FakeWheel(deductions=(-6, -2))
-        os.environ[KNOB] = "1"
-        # Spieler 0: (17 - 6) - (29 - 2) = -16; Spieler 1: (29 - 2) - (17 - 6) = 16.
-        self.assertEqual(corpus_dataset.margin_now_of_step(self._step(0)), -16.0)
-        self.assertEqual(corpus_dataset.margin_now_of_step(self._step(1)), 16.0)
+        # (Fall, Knopf, Abzuege des Fake-Wheels, Spieler, erwartet, Wheel-Aufrufe)
+        # Mit Knopf: Spieler 0: (17 - 6) - (29 - 2) = -16; Spieler 1: (29 - 2) - (17 - 6) = 16.
+        cases = [("without_knob_unchanged_p0", False, (-3, -2), 0, -12.0, 0),
+                 ("without_knob_unchanged_p1", False, (-3, -2), 1, 12.0, 0),
+                 ("with_knob_adds_deductions_p0", True, (-6, -2), 0, -16.0, 1),
+                 ("with_knob_adds_deductions_p1", True, (-6, -2), 1, 16.0, 1)]
+        for name, knob, ded, player, want, ded_calls in cases:
+            with self.subTest(case=name):
+                os.environ.pop(KNOB, None)
+                fake = _FakeWheel(deductions=ded)
+                sys.modules["mosaic_rust"] = fake
+                if knob:
+                    os.environ[KNOB] = "1"
+                self.assertEqual(corpus_dataset.margin_now_of_step(self._step(player)), want)
+                self.assertEqual(fake.calls["ded"], ded_calls)  # ohne Knopf bleibt das Wheel unberuehrt
 
 
 class ModelReadout(unittest.TestCase):
     """`Mosaic2DNet.margin_now_from_flat` ohne Netzbau (die Methode liest nur
     `self.input_size`); dieselben Faelle wie `entity_infer.rs`
-    `flat_readers_round_like_torch`."""
+    `margin_now_and_flat_readers_by_model_width`."""
 
     @classmethod
     def setUpClass(cls):
@@ -250,17 +252,19 @@ class ModelReadout(unittest.TestCase):
         fake = types.SimpleNamespace(input_size=model_width)
         return float(self.nn.Mosaic2DNet.margin_now_from_flat(fake, x).item())
 
-    def test_without_block_unchanged(self):
-        self.assertEqual(self._m_now(888, 888), -12.0)
-        self.assertEqual(self._m_now(918, 918, (-0.06, -0.02)), -12.0)
-
-    def test_with_block_adds_both_columns(self):
-        self.assertEqual(self._m_now(890, 890, (-0.06, -0.02)), -16.0)
-        self.assertEqual(self._m_now(920, 920, (-0.12, 0.0)), -24.0)
-        self.assertEqual(self._m_now(968, 968, (0.0, -0.05)), -7.0)
-        # fp16 wie im Cache: die Rundung haelt.
+    def test_margin_now_with_and_without_block(self):
         x16 = self.torch.tensor([-0.06], dtype=self.torch.float16).float().item()
-        self.assertEqual(self._m_now(890, 890, (x16, 0.0)), -18.0)
+        # (Fall, Breite, Modellbreite, Buchungsspalten, erwarteter m_now)
+        cases = [("without_block_888", 888, 888, (0.0, 0.0), -12.0),
+                 ("without_block_918", 918, 918, (-0.06, -0.02), -12.0),
+                 ("block_890_adds_both_columns", 890, 890, (-0.06, -0.02), -16.0),
+                 ("block_920", 920, 920, (-0.12, 0.0), -24.0),
+                 ("block_968", 968, 968, (0.0, -0.05), -7.0),
+                 # fp16 wie im Cache: die Rundung haelt.
+                 ("block_890_fp16", 890, 890, (x16, 0.0), -18.0)]
+        for name, width, model_width, booked, want in cases:
+            with self.subTest(case=name):
+                self.assertEqual(self._m_now(width, model_width, booked), want)
 
     def test_crop_boundaries(self):
         check = self.nn._check_flat_crop_keeps_blocks
@@ -364,60 +368,61 @@ class WithWheel(_EnvGuard):
                                           prefix="marginbooked")
         self.steps = [s for s in json.loads(raw) if isinstance(s.get("state"), dict)]
 
-    def test_values_follow_deductions_and_the_visible_floor(self):
-        n_open = 0
-        for step in self.steps:
-            s = step["state"]
-            d = mbf.pending_settlement_deductions(s)
-            v = mbf.margin_booked_values(s)
-            cp = int(s["current_player"])
-            self.assertEqual(v, [self._f32(d[cp] / 100.0), self._f32(d[1 - cp] / 100.0)])
-            for pi, p in enumerate(s["players"]):
-                self.assertLessEqual(d[pi], 0)
-                if s["phase"] in ("drafting", "tiling"):
-                    visible = sum(self.FLOOR[:len(p["floor"])]) + (-2 if p["marker"] else 0)
-                    # Unplatzierbare Reihen koennen nur dazukommen.
-                    self.assertLessEqual(d[pi], visible)
-                else:
-                    self.assertEqual(d[pi], 0, s["phase"])
-            n_open += d != [0, 0]
-        self.assertGreater(n_open, 0, "Partie ohne offenen Abzug, nichts geprueft")
-
-    def _f32(self, x):
+    @staticmethod
+    def _f32(x):
         import struct
         return struct.unpack("f", struct.pack("f", x))[0]
 
-    def test_margin_now_of_step_matches_the_graph_readout(self):
-        import corpus_dataset
-        import torch
-        import neural_net as nn
-        from unittest import mock
-        os.environ[KNOB] = "1"
-        fake = types.SimpleNamespace(input_size=890)
-        for step in self.steps[::5]:
-            if int(step["player"]) != int(step["state"]["current_player"]):
-                continue  # Sitzwechsel-Zeilen: Ego des Vektors ist nicht der Zieher
-            with mock.patch.object(nn, "INPUT_SIZE", 890):
-                x = nn.state_to_tensor_rust(step["state"]).unsqueeze(0)
-            self.assertEqual(x.shape[1], 890)
-            m_graph = float(nn.Mosaic2DNet.margin_now_from_flat(fake, x.half().float()).item())
-            self.assertEqual(m_graph, corpus_dataset.margin_now_of_step(step))
-
-    def test_both_builders_append_the_block_last(self):
-        import neural_net as nn
-        from unittest import mock
-        for builder in (nn.state_to_tensor_rust, nn.state_to_tensor_python):
-            for step in self.steps[::9]:
+    def test_real_states(self):
+        # Eine Wheel-Partie fuer alle drei Pruefungen (setUp erzeugt sie je Test neu).
+        with self.subTest(case="values_follow_deductions_and_the_visible_floor"):
+            n_open = 0
+            for step in self.steps:
                 s = step["state"]
-                booked = torch_list(mbf.margin_booked_values(s))
-                with mock.patch.object(nn, "INPUT_SIZE", 888):
-                    base = builder(s).tolist()
-                with mock.patch.object(nn, "INPUT_SIZE", 918):
-                    v918 = builder(s).tolist()
+                d = mbf.pending_settlement_deductions(s)
+                v = mbf.margin_booked_values(s)
+                cp = int(s["current_player"])
+                self.assertEqual(v, [self._f32(d[cp] / 100.0), self._f32(d[1 - cp] / 100.0)])
+                for pi, p in enumerate(s["players"]):
+                    self.assertLessEqual(d[pi], 0)
+                    if s["phase"] in ("drafting", "tiling"):
+                        visible = sum(self.FLOOR[:len(p["floor"])]) + (-2 if p["marker"] else 0)
+                        # Unplatzierbare Reihen koennen nur dazukommen.
+                        self.assertLessEqual(d[pi], visible)
+                    else:
+                        self.assertEqual(d[pi], 0, s["phase"])
+                n_open += d != [0, 0]
+            self.assertGreater(n_open, 0, "Partie ohne offenen Abzug, nichts geprueft")
+        with self.subTest(case="margin_now_of_step_matches_the_graph_readout"):
+            import corpus_dataset
+            import neural_net as nn
+            from unittest import mock
+            os.environ[KNOB] = "1"
+            fake = types.SimpleNamespace(input_size=890)
+            for step in self.steps[::5]:
+                if int(step["player"]) != int(step["state"]["current_player"]):
+                    continue  # Sitzwechsel-Zeilen: Ego des Vektors ist nicht der Zieher
                 with mock.patch.object(nn, "INPUT_SIZE", 890):
-                    self.assertEqual(builder(s).tolist(), base + booked, builder.__name__)
-                with mock.patch.object(nn, "INPUT_SIZE", 920):
-                    self.assertEqual(builder(s).tolist(), v918 + booked, builder.__name__)
+                    x = nn.state_to_tensor_rust(step["state"]).unsqueeze(0)
+                self.assertEqual(x.shape[1], 890)
+                m_graph = float(nn.Mosaic2DNet.margin_now_from_flat(fake, x.half().float()).item())
+                self.assertEqual(m_graph, corpus_dataset.margin_now_of_step(step))
+            os.environ.pop(KNOB, None)
+        with self.subTest(case="both_builders_append_the_block_last"):
+            import neural_net as nn
+            from unittest import mock
+            for builder in (nn.state_to_tensor_rust, nn.state_to_tensor_python):
+                for step in self.steps[::9]:
+                    s = step["state"]
+                    booked = torch_list(mbf.margin_booked_values(s))
+                    with mock.patch.object(nn, "INPUT_SIZE", 888):
+                        base = builder(s).tolist()
+                    with mock.patch.object(nn, "INPUT_SIZE", 918):
+                        v918 = builder(s).tolist()
+                    with mock.patch.object(nn, "INPUT_SIZE", 890):
+                        self.assertEqual(builder(s).tolist(), base + booked, builder.__name__)
+                    with mock.patch.object(nn, "INPUT_SIZE", 920):
+                        self.assertEqual(builder(s).tolist(), v918 + booked, builder.__name__)
 
 
 def torch_list(values):

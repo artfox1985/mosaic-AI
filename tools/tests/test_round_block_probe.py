@@ -176,18 +176,18 @@ class Readout(unittest.TestCase):
         r14 = rounds <= 4
         self.assertTrue(torch.allclose(veu[r14], heads["value_eu"].view(-1)[r14], atol=1e-6))
 
-    def test_flat_columns_include_booking_columns(self):
-        # Buchungs-Breite: die zwei Spalten ganz hinten gehoeren dazu (margin_now_from_flat liest sie)
-        base = rbp.flat_columns(888)
-        self.assertEqual(len(base), 3)
-        self.assertEqual(rbp.flat_columns(890), base + [888, 889])
-        self.assertEqual(rbp.flat_columns(920)[-2:], [918, 919])
-
-    def test_flat_columns_solver_free_width(self):
-        # S4-Breiten (ohne 92 Loeser-Werte): Gegnerpunkte eine Stelle frueher, Buchung bleibt
-        # (Befund g3-b14s1 A1 2026-12-15, Breite 798: ohne Buchungsspalten Abweichung 0,127)
-        self.assertEqual(rbp.flat_columns(798), [0, 88, 139, 796, 797])
-        self.assertEqual(rbp.flat_columns(796), [0, 88, 139])
+    def test_flat_columns_layout(self):
+        with self.subTest(case="flat_columns_include_booking_columns"):
+            # Buchungs-Breite: die zwei Spalten ganz hinten gehoeren dazu (margin_now_from_flat liest sie)
+            base = rbp.flat_columns(888)
+            self.assertEqual(len(base), 3)
+            self.assertEqual(rbp.flat_columns(890), base + [888, 889])
+            self.assertEqual(rbp.flat_columns(920)[-2:], [918, 919])
+        with self.subTest(case="flat_columns_solver_free_width"):
+            # S4-Breiten (ohne 92 Loeser-Werte): Gegnerpunkte eine Stelle frueher, Buchung bleibt
+            # (Befund g3-b14s1 A1 2026-12-15, Breite 798: ohne Buchungsspalten Abweichung 0,127)
+            self.assertEqual(rbp.flat_columns(798), [0, 88, 139, 796, 797])
+            self.assertEqual(rbp.flat_columns(796), [0, 88, 139])
 
     def test_flat_columns_reproduce_margin_now_for_every_width(self):
         # Gegenprobe gegen das Modell selbst: margin_now_from_flat auf dem vollen Vektor gleich
@@ -250,21 +250,21 @@ class Report(unittest.TestCase):
         return {"round": rng.integers(1, 5, n), "outcome": outcome, "m_eff": m_eff,
                 "file_pos": rng.integers(0, n_files, n), "p_main": p_main, "eu_main": eu_main}, n_files
 
-    def test_identical_block_gives_zero_diff(self):
-        rows, nf = self._rows()
-        rows["p_block"], rows["eu_block"] = rows["p_main"].copy(), rows["eu_main"].copy()
-        res = rbp.check_half_metrics(rows, nf, np.random.default_rng(1).integers(0, nf, (200, nf)))
-        for r in ("R1", "R2", "R3", "R4"):
-            for m in ("brier", "u_brier", "slope"):
-                self.assertEqual(res[r]["block_minus_main"][m]["diff"], 0.0)
-
-    def test_better_block_is_significantly_better(self):
-        rows, nf = self._rows()
-        rows["p_block"] = np.clip(rows["outcome"] * 0.8 + 0.1, 0, 1)
-        rows["eu_block"] = rows["eu_main"].copy()
-        res = rbp.check_half_metrics(rows, nf, np.random.default_rng(1).integers(0, nf, (200, nf)))
-        for r in ("R1", "R2", "R3", "R4"):
-            self.assertTrue(res[r]["block_minus_main"]["brier"]["sig_neg"], r)
+    def test_half_metrics_report(self):
+        with self.subTest(case="identical_block_gives_zero_diff"):
+            rows, nf = self._rows()
+            rows["p_block"], rows["eu_block"] = rows["p_main"].copy(), rows["eu_main"].copy()
+            res = rbp.check_half_metrics(rows, nf, np.random.default_rng(1).integers(0, nf, (200, nf)))
+            for r in ("R1", "R2", "R3", "R4"):
+                for m in ("brier", "u_brier", "slope"):
+                    self.assertEqual(res[r]["block_minus_main"][m]["diff"], 0.0)
+        with self.subTest(case="better_block_is_significantly_better"):
+            rows, nf = self._rows()
+            rows["p_block"] = np.clip(rows["outcome"] * 0.8 + 0.1, 0, 1)
+            rows["eu_block"] = rows["eu_main"].copy()
+            res = rbp.check_half_metrics(rows, nf, np.random.default_rng(1).integers(0, nf, (200, nf)))
+            for r in ("R1", "R2", "R3", "R4"):
+                self.assertTrue(res[r]["block_minus_main"]["brier"]["sig_neg"], r)
 
 
 if __name__ == "__main__":

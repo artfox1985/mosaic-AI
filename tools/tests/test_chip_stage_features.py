@@ -53,36 +53,37 @@ def data_for_pinned():
 
 
 class Block(unittest.TestCase):
-    def test_layout_matches_rust_source(self):
-        text = RS.read_text(encoding="utf-8")
-        self.assertIn("pub const CHIP_STAGE_ROWS: usize = 6;", text)
-        self.assertIn("pub const KIND_NORM: f32 = 2.0;", text)
-        self.assertEqual((csf.CHIP_STAGE_ROWS, csf.CHIP_STAGE_VALUES, csf.TAKEN_OFFSET, csf.HAND_OFFSET),
-                         (6, 36, 6, 21))
-        self.assertEqual(csf.KIND_NORM, 2.0)
+    def test_layout_and_widths(self):
+        with self.subTest(case="layout_matches_rust_source"):
+            text = RS.read_text(encoding="utf-8")
+            self.assertIn("pub const CHIP_STAGE_ROWS: usize = 6;", text)
+            self.assertIn("pub const KIND_NORM: f32 = 2.0;", text)
+            self.assertEqual((csf.CHIP_STAGE_ROWS, csf.CHIP_STAGE_VALUES, csf.TAKEN_OFFSET,
+                              csf.HAND_OFFSET), (6, 36, 6, 21))
+            self.assertEqual(csf.KIND_NORM, 2.0)
+        with self.subTest(case="widths"):
+            self.assertEqual(csf.CHIP_STAGE_PY_WIDTHS, (924, 972, 954, 1002))
+            for w in csf.CHIP_STAGE_PY_WIDTHS:
+                self.assertEqual(csf.width_without_chip_stage(w), w - 36)
+            for w in (888, 936, 918, 966, 890, 938, 920, 968):
+                self.assertEqual(csf.width_without_chip_stage(w), w)
 
-    def test_pinned_vector_matches_rust_test(self):
-        v = csf.chip_stage_values(data_for_pinned(), (1, 2, [2, 2]))
-        want = [0.0] * 36
-        want[2] = 1.0
-        want[csf.TAKEN_OFFSET + 2] = 1.0
-        want[csf.HAND_OFFSET + 2] = 1.0
-        want[csf.HAND_OFFSET + 6] = 0.5
-        self.assertEqual(v, want)
-
-    def test_without_stage_only_the_hand_of_the_current_player(self):
-        v = csf.chip_stage_values(data_for_pinned())
-        want = [0.0] * 36
-        want[csf.HAND_OFFSET + 2] = 1.0
-        want[csf.HAND_OFFSET + 6] = 0.5
-        self.assertEqual(v, want)
-
-    def test_widths(self):
-        self.assertEqual(csf.CHIP_STAGE_PY_WIDTHS, (924, 972, 954, 1002))
-        for w in csf.CHIP_STAGE_PY_WIDTHS:
-            self.assertEqual(csf.width_without_chip_stage(w), w - 36)
-        for w in (888, 936, 918, 966, 890, 938, 920, 968):
-            self.assertEqual(csf.width_without_chip_stage(w), w)
+    def test_values(self):
+        # Pinned: gleiches Beispiel wie `chip_stage::tests::pinned_vector_for_python_mirror`.
+        with self.subTest(case="pinned_vector_matches_rust_test"):
+            v = csf.chip_stage_values(data_for_pinned(), (1, 2, [2, 2]))
+            want = [0.0] * 36
+            want[2] = 1.0
+            want[csf.TAKEN_OFFSET + 2] = 1.0
+            want[csf.HAND_OFFSET + 2] = 1.0
+            want[csf.HAND_OFFSET + 6] = 0.5
+            self.assertEqual(v, want)
+        with self.subTest(case="without_stage_only_the_hand_of_the_current_player"):
+            v = csf.chip_stage_values(data_for_pinned())
+            want = [0.0] * 36
+            want[csf.HAND_OFFSET + 2] = 1.0
+            want[csf.HAND_OFFSET + 6] = 0.5
+            self.assertEqual(v, want)
 
     def test_append_only_on_block_widths_and_checks_length(self):
         base = [0.0] * 888
@@ -95,17 +96,25 @@ class Block(unittest.TestCase):
 
 
 class Knob(unittest.TestCase):
-    def test_only_exact_one(self):
-        for val, want in (("1", True), ("0", False), ("true", False), ("", False)):
-            with mock.patch.dict(os.environ, _env(**{KNOB: val}), clear=True):
-                self.assertEqual(csf.chip_stage_features_active(), want, val)
-        with mock.patch.dict(os.environ, _env(), clear=True):
-            self.assertFalse(csf.chip_stage_features_active())
-            self.assertIsNone(csf.chip_stage_config_error())
-
-    def test_not_combinable_with_margin_booked(self):
-        with mock.patch.dict(os.environ, _env(**{KNOB: "1", "MOSAIC_MARGIN_NOW_BOOKED": "1"}), clear=True):
-            self.assertIsNotNone(csf.chip_stage_config_error())
+    def test_knob_in_process(self):
+        with self.subTest(case="only_exact_one"):
+            for val, want in (("1", True), ("0", False), ("true", False), ("", False)):
+                with mock.patch.dict(os.environ, _env(**{KNOB: val}), clear=True):
+                    self.assertEqual(csf.chip_stage_features_active(), want, val)
+            with mock.patch.dict(os.environ, _env(), clear=True):
+                self.assertFalse(csf.chip_stage_features_active())
+                self.assertIsNone(csf.chip_stage_config_error())
+        with self.subTest(case="not_combinable_with_margin_booked"):
+            with mock.patch.dict(os.environ, _env(**{KNOB: "1", "MOSAIC_MARGIN_NOW_BOOKED": "1"}),
+                                 clear=True):
+                self.assertIsNotNone(csf.chip_stage_config_error())
+        with self.subTest(case="key_gleichlauf_error_and_default_off"):
+            with mock.patch.dict(os.environ, _env(), clear=True):
+                self.assertFalse(csf.chip_stage_key())
+            # Knopf gesetzt, aber config bereits ohne Block gebunden: harter Fehler.
+            with mock.patch.dict(os.environ, _env(**{KNOB: "1"}), clear=True):
+                with self.assertRaises(RuntimeError):
+                    csf.chip_stage_key()
 
     def test_config_width_follows_the_knob(self):
         import subprocess
@@ -115,14 +124,6 @@ class Knob(unittest.TestCase):
         on = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=_env(**{KNOB: "1"}),
                             capture_output=True, text=True).stdout.strip()
         self.assertEqual(int(on), int(base) + 36)
-
-    def test_key_gleichlauf_error_and_default_off(self):
-        with mock.patch.dict(os.environ, _env(), clear=True):
-            self.assertFalse(csf.chip_stage_key())
-        # Knopf gesetzt, aber config bereits ohne Block gebunden: harter Fehler.
-        with mock.patch.dict(os.environ, _env(**{KNOB: "1"}), clear=True):
-            with self.assertRaises(RuntimeError):
-                csf.chip_stage_key()
 
 
 class KnobInBothCacheKeys(unittest.TestCase):
@@ -144,8 +145,7 @@ class KnobInBothCacheKeys(unittest.TestCase):
             on = self._keys()
         self.assertNotEqual(off[0], on[0], "Fenster-Schluessel")
         self.assertNotEqual(off[1], on[1], "Block-Schluessel")
-
-    def test_key_reads_env_without_parameter(self):
+        # Der Schluessel liest die Umgebung selbst, kein Parameter (env-gekoppelt).
         import inspect
         self.assertEqual(len(inspect.signature(file_cache_key._chip_stage_key).parameters), 0)
 
@@ -160,37 +160,36 @@ class Decomposition(unittest.TestCase):
             with mock.patch.dict(os.environ, _env(**only), clear=True):
                 self.assertFalse(cst.chip_stage_target_enabled(), only)
 
-    def test_chips_record_gives_root_row_and_substeps(self):
-        # Reihe 2 (Rot, 2 fehlen... Fixture): gueltige Mengen (1,2,2,2,2) und (2,2,2,2), gewaehlt (2,2,2,2).
-        root, legal, subs = cst.chip_conditional_target(chips_record())
-        self.assertEqual(root, {397: 1.0})
-        self.assertEqual(legal, [1, 397])
-        self.assertEqual(len(subs), 5)
-        stages = [s[0] for s in subs]
-        self.assertEqual(stages, [(0, 2, ()), (0, 2, (2,)), (0, 2, (2, 2)), (0, 2, (2, 2, 2)),
-                                  (0, 2, (2, 2, 2, 2))])
-        nxt = [list(s[1])[0] for s in subs]
-        self.assertEqual(nxt, [453, 453, 453, 453, 466])
-        # Maske am Anfang: beide Mengen beginnen mit Art 1 oder Art 2.
-        self.assertEqual(subs[0][2], [452, 453])
-        # Nach vier Rot: Abschluss (Menge gueltig), Fortsetzung mit Gelb? (1,2,2,2,2) beginnt mit 1: nein.
-        self.assertEqual(subs[4][2], [466])
-        for _, probs, legal_ids in subs:
-            self.assertAlmostEqual(sum(probs.values()), 1.0)
-            self.assertTrue(set(probs) <= set(legal_ids))
-
-    def test_prefix_that_is_valid_and_extendable_has_confirm_and_kind(self):
-        hand = [chip("rot")] * 4 + [chip("gelb")]
-        rec = chips_record(kinds=(1, 2, 2, 2, 2), hand=hand)
-        _, _, subs = cst.chip_conditional_target(rec)
-        self.assertEqual([list(s[1])[0] for s in subs], [452, 453, 453, 453, 453, 466])
-        self.assertEqual(subs[0][2], [452, 453])
-
-    def test_stop_record_has_no_substeps_and_no_target_otherwise(self):
-        root, legal, subs = cst.chip_conditional_target(stop_record(valid_rows=(2, 4)))
-        self.assertEqual((root, legal, subs), ({1: 1.0}, [1, 397, 399], []))
-        self.assertIsNone(cst.chip_conditional_target(chips_record(chooser="solver")))
-        self.assertIsNone(cst.chip_conditional_target(chips_record(kinds=(2, 2))))
+    def test_conditional_target(self):
+        with self.subTest(case="chips_record_gives_root_row_and_substeps"):
+            # Reihe 2 (Rot, 2 fehlen... Fixture): gueltige Mengen (1,2,2,2,2) und (2,2,2,2), gewaehlt (2,2,2,2).
+            root, legal, subs = cst.chip_conditional_target(chips_record())
+            self.assertEqual(root, {397: 1.0})
+            self.assertEqual(legal, [1, 397])
+            self.assertEqual(len(subs), 5)
+            stages = [s[0] for s in subs]
+            self.assertEqual(stages, [(0, 2, ()), (0, 2, (2,)), (0, 2, (2, 2)), (0, 2, (2, 2, 2)),
+                                      (0, 2, (2, 2, 2, 2))])
+            nxt = [list(s[1])[0] for s in subs]
+            self.assertEqual(nxt, [453, 453, 453, 453, 466])
+            # Maske am Anfang: beide Mengen beginnen mit Art 1 oder Art 2.
+            self.assertEqual(subs[0][2], [452, 453])
+            # Nach vier Rot: Abschluss (Menge gueltig), Fortsetzung mit Gelb? (1,2,2,2,2) beginnt mit 1: nein.
+            self.assertEqual(subs[4][2], [466])
+            for _, probs, legal_ids in subs:
+                self.assertAlmostEqual(sum(probs.values()), 1.0)
+                self.assertTrue(set(probs) <= set(legal_ids))
+        with self.subTest(case="prefix_that_is_valid_and_extendable_has_confirm_and_kind"):
+            hand = [chip("rot")] * 4 + [chip("gelb")]
+            rec = chips_record(kinds=(1, 2, 2, 2, 2), hand=hand)
+            _, _, subs = cst.chip_conditional_target(rec)
+            self.assertEqual([list(s[1])[0] for s in subs], [452, 453, 453, 453, 453, 466])
+            self.assertEqual(subs[0][2], [452, 453])
+        with self.subTest(case="stop_record_has_no_substeps_and_no_target_otherwise"):
+            root, legal, subs = cst.chip_conditional_target(stop_record(valid_rows=(2, 4)))
+            self.assertEqual((root, legal, subs), ({1: 1.0}, [1, 397, 399], []))
+            self.assertIsNone(cst.chip_conditional_target(chips_record(chooser="solver")))
+            self.assertIsNone(cst.chip_conditional_target(chips_record(kinds=(2, 2))))
 
     def test_append_rows_copies_root_and_sets_block_target_mask(self):
         n = 467
@@ -230,22 +229,19 @@ class Decomposition(unittest.TestCase):
         taken = states[3][888 + 6: 888 + 21]
         self.assertEqual(float(taken[2]), 1.0, "zwei Rot genommen: 2 / 2")
 
-    def test_append_rows_refuses_width_without_block(self):
+    def test_append_rows_refusals(self):
         target = cst.chip_conditional_target(chips_record())
-        with self.assertRaises(RuntimeError):
-            cst.chip_stage_append_rows(
-                target, dict(states=[np.zeros(888, np.float32)], policies=[np.zeros(467, np.float32)],
-                             masks=[np.zeros(467, np.float32)], polw=[np.float32(1.0)],
-                             value_weights=[np.float32(1.0)]),
-                chips_record()["state"])
-
-    def test_append_rows_requires_value_weights(self):
-        target = cst.chip_conditional_target(chips_record())
-        with self.assertRaises(RuntimeError):
-            cst.chip_stage_append_rows(
-                target, dict(states=[np.zeros(924, np.float32)], policies=[np.zeros(467, np.float32)],
-                             masks=[np.zeros(467, np.float32)], polw=[np.float32(1.0)]),
-                chips_record()["state"])
+        cases = [("refuses_width_without_block",
+                  dict(states=[np.zeros(888, np.float32)], policies=[np.zeros(467, np.float32)],
+                       masks=[np.zeros(467, np.float32)], polw=[np.float32(1.0)],
+                       value_weights=[np.float32(1.0)])),
+                 ("requires_value_weights",
+                  dict(states=[np.zeros(924, np.float32)], policies=[np.zeros(467, np.float32)],
+                       masks=[np.zeros(467, np.float32)], polw=[np.float32(1.0)]))]
+        for name, cols in cases:
+            with self.subTest(case=name):
+                with self.assertRaises(RuntimeError):
+                    cst.chip_stage_append_rows(target, cols, chips_record()["state"])
 
 
 if __name__ == "__main__":

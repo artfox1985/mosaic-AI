@@ -39,16 +39,20 @@ def _targets():
 
 
 class Measure(unittest.TestCase):
-    def test_extremes(self):
+    def test_certainty_measure_cases(self):
         t, m = _targets()
         c = target_entropy_certainty(t, m)
-        self.assertAlmostEqual(float(c[0]), 1.0, places=5)
-        self.assertAlmostEqual(float(c[3]), 0.0, places=5)
-        self.assertTrue(bool(c[0] > c[1] > c[2] > c[3]))
-
-    def test_single_legal_action_is_certain(self):
-        t = torch.tensor([[1.0, 0.0, 0.0]])
-        self.assertEqual(float(target_entropy_certainty(t, torch.tensor([[1.0, 0.0, 0.0]]))[0]), 1.0)
+        cases = {
+            "one_hot_is_1": lambda: self.assertAlmostEqual(float(c[0]), 1.0, places=5),
+            "uniform_is_0": lambda: self.assertAlmostEqual(float(c[3]), 0.0, places=5),
+            "monotone_in_sharpness": lambda: self.assertTrue(bool(c[0] > c[1] > c[2] > c[3])),
+            "single_legal_action_is_certain": lambda: self.assertEqual(float(
+                target_entropy_certainty(torch.tensor([[1.0, 0.0, 0.0]]),
+                                         torch.tensor([[1.0, 0.0, 0.0]]))[0]), 1.0),
+        }
+        for name, check in cases.items():
+            with self.subTest(case=name):
+                check()
 
     def test_factor_mean_one_on_valid_rows_and_monotone(self):
         t, m = _targets()
@@ -59,15 +63,14 @@ class Measure(unittest.TestCase):
         self.assertTrue(bool(f[0] > f[1] > f[2]))
         self.assertTrue(bool(((f >= 0.0)).all()) and not f.requires_grad)
 
-    def test_clamp_bounds_before_normalisation(self):
+    def test_factor_edge_cases(self):
         t, m = _targets()
-        f = certainty_weight_factor(t, m, torch.ones(4), "target_entropy", 8.0)
-        self.assertTrue(float(f.max() / f.min()) <= 16.0 + 1e-4)   # 4,0 / 0,25
-
-    def test_no_valid_rows(self):
-        t, m = _targets()
-        f = certainty_weight_factor(t, m, torch.zeros(4), "target_entropy", 1.0)
-        self.assertTrue(torch.equal(f, torch.ones(4)))
+        with self.subTest(case="clamp_bounds_before_normalisation"):
+            f = certainty_weight_factor(t, m, torch.ones(4), "target_entropy", 8.0)
+            self.assertTrue(float(f.max() / f.min()) <= 16.0 + 1e-4)   # 4,0 / 0,25
+        with self.subTest(case="no_valid_rows"):
+            f = certainty_weight_factor(t, m, torch.zeros(4), "target_entropy", 1.0)
+            self.assertTrue(torch.equal(f, torch.ones(4)))
 
     def test_config_error(self):
         self.assertIsNone(certainty_config_error(None, None))
@@ -84,25 +87,22 @@ class InEpoch(EpochRun, unittest.TestCase):
         net, out = self._run(setup, opt_cls=torch.optim.SGD, lr=0.1)
         return net.state_dict(), out
 
-    def test_knob_off_is_bitwise_existing_behaviour(self):
+    def test_knob_off_tiny_alpha_and_alpha_one(self):
         import train
         self.assertIsNone(train.LossSetup.__dataclass_fields__["policy_certainty"].default)
         a, _ = self._final(None)
-        b = self._run(self._setup(), opt_cls=torch.optim.SGD, lr=0.1)[0].state_dict()
-        self.assertTrue(states_equal(a, b, list(a)))
-
-    def test_knob_on_tiny_alpha_matches_existing(self):
-        a, _ = self._final(None)
-        b, _ = self._final(("target_entropy", 1e-9))
-        for (k, x), y in zip(a.items(), b.values()):
-            if x.is_floating_point():
-                self.assertTrue(torch.allclose(x, y, rtol=0, atol=1e-6), k)
-
-    def test_knob_on_changes_weights(self):
-        a, _ = self._final(None)
-        b, out = self._final(("target_entropy", 1.0))
-        self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
-        self.assertFalse(states_equal(a, b, list(a)))
+        with self.subTest(case="knob_off_is_bitwise_existing_behaviour"):
+            b = self._run(self._setup(), opt_cls=torch.optim.SGD, lr=0.1)[0].state_dict()
+            self.assertTrue(states_equal(a, b, list(a)))
+        with self.subTest(case="knob_on_tiny_alpha_matches_existing"):
+            b, _ = self._final(("target_entropy", 1e-9))
+            for (k, x), y in zip(a.items(), b.values()):
+                if x.is_floating_point():
+                    self.assertTrue(torch.allclose(x, y, rtol=0, atol=1e-6), k)
+        with self.subTest(case="knob_on_changes_weights"):
+            b, out = self._final(("target_entropy", 1.0))
+            self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
+            self.assertFalse(states_equal(a, b, list(a)))
 
 
 if __name__ == "__main__":

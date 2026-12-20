@@ -113,7 +113,7 @@ stauchung."*, dann *"Ja, registrieren"*.
     Dateien `alphazero_<name>_e<E>p<NN>.pth`, fuer Epoche 1 dieselben Namen wie `--first-epoch-snapshots`, beide
     Schalter schliessen sich aus; zusaetzliches Feld `snapshot_epoch`; ueber Rezept setzbar, steht in Manifest und
     Fingerabdruck). Ohne den Schalter ist der Bestandspfad unveraendert (Diff vom Koordinator gelesen). Tests
-    `test_epoch_snapshots` und `test_epoch_snapshots_parser_and_train_signature` in
+    `test_epoch_snapshots` und `test_epoch_snapshots_parser_and_train_signature` (jetzt Faelle von `TrainChecks.test_snapshots`) in
     `tools/tests/test_towers_value_arms.py`; gelaufen 58 Tests OK (Bericht des Subagenten). UNGEPRUEFT: ein echter
     Trainingslauf mit dem Schalter (Schreiben der Staende, Bitgleichheit der Epochen, Verhalten nach `--resume`).
   - **Auswertung der Staende:** `tools/checkpoint_val_eval.py` nimmt eine ausdrueckliche Checkpoint-Liste und kann

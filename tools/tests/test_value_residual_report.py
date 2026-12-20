@@ -44,7 +44,8 @@ def _flat(n, round_=2, floor_ego=1, floor_opp=0, marker="ego", full_cols_ego=0, 
 
 
 class DecodeTest(unittest.TestCase):
-    def test_index_table_anchors(self):
+    def test_decode_values(self):
+        # Ankerpunkte der Indextabelle (festgenagelt gegen das Flachlayout)
         t = vrr.flat_index_table()
         self.assertEqual((t["marker_ego"], t["marker_opp"]), (90, 142))
         self.assertEqual((t["floor_ego"], t["floor_opp"]), (127, 179))
@@ -52,8 +53,6 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(t["col_fill_opp"], list(range(549, 555)))
         self.assertEqual(t["phase_onehot"], list(range(758, 764)))
         self.assertEqual(t["active_plates"], list(range(27, 35)))
-
-    def test_decode_values(self):
         f = np.concatenate([_flat(3, round_=1, floor_ego=4, marker="opp", full_cols_ego=2, phase="start_placement"),
                             _flat(2, round_=5, floor_ego=0, marker="none", full_cols_ego=0, phase="tiling")])
         feats, rep = vrr.decode_group_features(f)
@@ -103,15 +102,13 @@ class DecodeTest(unittest.TestCase):
             self.assertEqual(vrr.open_units(active, dict(d, wild_filled=np.array([wf]),
                                                          wild_total=np.array([wt]))).tolist(), [e])
 
-    def test_cross_round_open(self):
+    def test_cross_round_features(self):
         feats = {"round": np.array([1, 5, 5]), "open_criteria_ego": np.array([0, 10, 3]),
                  "open_criteria_opp": np.array([2, 0, 10])}
         x = vrr.cross_round_open_features(feats)
         self.assertEqual(x["round_x_open_ego"].tolist(), [100, 510, 503])
         self.assertEqual([vrr.group_label("round_x_open_opp", v) for v in x["round_x_open_opp"]],
                          ["R1/2", "R5/0", "R5/10"])
-
-    def test_cross_round_other(self):
         feats = {"round": np.array([3, 3]), "floor_ego": np.array([0, 4]), "floor_opp": np.array([1, 2]),
                  "full_columns_ego": np.array([0, 5]), "full_columns_opp": np.array([1, 0]),
                  "start_marker": np.array([0, 2]), "phase": np.array([-1, 0])}
@@ -121,6 +118,7 @@ class DecodeTest(unittest.TestCase):
                          ["R3/none", "R3/opp"])
         self.assertEqual([vrr.group_label("round_x_phase", v) for v in x["round_x_phase"]],
                          ["R3/none", "R3/" + vrr.PHASE_ORDER[0]])
+
 
 class SumsAndBootstrapTest(unittest.TestCase):
     def test_per_file_group_sums(self):
@@ -213,12 +211,6 @@ class PairedDifferenceTest(unittest.TestCase):
         gb_bad = {"round_x_open_ego": {510: self._group([2, 4, 4], [0.4, 0.6, 1.0])}}
         with self.assertRaises(SystemExit):
             vrr.assess_paired_groups(ga, gb_bad, idx)
-
-    def test_rule_nets_registered(self):
-        for net in ("g2-b01s1", "g2-b01s1_p", "g2-b01s2"):
-            self.assertIn(net, vrr.NETS)
-        self.assertFalse(vrr.NETS["g2-b01s1_p"]["a1"])
-        self.assertEqual(vrr.RULE_CELL, ("round_x_open_ego", "R5/10"))
 
 
 if __name__ == "__main__":

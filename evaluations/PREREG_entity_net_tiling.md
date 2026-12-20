@@ -2207,7 +2207,7 @@ Kennung beim ersten Training vergeben (vorher greppen).
     Ketten-Pruefungsdatei (10 Partien, Cache im Scratch): Breiten 924/467, 2.158 Zeilen = 2.048 ohne Knopf plus 110
     Teilschritt-Zeilen, alle 110 mit Chip-Ziel und Wertgewicht 0, Block "offene Stufe" in 1.770 Zeilen belegt. Ohne
     Knopf auf derselben Datei 888/451, 2.048 Zeilen, kein Chip-Ziel. Paritaet Python gegen Rust fuer den Block: gleiches
-    festgenageltes Beispiel auf beiden Seiten (`pinned_vector_for_python_mirror`, `test_pinned_vector_matches_rust_test`),
+    festgenageltes Beispiel auf beiden Seiten (`pinned_vector_for_python_mirror`, `test_pinned_vector_matches_rust_test`, jetzt Fall von `test_mirrors_match_rust`),
     beide gruen.
   - Vergleich (b) "alte Netze spielen unveraendert": statt auf der ZWEITMASCHINE (Entwurf
     `entity_s3_wheel_compare_remote.md`) auf der HAUPTMASCHINE, A und B auf derselben Maschine wie gefordert. Teil A auf

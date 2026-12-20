@@ -30,123 +30,100 @@ def rec(players, **extra):
     return r
 
 
+def state_rec(state):
+    return {"game_id": "probe_1", "state": state, "policy": [0.5, 0.5]}
+
+
+def chip_factory(colors):
+    return state_rec({"factories": [{"bonus_chip": {"id": 6, "colors": colors}}]})
+
+
+# Faelle, die GRUEN bleiben muessen: (Name, Referenz, neuer Lauf, erwartete
+# `added`-Liste oder None = nicht geprueft).
+GREEN_CASES = [
+    ("identical_records",
+     [rec([{"score": 3}, {"score": 5}])],
+     [rec([{"score": 3}, {"score": 5}])],
+     None),
+    # Der additive Zuwachs kippt die Pruefung nicht, bleibt aber sichtbar.
+    ("added_field_is_tolerated_and_logged",
+     [rec([{"score": 3}, {"score": 5}])],
+     [rec([{"score": 3, "tiled_max_row": 2}, {"score": 5, "tiled_max_row": -1}])],
+     ["/state/players[0]/tiled_max_row", "/state/players[1]/tiled_max_row"]),
+    ("top_level_added_is_tolerated",
+     [rec([{"score": 3}])],
+     [rec([{"score": 3}], extra_field=1)],
+     ["/extra_field"]),
+    # Farb-Normalisierung (Nutzer-Entscheid 2026-09-20, Weg a): Reihenfolge der
+    # Bonuschip-Farben ist Schreibweise, nicht Spiel.
+    ("chip_colors_are_order_insensitive",
+     [chip_factory(["schwarz", "blau"])],
+     [chip_factory(["blau", "schwarz"])],
+     None),
+    ("unused_chip_colors_are_order_insensitive",
+     [state_rec({"players": [{"unused_chip_colors": ["schwarz", "gelb"]}]})],
+     [state_rec({"players": [{"unused_chip_colors": ["gelb", "schwarz"]}]})],
+     None),
+]
+
+# Faelle, die ROT bleiben muessen: (Name, Referenz, neuer Lauf, Token in der
+# Fundstelle, ob die Fundstelle exakt gleich dem Token sein muss).
+RED_CASES = [
+    # Ein Rueckschritt ist kein Zuwachs -- die andere Richtung muss beissen.
+    ("missing_field",
+     [rec([{"score": 3, "relevant": 7}])], [rec([{"score": 3}])], "relevant", False),
+    ("changed_value",
+     [rec([{"score": 3}])], [rec([{"score": 4}])], "score", False),
+    # Der Zuwachs darf eine echte Abweichung nicht verdecken.
+    ("changed_value_next_to_added_field",
+     [rec([{"score": 3}])], [rec([{"score": 4, "tiled_max_row": 2}])], "score", False),
+    ("top_level_missing",
+     [rec([{"score": 3}])],
+     [{"game_id": "probe_1", "state": {"players": [{"score": 3}]}}], "policy", True),
+    ("list_length_mismatch",
+     [rec([{"score": 3}, {"score": 5}])], [rec([{"score": 3}])], "LAENGE", False),
+    ("step_count_is_still_checked",
+     [rec([{"score": 3}]), rec([{"score": 4}])], [rec([{"score": 3}])],
+     "<schrittzahl>", True),
+    # Reihenfolge traegt Bedeutung: Mondstapel-Koepfe sind der Zug (Aktionen
+    # 406-410), `row_colors` ist die Farbe JE Musterreihe.
+    ("moon_top_colors_stay_order_sensitive",
+     [state_rec({"moon_top_colors": ["rot", "blau"]})],
+     [state_rec({"moon_top_colors": ["blau", "rot"]})], None, False),
+    ("row_colors_stay_order_sensitive",
+     [state_rec({"players": [{"row_colors": ["rot", "blau"]}]})],
+     [state_rec({"players": [{"row_colors": ["blau", "rot"]}]})], None, False),
+    # Normalisiert wird die REIHENFOLGE, nicht der Inhalt.
+    ("a_different_chip_colour_is_still_red",
+     [chip_factory(["schwarz", "blau"])], [chip_factory(["schwarz", "rot"])], None, False),
+]
+
+
 class UpwardTolerantDivergence(unittest.TestCase):
-    def test_identical_records_are_green(self):
-        ref = [rec([{"score": 3}, {"score": 5}])]
-        self.assertIsNone(_first_divergence(ref, [rec([{"score": 3}, {"score": 5}])]))
+    def test_tolerated_cases_stay_green(self):
+        for name, ref, new_run, expected_added in GREEN_CASES:
+            with self.subTest(case=name):
+                added = []
+                self.assertIsNone(_first_divergence(ref, new_run, added=added))
+                if expected_added is not None:
+                    self.assertEqual(sorted(set(added)), expected_added)
 
-    def test_added_field_is_tolerated_and_logged(self):
-        """Der additive Zuwachs kippt die Pruefung nicht, bleibt aber sichtbar."""
-        ref = [rec([{"score": 3}, {"score": 5}])]
-        new_run = [rec([{"score": 3, "tiled_max_row": 2}, {"score": 5, "tiled_max_row": -1}])]
-        added = []
-        self.assertIsNone(_first_divergence(ref, new_run, added=added))
-        self.assertEqual(
-            sorted(set(added)),
-            ["/state/players[0]/tiled_max_row", "/state/players[1]/tiled_max_row"],
-        )
+    def test_deviations_stay_red(self):
+        for name, ref, new_run, token, exact in RED_CASES:
+            with self.subTest(case=name):
+                divergence = _first_divergence(ref, new_run)
+                self.assertIsNotNone(divergence)
+                if exact:
+                    self.assertEqual(divergence[1], token)
+                elif token is not None:
+                    self.assertIn(token, divergence[1])
 
-    def test_missing_field_stays_red(self):
-        """Ein Rueckschritt ist kein Zuwachs -- die andere Richtung muss beissen."""
-        ref = [rec([{"score": 3, "relevant": 7}])]
-        new_run = [rec([{"score": 3}])]
-        divergence = _first_divergence(ref, new_run)
-        self.assertIsNotNone(divergence)
-        self.assertIn("relevant", divergence[1])
-
-    def test_changed_value_stays_red(self):
-        ref = [rec([{"score": 3}])]
-        new_run = [rec([{"score": 4}])]
-        divergence = _first_divergence(ref, new_run)
-        self.assertIsNotNone(divergence)
-        self.assertIn("score", divergence[1])
-
-    def test_changed_value_next_to_added_field_stays_red(self):
-        """Der Zuwachs darf eine echte Abweichung nicht verdecken."""
-        ref = [rec([{"score": 3}])]
-        new_run = [rec([{"score": 4, "tiled_max_row": 2}])]
-        divergence = _first_divergence(ref, new_run)
-        self.assertIsNotNone(divergence)
-        self.assertIn("score", divergence[1])
-
-    def test_top_level_added_is_tolerated_but_missing_is_red(self):
-        ref = [rec([{"score": 3}])]
-        added = []
-        self.assertIsNone(
-            _first_divergence(ref, [rec([{"score": 3}], extra_field=1)], added=added)
-        )
-        self.assertEqual(added, ["/extra_field"])
-        without_policy = [{"game_id": "probe_1", "state": {"players": [{"score": 3}]}}]
-        divergence = _first_divergence(ref, without_policy)
-        self.assertIsNotNone(divergence)
-        self.assertEqual(divergence[1], "policy")
-
-    def test_list_length_mismatch_stays_red(self):
-        ref = [rec([{"score": 3}, {"score": 5}])]
-        new_run = [rec([{"score": 3}])]
-        divergence = _first_divergence(ref, new_run)
-        self.assertIsNotNone(divergence)
-        self.assertIn("LAENGE", divergence[1])
-
-    def test_step_count_is_still_checked(self):
-        ref = [rec([{"score": 3}]), rec([{"score": 4}])]
-        new_run = [rec([{"score": 3}])]
-        divergence = _first_divergence(ref, new_run)
-        self.assertIsNotNone(divergence)
-        self.assertEqual(divergence[1], "<schrittzahl>")
+    def test_canonicalisation_is_limited_to_two_fields(self):
+        """Wer die Liste erweitert, faellt hier um -- und liest den Kopfkommentar
+        von `generator_repro_probe.CHIP_COLOR_FIELDS`."""
+        from generator_repro_probe import CHIP_COLOR_FIELDS
+        self.assertEqual(tuple(CHIP_COLOR_FIELDS), ("colors", "unused_chip_colors"))
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class ChipColorCanonicalisation(unittest.TestCase):
-    """Waechter fuer die Farb-Normalisierung (Nutzer-Entscheid 2026-09-20, Weg a).
-
-    Anlass: die Kanonisierung des Bonuschip-Vorrats aendert die SCHREIBWEISE der
-    Farben im serialisierten Zustand, nicht das Spiel. Die eingefrorenen Golden
-    Probes tragen die alte Schreibweise und meldeten deshalb ROT, obwohl ueber
-    1.763 Schritte alle Zugfelder gleich waren (par.8e).
-
-    Gemessen wird hier an BEIDEN Seiten, wie beim aufwaerts-toleranten Vergleich:
-    dass die Normalisierung greift, wo sie soll, UND dass sie nicht greift, wo die
-    Reihenfolge Bedeutung traegt. Der zweite Teil ist der wichtigere -- ein
-    Suffix-Kriterium haette `moon_top_colors` mitsortiert und damit einen der
-    neuen Suchknoten blind gemacht.
-    """
-
-    def _rec(self, state):
-        return {"game_id": "probe_1", "state": state, "policy": [0.5, 0.5]}
-
-    def test_chip_colors_are_order_insensitive(self):
-        a = [self._rec({"factories": [{"bonus_chip": {"id": 6, "colors": ["schwarz", "blau"]}}]})]
-        b = [self._rec({"factories": [{"bonus_chip": {"id": 6, "colors": ["blau", "schwarz"]}}]})]
-        self.assertIsNone(_first_divergence(a, b))
-
-    def test_unused_chip_colors_are_order_insensitive(self):
-        a = [self._rec({"players": [{"unused_chip_colors": ["schwarz", "gelb"]}]})]
-        b = [self._rec({"players": [{"unused_chip_colors": ["gelb", "schwarz"]}]})]
-        self.assertIsNone(_first_divergence(a, b))
-
-    def test_moon_top_colors_stay_order_sensitive(self):
-        """Die Reihenfolge der Mondstapel-Koepfe IST der Zug (Aktionen 406-410)."""
-        a = [self._rec({"moon_top_colors": ["rot", "blau"]})]
-        b = [self._rec({"moon_top_colors": ["blau", "rot"]})]
-        self.assertIsNotNone(_first_divergence(a, b))
-
-    def test_row_colors_stay_order_sensitive(self):
-        """`row_colors` ist die Farbe JE Musterreihe -- der Index traegt Bedeutung."""
-        a = [self._rec({"players": [{"row_colors": ["rot", "blau"]}]})]
-        b = [self._rec({"players": [{"row_colors": ["blau", "rot"]}]})]
-        self.assertIsNotNone(_first_divergence(a, b))
-
-    def test_a_different_chip_colour_is_still_red(self):
-        """Normalisiert wird die REIHENFOLGE, nicht der Inhalt."""
-        a = [self._rec({"factories": [{"bonus_chip": {"id": 6, "colors": ["schwarz", "blau"]}}]})]
-        b = [self._rec({"factories": [{"bonus_chip": {"id": 6, "colors": ["schwarz", "rot"]}}]})]
-        self.assertIsNotNone(_first_divergence(a, b))
-
-    def test_canonicalisation_is_limited_to_two_fields(self):
-        """Wer die Liste erweitert, faellt hier um -- und liest den Kopfkommentar."""
-        from generator_repro_probe import CHIP_COLOR_FIELDS
-        self.assertEqual(tuple(CHIP_COLOR_FIELDS), ("colors", "unused_chip_colors"))

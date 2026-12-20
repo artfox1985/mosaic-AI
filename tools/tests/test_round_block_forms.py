@@ -55,15 +55,20 @@ def _epoch(model, data, cache_extra=None, lr=1e-2, optimizer="adam"):
 
 
 class DefaultIsExisting(unittest.TestCase):
-    def test_default_build_bit_identical_and_rng_untouched(self):
-        ckpt, _ = trp._base_ckpt()
-        a, _ = rbp.build_probe_model(ckpt, seed=3)
-        rng_a = torch.get_rng_state()
-        b, _ = rbp.build_probe_model(ckpt, seed=3, block_head="free")
-        rng_b = torch.get_rng_state()
-        self.assertTrue(_states_equal(a.state_dict(), b.state_dict()))
-        self.assertTrue(torch.equal(rng_a, rng_b))
-        self.assertIsNone(getattr(a, "round_block_param", None))
+    def test_default_build_and_record(self):
+        with self.subTest(case="default_build_bit_identical_and_rng_untouched"):
+            ckpt, _ = trp._base_ckpt()
+            a, _ = rbp.build_probe_model(ckpt, seed=3)
+            rng_a = torch.get_rng_state()
+            b, _ = rbp.build_probe_model(ckpt, seed=3, block_head="free")
+            rng_b = torch.get_rng_state()
+            self.assertTrue(_states_equal(a.state_dict(), b.state_dict()))
+            self.assertTrue(torch.equal(rng_a, rng_b))
+            self.assertIsNone(getattr(a, "round_block_param", None))
+        with self.subTest(case="default_block_form_record"):
+            rec = rbp.block_form_record()
+            self.assertEqual((rec["block_head"], rec["block_target"], rec["block_form_sigma_by_round"]),
+                             ("free", "hard", None))
 
     def test_default_epoch_is_existing_loss_call(self):
         # Ein SGD-Schritt ueber alle Zeilen = Gradient von value_weight * sum_b L_b des
@@ -83,11 +88,6 @@ class DefaultIsExisting(unittest.TestCase):
         for (n, p), q in zip(model.margin_round_heads.named_parameters(),
                              ref.margin_round_heads.parameters()):
             self.assertTrue(torch.allclose(p, q, atol=1e-6), n)
-
-    def test_default_block_form_record(self):
-        rec = rbp.block_form_record()
-        self.assertEqual((rec["block_head"], rec["block_target"], rec["block_form_sigma_by_round"]),
-                         ("free", "hard", None))
 
 
 if __name__ == "__main__":

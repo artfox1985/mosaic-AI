@@ -49,12 +49,10 @@ def known_fields() -> list[str]:
 
 
 class TheMappingTracksTheRustContract(unittest.TestCase):
-    def test_known_fields_is_readable(self):
-        """Ohne diese Lesestelle ist der Test unten eine leere Behauptung."""
-        self.assertGreater(len(known_fields()), 20)
-
     def test_every_known_field_is_decided(self):
         """DER Test: jedes Spec-Feld ist abgebildet ODER begruendet ausgenommen."""
+        # Ohne diese Lesestelle waeren alle Tests dieser Klasse leere Behauptungen.
+        self.assertGreater(len(known_fields()), 20, "KNOWN_FIELDS nicht lesbar")
         undecided = [f for f in known_fields()
                      if f not in SPEC_TO_ENV and f not in UNMAPPED_ON_PURPOSE]
         self.assertEqual(undecided, [], (
@@ -92,31 +90,40 @@ class ApplySpecEnv(unittest.TestCase):
         self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], "20.0")
         self.assertEqual(report["gesetzt"], ["MOSAIC_SCORE_UTILITY_B=20.0"])
 
-    def test_deliberate_exception_is_reported_apart(self):
-        report = apply_spec_env({"heuristik_variante": "hv1"}, environ={})
-        self.assertEqual(report["unbekannt"], [])
-        self.assertEqual(len(report["uebergangen"]), 1)
-        self.assertIn("heuristik_variante", report["uebergangen"][0])
+    def test_unmapped_fields_are_reported_apart(self):
+        """(Fall, Spec, erwartete `unbekannt`-Liste, erwartete Namen in `uebergangen`).
+        Der Fall, der still war: ein Feld ohne Knopf wirkt nicht -- `unbekannt` ist
+        laut, eine begruendete Ausnahme steht getrennt in `uebergangen`."""
+        cases = [
+            ("deliberate_exception", {"heuristik_variante": "hv1"}, [], ["heuristik_variante"]),
+            ("unknown_field", {"erfundenes_feld": 1}, ["erfundenes_feld"], []),
+        ]
+        for case, spec, want_unknown, want_skipped in cases:
+            with self.subTest(case=case):
+                report = apply_spec_env(spec, environ={})
+                self.assertEqual(report["unbekannt"], want_unknown)
+                self.assertEqual(len(report["uebergangen"]), len(want_skipped))
+                for name, entry in zip(want_skipped, report["uebergangen"]):
+                    self.assertIn(name, entry)
 
-    def test_unknown_field_is_reported_loudly(self):
-        """Der Fall, der still war: ein Feld ohne Knopf wirkt nicht."""
-        report = apply_spec_env({"erfundenes_feld": 1}, environ={})
-        self.assertEqual(report["unbekannt"], ["erfundenes_feld"])
-
-    def test_existing_environment_wins_when_asked(self):
-        """So macht es die GUI: ein selbst gesetzter Knopf sticht die Spec."""
-        env = {"MOSAIC_SCORE_UTILITY_B": "99"}
-        report = apply_spec_env({"score_utility_b": 20.0}, environ=env, respect_existing=True)
-        self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], "99")
-        self.assertEqual(report["gesetzt"], [])
-        self.assertEqual(len(report["ueberstimmt"]), 1)
-
-    def test_spec_wins_by_default(self):
-        """Ohne `respect_existing` ist die Spec die Quelle -- so brauchen es
-        die Werkzeuge, die je Lauf EINE Spec fahren."""
-        env = {"MOSAIC_SCORE_UTILITY_B": "99"}
-        apply_spec_env({"score_utility_b": 20.0}, environ=env)
-        self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], "20.0")
+    def test_existing_environment_against_the_spec(self):
+        """(Fall, Kwargs, erwarteter Wert in der Umgebung, erwartete Meldung `gesetzt`,
+        erwartete Zahl `ueberstimmt`; None = nicht geprueft). Mit `respect_existing`
+        sticht ein selbst gesetzter Knopf die Spec (so macht es die GUI); ohne ist die
+        Spec die Quelle (so brauchen es die Werkzeuge, die je Lauf EINE Spec fahren)."""
+        cases = [
+            ("existing_environment_wins_when_asked", {"respect_existing": True}, "99", [], 1),
+            ("spec_wins_by_default", {}, "20.0", None, None),
+        ]
+        for case, kwargs, want_value, want_set, want_overruled in cases:
+            with self.subTest(case=case):
+                env = {"MOSAIC_SCORE_UTILITY_B": "99"}
+                report = apply_spec_env({"score_utility_b": 20.0}, environ=env, **kwargs)
+                self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], want_value)
+                if want_set is not None:
+                    self.assertEqual(report["gesetzt"], want_set)
+                if want_overruled is not None:
+                    self.assertEqual(len(report["ueberstimmt"]), want_overruled)
 
 
 class TheNineAbSpecsInTheTreeAreFullyMapped(unittest.TestCase):

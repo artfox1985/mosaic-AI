@@ -22,28 +22,32 @@ import elo_tracker as et  # noqa: E402
 
 
 class UnbeatenLabel(unittest.TestCase):
-    def test_all_wins_and_all_losses(self):
-        self.assertEqual(et.unbeaten_label(10, 10), "alle 10 gewonnen")
-        self.assertEqual(et.unbeaten_label(0, 10), "alle 10 verloren")
+    CASES = [
+        ((10, 10), "alle 10 gewonnen"),
+        ((0, 10), "alle 10 verloren"),
+        ((5, 10), None),    # gemischt
+        ((0, 0), None),     # leer
+    ]
 
-    def test_mixed_or_empty_is_none(self):
-        self.assertIsNone(et.unbeaten_label(5, 10))
-        self.assertIsNone(et.unbeaten_label(0, 0))
+    def test_label_per_case(self):
+        for args, expected in self.CASES:
+            with self.subTest(wins_n=args):
+                self.assertEqual(et.unbeaten_label(*args), expected)
 
 
 class CiLabel(unittest.TestCase):
-    def test_zero_width_is_degenerate(self):
-        self.assertEqual(et.ci_label(2079.9, 2079.9), "degeneriert")
+    CASES = [
+        ((2079.9, 2079.9), {}, "degeneriert"),       # Breite 0
+        ((-2600.0, 1100.0), {}, "degeneriert"),      # uebergrosse Breite
+        ((900.4, 1100.6), {}, "[900, 1101]"),        # normal
+        ((1000.0, 1000.0), {"is_anchor": True}, "[1000, 1000]"),   # Anker ausgenommen
+        ((None, None), {}, "n/a"),
+    ]
 
-    def test_huge_width_stays_degenerate(self):
-        self.assertEqual(et.ci_label(-2600.0, 1100.0), "degeneriert")
-
-    def test_normal_interval(self):
-        self.assertEqual(et.ci_label(900.4, 1100.6), "[900, 1101]")
-
-    def test_anchor_is_exempt_and_missing_is_na(self):
-        self.assertEqual(et.ci_label(1000.0, 1000.0, is_anchor=True), "[1000, 1000]")
-        self.assertEqual(et.ci_label(None, None), "n/a")
+    def test_label_per_case(self):
+        for args, kw, expected in self.CASES:
+            with self.subTest(lo_hi=args, kw=kw):
+                self.assertEqual(et.ci_label(*args, **kw), expected)
 
 
 class ReportShowsNoFakeNumber(unittest.TestCase):

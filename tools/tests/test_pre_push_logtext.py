@@ -48,22 +48,25 @@ class LogtextPatterns(unittest.TestCase):
     def check(self, line: str, expected: bool):
         self.assertIs(counts_as_logtext(line, self.line_pat, self.string_pat), expected, line)
 
-    def test_log_lines_and_comments_count(self):
-        self.check('+    log_event("Zug {x}", x);', True)
-        self.check('-        // Kommentar', True)
-        self.check('+    let _ = log_event(&mut log, "text");', True)
-
-    def test_pure_string_continuation_counts(self):
-        self.check('+            "Fortsetzung des Logtexts {name}",', True)
-        self.check('-            "letzte Zeile");', True)
-        self.check('+            "mit \\" escaptem Anfuehrungszeichen",', True)
-        self.check('+            "ohne Komma"', True)
+    def test_logtext_lines_count(self):
+        """Logzeilen, Kommentare und reine Zeichenketten-Fortsetzungen."""
+        for line in ('+    log_event("Zug {x}", x);',
+                     '-        // Kommentar',
+                     '+    let _ = log_event(&mut log, "text");',
+                     '+            "Fortsetzung des Logtexts {name}",',
+                     '-            "letzte Zeile");',
+                     '+            "mit \\" escaptem Anfuehrungszeichen",',
+                     '+            "ohne Komma"'):
+            with self.subTest(line=line):
+                self.check(line, True)
 
     def test_match_arms_and_json_keys_do_not_count(self):
-        self.check('+        "stone" => Action::Stone,', False)
-        self.check('+        "a" | "b" => 1,', False)
-        self.check('+        "input_size": INPUT_SIZE,', False)
-        self.check('+        "key": json!({"x": 1}),', False)
+        for line in ('+        "stone" => Action::Stone,',
+                     '+        "a" | "b" => 1,',
+                     '+        "input_size": INPUT_SIZE,',
+                     '+        "key": json!({"x": 1}),'):
+            with self.subTest(line=line):
+                self.check(line, False)
 
 
 class VerdictOverAllRefs(unittest.TestCase):

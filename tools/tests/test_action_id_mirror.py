@@ -91,27 +91,26 @@ def rust_known_action_types() -> list[str]:
 
 @unittest.skipIf(neural_net is None, f"neural_net nicht importierbar ({IMPORT_ERROR})")
 class ActionIdMirror(unittest.TestCase):
-    def test_python_table_matches_rust_known_types(self):
-        self.assertEqual(
-            list(neural_net.KNOWN_ACTION_TYPES),
-            rust_known_action_types(),
-            "KNOWN_ACTION_TYPES laeuft zwischen neural_net.py und features.rs auseinander",
-        )
-
-    def test_rust_branches_cover_exactly_the_known_types(self):
-        self.assertEqual(
-            rust_branch_types(),
-            set(rust_known_action_types()),
-            "die match-Zweige in features.rs::action_to_id und KNOWN_ACTION_TYPES "
-            "stimmen nicht ueberein (ein Zweig ohne Eintrag oder umgekehrt)",
-        )
-
-    def test_every_known_type_has_an_example(self):
-        self.assertEqual(
-            {ex["type"] for ex, _ in EXAMPLES},
-            set(neural_net.KNOWN_ACTION_TYPES),
-            "jeder bekannte Aktionstyp braucht hier eine Beispielaktion",
-        )
+    def test_known_action_types_agree(self):
+        with self.subTest(case="python_table_matches_rust_known_types"):
+            self.assertEqual(
+                list(neural_net.KNOWN_ACTION_TYPES),
+                rust_known_action_types(),
+                "KNOWN_ACTION_TYPES laeuft zwischen neural_net.py und features.rs auseinander",
+            )
+        with self.subTest(case="rust_branches_cover_exactly_the_known_types"):
+            self.assertEqual(
+                rust_branch_types(),
+                set(rust_known_action_types()),
+                "die match-Zweige in features.rs::action_to_id und KNOWN_ACTION_TYPES "
+                "stimmen nicht ueberein (ein Zweig ohne Eintrag oder umgekehrt)",
+            )
+        with self.subTest(case="every_known_type_has_an_example"):
+            self.assertEqual(
+                {ex["type"] for ex, _ in EXAMPLES},
+                set(neural_net.KNOWN_ACTION_TYPES),
+                "jeder bekannte Aktionstyp braucht hier eine Beispielaktion",
+            )
 
     def test_example_ids_match_pinned_values(self):
         for action, expected in EXAMPLES:
@@ -173,12 +172,18 @@ class ActionIdMirror(unittest.TestCase):
         self.assertEqual(neural_net.NUM_ACTIONS, 467 if os.environ.get("MOSAIC_CHIP_POLICY") == "1" else 451,
                          "config.NUM_ACTIONS muss zum Aktionsraum passen (415 + 36 Zell-IDs, mit Knopf + 16 Chip-IDs)")
 
-    def test_return_order_cap_matches_rust(self):
-        """Der Deckel der Rueckgabe-Kandidaten steht in `self_play/return_order.rs`."""
-        text = (REPO / "engine" / "src" / "self_play" / "return_order.rs").read_text(encoding="utf-8")
-        m = re.search(r"const RETURN_ORDER_MAX_PERMUTED: usize = (\d+);", text)
-        self.assertIsNotNone(m, "RETURN_ORDER_MAX_PERMUTED nicht in self_play/return_order.rs gefunden")
-        self.assertEqual(neural_net.RETURN_ORDER_MAX_PERMUTED, int(m.group(1)))
+    def test_rust_constants_mirror(self):
+        with self.subTest(case="return_order_cap_matches_rust"):
+            # Der Deckel der Rueckgabe-Kandidaten steht in `self_play/return_order.rs`.
+            text = (REPO / "engine" / "src" / "self_play" / "return_order.rs").read_text(encoding="utf-8")
+            m = re.search(r"const RETURN_ORDER_MAX_PERMUTED: usize = (\d+);", text)
+            self.assertIsNotNone(m, "RETURN_ORDER_MAX_PERMUTED nicht in self_play/return_order.rs gefunden")
+            self.assertEqual(neural_net.RETURN_ORDER_MAX_PERMUTED, int(m.group(1)))
+        with self.subTest(case="unknown_sentinel_matches_rust"):
+            text = FEATURES_RS.read_text(encoding="utf-8")
+            m = re.search(r"pub const UNKNOWN_ACTION_ID: usize = (\d+);", text)
+            self.assertIsNotNone(m, "UNKNOWN_ACTION_ID nicht in features.rs gefunden")
+            self.assertEqual(neural_net.UNKNOWN_ACTION_ID, int(m.group(1)))
 
     def test_unknown_type_raises_instead_of_colliding(self):
         with self.assertRaises(neural_net.UnknownActionTypeError):
@@ -186,12 +191,6 @@ class ActionIdMirror(unittest.TestCase):
         # Auch der fehlende Schluessel ist ein Defekt, kein 405.
         with self.assertRaises(neural_net.UnknownActionTypeError):
             neural_net.action_to_id({})
-
-    def test_unknown_sentinel_matches_rust(self):
-        text = FEATURES_RS.read_text(encoding="utf-8")
-        m = re.search(r"pub const UNKNOWN_ACTION_ID: usize = (\d+);", text)
-        self.assertIsNotNone(m, "UNKNOWN_ACTION_ID nicht in features.rs gefunden")
-        self.assertEqual(neural_net.UNKNOWN_ACTION_ID, int(m.group(1)))
 
 
 if __name__ == "__main__":

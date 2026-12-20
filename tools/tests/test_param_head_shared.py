@@ -63,42 +63,50 @@ def _eq(a, b, keys=None):
 
 
 class Build(unittest.TestCase):
-    def test_default_is_existing(self):
-        a, b = _net(), _net(value_head_param=None)
-        self.assertEqual(list(a.state_dict()), list(b.state_dict()))
-        self.assertTrue(_eq(a.state_dict(), b.state_dict()))
-        self.assertNotIn(VALUE_HEAD_PARAM_KEY, a.state_dict())
-        self.assertIsNone(value_head_param_from_state(a.state_dict()))
-        self.assertIsNone(b.value_head_param)
+    def test_default_is_existing_and_rest_paired(self):
+        with self.subTest(case="default_is_existing"):
+            a, b = _net(), _net(value_head_param=None)
+            self.assertEqual(list(a.state_dict()), list(b.state_dict()))
+            self.assertTrue(_eq(a.state_dict(), b.state_dict()))
+            self.assertNotIn(VALUE_HEAD_PARAM_KEY, a.state_dict())
+            self.assertIsNone(value_head_param_from_state(a.state_dict()))
+            self.assertIsNone(b.value_head_param)
+        with self.subTest(case="rest_of_net_and_rng_paired_with_free_head"):
+            # Bei gleichem Seed ist ALLES ausser value_head.2/.3 bitgleich (auch value_head.0), und
+            # der globale Zufallsgenerator steht danach wie nach dem freien Bau (Batch-Reihenfolge
+            # gepaart).
+            torch.manual_seed(5)
+            free = MosaicEntityNet(**SMALL)
+            rng_free = torch.get_rng_state()
+            torch.manual_seed(5)
+            par = MosaicEntityNet(**dict(SMALL, value_head_param="logistic"))
+            rng_par = torch.get_rng_state()
+            self.assertTrue(torch.equal(rng_free, rng_par))
+            sf, sp = free.state_dict(), par.state_dict()
+            same = [k for k in sf if not k.startswith(FRESH_PREFIXES)]
+            self.assertTrue(_eq(sf, sp, same))
+            self.assertEqual(sorted(set(sp) - set(sf)), [VALUE_HEAD_PARAM_KEY])
 
     def test_shape_sum_and_symmetric_start(self):
-        net = _net(value_head_param="logistic").eval()
-        planes, flat = _inputs(net)
-        with torch.no_grad():
-            lg = named_outputs(net, net(planes, flat))["margin_logits"]
-        self.assertEqual(tuple(lg.shape), (planes.shape[0], K))
-        self.assertTrue(torch.allclose(lg.exp().sum(-1), torch.ones(planes.shape[0]), atol=1e-5))
-        p = lg.exp()
-        self.assertTrue(torch.allclose(p, p.flip(-1), atol=1e-6))   # Lage 0
-        # zwei Parameter, Form im Puffer
-        self.assertEqual(tuple(net.value_head[2].weight.shape), (2, net.value_head[0].out_features))
-        self.assertEqual(int(net.state_dict()[VALUE_HEAD_PARAM_KEY]), 1)
-        self.assertEqual(value_head_param_from_state(net.state_dict()), "logistic")
-
-    def test_rest_of_net_and_rng_paired_with_free_head(self):
-        """Bei gleichem Seed ist ALLES ausser value_head.2/.3 bitgleich (auch value_head.0), und der
-        globale Zufallsgenerator steht danach wie nach dem freien Bau (Batch-Reihenfolge gepaart)."""
-        torch.manual_seed(5)
-        free = MosaicEntityNet(**SMALL)
-        rng_free = torch.get_rng_state()
-        torch.manual_seed(5)
-        par = MosaicEntityNet(**dict(SMALL, value_head_param="logistic"))
-        rng_par = torch.get_rng_state()
-        self.assertTrue(torch.equal(rng_free, rng_par))
-        sf, sp = free.state_dict(), par.state_dict()
-        same = [k for k in sf if not k.startswith(FRESH_PREFIXES)]
-        self.assertTrue(_eq(sf, sp, same))
-        self.assertEqual(sorted(set(sp) - set(sf)), [VALUE_HEAD_PARAM_KEY])
+        with self.subTest(form="logistic"):
+            net = _net(value_head_param="logistic").eval()
+            planes, flat = _inputs(net)
+            with torch.no_grad():
+                lg = named_outputs(net, net(planes, flat))["margin_logits"]
+            self.assertEqual(tuple(lg.shape), (planes.shape[0], K))
+            self.assertTrue(torch.allclose(lg.exp().sum(-1), torch.ones(planes.shape[0]), atol=1e-5))
+            p = lg.exp()
+            self.assertTrue(torch.allclose(p, p.flip(-1), atol=1e-6))   # Lage 0
+            # zwei Parameter, Form im Puffer
+            self.assertEqual(tuple(net.value_head[2].weight.shape), (2, net.value_head[0].out_features))
+            self.assertEqual(int(net.state_dict()[VALUE_HEAD_PARAM_KEY]), 1)
+            self.assertEqual(value_head_param_from_state(net.state_dict()), "logistic")
+        with self.subTest(form="logistic2_builds_too"):
+            net = _net(value_head_param="logistic2").eval()
+            planes, flat = _inputs(net)
+            with torch.no_grad():
+                lg = named_outputs(net, net(planes, flat))["margin_logits"]
+            self.assertTrue(torch.allclose(lg.exp().sum(-1), torch.ones(planes.shape[0]), atol=1e-5))
 
     def test_rejects(self):
         with self.assertRaises(ValueError):
@@ -107,13 +115,6 @@ class Build(unittest.TestCase):
             MosaicEntityNet(**dict(SMALL, value_head_variant="wdl", value_head_param="logistic"))
         with self.assertRaises(ValueError):
             _net(value_head_param="logistic", margin_round_blocks="feed")
-
-    def test_logistic2_builds_too(self):
-        net = _net(value_head_param="logistic2").eval()
-        planes, flat = _inputs(net)
-        with torch.no_grad():
-            lg = named_outputs(net, net(planes, flat))["margin_logits"]
-        self.assertTrue(torch.allclose(lg.exp().sum(-1), torch.ones(planes.shape[0]), atol=1e-5))
 
 
 class WarmStart(unittest.TestCase):
@@ -191,23 +192,23 @@ class WarmStart(unittest.TestCase):
 
 class RoundTrip(unittest.TestCase):
     def test_build_model_from_checkpoint_recovers_head(self):
-        net = _net(value_head_param="logistic").eval()
-        with torch.no_grad():
-            net.value_head[2].weight.normal_(0, 0.1)
-            net.value_head[2].bias[0] = 0.7
-        model, _ = build_model_from_checkpoint(_ckpt(net))
-        model.eval()
-        self.assertEqual(model.value_head_param, "logistic")
-        planes, flat = _inputs(net)
-        with torch.no_grad():
-            for x, y in zip(net(planes, flat), model(planes, flat)):
-                self.assertTrue(torch.equal(x, y))
-
-    def test_free_checkpoint_unchanged(self):
-        net = _net().eval()
-        model, _ = build_model_from_checkpoint(_ckpt(net))
-        self.assertIsNone(model.value_head_param)
-        self.assertNotIn(VALUE_HEAD_PARAM_KEY, model.state_dict())
+        with self.subTest(case="param_head_recovered"):
+            net = _net(value_head_param="logistic").eval()
+            with torch.no_grad():
+                net.value_head[2].weight.normal_(0, 0.1)
+                net.value_head[2].bias[0] = 0.7
+            model, _ = build_model_from_checkpoint(_ckpt(net))
+            model.eval()
+            self.assertEqual(model.value_head_param, "logistic")
+            planes, flat = _inputs(net)
+            with torch.no_grad():
+                for x, y in zip(net(planes, flat), model(planes, flat)):
+                    self.assertTrue(torch.equal(x, y))
+        with self.subTest(case="free_checkpoint_unchanged"):
+            net = _net().eval()
+            model, _ = build_model_from_checkpoint(_ckpt(net))
+            self.assertIsNone(model.value_head_param)
+            self.assertNotIn(VALUE_HEAD_PARAM_KEY, model.state_dict())
 
     def test_round_blocks_leaf_on_parametric_head(self):
         """A1 (round_block_probe): Bloecke neu auf einem Rumpf mit parametrischem Hauptkopf."""
@@ -317,42 +318,42 @@ class RecipeAndChain(unittest.TestCase):
     RECIPE = REPO / "models" / "entity_g3_train.recipe.json"
     CHAIN = REPO / "tools" / "chains" / "entity_g3_plan_t.ps1"
 
-    def test_b09_is_b01_plus_param_head_and_snapshots(self):
-        r = json.loads(self.RECIPE.read_text(encoding="utf-8"))
-        b01, b09 = r["classes"]["b01"], r["classes"]["b09"]
-        self.assertEqual(b09["file_list"], b01["file_list"])
-        self.assertEqual(b09["cache_file"], b01["cache_file"])
-        self.assertEqual(b09["val_frac"], b01["val_frac"])
-        self.assertEqual(b09.get("env"), b01.get("env"))
-        self.assertEqual(b09["value_head_param"], "logistic")
-        self.assertEqual(b09["epoch_snapshots"], "0.25,0.5,0.75")
-        extra = set(b09) - set(b01)
-        self.assertEqual(extra, {"value_head_param", "epoch_snapshots"})
-        self.assertNotIn("value_head_param", r["common"])
-        self.assertNotIn("value_head_param", b01)
-
-    def test_b09_parses_against_real_parser(self):
+    def test_b09_recipe(self):
         import test_train_recipe as trr
         from tools.recipe_config import apply_to_parser
-        argv = ["--recipe", str(self.RECIPE), "--class", "b09", "--name", "x", "--seed", "1"]
-        ns, overrides = apply_to_parser(trr.fresh_parser(), argv, str(self.RECIPE), "b09", tool="train")
-        self.assertEqual(overrides, {})
-        self.assertEqual(ns.value_head_param, "logistic")
-        self.assertEqual(ns.epoch_snapshots, "0.25,0.5,0.75")
-        self.assertEqual(ns.epochs, 4)
+        with self.subTest(case="b09_is_b01_plus_param_head_and_snapshots"):
+            r = json.loads(self.RECIPE.read_text(encoding="utf-8"))
+            b01, b09 = r["classes"]["b01"], r["classes"]["b09"]
+            self.assertEqual(b09["file_list"], b01["file_list"])
+            self.assertEqual(b09["cache_file"], b01["cache_file"])
+            self.assertEqual(b09["val_frac"], b01["val_frac"])
+            self.assertEqual(b09.get("env"), b01.get("env"))
+            self.assertEqual(b09["value_head_param"], "logistic")
+            self.assertEqual(b09["epoch_snapshots"], "0.25,0.5,0.75")
+            extra = set(b09) - set(b01)
+            self.assertEqual(extra, {"value_head_param", "epoch_snapshots"})
+            self.assertNotIn("value_head_param", r["common"])
+            self.assertNotIn("value_head_param", b01)
+        with self.subTest(case="b09_parses_against_real_parser"):
+            argv = ["--recipe", str(self.RECIPE), "--class", "b09", "--name", "x", "--seed", "1"]
+            ns, overrides = apply_to_parser(trr.fresh_parser(), argv, str(self.RECIPE), "b09", tool="train")
+            self.assertEqual(overrides, {})
+            self.assertEqual(ns.value_head_param, "logistic")
+            self.assertEqual(ns.epoch_snapshots, "0.25,0.5,0.75")
+            self.assertEqual(ns.epochs, 4)
 
-    def test_chain_accepts_b09(self):
-        text = self.CHAIN.read_text(encoding="utf-8")
-        m = re.search(r'ValidateSet\(([^)]*)\)\]\[string\]\$Cell', text)
-        self.assertIsNotNone(m)
-        self.assertIn('"b09"', m.group(1))
-
-    def test_no_em_dash_or_user_path_in_new_files(self):
-        for f in (self.RECIPE, self.CHAIN, Path(__file__)):
-            self.assertNotIn("\u2014", f.read_text(encoding="utf-8"), f.name)
-        for f in (self.RECIPE, self.CHAIN):   # die Suchmuster stehen nicht in dieser Datei selbst
-            self.assertIsNone(re.search("Pat" + "rick|OneDrive.(Documents|Backups)",
-                                        f.read_text(encoding="utf-8")), f.name)
+    def test_chain_accepts_b09_and_files_are_clean(self):
+        with self.subTest(case="chain_accepts_b09"):
+            text = self.CHAIN.read_text(encoding="utf-8")
+            m = re.search(r'ValidateSet\(([^)]*)\)\]\[string\]\$Cell', text)
+            self.assertIsNotNone(m)
+            self.assertIn('"b09"', m.group(1))
+        with self.subTest(case="no_em_dash_or_user_path_in_new_files"):
+            for f in (self.RECIPE, self.CHAIN, Path(__file__)):
+                self.assertNotIn("\u2014", f.read_text(encoding="utf-8"), f.name)
+            for f in (self.RECIPE, self.CHAIN):   # die Suchmuster stehen nicht in dieser Datei selbst
+                self.assertIsNone(re.search("Pat" + "rick|OneDrive.(Documents|Backups)",
+                                            f.read_text(encoding="utf-8")), f.name)
 
 
 if __name__ == "__main__":

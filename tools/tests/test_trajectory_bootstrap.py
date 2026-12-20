@@ -76,28 +76,26 @@ def index_of(game, p, rd, i):
 
 
 class LookupTest(unittest.TestCase):
-    def test_first_record_of_same_side_k_rounds_later(self):
-        g = full_game()
-        self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 0, 1, 0), 2), q(0, 3, 0))
-        self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 1, 1, 1), 2), q(1, 3, 0))
-        self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 0, 2, 0), 1), q(0, 3, 0))
-        self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 1, 1, 0), 3), q(1, 4, 0))
-
-    def test_value_is_record_space_without_remap(self):
-        g = [rec(0, 1, root_q=0.9), rec(0, 3, root_q=0.25)]
-        self.assertEqual(trajectory_bootstrap_lookup(g, 0, 2), 0.25)
-
-    def test_horizon_is_an_upper_bound_not_an_exact_distance(self):
-        # Runde 3 der Seite 0 ganz ohne root_q -> der erste zulaessige spaetere
-        # Record liegt in Runde 4 (>= rd + k, nicht == rd + k).
-        g = full_game()
-        for i in range(2):
-            del g[index_of(g, 0, 3, i)]["root_q"]
-        self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 0, 1, 0), 2), q(0, 4, 0))
-
-    def test_opponent_records_are_never_taken(self):
-        g = [rec(0, 1, root_q=0.5), rec(1, 3, root_q=0.9), rec(1, 4, root_q=0.8)]
-        self.assertIsNone(trajectory_bootstrap_lookup(g, 0, 2))
+    def test_lookup(self):
+        with self.subTest(case="first_record_of_same_side_k_rounds_later"):
+            g = full_game()
+            self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 0, 1, 0), 2), q(0, 3, 0))
+            self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 1, 1, 1), 2), q(1, 3, 0))
+            self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 0, 2, 0), 1), q(0, 3, 0))
+            self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 1, 1, 0), 3), q(1, 4, 0))
+        with self.subTest(case="value_is_record_space_without_remap"):
+            g = [rec(0, 1, root_q=0.9), rec(0, 3, root_q=0.25)]
+            self.assertEqual(trajectory_bootstrap_lookup(g, 0, 2), 0.25)
+        with self.subTest(case="horizon_is_an_upper_bound_not_an_exact_distance"):
+            # Runde 3 der Seite 0 ganz ohne root_q -> der erste zulaessige spaetere
+            # Record liegt in Runde 4 (>= rd + k, nicht == rd + k).
+            g = full_game()
+            for i in range(2):
+                del g[index_of(g, 0, 3, i)]["root_q"]
+            self.assertEqual(trajectory_bootstrap_lookup(g, index_of(g, 0, 1, 0), 2), q(0, 4, 0))
+        with self.subTest(case="opponent_records_are_never_taken"):
+            g = [rec(0, 1, root_q=0.5), rec(1, 3, root_q=0.9), rec(1, 4, root_q=0.8)]
+            self.assertIsNone(trajectory_bootstrap_lookup(g, 0, 2))
 
 
 class FileLevelTest(unittest.TestCase):
@@ -125,14 +123,14 @@ class KnobReaderTest(unittest.TestCase):
         with mock.patch.dict(os.environ, clean, clear=True):
             return _bootstrap_trajectory_horizon_key()
 
-    def test_unset_and_empty_mean_stock(self):
-        self.assertIsNone(self._read())
-        self.assertIsNone(self._read(**{SOURCE: "", HORIZON: ""}))
-
-    def test_valid_settings(self):
-        for k in (1, 2, 3):
-            self.assertEqual(self._read(**{SOURCE: "trajectory", HORIZON: str(k)}), k)
-        self.assertEqual(self._read(**{SOURCE: " Trajectory ", HORIZON: " 2 "}), 2)
+    def test_reader(self):
+        with self.subTest(case="unset_and_empty_mean_stock"):
+            self.assertIsNone(self._read())
+            self.assertIsNone(self._read(**{SOURCE: "", HORIZON: ""}))
+        with self.subTest(case="valid_settings"):
+            for k in (1, 2, 3):
+                self.assertEqual(self._read(**{SOURCE: "trajectory", HORIZON: str(k)}), k)
+            self.assertEqual(self._read(**{SOURCE: " Trajectory ", HORIZON: " 2 "}), 2)
 
 
 TRAJ_LAMBDA = "MOSAIC_BOOTSTRAP_TRAJ_LAMBDA"
@@ -163,45 +161,45 @@ class StockPathTest(unittest.TestCase):
     den Bestand (kein Zusatz, keine lambda-Quelle, TD_LAMBDA 0.5, kein
     TD-Marker), und die b03-Werte kommen unveraendert aus der Index-Suche."""
 
-    def test_no_knobs_means_stock(self):
-        with clean_env():
-            self.assertIsNone(_bootstrap_variant_config())
-            self.assertEqual(_bootstrap_trajectory_suffix_key(), "")
-            self.assertIsNone(_bootstrap_trajectory_lambda_key())
-            self.assertIsNone(_bootstrap_trajectory_horizon_key())
-            self.assertEqual(td_lambda_from_env(), 0.5)
-            self.assertEqual(str(td_lambda_from_env()), "0.5")
-            self.assertIsNone(td_lambda_marker(td_lambda_from_env()))
-        self.assertEqual(TD_LAMBDA_DEFAULT, 0.5)
-
-    def test_plain_trajectory_has_no_suffix_and_unchanged_values(self):
-        with clean_env(**{SOURCE: "trajectory", HORIZON: "1"}):
-            self.assertEqual(_bootstrap_trajectory_suffix_key(), "")
-            cfg = _bootstrap_variant_config()
-        self.assertEqual(cfg, {"source": "trajectory", "horizon": 1, "mix": None, "conf_scale": None,
-                               "traj_lambda": None, "opponent": False, "margin_scale": None})
-        g = full_game()
-        self.assertEqual(trajectory_bootstrap_values(g, 1)[index_of(g, 0, 2, 0)], q(0, 3, 0))
+    def test_stock_path(self):
+        with self.subTest(case="no_knobs_means_stock"):
+            with clean_env():
+                self.assertIsNone(_bootstrap_variant_config())
+                self.assertEqual(_bootstrap_trajectory_suffix_key(), "")
+                self.assertIsNone(_bootstrap_trajectory_lambda_key())
+                self.assertIsNone(_bootstrap_trajectory_horizon_key())
+                self.assertEqual(td_lambda_from_env(), 0.5)
+                self.assertEqual(str(td_lambda_from_env()), "0.5")
+                self.assertIsNone(td_lambda_marker(td_lambda_from_env()))
+            self.assertEqual(TD_LAMBDA_DEFAULT, 0.5)
+        with self.subTest(case="plain_trajectory_has_no_suffix_and_unchanged_values"):
+            with clean_env(**{SOURCE: "trajectory", HORIZON: "1"}):
+                self.assertEqual(_bootstrap_trajectory_suffix_key(), "")
+                cfg = _bootstrap_variant_config()
+            self.assertEqual(cfg, {"source": "trajectory", "horizon": 1, "mix": None, "conf_scale": None,
+                                   "traj_lambda": None, "opponent": False, "margin_scale": None})
+            g = full_game()
+            self.assertEqual(trajectory_bootstrap_values(g, 1)[index_of(g, 0, 2, 0)], q(0, 3, 0))
 
 
 class TdLambdaKnobTest(unittest.TestCase):
     """par.19.4 (b14): MOSAIC_TD_LAMBDA."""
 
-    def test_values_and_marker(self):
-        with clean_env(**{TD: "0.7"}):
-            self.assertEqual(td_lambda_from_env(), 0.7)
-        with clean_env(**{TD: "0.50"}):
-            self.assertEqual(td_lambda_from_env(), 0.5)
-        with clean_env(**{TD: " 1 "}):
-            self.assertEqual(td_lambda_from_env(), 1.0)
-        self.assertEqual(td_lambda_marker(0.7), "tdlambda0.7")
-        self.assertEqual(td_lambda_marker(1.0), "tdlambda1")
-        self.assertIsNone(td_lambda_marker(0.5))
-
-    def test_invalid_values_raise(self):
-        for bad in ("0", "-0.2", "1.1", "nan", "inf", "hoch"):
-            with self.subTest(value=bad), clean_env(**{TD: bad}), self.assertRaises(ValueError):
-                td_lambda_from_env()
+    def test_td_lambda(self):
+        with self.subTest(case="values_and_marker"):
+            with clean_env(**{TD: "0.7"}):
+                self.assertEqual(td_lambda_from_env(), 0.7)
+            with clean_env(**{TD: "0.50"}):
+                self.assertEqual(td_lambda_from_env(), 0.5)
+            with clean_env(**{TD: " 1 "}):
+                self.assertEqual(td_lambda_from_env(), 1.0)
+            self.assertEqual(td_lambda_marker(0.7), "tdlambda0.7")
+            self.assertEqual(td_lambda_marker(1.0), "tdlambda1")
+            self.assertIsNone(td_lambda_marker(0.5))
+        with self.subTest(case="invalid_values_raise"):
+            for bad in ("0", "-0.2", "1.1", "nan", "inf", "hoch"):
+                with self.subTest(value=bad), clean_env(**{TD: bad}), self.assertRaises(ValueError):
+                    td_lambda_from_env()
 
 
 if __name__ == "__main__":

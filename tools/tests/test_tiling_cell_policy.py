@@ -88,47 +88,46 @@ def tiling_action(pattern_row, slot_row, slot_col, space_index, player=0):
 
 
 class CellIdMirror(unittest.TestCase):
-    def test_constants_match_rust(self):
-        self.assertEqual(neural_net.TILING_CELL_ACTION_ID_BASE, rust_const(FEATURES_RS, "TILING_CELL_ACTION_ID_BASE"))
-        self.assertEqual(neural_net.TILING_CELL_ACTION_COUNT, rust_const(FEATURES_RS, "TILING_CELL_ACTION_COUNT"))
-        # S3 (par.4i-h-7): Rust-NUM_ACTIONS ist der VOLLE Raum (467); die Python-Breite ist ohne Knopf
-        # MOSAIC_CHIP_POLICY der S1-Raum (451, Zell-IDs sind die letzten).
-        self.assertEqual(config.NUM_ACTIONS_CHIP, rust_const(NET_MCTS_RS, "NUM_ACTIONS"))
-        self.assertEqual(config.NUM_ACTIONS_BASE,
-                         neural_net.TILING_CELL_ACTION_ID_BASE + neural_net.TILING_CELL_ACTION_COUNT)
-        self.assertEqual(neural_net.NUM_ACTIONS, config.NUM_ACTIONS)
-
-    def test_python_formula_matches_rust_source_on_all_inputs(self):
+    def test_mirrors_match_rust(self):
+        with self.subTest(case="constants_match_rust"):
+            self.assertEqual(neural_net.TILING_CELL_ACTION_ID_BASE, rust_const(FEATURES_RS, "TILING_CELL_ACTION_ID_BASE"))
+            self.assertEqual(neural_net.TILING_CELL_ACTION_COUNT, rust_const(FEATURES_RS, "TILING_CELL_ACTION_COUNT"))
+            # S3 (par.4i-h-7): Rust-NUM_ACTIONS ist der VOLLE Raum (467); die Python-Breite ist ohne Knopf
+            # MOSAIC_CHIP_POLICY der S1-Raum (451, Zell-IDs sind die letzten).
+            self.assertEqual(config.NUM_ACTIONS_CHIP, rust_const(NET_MCTS_RS, "NUM_ACTIONS"))
+            self.assertEqual(config.NUM_ACTIONS_BASE,
+                             neural_net.TILING_CELL_ACTION_ID_BASE + neural_net.TILING_CELL_ACTION_COUNT)
+            self.assertEqual(neural_net.NUM_ACTIONS, config.NUM_ACTIONS)
         rust = rust_tiling_cell_action_id()
         for sr in range(3):
             for sc in range(3):
                 for si in range(4):
-                    with self.subTest(sr=sr, sc=sc, si=si):
+                    with self.subTest(case="python_formula_matches_rust_source", sr=sr, sc=sc, si=si):
                         self.assertEqual(neural_net.tiling_cell_action_id(sr, sc, si), rust(sr, sc, si))
 
-    def test_bijective_on_rule_conform_placements(self):
-        """Wie der Rust-Test `tiling_cell_action_id_is_bijective_on_rule_conform_placements`:
-        `slot_row = pattern_row // 2`, `space_index` aus der passenden Teilreihe; alle 36 Zell-IDs
-        verschieden, im Bereich 415..450, Zeile = Musterreihe."""
-        seen = set()
-        for pr in range(6):
-            for sc in range(3):
-                for si in ((pr % 2) * 2, (pr % 2) * 2 + 1):
-                    cid = neural_net.tiling_cell_action_id_of(tiling_action(pr, pr // 2, sc, si))
-                    self.assertTrue(415 <= cid <= 450, cid)
-                    self.assertEqual((cid - 415) // 6, pr)
-                    self.assertEqual((cid - 415) % 6, sc * 2 + si % 2)
-                    self.assertNotIn(cid, seen)
-                    seen.add(cid)
-        self.assertEqual(len(seen), 36)
-
-    def test_old_tiling_id_unchanged_and_other_types_have_no_cell(self):
-        a = tiling_action(3, 1, 2, 3)
-        self.assertEqual(neural_net.action_to_id(a), 274 + 3 * 9 + 3 + 2)
-        self.assertIsNone(neural_net.tiling_cell_action_id_of({"type": "use_chips", "pattern_row": 2}))
-        self.assertIsNone(neural_net.tiling_cell_action_id_of({"type": "end_tiling"}))
-        no_space = {k: v for k, v in a.items() if k != "space_index"}
-        self.assertIsNone(neural_net.tiling_cell_action_id_of(no_space))
+    def test_cell_ids(self):
+        with self.subTest(case="bijective_on_rule_conform_placements"):
+            # Wie der Rust-Test `tiling_cell_action_id_is_bijective_on_rule_conform_placements`:
+            # `slot_row = pattern_row // 2`, `space_index` aus der passenden Teilreihe; alle 36
+            # Zell-IDs verschieden, im Bereich 415..450, Zeile = Musterreihe.
+            seen = set()
+            for pr in range(6):
+                for sc in range(3):
+                    for si in ((pr % 2) * 2, (pr % 2) * 2 + 1):
+                        cid = neural_net.tiling_cell_action_id_of(tiling_action(pr, pr // 2, sc, si))
+                        self.assertTrue(415 <= cid <= 450, cid)
+                        self.assertEqual((cid - 415) // 6, pr)
+                        self.assertEqual((cid - 415) % 6, sc * 2 + si % 2)
+                        self.assertNotIn(cid, seen)
+                        seen.add(cid)
+            self.assertEqual(len(seen), 36)
+        with self.subTest(case="old_tiling_id_unchanged_and_other_types_have_no_cell"):
+            a = tiling_action(3, 1, 2, 3)
+            self.assertEqual(neural_net.action_to_id(a), 274 + 3 * 9 + 3 + 2)
+            self.assertIsNone(neural_net.tiling_cell_action_id_of({"type": "use_chips", "pattern_row": 2}))
+            self.assertIsNone(neural_net.tiling_cell_action_id_of({"type": "end_tiling"}))
+            no_space = {k: v for k, v in a.items() if k != "space_index"}
+            self.assertIsNone(neural_net.tiling_cell_action_id_of(no_space))
 
 
 def tiling_record(chooser, played, valid):
@@ -142,18 +141,17 @@ class PolicyTarget(unittest.TestCase):
     VALID = [tiling_action(2, 1, 0, 0), tiling_action(2, 1, 0, 1), tiling_action(2, 1, 2, 1),
              {"type": "use_chips", "player": 0, "pattern_row": 4}]
 
-    def test_s0_placement_gets_one_hot_on_its_cell_and_legal_cell_mask(self):
-        played = self.VALID[1]
-        target, legal = corpus_dataset.tiling_cell_policy_target(tiling_record("s0", played, self.VALID))
-        self.assertEqual(target, 415 + 2 * 6 + 1)
-        self.assertEqual(legal, [415 + 2 * 6 + 0, 415 + 2 * 6 + 1, 415 + 2 * 6 + 5])
-
-    def test_played_cell_is_in_the_mask_even_if_valid_actions_miss_it(self):
-        played = tiling_action(0, 0, 1, 0)
-        target, legal = corpus_dataset.tiling_cell_policy_target(tiling_record("s0", played, self.VALID[:1]))
-        self.assertIn(target, legal)
-
-    def test_no_target_outside_s0_placements(self):
+    def test_policy_target(self):
+        with self.subTest(case="s0_placement_gets_one_hot_on_its_cell_and_legal_cell_mask"):
+            played = self.VALID[1]
+            target, legal = corpus_dataset.tiling_cell_policy_target(tiling_record("s0", played, self.VALID))
+            self.assertEqual(target, 415 + 2 * 6 + 1)
+            self.assertEqual(legal, [415 + 2 * 6 + 0, 415 + 2 * 6 + 1, 415 + 2 * 6 + 5])
+        with self.subTest(case="played_cell_is_in_the_mask_even_if_valid_actions_miss_it"):
+            played = tiling_action(0, 0, 1, 0)
+            target, legal = corpus_dataset.tiling_cell_policy_target(
+                tiling_record("s0", played, self.VALID[:1]))
+            self.assertIn(target, legal)
         cases = {
             "solver": tiling_record("solver", self.VALID[0], self.VALID),
             "s1": tiling_record("s1", self.VALID[0], self.VALID),
@@ -164,7 +162,7 @@ class PolicyTarget(unittest.TestCase):
                 "s0", {k: v for k, v in self.VALID[0].items() if k != "space_index"}, self.VALID),
         }
         for name, rec in cases.items():
-            with self.subTest(case=name):
+            with self.subTest(case="no_target_outside_s0_placements", record=name):
                 self.assertIsNone(corpus_dataset.tiling_cell_policy_target(rec))
 
 
@@ -180,30 +178,27 @@ class S2PolicyDistribution(unittest.TestCase):
     completed-Q-Verteilung ueber die Zell-IDs; S0 bleibt das One-hot."""
     VALID = PolicyTarget.VALID
 
-    def test_s2_record_gives_normalized_full_distribution_over_cells(self):
-        rec = s2_record([(self.VALID[2], 0.5), (self.VALID[0], 0.3), (self.VALID[1], 0.2)], self.VALID)
-        probs, legal = corpus_dataset.tiling_cell_policy_distribution(rec)
-        self.assertEqual(legal, [415 + 12 + 0, 415 + 12 + 1, 415 + 12 + 5])
-        self.assertEqual(set(probs), set(legal))
-        self.assertAlmostEqual(probs[415 + 12 + 5], 0.5)
-        self.assertAlmostEqual(probs[415 + 12 + 0], 0.3)
-        self.assertAlmostEqual(sum(probs.values()), 1.0)
-
-    def test_s2_masses_are_renormalized_and_merged_per_cell(self):
-        # Zwei Musterreihen auf dieselbe Zelle: Massen addiert; Summe 2 -> normiert.
-        same_cell = tiling_action(3, 1, 0, 1)
-        rec = s2_record([(self.VALID[1], 1.0), (same_cell, 0.6), (self.VALID[0], 0.4)], self.VALID)
-        probs, _ = corpus_dataset.tiling_cell_policy_distribution(rec)
-        self.assertAlmostEqual(probs[415 + 12 + 1], 0.8)
-        self.assertAlmostEqual(probs[415 + 12 + 0], 0.2)
-
-    def test_s0_distribution_is_the_one_hot(self):
-        rec = tiling_record("s0", self.VALID[1], self.VALID)
-        probs, legal = corpus_dataset.tiling_cell_policy_distribution(rec)
-        self.assertEqual(probs, {415 + 12 + 1: 1.0})
-        self.assertEqual((415 + 12 + 1, legal), corpus_dataset.tiling_cell_policy_target(rec))
-
-    def test_no_distribution_for_other_choosers_or_broken_s2_targets(self):
+    def test_distribution(self):
+        with self.subTest(case="s2_record_gives_normalized_full_distribution_over_cells"):
+            rec = s2_record([(self.VALID[2], 0.5), (self.VALID[0], 0.3), (self.VALID[1], 0.2)], self.VALID)
+            probs, legal = corpus_dataset.tiling_cell_policy_distribution(rec)
+            self.assertEqual(legal, [415 + 12 + 0, 415 + 12 + 1, 415 + 12 + 5])
+            self.assertEqual(set(probs), set(legal))
+            self.assertAlmostEqual(probs[415 + 12 + 5], 0.5)
+            self.assertAlmostEqual(probs[415 + 12 + 0], 0.3)
+            self.assertAlmostEqual(sum(probs.values()), 1.0)
+        with self.subTest(case="s2_masses_are_renormalized_and_merged_per_cell"):
+            # Zwei Musterreihen auf dieselbe Zelle: Massen addiert; Summe 2 -> normiert.
+            same_cell = tiling_action(3, 1, 0, 1)
+            rec = s2_record([(self.VALID[1], 1.0), (same_cell, 0.6), (self.VALID[0], 0.4)], self.VALID)
+            probs, _ = corpus_dataset.tiling_cell_policy_distribution(rec)
+            self.assertAlmostEqual(probs[415 + 12 + 1], 0.8)
+            self.assertAlmostEqual(probs[415 + 12 + 0], 0.2)
+        with self.subTest(case="s0_distribution_is_the_one_hot"):
+            rec = tiling_record("s0", self.VALID[1], self.VALID)
+            probs, legal = corpus_dataset.tiling_cell_policy_distribution(rec)
+            self.assertEqual(probs, {415 + 12 + 1: 1.0})
+            self.assertEqual((415 + 12 + 1, legal), corpus_dataset.tiling_cell_policy_target(rec))
         no_space = {k: v for k, v in self.VALID[0].items() if k != "space_index"}
         cases = {
             "solver": tiling_record("solver", self.VALID[0], self.VALID),
@@ -217,7 +212,7 @@ class S2PolicyDistribution(unittest.TestCase):
             "s2_zero_sum": s2_record([(self.VALID[0], 0.0), (self.VALID[1], 0.0)], self.VALID),
         }
         for name, rec in cases.items():
-            with self.subTest(case=name):
+            with self.subTest(case="no_distribution_for_other_choosers_or_broken_s2_targets", record=name):
                 self.assertIsNone(corpus_dataset.tiling_cell_policy_distribution(rec))
 
 
@@ -351,13 +346,6 @@ class CacheBuild(unittest.TestCase):
             out["masks"] = np.unpackbits(out.pop("masks_packed"), axis=-1, count=config.NUM_ACTIONS)
         return out
 
-    def test_s0_records_exist_in_all_three_kinds(self):
-        kinds = {s["policy"][0]["action"]["type"] for s in self.marked
-                 if s.get("tiling_choice", {}).get("chooser") == "s0"}
-        self.assertEqual(kinds, {"tiling", "use_chips", "end_tiling"},
-                         "Partie deckt nicht alle drei Tiling-Schritte ab, Test waere schwach")
-        self.assertTrue(any(s.get("tiling_choice", {}).get("chooser") == "solver" for s in self.marked))
-
     def test_without_knob_cache_is_byte_identical(self):
         wk_a, a = self._build("plain", self.steps, knob=False)
         wk_b, b = self._build("marked", self.marked, knob=False)
@@ -369,6 +357,12 @@ class CacheBuild(unittest.TestCase):
         self.assertEqual(da["policies"].shape[1], config.NUM_ACTIONS)
 
     def test_with_knob_only_s0_placements_change(self):
+        # Vorbedingung: die Partie deckt alle drei Tiling-Schritte ab, sonst waere der Test schwach.
+        kinds = {s["policy"][0]["action"]["type"] for s in self.marked
+                 if s.get("tiling_choice", {}).get("chooser") == "s0"}
+        self.assertEqual(kinds, {"tiling", "use_chips", "end_tiling"},
+                         "Partie deckt nicht alle drei Tiling-Schritte ab, Test waere schwach")
+        self.assertTrue(any(s.get("tiling_choice", {}).get("chooser") == "solver" for s in self.marked))
         _, off = self._build("off", self.marked, knob=False)
         wk_on, on = self._build("on", self.marked, knob=True)
         self.assertIn("+tilingcellpolicy_v1", wk_on.material)

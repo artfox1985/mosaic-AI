@@ -49,15 +49,6 @@ class UBrierStepTest(unittest.TestCase):
         brier = float(np.mean((p - outcome) ** 2))
         self.assertAlmostEqual(m.u_brier(eu_step, u_real), brier, places=12)
 
-    def test_step_from_distribution(self):
-        # Verteilung ueber x, Stufen-u -> E[u] = V_P - 0,5 mit V_P = P(x>0) (+0,5 P(x=0))
-        ks = np.arange(-3, 4)
-        dist = np.array([[0.1, 0.1, 0.2, 0.0, 0.3, 0.2, 0.1]])
-        step = np.where(ks > 0, 0.5, np.where(ks < 0, -0.5, 0.0))
-        eu = float((dist * step).sum())
-        vp = float(dist[0, ks > 0].sum())
-        self.assertAlmostEqual(eu, vp - 0.5)
-
 
 class PavTest(unittest.TestCase):
     def test_monotone_and_mean(self):
@@ -72,24 +63,20 @@ class PavTest(unittest.TestCase):
         grid = m.pav_predict((ux, fit), np.linspace(-1, 2, 500))
         self.assertTrue(np.all(np.diff(grid) >= -1e-12))
 
-    def test_isotone_data_unchanged(self):
-        x = np.array([0.1, 0.2, 0.3, 0.4])
-        y = np.array([-0.3, -0.1, 0.2, 0.4])
-        _, fit = m.pav_fit(x, y)
-        np.testing.assert_allclose(fit, y)
-
-    def test_violation_pooled(self):
-        x = np.array([1.0, 2.0, 3.0])
-        y = np.array([0.0, 1.0, 0.0])
-        _, fit = m.pav_fit(x, y)
-        np.testing.assert_allclose(fit, [0.0, 0.5, 0.5])
-
-    def test_ties_in_x(self):
-        x = np.array([1.0, 1.0, 2.0, 2.0])
-        y = np.array([1.0, 0.0, 0.0, 0.0])
-        ux, fit = m.pav_fit(x, y)
-        np.testing.assert_allclose(ux, [1.0, 2.0])
-        np.testing.assert_allclose(fit, [0.25, 0.25])
+    def test_small_cases(self):
+        # (Name, x, y, erwartetes ux oder None = gleich x, erwartetes fit)
+        cases = [
+            ("isotone_data_unchanged", [0.1, 0.2, 0.3, 0.4], [-0.3, -0.1, 0.2, 0.4],
+             None, [-0.3, -0.1, 0.2, 0.4]),
+            ("violation_pooled", [1.0, 2.0, 3.0], [0.0, 1.0, 0.0], None, [0.0, 0.5, 0.5]),
+            ("ties_in_x", [1.0, 1.0, 2.0, 2.0], [1.0, 0.0, 0.0, 0.0], [1.0, 2.0], [0.25, 0.25]),
+        ]
+        for name, x, y, want_ux, want_fit in cases:
+            with self.subTest(case=name):
+                ux, fit = m.pav_fit(np.array(x), np.array(y))
+                if want_ux is not None:
+                    np.testing.assert_allclose(ux, want_ux)
+                np.testing.assert_allclose(fit, want_fit)
 
     def test_crossfit_uses_other_half(self):
         rng = np.random.default_rng(2)

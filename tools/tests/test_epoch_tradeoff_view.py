@@ -30,15 +30,20 @@ def entry(epoch, policy, brier):
 
 
 class ClassifyTest(unittest.TestCase):
-    def test_four_zones(self):
-        self.assertEqual(view.classify(-0.01, 0.001, TOL), view.ZONE_TARGET)
-        self.assertEqual(view.classify(-0.01, 0.004, TOL), view.ZONE_TRADE)
-        self.assertEqual(view.classify(0.01, 0.001, TOL), view.ZONE_NO_GAIN)
-        self.assertEqual(view.classify(0.01, 0.004, TOL), view.ZONE_WORSE)
+    CASES = [
+        # (Name, d_brier, policy, erwartetes Feld)
+        ("zone_target", -0.01, 0.001, view.ZONE_TARGET),
+        ("zone_trade", -0.01, 0.004, view.ZONE_TRADE),
+        ("zone_no_gain", 0.01, 0.001, view.ZONE_NO_GAIN),
+        ("zone_worse", 0.01, 0.004, view.ZONE_WORSE),
+        ("threshold_counts_as_held", -0.01, TOL, view.ZONE_TARGET),
+        ("zero_policy_is_no_gain", 0.0, 0.0, view.ZONE_NO_GAIN),
+    ]
 
-    def test_threshold_counts_as_held_and_zero_policy_is_no_gain(self):
-        self.assertEqual(view.classify(-0.01, TOL, TOL), view.ZONE_TARGET)
-        self.assertEqual(view.classify(0.0, 0.0, TOL), view.ZONE_NO_GAIN)
+    def test_classify_per_case(self):
+        for name, d_brier, policy, zone in self.CASES:
+            with self.subTest(case=name):
+                self.assertEqual(view.classify(d_brier, policy, TOL), zone)
 
 
 class HistoryTest(unittest.TestCase):
@@ -83,28 +88,32 @@ class SourceTest(unittest.TestCase):
             history, source = view.load_history("live", tmp)
             self.assertEqual((len(history), source), (2, "resume"))
 
-    def test_report_marks_threshold_reference_and_missing_run(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "manifest_train_ref_20260101_000000.json").write_text(
-                json.dumps({"epoch_history": [entry(1, 1.30, 0.180), entry(2, 1.25, 0.181),
-                                              entry(3, 1.20, 0.190)]}), encoding="utf-8")
-            report = view.build_report("ref:1", ["ref", "ghost"], TOL, tmp)
-            self.assertIn("Schwelle", report)
-            self.assertIn("Bezug ref Ep 1", report)
-            self.assertIn("bester Stand im Feld ZIEL: Ep 2", report)
-            self.assertIn("ghost: noch kein Epochenverlauf (fehlt)", report)
-            self.assertIn("kein Epochenverlauf", view.build_report("ghost", ["ref"], TOL, tmp))
-
-    def test_without_reference_uses_own_brier_best_epoch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "manifest_train_solo_20260101_000000.json").write_text(
-                json.dumps({"epoch_history": [entry(1, 1.30, 0.185), entry(2, 1.25, 0.181),
-                                              entry(3, 1.20, 0.182), entry(4, 1.15, 0.190)]}),
-                encoding="utf-8")
-            report = view.build_report(None, ["solo"], TOL, tmp)
-            self.assertIn("Eigenbezug solo Ep 2", report)
-            self.assertIn("bester Stand im Feld ZIEL: Ep 3", report)
-            self.assertIn("noch kein Epochenverlauf (fehlt)", view.build_report(None, ["ghost"], TOL, tmp))
+    def test_report_per_case(self):
+        """Gleiche Struktur: Manifest je Lauf schreiben, Bericht bauen, Teilstrings pruefen."""
+        cases = [
+            ("report_marks_threshold_reference_and_missing_run", "ref:1", ["ref", "ghost"],
+             {"ref": [entry(1, 1.30, 0.180), entry(2, 1.25, 0.181), entry(3, 1.20, 0.190)]},
+             ["Schwelle", "Bezug ref Ep 1", "bester Stand im Feld ZIEL: Ep 2",
+              "ghost: noch kein Epochenverlauf (fehlt)"]),
+            ("missing_reference_run_is_reported", "ghost", ["ref"],
+             {"ref": [entry(1, 1.30, 0.180), entry(2, 1.25, 0.181), entry(3, 1.20, 0.190)]},
+             ["kein Epochenverlauf"]),
+            ("without_reference_uses_own_brier_best_epoch", None, ["solo"],
+             {"solo": [entry(1, 1.30, 0.185), entry(2, 1.25, 0.181),
+                       entry(3, 1.20, 0.182), entry(4, 1.15, 0.190)]},
+             ["Eigenbezug solo Ep 2", "bester Stand im Feld ZIEL: Ep 3"]),
+            ("without_reference_missing_run", None, ["ghost"],
+             {"solo": [entry(1, 1.30, 0.185)]},
+             ["noch kein Epochenverlauf (fehlt)"]),
+        ]
+        for name, ref, runs, manifests, expected in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                for run, history in manifests.items():
+                    (Path(tmp) / f"manifest_train_{run}_20260101_000000.json").write_text(
+                        json.dumps({"epoch_history": history}), encoding="utf-8")
+                report = view.build_report(ref, runs, TOL, tmp)
+                for text in expected:
+                    self.assertIn(text, report)
 
 
 if __name__ == "__main__":

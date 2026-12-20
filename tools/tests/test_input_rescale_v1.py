@@ -151,24 +151,23 @@ class TestForwardEquivalence(unittest.TestCase):
         for ta, tb in zip(out_wide, out_exact):
             torch.testing.assert_close(ta, tb, rtol=0, atol=0)
 
-    def test_no_flag_returns_inputs_unchanged(self):
-        b = _small(nn_.Mosaic2DNet, False)
-        xp, xf = _raw_inputs(BOOKED_WIDTH)
-        p, f = b.rescale_inputs(xp, xf)
-        self.assertIs(p, xp)
-        self.assertIs(f, xf)
-        self.assertNotIn(nn_.INPUT_RESCALE_MARKER_KEY, b.state_dict())
-
-    def test_flag_needs_special_channels(self):
-        with self.assertRaises(ValueError):
-            _small(nn_.Mosaic2DNet, True, planes_channels=77)
-
-    def test_flag_does_not_change_initialisation(self):
-        a, b = _small(nn_.MosaicEntityNet, True), _small(nn_.MosaicEntityNet, False)
-        sa, sb = a.state_dict(), b.state_dict()
-        self.assertEqual(set(sa) - set(sb), {nn_.INPUT_RESCALE_MARKER_KEY})
-        for k in sb:
-            self.assertTrue(torch.equal(sa[k], sb[k]), k)
+    def test_flag_construction(self):
+        with self.subTest(case="no_flag_returns_inputs_unchanged"):
+            b = _small(nn_.Mosaic2DNet, False)
+            xp, xf = _raw_inputs(BOOKED_WIDTH)
+            p, f = b.rescale_inputs(xp, xf)
+            self.assertIs(p, xp)
+            self.assertIs(f, xf)
+            self.assertNotIn(nn_.INPUT_RESCALE_MARKER_KEY, b.state_dict())
+        with self.subTest(case="flag_needs_special_channels"):
+            with self.assertRaises(ValueError):
+                _small(nn_.Mosaic2DNet, True, planes_channels=77)
+        with self.subTest(case="flag_does_not_change_initialisation"):
+            a, b = _small(nn_.MosaicEntityNet, True), _small(nn_.MosaicEntityNet, False)
+            sa, sb = a.state_dict(), b.state_dict()
+            self.assertEqual(set(sa) - set(sb), {nn_.INPUT_RESCALE_MARKER_KEY})
+            for k in sb:
+                self.assertTrue(torch.equal(sa[k], sb[k]), k)
 
 
 class TestStrictLoadingAndCheckpoint(unittest.TestCase):
@@ -181,9 +180,9 @@ class TestStrictLoadingAndCheckpoint(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     a.load_state_dict(b.state_dict(), strict=True)
 
-    def test_build_model_from_checkpoint_takes_flag(self):
+    def test_checkpoint_field_and_marker(self):
         for cls in (nn_.Mosaic2DNet, nn_.MosaicEntityNet):
-            with self.subTest(cls=cls.__name__):
+            with self.subTest(case="build_model_takes_flag", cls=cls.__name__):
                 a = _small(cls, True, value_head_variant="wdl")
                 ck = {"model_state": a.state_dict(), "hidden_size": 32, "input_rescale": "v1"}
                 m, _ = nn_.build_model_from_checkpoint(ck)
@@ -192,8 +191,7 @@ class TestStrictLoadingAndCheckpoint(unittest.TestCase):
                 b = _small(cls, False, value_head_variant="wdl")
                 m2, _ = nn_.build_model_from_checkpoint({"model_state": b.state_dict(), "hidden_size": 32})
                 self.assertFalse(m2.input_rescale_v1)
-
-    def test_field_and_marker_must_agree(self):
+        # Feld und Marker muessen uebereinstimmen
         a = _small(nn_.Mosaic2DNet, True)
         b = _small(nn_.Mosaic2DNet, False)
         bad = [{"model_state": a.state_dict()},                           # Marker, Feld fehlt
@@ -201,7 +199,7 @@ class TestStrictLoadingAndCheckpoint(unittest.TestCase):
                {"model_state": b.state_dict(), "input_rescale": "v1"},   # Feld ohne Marker
                {"model_state": b.state_dict(), "input_rescale": "v2"}]   # unbekannt
         for ck in bad:
-            with self.subTest(field=ck.get("input_rescale")):
+            with self.subTest(case="field_and_marker_must_agree", field=ck.get("input_rescale")):
                 with self.assertRaises(ValueError):
                     nn_.input_rescale_from_checkpoint(ck)
                 with self.assertRaises(ValueError):
@@ -214,15 +212,37 @@ class TestTrainRules(unittest.TestCase):
         import train as tm  # noqa: PLC0415
         cls.tm = tm
 
-    def test_warmstart_rule(self):
+    def test_warmstart_and_resume_rules(self):
         v1 = {"model_state": _small(nn_.Mosaic2DNet, True).state_dict(), "input_rescale": "v1"}
-        none = {"model_state": _small(nn_.Mosaic2DNet, False).state_dict()}
-        f = self.tm.input_rescale_load_error
-        self.assertIsNone(f(none, False))
-        self.assertIsNone(f(none, True))       # none -> v1 erlaubt (Warmstart g1-b58)
-        self.assertIsNone(f(v1, True))
-        self.assertIsNotNone(f(v1, False))     # v1 -> none Abbruch
-        self.assertIsNotNone(f({"model_state": v1["model_state"]}, True))  # Widerspruch
+        none_ws = {"model_state": _small(nn_.Mosaic2DNet, False).state_dict()}
+        none_rs = dict(none_ws, input_rescale="none")
+        legacy = {"model_state": none_ws["model_state"]}   # Zwischenstand von vor dem Feld
+        v1_no_field = {"model_state": v1["model_state"]}
+        v1_none_field = {"model_state": v1["model_state"], "input_rescale": "none"}
+        # (Regel, Checkpoint, Flag, Fehler erwartet)
+        cases = [
+            ("warmstart", "none", none_ws, False, False),
+            ("warmstart", "none -> v1 erlaubt (g1-b58)", none_ws, True, False),
+            ("warmstart", "v1", v1, True, False),
+            ("warmstart", "v1 -> none Abbruch", v1, False, True),
+            ("warmstart", "Widerspruch", v1_no_field, True, True),
+            ("resume", "v1", v1, True, False),
+            ("resume", "none", none_rs, False, False),
+            ("resume", "legacy ohne Feld", legacy, False, False),
+            ("resume", "none -> v1 bricht ab", none_rs, True, True),
+            ("resume", "legacy -> v1 bricht ab", legacy, True, True),
+            ("resume", "v1 -> none bricht ab", v1, False, True),
+            ("resume", "Widerspruch", v1_none_field, True, True),
+        ]
+        fns = {"warmstart": self.tm.input_rescale_load_error,
+               "resume": self.tm.input_rescale_resume_error}
+        for rule, label, ck, flag, expect_error in cases:
+            with self.subTest(rule=rule, case=label):
+                err = fns[rule](ck, flag)
+                if expect_error:
+                    self.assertIsNotNone(err)
+                else:
+                    self.assertIsNone(err)
 
     def test_warmstart_none_into_v1_loads_with_only_marker_missing(self):
         none_sd = _small(nn_.Mosaic2DNet, False).state_dict()
@@ -230,19 +250,6 @@ class TestTrainRules(unittest.TestCase):
         res = target.load_state_dict(none_sd, strict=False)
         self.assertEqual(list(res.missing_keys), [nn_.INPUT_RESCALE_MARKER_KEY])
         self.assertEqual(list(res.unexpected_keys), [])
-
-    def test_resume_rule(self):
-        v1 = {"model_state": _small(nn_.Mosaic2DNet, True).state_dict(), "input_rescale": "v1"}
-        none = {"model_state": _small(nn_.Mosaic2DNet, False).state_dict(), "input_rescale": "none"}
-        legacy = {"model_state": none["model_state"]}   # Zwischenstand von vor dem Feld
-        f = self.tm.input_rescale_resume_error
-        self.assertIsNone(f(v1, True))
-        self.assertIsNone(f(none, False))
-        self.assertIsNone(f(legacy, False))
-        self.assertIsNotNone(f(none, True))    # Resume-Mischung bricht ab, auch none -> v1
-        self.assertIsNotNone(f(legacy, True))
-        self.assertIsNotNone(f(v1, False))
-        self.assertIsNotNone(f({"model_state": v1["model_state"], "input_rescale": "none"}, True))
 
     def test_cli_switch_present(self):
         text = (REPO / "train.py").read_text(encoding="utf-8")

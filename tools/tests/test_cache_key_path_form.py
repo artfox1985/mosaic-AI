@@ -132,45 +132,43 @@ class CacheKeyPathFormTest(unittest.TestCase):
 
     # --- Test 2: die Falle selbst, und was die Helferfunktion damit macht ----
 
-    def test_three_path_forms_give_one_key(self):
+    def test_every_path_form_gives_one_key(self):
         """Seit dem 2026-12-03 (Nutzer: "schluessel auf die dateinamen normalisieren") nimmt
         `window_cache_key` nur die DATEINAMEN der Liste: dieselben Dateien ergeben in allen drei
         Schreibweisen denselben Schluessel, und damit auch auf einer zweiten Maschine mit anderem
         Ordner. Vorher dokumentierte dieser Test drei verschiedene Schluessel (die Falle selbst);
         die Bestands-Caches wurden mit tools/migrate_cache_key_to_names.py umgepraegt.
+
+        Dasselbe gilt fuer die Helferfunktion des Zusammenfuegers, egal in welcher
+        Eingabeform und aus welchem Arbeitsverzeichnis: frueher loeste `os.path.abspath`
+        Basenames gegen das Arbeitsverzeichnis auf und ergab aus einem anderen Verzeichnis
+        einen fremden Schluessel.
         """
-        keys = {
-            "basename": self._raw_key(self._form_basename()),
-            "relativ": self._raw_key(self._form_relative()),
-            "absolut": self._raw_key(self._form_absolute()),
+        def helper_from_data_dir(entries):
+            os.chdir(self.data_dir)
+            try:
+                return window_key_for_entries(self.data_dir, entries, **KNOBS).key
+            finally:
+                os.chdir(self.tmp)
+
+        forms = {
+            "basename": self._form_basename(),
+            "relativ": self._form_relative(),
+            "absolut": self._form_absolute(),
         }
-        self.assertEqual(len(set(keys.values())), 1,
-                         "Die Pfadformen liefern wieder verschiedene Schluessel: " + repr(keys))
-
-    def test_helper_normalizes_relative_and_absolute_input(self):
-        """Die Helferfunktion buegelt die Eingabeform auf die absolute: egal ob
-        sie `data/x.pkl` oder den vollen Pfad bekommt, es kommt derselbe
-        Schluessel heraus."""
         absolute_key = self._raw_key(self._form_absolute())
-        for label, entries in (("relativ", self._form_relative()),
-                               ("absolut", self._form_absolute())):
-            self.assertEqual(
-                window_key_for_entries("data", entries, **KNOBS).key,
-                absolute_key,
-                f"Eingabeform {label} ergibt nicht den absoluten Schluessel.")
+        cases = [(f"roh/{label}", lambda e=entries: self._raw_key(e))
+                 for label, entries in forms.items()]
+        cases += [(f"helfer/{label}",
+                   lambda e=entries: window_key_for_entries("data", e, **KNOBS).key)
+                  for label, entries in forms.items()]
+        cases.append(("helfer/basename aus anderem Arbeitsverzeichnis",
+                      lambda: helper_from_data_dir(self._form_basename())))
+        for label, compute in cases:
+            with self.subTest(form=label):
+                self.assertEqual(compute(), absolute_key,
+                                 f"Eingabeform {label} ergibt nicht den absoluten Schluessel.")
 
-    def test_helper_key_is_independent_of_the_working_directory(self):
-        """Frueher loeste `os.path.abspath` Basenames gegen das Arbeitsverzeichnis auf und ergab
-        aus einem anderen Verzeichnis einen fremden Schluessel. Mit dateinamenbasiertem Schluessel
-        ist das Arbeitsverzeichnis gleichgueltig."""
-        absolute_key = self._raw_key(self._form_absolute())
-        self.assertEqual(window_key_for_entries("data", self._form_basename(), **KNOBS).key, absolute_key)
-        os.chdir(self.data_dir)
-        try:
-            self.assertEqual(window_key_for_entries(self.data_dir, self._form_basename(), **KNOBS).key,
-                             absolute_key)
-        finally:
-            os.chdir(self.tmp)
     # --- Test 3: die Form der Verbraucher ------------------------------------
 
 

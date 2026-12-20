@@ -38,23 +38,22 @@ class LoadStateChecked(unittest.TestCase):
         for k, v in src.state_dict().items():
             self.assertTrue(torch.equal(v, dst.state_dict()[k]), k)
 
-    def test_shape_mismatch_aborts(self):
-        with self.assertRaises(PartialLoadError) as ctx:
-            load_state_checked(Tiny(3), Tiny(4).state_dict(), allow_partial=False, label="t")
-        self.assertIn("body.weight", str(ctx.exception))
-
-    def test_missing_key_aborts(self):
-        state = {k: v for k, v in Tiny().state_dict().items() if not k.startswith("head.")}
-        with self.assertRaises(PartialLoadError) as ctx:
-            load_state_checked(Tiny(), state, allow_partial=False, label="t")
-        self.assertIn("head.weight", str(ctx.exception))
-
-    def test_unexpected_key_aborts(self):
-        state = dict(Tiny().state_dict())
-        state["extra_head.weight"] = torch.zeros(1)
-        with self.assertRaises(PartialLoadError) as ctx:
-            load_state_checked(Tiny(), state, allow_partial=False, label="t")
-        self.assertIn("extra_head.weight", str(ctx.exception))
+    def test_incomplete_checkpoints_abort(self):
+        """(Fall, Modell, Zustand des Checkpoints, im Fehler genannter Schluessel):
+        Shape-Abweichung, fehlender und ueberzaehliger Schluessel."""
+        missing = {k: v for k, v in Tiny().state_dict().items() if not k.startswith("head.")}
+        unexpected = dict(Tiny().state_dict())
+        unexpected["extra_head.weight"] = torch.zeros(1)
+        cases = [
+            ("shape_mismatch", Tiny(3), Tiny(4).state_dict(), "body.weight"),
+            ("missing_key", Tiny(), missing, "head.weight"),
+            ("unexpected_key", Tiny(), unexpected, "extra_head.weight"),
+        ]
+        for case, model, state, key in cases:
+            with self.subTest(case=case):
+                with self.assertRaises(PartialLoadError) as ctx:
+                    load_state_checked(model, state, allow_partial=False, label="t")
+                self.assertIn(key, str(ctx.exception))
 
     def test_allow_partial_loads_the_rest(self):
         torch.manual_seed(1)

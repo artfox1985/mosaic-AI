@@ -124,36 +124,38 @@ class TestEvaluate(unittest.TestCase):
         b = sma.evaluate(*_runs())["cells"]["all"]["agree"]["ci95"]
         self.assertEqual(a, b)
 
-    def test_diverged_trajectory_aborts(self):
-        student, teacher = _runs()
-        student[0][1][1]["state"]["move"] = 99
-        with self.assertRaises(sma.AgreementError) as cm:
-            sma.evaluate(student, teacher)
-        self.assertEqual(cm.exception.code, sma.EXIT_DIVERGED)
+    def test_aborts(self):
+        """Abbruchfaelle: je (Eingriff in die Laeufe, erwarteter Exit-Code, Pflichtteil der Meldung)."""
+        def diverged_trajectory(student, teacher):
+            student[0][1][1]["state"]["move"] = 99
 
-    def test_diverged_played_action_aborts(self):
-        student, teacher = _runs()
-        student[0][1][0]["played_action"] = _act(2)
-        with self.assertRaises(sma.AgreementError) as cm:
-            sma.evaluate(student, teacher)
-        self.assertEqual(cm.exception.code, sma.EXIT_DIVERGED)
+        def diverged_played_action(student, teacher):
+            student[0][1][0]["played_action"] = _act(2)
 
-    def test_missing_game_aborts(self):
-        student, teacher = _runs()
-        with self.assertRaises(sma.AgreementError) as cm:
-            sma.evaluate(student[:1], teacher)
-        self.assertEqual(cm.exception.code, sma.EXIT_DIVERGED)
+        def missing_game(student, teacher):
+            del student[1:]
 
-    def test_missing_fields_abort_with_hint(self):
-        student, teacher = _runs()
-        for _, recs in student + teacher:
-            for r in recs:
-                r.pop("played_action", None)
-                r.pop("teacher_action", None)
-        with self.assertRaises(sma.AgreementError) as cm:
-            sma.evaluate(student, teacher)
-        self.assertEqual(cm.exception.code, sma.EXIT_MISSING_FIELDS)
-        self.assertIn("MOSAIC_RECORD_PLAYED_ACTION", str(cm.exception))
+        def missing_fields(student, teacher):
+            for _, recs in student + teacher:
+                for r in recs:
+                    r.pop("played_action", None)
+                    r.pop("teacher_action", None)
+
+        cases = (
+            ("diverged_trajectory", diverged_trajectory, sma.EXIT_DIVERGED, None),
+            ("diverged_played_action", diverged_played_action, sma.EXIT_DIVERGED, None),
+            ("missing_game", missing_game, sma.EXIT_DIVERGED, None),
+            ("missing_fields", missing_fields, sma.EXIT_MISSING_FIELDS, "MOSAIC_RECORD_PLAYED_ACTION"),
+        )
+        for name, tamper, code, hint in cases:
+            with self.subTest(case=name):
+                student, teacher = _runs()
+                tamper(student, teacher)
+                with self.assertRaises(sma.AgreementError) as cm:
+                    sma.evaluate(student, teacher)
+                self.assertEqual(cm.exception.code, code)
+                if hint:
+                    self.assertIn(hint, str(cm.exception))
 
 
 if __name__ == "__main__":

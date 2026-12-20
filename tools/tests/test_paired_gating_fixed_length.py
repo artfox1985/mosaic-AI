@@ -74,17 +74,15 @@ def run(player, directory: Path | None = None, **overrides) -> dict:
 
 
 class FixedLengthRunsToTheCap(unittest.TestCase):
-    def test_without_switch_the_sprt_stops_early(self):
-        calls = []
-        result = run(sweeping_player(calls))
-        self.assertEqual(result["sprt_verdict"], "A")
-        self.assertLess(result["done_pairs"], 50)
-        for key in ("fixed_length", "sprt_first_crossing", "sprt_decision_at_end"):
-            self.assertNotIn(key, result)
-
-    def test_with_switch_all_pairs_are_played_and_the_sprt_is_only_recorded(self):
-        calls = []
+    def test_without_switch_the_sprt_stops_early_with_switch_all_pairs_are_played(self):
+        # Ohne Schalter stoppt der klare Lauf frueh per SPRT, die neuen Felder fehlen.
         early = run(sweeping_player([]))
+        self.assertEqual(early["sprt_verdict"], "A")
+        self.assertLess(early["done_pairs"], 50)
+        for key in ("fixed_length", "sprt_first_crossing", "sprt_decision_at_end"):
+            self.assertNotIn(key, early)
+        # Mit Schalter laeuft derselbe Lauf bis max_pairs, der SPRT wird nur mitgeschrieben.
+        calls = []
         result = run(sweeping_player(calls), fixed_length=True)
         self.assertEqual(result["done_pairs"], 50)
         self.assertEqual(result["n_games_total"], 100)

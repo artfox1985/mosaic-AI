@@ -44,7 +44,7 @@ class StartTileLineTest(unittest.TestCase):
             self.assertEqual(m.group("col"), col)
             self.assertEqual(m.group("rot"), rot)
 
-    def test_start_tile_is_a_primary_action_line(self):
+        # eine Startkachel ist eine primaere Aktionszeile
         self.assertIn("START_TILE", agl.PRIMARY_CATEGORIES)
 
 
@@ -64,35 +64,26 @@ class _ApplySpy:
 
 
 class StartTileDispatchTest(unittest.TestCase):
-    def test_run_loop_applies_the_logged_placement_for_both_players(self):
-        lines = []
-        for raw in (LINE_B, LINE_A):
-            mm = agl.ROUND_PREFIX.match(raw)
-            lines.append(agl.LogLine(int(mm.group(1)), raw, mm.group(2)))
-        rep = _ApplySpy()
-        agl._run_loop(rep, lines, {"NetzA": 0, "NetzB": 1}, len(lines),
-                      do_oracle=False, t_start=0.0)
-        self.assertEqual(
-            rep.calls,
-            [
-                # (Spielerindex, Platte, Slot-Zeile, Slot-Spalte, Rotation)
-                ("apply_start_tile", (1, 3, 0, 0, 0)),
-                ("apply_start_tile", (0, 4, 2, 0, 90)),
-            ],
+    def test_run_loop_applies_the_logged_placement(self):
+        # Gezaehlt im Artefakt (380 Startsetzungen): 194x (0,0) rot=0, die uebrigen fast alle (2,0) mit
+        # wechselnder Rotation -- die gesuchte Setzung (2,0) rot=90 darf beim Replay nicht auf die
+        # Handregel-Ecke zurueckfallen (Fall "searched_slot_only").
+        cases = (
+            ("both_players", (LINE_B, LINE_A),
+             # (Spielerindex, Platte, Slot-Zeile, Slot-Spalte, Rotation)
+             [("apply_start_tile", (1, 3, 0, 0, 0)), ("apply_start_tile", (0, 4, 2, 0, 90))]),
+            ("searched_slot_only", (LINE_A,), [("apply_start_tile", (0, 4, 2, 0, 90))]),
         )
-
-    def test_searched_slot_is_not_replaced_by_the_hand_rule_corner(self):
-        # Gezaehlt im Artefakt (380 Startsetzungen): 194x (0,0) rot=0, die
-        # uebrigen fast alle (2,0) mit wechselnder Rotation -- die gesuchte
-        # Setzung unterscheidet sich also sichtbar von der Handregel-Ecke und
-        # darf beim Replay nicht auf sie zurueckfallen.
-        mm = agl.ROUND_PREFIX.match(LINE_A)
-        lines = [agl.LogLine(int(mm.group(1)), LINE_A, mm.group(2))]
-        rep = _ApplySpy()
-        agl._run_loop(rep, lines, {"NetzA": 0, "NetzB": 1}, 1,
-                      do_oracle=False, t_start=0.0)
-        _method, args = rep.calls[0]
-        self.assertEqual(args[2:], (2, 0, 90))
+        for name, raws, want in cases:
+            with self.subTest(case=name):
+                lines = []
+                for raw in raws:
+                    mm = agl.ROUND_PREFIX.match(raw)
+                    lines.append(agl.LogLine(int(mm.group(1)), raw, mm.group(2)))
+                rep = _ApplySpy()
+                agl._run_loop(rep, lines, {"NetzA": 0, "NetzB": 1}, len(lines),
+                              do_oracle=False, t_start=0.0)
+                self.assertEqual(rep.calls, want)
 
 
 if __name__ == "__main__":

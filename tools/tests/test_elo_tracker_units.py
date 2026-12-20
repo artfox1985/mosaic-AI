@@ -20,15 +20,18 @@ import elo_tracker as et  # noqa: E402
 
 
 class ParseUnits(unittest.TestCase):
-    def test_empty_is_none(self):
-        self.assertIsNone(et.parse_units("", 5, 10))
-        self.assertIsNone(et.parse_units(None, 5, 10))
+    CASES = [
+        # (Name, units, wins_a, n, erwartet)
+        ("empty_string_is_none", "", 5, 10, None),
+        ("none_is_none", None, 5, 10, None),
+        ("full_blocks", "10:4,6,5", 15, 30, [(4, 10), (6, 10), (5, 10)]),
+        ("last_block_may_be_short", "10:4,6,2", 12, 24, [(4, 10), (6, 10), (2, 4)]),
+    ]
 
-    def test_full_blocks(self):
-        self.assertEqual(et.parse_units("10:4,6,5", 15, 30), [(4, 10), (6, 10), (5, 10)])
-
-    def test_last_block_may_be_short(self):
-        self.assertEqual(et.parse_units("10:4,6,2", 12, 24), [(4, 10), (6, 10), (2, 4)])
+    def test_parse_units_per_case(self):
+        for name, units, wins, n, expected in self.CASES:
+            with self.subTest(case=name):
+                self.assertEqual(et.parse_units(units, wins, n), expected)
 
     def test_rejects_wrong_sum_and_size(self):
         with self.assertRaises(ValueError):
@@ -80,7 +83,7 @@ class BlockBootstrapWidth(unittest.TestCase):
         ci_binom = et.bootstrap_ci(rows_binom, n_boot=400, seed=1)[et.node_key("x", 400)]
         self.assertGreater(ci_block[1] - ci_block[0], 1.5 * (ci_binom[1] - ci_binom[0]))
 
-    def test_independent_blocks_match_binomial_roughly(self):
+    def test_identical_blocks_collapse_the_interval(self):
         anchor = et.ANCHOR_NAME
         units = "10:" + ",".join("5" for _ in range(20))
         rows_block = [_row("x", anchor, 100, 100, units=units)]

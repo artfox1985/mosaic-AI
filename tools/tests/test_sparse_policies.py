@@ -32,38 +32,36 @@ class SparsePoliciesTest(unittest.TestCase):
         self.t = torch.from_numpy(self.x)
         self.sp = SparsePolicies.from_dense_source(self.x, block_rows=97)
 
-    def test_full_roundtrip_bitidentical(self):
-        d = self.sp.to_dense()
-        self.assertEqual(d.dtype, self.t.dtype)
-        self.assertTrue(torch.equal(d, self.t))
+    def test_roundtrip_bitidentical(self):
+        with self.subTest(case="full_roundtrip_bitidentical"):
+            d = self.sp.to_dense()
+            self.assertEqual(d.dtype, self.t.dtype)
+            self.assertTrue(torch.equal(d, self.t))
+        with self.subTest(case="shape_len_and_size"):
+            self.assertEqual(self.sp.shape, self.t.shape)
+            self.assertEqual(len(self.sp), 1000)
+            self.assertLess(self.sp.nbytes(), self.x.nbytes // 10)
+        with self.subTest(case="source_kinds"):
+            sp_t = SparsePolicies.from_dense_source(self.t, block_rows=128)
+            self.assertTrue(torch.equal(sp_t.to_dense(), self.t))
+        with self.subTest(case="float32_values_kept"):
+            x32 = self.x.astype(np.float32)
+            sp = SparsePolicies.from_dense_source(x32)
+            self.assertEqual(sp.dtype, torch.float32)
+            self.assertTrue(torch.equal(sp.to_dense(), torch.from_numpy(x32)))
 
-    def test_single_rows(self):
-        for i in (0, 5, 7, 999, -1):
-            r = self.sp[i]
-            self.assertEqual(tuple(r.shape), (415,))
-            self.assertTrue(torch.equal(r, self.t[i]))
-        self.assertTrue(torch.equal(self.sp[torch.tensor(7)], self.t[7]))
-
-    def test_batch_indexing_with_repeats(self):
-        idx = torch.tensor([3, 5, 3, 999, 0, 7, 7])
-        self.assertTrue(torch.equal(self.sp[idx], self.t[idx]))
-        self.assertTrue(torch.equal(self.sp[[1, 2]], self.t[[1, 2]]))
-        self.assertTrue(torch.equal(self.sp[np.array([4, 8])], self.t[[4, 8]]))
-
-    def test_shape_len_and_size(self):
-        self.assertEqual(self.sp.shape, self.t.shape)
-        self.assertEqual(len(self.sp), 1000)
-        self.assertLess(self.sp.nbytes(), self.x.nbytes // 10)
-
-    def test_source_kinds(self):
-        sp_t = SparsePolicies.from_dense_source(self.t, block_rows=128)
-        self.assertTrue(torch.equal(sp_t.to_dense(), self.t))
-
-    def test_float32_values_kept(self):
-        x32 = self.x.astype(np.float32)
-        sp = SparsePolicies.from_dense_source(x32)
-        self.assertEqual(sp.dtype, torch.float32)
-        self.assertTrue(torch.equal(sp.to_dense(), torch.from_numpy(x32)))
+    def test_indexing_matches_dense(self):
+        with self.subTest(case="single_rows"):
+            for i in (0, 5, 7, 999, -1):
+                r = self.sp[i]
+                self.assertEqual(tuple(r.shape), (415,))
+                self.assertTrue(torch.equal(r, self.t[i]))
+            self.assertTrue(torch.equal(self.sp[torch.tensor(7)], self.t[7]))
+        with self.subTest(case="batch_indexing_with_repeats"):
+            idx = torch.tensor([3, 5, 3, 999, 0, 7, 7])
+            self.assertTrue(torch.equal(self.sp[idx], self.t[idx]))
+            self.assertTrue(torch.equal(self.sp[[1, 2]], self.t[[1, 2]]))
+            self.assertTrue(torch.equal(self.sp[np.array([4, 8])], self.t[[4, 8]]))
 
     def test_dense_switch(self):
         old = os.environ.get("MOSAIC_POLICIES_DENSE")

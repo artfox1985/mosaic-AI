@@ -45,71 +45,69 @@ BOUND = 3
 
 
 class Convolution(unittest.TestCase):
-    def test_hand_example_without_clamp(self):
-        # X: -1/0/+1 mit 0,2/0,5/0,3; Y auf -2..2: 0/0,1/0,6/0,3/0.
-        pr = torch.tensor([[0.2, 0.5, 0.3]], dtype=torch.float64)
-        py = torch.tensor([[0.0, 0.1, 0.6, 0.3, 0.0]], dtype=torch.float64)
-        got = rbf.convolve_round_with_rest(pr, 1, py, -2, 2)
-        want = torch.tensor([[0.02, 0.17, 0.39, 0.33, 0.09]], dtype=torch.float64)
-        self.assertTrue(torch.allclose(got, want, atol=1e-12), got)
-        self.assertAlmostEqual(float(got.sum()), 1.0, places=12)
-
-    def test_hand_example_with_clamp(self):
-        # Y auf den Raendern -2 und +2: Summen -3 und +3 fallen in die Randbereiche.
-        pr = torch.tensor([[0.2, 0.5, 0.3]], dtype=torch.float64)
-        py = torch.tensor([[0.5, 0.0, 0.0, 0.0, 0.5]], dtype=torch.float64)
-        got = rbf.convolve_round_with_rest(pr, 1, py, -2, 2)
-        want = torch.tensor([[0.35, 0.15, 0.0, 0.10, 0.40]], dtype=torch.float64)
-        self.assertTrue(torch.allclose(got, want, atol=1e-12), got)
-        self.assertAlmostEqual(float(got.sum()), 1.0, places=12)
-
-    def test_mean_is_sum_of_means_without_clamp(self):
-        g = torch.Generator().manual_seed(4)
-        n, b, k_min, k_max = 6, 3, -20, 20
-        pr = torch.softmax(torch.randn(n, 2 * b + 1, generator=g), dim=-1)
-        py = torch.zeros(n, k_max - k_min + 1)
-        inner = torch.softmax(torch.randn(n, 21, generator=g), dim=-1)  # Werte -10..10
-        py[:, 10:31] = inner
-        got = rbf.convolve_round_with_rest(pr, b, py, k_min, k_max)
-        vx = torch.arange(-b, b + 1, dtype=torch.float64)
-        vy = torch.arange(k_min, k_max + 1, dtype=torch.float64)
-        ex = (pr.double() * vx).sum(1)
-        ey = (py.double() * vy).sum(1)
-        ez = (got * vy).sum(1)
-        self.assertTrue(torch.allclose(ez, ex + ey, atol=1e-10))
-        self.assertTrue(torch.allclose(got.sum(1), torch.ones(n, dtype=torch.float64), atol=1e-12))
-
-    def test_shape_checks(self):
-        with self.assertRaises(ValueError):
-            rbf.convolve_round_with_rest(torch.ones(2, 5) / 5, 1, torch.ones(2, 5) / 5, -2, 2)
-        with self.assertRaises(ValueError):
-            rbf.convolve_round_with_rest(torch.ones(2, 3) / 3, 1, torch.ones(2, 4) / 4, -2, 2)
+    def test_convolution(self):
+        with self.subTest(case="hand_example_without_clamp"):
+            # X: -1/0/+1 mit 0,2/0,5/0,3; Y auf -2..2: 0/0,1/0,6/0,3/0.
+            pr = torch.tensor([[0.2, 0.5, 0.3]], dtype=torch.float64)
+            py = torch.tensor([[0.0, 0.1, 0.6, 0.3, 0.0]], dtype=torch.float64)
+            got = rbf.convolve_round_with_rest(pr, 1, py, -2, 2)
+            want = torch.tensor([[0.02, 0.17, 0.39, 0.33, 0.09]], dtype=torch.float64)
+            self.assertTrue(torch.allclose(got, want, atol=1e-12), got)
+            self.assertAlmostEqual(float(got.sum()), 1.0, places=12)
+        with self.subTest(case="hand_example_with_clamp"):
+            # Y auf den Raendern -2 und +2: Summen -3 und +3 fallen in die Randbereiche.
+            pr = torch.tensor([[0.2, 0.5, 0.3]], dtype=torch.float64)
+            py = torch.tensor([[0.5, 0.0, 0.0, 0.0, 0.5]], dtype=torch.float64)
+            got = rbf.convolve_round_with_rest(pr, 1, py, -2, 2)
+            want = torch.tensor([[0.35, 0.15, 0.0, 0.10, 0.40]], dtype=torch.float64)
+            self.assertTrue(torch.allclose(got, want, atol=1e-12), got)
+            self.assertAlmostEqual(float(got.sum()), 1.0, places=12)
+        with self.subTest(case="mean_is_sum_of_means_without_clamp"):
+            g = torch.Generator().manual_seed(4)
+            n, b, k_min, k_max = 6, 3, -20, 20
+            pr = torch.softmax(torch.randn(n, 2 * b + 1, generator=g), dim=-1)
+            py = torch.zeros(n, k_max - k_min + 1)
+            inner = torch.softmax(torch.randn(n, 21, generator=g), dim=-1)  # Werte -10..10
+            py[:, 10:31] = inner
+            got = rbf.convolve_round_with_rest(pr, b, py, k_min, k_max)
+            vx = torch.arange(-b, b + 1, dtype=torch.float64)
+            vy = torch.arange(k_min, k_max + 1, dtype=torch.float64)
+            ex = (pr.double() * vx).sum(1)
+            ey = (py.double() * vy).sum(1)
+            ez = (got * vy).sum(1)
+            self.assertTrue(torch.allclose(ez, ex + ey, atol=1e-10))
+            self.assertTrue(torch.allclose(got.sum(1), torch.ones(n, dtype=torch.float64), atol=1e-12))
+        with self.subTest(case="shape_checks"):
+            with self.assertRaises(ValueError):
+                rbf.convolve_round_with_rest(torch.ones(2, 5) / 5, 1, torch.ones(2, 5) / 5, -2, 2)
+            with self.assertRaises(ValueError):
+                rbf.convolve_round_with_rest(torch.ones(2, 3) / 3, 1, torch.ones(2, 4) / 4, -2, 2)
 
 
 class Perspective(unittest.TestCase):
-    def test_mirror_then_shift_by_round_rest(self):
-        # Lehrer aus Sicht des anderen Spielers: Werte -1/0/+1 mit 0,1/0,6/0,3 -> gespiegelt
-        # 0,3/0,6/0,1; Rundenrest sicher +1 -> um eins nach oben.
-        t = torch.tensor([[0.0, 0.1, 0.6, 0.3, 0.0]])
-        pr = torch.tensor([[0.0, 0.0, 1.0]])
-        got = rbf.round_dist_convolved_target(pr, 1, t, torch.tensor([-1]), -2, 2)
-        want = torch.tensor([[0.0, 0.0, 0.3, 0.6, 0.1]], dtype=torch.float64)
-        self.assertTrue(torch.allclose(got, want, atol=1e-12), got)
-        same = rbf.round_dist_convolved_target(pr, 1, t, torch.tensor([1]), -2, 2)
-        want_same = torch.tensor([[0.0, 0.0, 0.1, 0.6, 0.3]], dtype=torch.float64)
-        self.assertTrue(torch.allclose(same, want_same, atol=1e-12), same)
-
-    def test_delta_round_dist_equals_teacher_next_round_source(self):
-        # Stufe 1 ganz auf dem beobachteten Rundenrest = Verschiebung und Spiegelung des Bestands.
-        g = torch.Generator().manual_seed(11)
-        n, b = 40, BOUND
-        t = torch.softmax(torch.randn(n, K, generator=g), dim=-1)
-        shift = torch.randint(-b, b + 1, (n,), generator=g)
-        sign = torch.where(torch.rand(n, generator=g) < 0.5, -1, 1).long()
-        pr = F.one_hot(shift + b, 2 * b + 1).float()
-        got = rbf.round_dist_convolved_target(pr, b, t, sign, K_MIN, K_MAX)
-        want = shift_teacher_probs(t, shift, sign=sign, k_min=K_MIN).double()
-        self.assertTrue(torch.allclose(got, want, atol=1e-6))
+    def test_perspective(self):
+        with self.subTest(case="mirror_then_shift_by_round_rest"):
+            # Lehrer aus Sicht des anderen Spielers: Werte -1/0/+1 mit 0,1/0,6/0,3 -> gespiegelt
+            # 0,3/0,6/0,1; Rundenrest sicher +1 -> um eins nach oben.
+            t = torch.tensor([[0.0, 0.1, 0.6, 0.3, 0.0]])
+            pr = torch.tensor([[0.0, 0.0, 1.0]])
+            got = rbf.round_dist_convolved_target(pr, 1, t, torch.tensor([-1]), -2, 2)
+            want = torch.tensor([[0.0, 0.0, 0.3, 0.6, 0.1]], dtype=torch.float64)
+            self.assertTrue(torch.allclose(got, want, atol=1e-12), got)
+            same = rbf.round_dist_convolved_target(pr, 1, t, torch.tensor([1]), -2, 2)
+            want_same = torch.tensor([[0.0, 0.0, 0.1, 0.6, 0.3]], dtype=torch.float64)
+            self.assertTrue(torch.allclose(same, want_same, atol=1e-12), same)
+        with self.subTest(case="delta_round_dist_equals_teacher_next_round_source"):
+            # Stufe 1 ganz auf dem beobachteten Rundenrest = Verschiebung und Spiegelung des Bestands.
+            g = torch.Generator().manual_seed(11)
+            n, b = 40, BOUND
+            t = torch.softmax(torch.randn(n, K, generator=g), dim=-1)
+            shift = torch.randint(-b, b + 1, (n,), generator=g)
+            sign = torch.where(torch.rand(n, generator=g) < 0.5, -1, 1).long()
+            pr = F.one_hot(shift + b, 2 * b + 1).float()
+            got = rbf.round_dist_convolved_target(pr, b, t, sign, K_MIN, K_MAX)
+            want = shift_teacher_probs(t, shift, sign=sign, k_min=K_MIN).double()
+            self.assertTrue(torch.allclose(got, want, atol=1e-6))
 
 
 class StageOne(unittest.TestCase):
@@ -393,22 +391,22 @@ class StageTwo(unittest.TestCase):
 
 
 class ExistingUnchanged(unittest.TestCase):
-    def test_existing_choices_and_default_record(self):
-        self.assertEqual(rbf.BLOCK_TARGET_CHOICES[:3], ("hard", "soft_form", "teacher_next_round"))
-        rec = rbp.block_form_record()
-        self.assertEqual(set(rec), {"block_head", "block_target", "block_form_sigma_by_round",
-                                    "block_form_sigma_source", "target", "tool"})
-        self.assertNotIn("playable", rec)
-
-    def test_shift_teacher_probs_hand_example(self):
-        # Bestandsquelle von teacher_next_round: Werte -2..2, Lehrer 0/0,1/0,6/0,3/0.
-        t = torch.tensor([[0.0, 0.1, 0.6, 0.3, 0.0]])
-        up = shift_teacher_probs(t, torch.tensor([1]))
-        self.assertTrue(torch.allclose(up, torch.tensor([[0.0, 0.0, 0.1, 0.6, 0.3]])))
-        mir = shift_teacher_probs(t, torch.tensor([1]), sign=torch.tensor([-1]), k_min=-2)
-        self.assertTrue(torch.allclose(mir, torch.tensor([[0.0, 0.0, 0.3, 0.6, 0.1]])))
-        edge = shift_teacher_probs(t, torch.tensor([2]))
-        self.assertTrue(torch.allclose(edge, torch.tensor([[0.0, 0.0, 0.0, 0.1, 0.9]])))
+    def test_existing_unchanged(self):
+        with self.subTest(case="existing_choices_and_default_record"):
+            self.assertEqual(rbf.BLOCK_TARGET_CHOICES[:3], ("hard", "soft_form", "teacher_next_round"))
+            rec = rbp.block_form_record()
+            self.assertEqual(set(rec), {"block_head", "block_target", "block_form_sigma_by_round",
+                                        "block_form_sigma_source", "target", "tool"})
+            self.assertNotIn("playable", rec)
+        with self.subTest(case="shift_teacher_probs_hand_example"):
+            # Bestandsquelle von teacher_next_round: Werte -2..2, Lehrer 0/0,1/0,6/0,3/0.
+            t = torch.tensor([[0.0, 0.1, 0.6, 0.3, 0.0]])
+            up = shift_teacher_probs(t, torch.tensor([1]))
+            self.assertTrue(torch.allclose(up, torch.tensor([[0.0, 0.0, 0.1, 0.6, 0.3]])))
+            mir = shift_teacher_probs(t, torch.tensor([1]), sign=torch.tensor([-1]), k_min=-2)
+            self.assertTrue(torch.allclose(mir, torch.tensor([[0.0, 0.0, 0.3, 0.6, 0.1]])))
+            edge = shift_teacher_probs(t, torch.tensor([2]))
+            self.assertTrue(torch.allclose(edge, torch.tensor([[0.0, 0.0, 0.0, 0.1, 0.9]])))
 
 
 if __name__ == "__main__":

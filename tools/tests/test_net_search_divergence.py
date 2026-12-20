@@ -57,61 +57,55 @@ class TestPrior(unittest.TestCase):
         self.assertEqual(q.sum(), 1.0)
         self.assertEqual(q[6], 0.0)
 
-    def test_narrow_net_414_to_415_exclude(self):
-        # 414er-Netz: Logits 0..413; legal sind 405 (peek) und 414 (stop)
-        logits = np.zeros(414, dtype=np.float32)
-        q, missing = nsd.prior_from_logits(logits, _legal([405, 414]), "exclude")
-        self.assertIsNone(q)
-        self.assertEqual(missing, [414])
-
-    def test_narrow_net_414_to_415_zero(self):
-        logits = np.zeros(414, dtype=np.float32)
-        q, missing = nsd.prior_from_logits(logits, _legal([405, 414]), "zero")
-        self.assertEqual(missing, [414])
-        self.assertEqual(q[414], 0.0)
-        self.assertAlmostEqual(q[405], 1.0)
-
-    def test_narrow_net_without_stop_is_unaffected(self):
-        logits = np.zeros(414, dtype=np.float32)
-        logits[3] = 1.0
-        q, missing = nsd.prior_from_logits(logits, _legal([3, 7]), "exclude")
-        self.assertEqual(missing, [])
+    def test_prior_from_logits_cases(self):
         e = math.e
-        self.assertAlmostEqual(q[3], e / (e + 1.0))
-
-    def test_full_width_net(self):
-        logits = np.zeros(WIDTH, dtype=np.float32)
-        q, missing = nsd.prior_from_logits(logits, _legal([405, 414]), "exclude")
-        self.assertEqual(missing, [])
-        self.assertAlmostEqual(q[414], 0.5)
+        # (Name, Netzbreite, {Logit-Index: Wert}, legale IDs, Modus, erwartete fehlende IDs,
+        #  erwartetes q als {Index: Wert} oder None). 414er-Netz: Logits 0..413, 414 = stop.
+        cases = [
+            ("narrow_exclude", 414, {}, [405, 414], "exclude", [414], None),
+            ("narrow_zero", 414, {}, [405, 414], "zero", [414], {414: 0.0, 405: 1.0}),
+            ("narrow_without_stop_unaffected", 414, {3: 1.0}, [3, 7], "exclude", [],
+             {3: e / (e + 1.0)}),
+            ("full_width", WIDTH, {}, [405, 414], "exclude", [], {414: 0.5}),
+        ]
+        for name, width, hot, legal, mode, want_missing, want_q in cases:
+            with self.subTest(case=name):
+                logits = np.zeros(width, dtype=np.float32)
+                for i, v in hot.items():
+                    logits[i] = v
+                q, missing = nsd.prior_from_logits(logits, _legal(legal), mode)
+                self.assertEqual(missing, want_missing)
+                if want_q is None:
+                    self.assertIsNone(q)
+                else:
+                    for i, v in want_q.items():
+                        self.assertAlmostEqual(q[i], v, msg=f"q[{i}]")
 
 
 class TestKlAndArgmax(unittest.TestCase):
-    def test_kl_zero_for_identical(self):
-        legal = _legal([1, 2, 3])
-        p = np.zeros(WIDTH)
-        p[[1, 2, 3]] = [0.2, 0.3, 0.5]
-        self.assertAlmostEqual(nsd.kl_search_prior(p, p.copy(), legal, 1e-6), 0.0, places=5)
-
-    def test_kl_known_value(self):
-        legal = _legal([1, 2])
-        p = np.zeros(WIDTH)
-        q = np.zeros(WIDTH)
-        p[[1, 2]] = [0.5, 0.5]
-        q[[1, 2]] = [0.25, 0.75]
-        want = 0.5 * math.log(0.5 / 0.25) + 0.5 * math.log(0.5 / 0.75)
-        self.assertAlmostEqual(nsd.kl_search_prior(p, q, legal, 0.0), want, places=12)
-
-    def test_kl_smoothing_keeps_prior_zero_finite(self):
-        legal = _legal([1, 2])
-        p = np.zeros(WIDTH)
-        q = np.zeros(WIDTH)
-        p[[1, 2]] = [0.5, 0.5]
-        q[1] = 1.0
-        kl = nsd.kl_search_prior(p, q, legal, 1e-6)
-        self.assertTrue(math.isfinite(kl))
-        # q'(2) = 1e-6 / (1 + 2e-6): KL ~ 0.5 ln(0.5/1) + 0.5 ln(0.5/1e-6)
-        self.assertAlmostEqual(kl, 0.5 * math.log(0.5) + 0.5 * math.log(0.5 / 1e-6), places=4)
+    def test_kl_cases(self):
+        # (Name, p auf IDs, q auf IDs, Glaettung, erwarteter Wert, places)
+        cases = [
+            ("zero_for_identical", {1: 0.2, 2: 0.3, 3: 0.5}, {1: 0.2, 2: 0.3, 3: 0.5},
+             1e-6, 0.0, 5),
+            ("known_value", {1: 0.5, 2: 0.5}, {1: 0.25, 2: 0.75}, 0.0,
+             0.5 * math.log(0.5 / 0.25) + 0.5 * math.log(0.5 / 0.75), 12),
+            # Glaettung haelt q = 0 endlich: q'(2) = 1e-6 / (1 + 2e-6)
+            ("smoothing_keeps_prior_zero_finite", {1: 0.5, 2: 0.5}, {1: 1.0}, 1e-6,
+             0.5 * math.log(0.5) + 0.5 * math.log(0.5 / 1e-6), 4),
+        ]
+        for name, p_vals, q_vals, smooth, want, places in cases:
+            with self.subTest(case=name):
+                legal = _legal(set(p_vals) | set(q_vals))
+                p = np.zeros(WIDTH)
+                q = np.zeros(WIDTH)
+                for i, v in p_vals.items():
+                    p[i] = v
+                for i, v in q_vals.items():
+                    q[i] = v
+                kl = nsd.kl_search_prior(p, q, legal, smooth)
+                self.assertTrue(math.isfinite(kl))
+                self.assertAlmostEqual(kl, want, places=places)
 
     def test_argmax_set_ties(self):
         legal = _legal([1, 2, 3])
@@ -142,17 +136,22 @@ class TestDecision(unittest.TestCase):
         v = nsd.search_policy_vector(rec["policy"], _id_of, WIDTH)
         self.assertAlmostEqual(v[10], 0.6)
 
-    def test_single_option_and_no_search(self):
-        rec = _rec([(10, 1.0)])
-        row, why = nsd.compute_decision(rec, _legal([10]), np.zeros(415), 0.5, 1, 0,
-                                        _id_of, "exclude", 1e-6)
-        self.assertIsNone(row)
-        self.assertEqual(why, "single_option")
-        rec2 = _rec([(10, 0.5), (11, 0.5)])
-        del rec2["root_q"]
-        row, why = nsd.compute_decision(rec2, _legal([10, 11]), np.zeros(415), 0.5, 1, 0,
-                                        _id_of, "exclude", 1e-6)
-        self.assertEqual(why, "no_search")
+    def test_skipped_decisions_report_their_reason(self):
+        def no_search():
+            rec = _rec([(10, 0.5), (11, 0.5)])
+            del rec["root_q"]
+            return rec
+
+        cases = [
+            ("single_option", _rec([(10, 1.0)]), [10], "single_option"),
+            ("no_search", no_search(), [10, 11], "no_search"),
+        ]
+        for name, rec, legal, want_why in cases:
+            with self.subTest(case=name):
+                row, why = nsd.compute_decision(rec, _legal(legal), np.zeros(415), 0.5, 1, 0,
+                                                _id_of, "exclude", 1e-6)
+                self.assertIsNone(row)
+                self.assertEqual(why, want_why)
 
     def test_stop_node_excluded_from_b_c_but_kept_in_a(self):
         rec = _rec([(405, 0.3), (414, 0.7)], root_q=0.4, kind="stack_sub")
@@ -243,13 +242,6 @@ class TestUBrier(unittest.TestCase):
         self.assertEqual(why, "ok")
         return row
 
-    def test_u_real_passthrough_and_default_none(self):
-        logits = np.zeros(WIDTH, dtype=np.float32)
-        row, _ = nsd.compute_decision(_rec([(1, 0.5), (2, 0.5)]), _legal([1, 2]), logits, 0.5,
-                                      2, 0, _id_of, "exclude", 1e-6)
-        self.assertIsNone(row["u_real"])
-        self.assertNotIn("u_brier", nsd.cell_stats([row], 1, np.zeros((5, 1), dtype=int), 1))
-
     def test_u_brier_values_and_sign(self):
         rows = [self._row(0, 0.60, 0.70, 0.75, 0.30), self._row(1, 0.40, 0.35, 0.30, -0.20)]
         out = nsd.u_brier_stats(rows, 2, np.array([[0, 1], [1, 0], [0, 0], [1, 1]]))
@@ -264,7 +256,12 @@ class TestUBrier(unittest.TestCase):
         self.assertGreater(out["diff_net_minus_root_q"]["mean"], 0)  # Suche besser
         self.assertAlmostEqual(out["u_brier_const"], 0.25 ** 2, places=12)
 
-    def test_cell_stats_carries_u_brier(self):
+    def test_u_real_is_optional_and_carried_into_cell_stats(self):
+        logits = np.zeros(WIDTH, dtype=np.float32)
+        plain, _ = nsd.compute_decision(_rec([(1, 0.5), (2, 0.5)]), _legal([1, 2]), logits, 0.5,
+                                        2, 0, _id_of, "exclude", 1e-6)
+        self.assertIsNone(plain["u_real"])
+        self.assertNotIn("u_brier", nsd.cell_stats([plain], 1, np.zeros((5, 1), dtype=int), 1))
         rows = [self._row(0, 0.60, 0.70, 0.75, 0.30)]
         cs = nsd.cell_stats(rows, 1, np.zeros((5, 1), dtype=int), 1)
         self.assertEqual(cs["u_brier"]["n"], 1)

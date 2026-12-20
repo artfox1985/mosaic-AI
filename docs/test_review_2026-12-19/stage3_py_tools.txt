@@ -1,0 +1,201 @@
+Stufe 3 (Verdichten), tools/tests, Teil "Werkzeuge und Sonden" (26 Dateien). Quelle der Urteile: detail_py_tools.md. Zaehlung `def test_` vorher (HEAD) -> nachher.
+Kein Produktionscode geaendert, alle 26 Dateien einzeln gruen (Maschine unter Nebenlast: Training und Cache-Bau, Laufzeiten daher GEBREMST).
+Summe: 26 Dateien, 333 -> 187 Tests (n = Summe der `def test_` je Datei aus `git show HEAD:` bzw. Arbeitsbaum; role_ablation vorher 23 inkl. Wrapper `test_all`, nachher 7 inkl. Wrapper).
+
+Tautologie-Beleg test_target_audit (Auftrag "am echten Code pruefen"): `loader_wdl_outcome`/`loader_policy_weight` sind Nachbildungen der Lader-Logik, die im echten Lader INLINE steht
+(`tools/probes/target_audit.py:70` nennt `engine/py/corpus_dataset.py:1697-1698, 1804-1805, 1909-1910, 1928-1929` fuer wdl, `:1998-2128` fuer pol_w); sie werden zur Laufzeit des Audits gegen die gecachten Werte verglichen
+(target_audit.py:581, :876-880). Der Test prueft die Nachbildung gegen handgeschriebene Erwartungen, nicht gegen sich selbst: keine Tautologie; er faengt aber keine Drift gegen corpus_dataset.py (das tut der Audit-Lauf). Alle Faelle bleiben als Tabellenzeilen.
+
+Tautologien, ersatzlos entfernt (belegt am Test): test_eu_offline_metric.test_step_from_distribution (nur numpy); test_value_residual_report.test_rule_nets_registered (Literale gegen eigene Konstanten); test_replayer_skips_diagnostic_lines.test_markers_are_a_list_both_entries.
+Ersatzlos entfernte Einmal-Diagnosen laut Bericht (Abdeckung sinkt bewusst): 14 Tests in test_entity_role_ablation_probe.py (Liste in Gruppe C).
+
+======== Gruppe A ========
+
+test_claude_play_board_hints.py: Tests 35 -> 17; Faelle 35 -> 33 (zwei Tests ersatzlos, siehe unten)
+  ForcedClearPreview.test_rotation_0_orphans_the_black_row + test_rotation_180_keeps_a_home + test_open_slot_is_never_a_forced_clear + test_empty_row_is_not_at_risk -> test_forced_clear_cases (FORCED_CLEAR_CASES, 4 Zeilen)
+  SpecialAndCriteria.test_colour_rich_row_counts_distinct_colours + test_outer_counts_only_the_edge -> test_criterion_state_cases (CRITERION_CASES, 2 Zeilen; `_filled_colors_in_row`-Assert bleibt im selben Test)
+  StackKnowledge.test_mask_and_wild_split + test_design_shown_only_when_the_plate_lies_open -> test_mask_wild_split_and_design_of_open_plates (gleicher Aufruf, gleiche Zeile 0)
+  StackKnowledge.test_pool_view_is_shown_when_claude_is_to_move + _hidden_while_the_net_is_to_move + _hidden_after_the_game -> test_pool_view_visibility (3 Zeilen)
+  MoonOrder.test_single_leftover + test_same_colour_leftovers + test_no_leftovers + test_mixed_leftovers_must_be_stated -> test_resolve_moon_order_cases (4 Zeilen, SystemExit-Zeile inklusive)
+  MoonTakeCount.test_counts_tops_and_the_whole_pool + test_buried_tiles + test_pool_only + test_absent_colour_is_zero -> test_counts (4 Zeilen)
+  OverflowWarning.test_line_carries_count_and_overflow + test_sun_moves_keep_their_old_shape -> test_line_carries_count_and_overflow (gleiche Ausgabe `legal_moves_text(moon_state())`)
+  OverflowWarning.test_partly_filled_row_counts_only_the_free_places + test_no_warning_when_everything_fits -> test_overflow_counts_only_the_free_places (2 Zeilen)
+  DrawnFrontsHiddenUntilStop.test_legal_moves_offer_stop_instead_of_choose + test_after_stop_the_choose_moves_name_the_tiles -> test_legal_moves_offer_stop_until_revealed (2 Zeilen)
+  ERSATZLOS: RotationTable.test_180_twice_is_identity (Folge von test_matches_engine: ROTATION_INDICES[180] == (3,2,1,0) ist eine Involution, damit exakt gepinnt, test_claude_play_board_hints.py Klasse RotationTable);
+    DrawnFrontsHiddenUntilStop.test_back_string_has_count_and_types_only (derselbe Text "2 verdeckt (spezial, wild)" steht in test_render_hides_fronts_until_stop; render ruft drawn_back_str an claude_play.py:826 auf, die Abwesenheit von "#17"/"#2[" ist dort mit geprueft).
+  Unveraendert: RotationTable.test_matches_engine, test_special_line_names_the_missing_cells, test_source_key_matches_the_display, MoveParserTolerance, test_known_designs_excludes_drawn_until_stop, test_revealed_needs_both_flag_and_drawn_tiles, test_render_hides_fronts_until_stop, test_choose_is_rejected_before_stop_and_peek_resets.
+  Bewusst nicht gestrichen (Bericht sagte "weg"): special_line_names_missing_cells (einziger Test von `special_lines`), source_key (Zeile "gf" von keinem Host gedeckt), known_designs (Leck-Waechter fuer verdeckte Information, claude_play.py:746/791), revealed_needs_both (Fall "Flag gesetzt, keine gezogenen Platten" steht in keinem Host). Bericht-Soll 12, hier 17 (Regel 4).
+  Zusatz: ein verirrter `unittest.main()`-Block stand mitten in der Datei (vor drawn_state), jetzt am Ende.
+
+test_paired_gating_board_calls.py: Tests 19 -> 10; Faelle 19 -> 19
+  SequentialIsTheOldPath.test_order_and_arguments_unchanged + test_default_equals_explicit_sequential + test_log_games_only_added_when_on -> test_order_and_arguments_unchanged (3 Zeilen; Default == explizit sequential als Ergebnisvergleich am Ende; log_games als Zusatzargument je Aufruf)
+  ParallelGivesTheSameResult.test_arguments_equal_sequential_except_threads + ThreadSplit.test_odd_threads_reach_the_calls -> test_arguments_equal_sequential_except_threads (threads 14 und 15, volle Argumentgleichheit statt nur num_threads)
+  ParallelPassesExceptionsThrough (4 Tests) -> test_exceptions_reach_the_caller (4 Zeilen)
+  ThreadSplit.test_one_and_negative_are_rejected + SequentialIsTheOldPath.test_unknown_mode_is_rejected + ThreadSplit.test_parallel_with_one_thread_fails_before_any_call + GatingArtefact.test_parallel_with_one_thread_fails_before_the_first_block -> ThreadSplit.test_invalid_input_is_rejected_before_any_call (5 Zeilen: split(1), split(-1), Block mit 1 Thread, Block mit unbekanntem Modus, Gating mit 1 Thread; je `mr.calls == []`; die Pruefung "keine Engine-Aufrufe" ist fuer split und unknown_mode neu, gruen)
+  Unveraendert (bewusst): test_same_raw1_raw2_regardless_of_finish_order, test_both_calls_run_at_the_same_time (Schranke, eigenes Setup), test_split_values, test_runtime_block_names_the_mode_and_keeps_total_threads, test_scoring_identical_in_both_modes, CLI test_flag_parses_and_defaults_to_sequential (Bericht sagte "weg"; der Default ist die Invariante "altes Verhalten", die CLI-Ketten rufen ihn real, ein Test am Parser ist die einzige Stelle, die den Default sichert).
+
+test_paired_gating_resume.py: Tests 18 -> 13; Faelle 18 -> 17
+  test_partial_is_written_after_each_block + test_without_log_games_only_scoring_fields_are_kept -> test_partial_is_written_after_each_block (gleicher Lauf; Scoring-Felder-Asserts am ersten Block-Record)
+  test_resume_takes_over_finished_blocks_and_continues_at_next_seed + test_resume_prints_progress_line -> erster (gleicher Aufruf; stdout mit redirect_stdout aufgefangen)
+  test_mosaic_env_change_aborts + test_tampered_llr_aborts + test_foreign_file_aborts -> ConfigDeviationAborts.test_inconsistent_partial_aborts (3 Zeilen mit Vorbereitung und Umgebung je Zeile)
+  test_main_without_resume_deletes_the_partial_too -> test_main_without_resume_ignores_and_deletes_the_partial (verschaerft: liegender Zwischenstand, beide Bloecke laufen neu; deckt damit den Default `--resume` aus mit ab)
+  test_resume_flag_parses_and_defaults_off -> ERSATZLOS: `--resume` wird in test_main_resumes_and_deletes_the_partial_after_the_artifact real geparst, Default aus in test_main_without_resume_ignores_and_deletes_the_partial (Eingang: liegender Zwischenstand, Erwartung: wird nicht uebernommen).
+  Unveraendert: test_parameter_deviations_abort (7 subTest-Zeilen), test_model_file_change_aborts, test_without_partial_path_nothing_is_written, resume_without_partial, resume_without_seed, partial_with_decision, WithoutResume, RuntimeSumsSegments. Bericht-Soll 11, hier 13.
+
+test_paired_gating_fixed_length.py: Tests 8 -> 7; Faelle 8 -> 8
+  test_without_switch_the_sprt_stops_early + test_with_switch_all_pairs_are_played_and_the_sprt_is_only_recorded -> test_without_switch_the_sprt_stops_early_with_switch_all_pairs_are_played (der zweite Test rechnete den Ohne-Schalter-Lauf ohnehin als `early`)
+  Bewusst nicht gestrichen (Bericht sagte "cli-Flag weg"): CliKnowsTheSwitch.test_flag_parses_and_defaults_off. Ein Default "an" wuerde in jedem Gating-Lauf den SPRT abschalten (Entscheid-Invariante), die 24 Ketten-Treffer pruefen das nicht. Bericht-Soll 6, hier 7.
+
+test_analyze_game_log_pass.py: Tests 19 -> 7; Faelle 19 -> 19
+  PassLineTest (4 Tests) -> test_pass_line_classification (4 Zeilen, `PRIMARY_CATEGORIES`-Assert davor)
+  ChipLineTest.test_both_symbols_classify + test_new_line_with_chip_list_classifies -> test_chip_lines_classify (3 Zeilen: beide Symbole einzeln, Liste)
+  ChipLineTest.test_old_log_line_equals_new_engine_line + test_symbol_only_difference_is_tolerated + test_different_row_is_not_tolerated + test_different_round_is_not_tolerated -> test_old_log_line_against_new_engine_line (4 Zeilen, Zaehler je Zeile)
+  ChipChoiceFromLogTest.test_choice_is_recovered_from_the_line + test_old_line_without_addition_returns_none + test_no_matching_candidate_returns_none + test_ambiguous_signature_is_counted -> test_choice_from_the_line (4 Zeilen; Spielzustand hat nun in allen Zeilen einen zweiten Spieler ohne Chips, wie in der ersten Originalzeile; `_chip_choice_from_log` liest nur Spieler 0)
+  DomeReturnLineTest.test_old_log_line_equals_new_engine_line + test_different_count_is_not_tolerated + test_new_log_against_old_engine_is_not_tolerated -> test_only_old_log_against_new_engine_is_tolerated (3 Zeilen)
+  Unveraendert: test_label_matches_engine_format, test_both_forms_classify. Gemeinsamer Helfer `bare_replayer()` ersetzt vier setUp-Blöcke. Verirrter `unittest.main()` stand mitten in der Datei, jetzt am Ende. Bericht-Soll 8, hier 7 (jede Eingabe bleibt Zeile; die vom Bericht als "wegkoennen" genannten Toleranz-Tests stehen als Tabellenzeilen weiter drin).
+
+test_analyze_game_log_moon_nodes.py: Tests 16 -> 5; Faelle 16 -> 16
+  DeriveMoonOrderTest (8 Tests) -> test_derive_cases (8 Zeilen, Helfer `_case`)
+  CandidateListTest (4 Tests) -> test_candidate_lists (4 Zeilen)
+  RealReplayTest.test_b_without_node_lines_old_behaviour + test_c_nodes_of_other_player_are_ignored -> test_b_c_without_usable_nodes_old_behaviour (2 Zeilen; Knoten-Zaehlung nur in Zeile b geprueft wie vorher). test_a_a_logged_excerpt_replays_without_divergence unveraendert (positiver Gegenpol).
+  Unveraendert: WorkaroundSwitchTest. Bericht-Soll 7, hier 5; kein Fall gestrichen (der Bericht wollte RealReplay b weg, es steht als Zeile).
+
+======== Gruppe B ========
+Stufe 3 (Verdichten), Gruppe B. Einheit: `def test_` je Datei bzw. Faelle (Tabellenzeilen/subTest/Einzelassert-Faelle). Alle sieben Dateien einzeln gruen (unittest discover -p <datei>).
+Faelle sind VOR und NACH gleich: kein Fall gestrichen.
+
+test_elo_tracker_unbeaten.py: Tests 7 -> 3; Faelle 10 -> 10
+  UnbeatenLabel.test_all_wins_and_all_losses + test_mixed_or_empty_is_none -> UnbeatenLabel.test_label_per_case (Tabelle 4 Zeilen)
+  CiLabel.test_zero_width_is_degenerate + test_huge_width_stays_degenerate + test_normal_interval + test_anchor_is_exempt_and_missing_is_na -> CiLabel.test_label_per_case (Tabelle 5 Zeilen)
+  ReportShowsNoFakeNumber.test_sweep_against_the_anchor unveraendert (einziger Report-Test).
+
+test_block_stats.py: Tests 10 -> 5; Faelle 10 -> 10
+  BlockMeans.test_full_blocks_are_plain_means + test_remainder_at_half_block_counts + test_remainder_below_half_block_is_dropped + test_block_one_keeps_every_value + test_empty_input_gives_no_blocks -> BlockMeans.test_block_means_per_case (Tabelle 5 Zeilen)
+  BlockMeans.test_block_size_zero_is_refused bleibt (assertRaises, andere Struktur).
+  BlockT.test_t_is_zero_below_two_blocks + test_t_is_zero_without_spread -> BlockT.test_t_is_zero_when_not_evaluable (2 subTest)
+  BlockT.test_t_is_positive_for_a_positive_shift bleibt; AllThreeCallersShareTheRule.test_plate_points_from_arena bleibt.
+
+test_elo_tracker_units.py: Tests 8 -> 6; Laufzeit 15 s -> 16 s (Datei gesamt, Messrauschen, kein zusaetzlicher teurer Setup)
+  ParseUnits.test_empty_is_none + test_full_blocks + test_last_block_may_be_short -> ParseUnits.test_parse_units_per_case (Tabelle 4 Zeilen: "", None, voll, kurzer Rest)
+  BlockBootstrapWidth.test_independent_blocks_match_binomial_roughly -> umbenannt test_identical_blocks_collapse_the_interval, NICHT entfernt: der Test ist trotz "roughly" kein weicher Assert, er prueft `ci[1]-ci[0] < 1e-6` (test_elo_tracker_units.py, Klasse BlockBootstrapWidth) und ist der einzige Fall "identische Bloecke -> entartetes Intervall"; Bericht-Soll 5, hier 6 (Regel 4).
+  Unveraendert: test_rejects_wrong_sum_and_size, test_one_unit_per_block_seed, test_correlated_blocks_widen_the_interval, test_rows_without_new_columns_load_with_defaults.
+
+test_stats_exact.py: Tests 9 -> 5; Faelle gleich (Zeilen-/subTest-Familien erhalten); Laufzeit 32 s -> 30 s (dominiert von test_every_recorded_mcnemar_p_is_reproduced)
+  TheFormulaIsCorrect.test_no_observation_cannot_be_rejected + test_a_perfect_split_is_the_least_surprising + test_it_is_symmetric + test_it_never_exceeds_one -> TheFormulaIsCorrect.test_known_values_and_properties_beyond_the_enumeration (Faelle (0,0), (50,100), Symmetrie n in {7,20,101}, Obergrenze n<40 bleiben als subTest). Nicht gestrichen: die Aufzaehlung deckt nur n<=20 (test_matches_a_brute_force_enumeration, n 0..20); (50,100), Symmetrie n=101 und n 21..39 liegen ausserhalb.
+  TheThreeNamesAreTheSameTest.test_mcnemar_is_the_binomial_over_discordant_pairs + test_sign_test_is_the_same -> test_mcnemar_and_sign_test_are_the_binomial_over_discordant_pairs (gleiches 25x25-Raster, beide Asserts je subTest).
+  Unveraendert: test_matches_a_brute_force_enumeration, test_the_definition_lives_in_exactly_one_place, test_every_recorded_mcnemar_p_is_reproduced.
+
+test_generate_dashboard.py: Tests 12 -> 10
+  test_parse_status_variants + test_status_pattern_placeholders -> test_status_parsing (6 subTest: 4 parse_status-Faelle, 2 status_pattern-Faelle)
+  test_explicit_dashboard_tag_overrides_keywords + test_user_wait_keyword_only_without_open_line_and_not_for_dated_decisions -> test_prereg_side_rules (Tabelle 4 Zeilen: DASHBOARD-Tag, Stichwort, datierter Entscheid, leer)
+  NICHT entfernt: test_chain_without_status_only_when_fresh_and_with_prereg. Der Bericht nennt ihn zeitabhaengig/flaky; Pruefung: `write_chain` setzt die mtime relativ zur festen Konstante `NOW` (`os.utime(p, (NOW.timestamp() - age_s,...))`) und `build_tasks` bekommt `NOW` uebergeben (test_generate_dashboard.py, `tasks()`), also deterministisch. Er traegt das 24-h-Fenster und die Prereg-Pflicht (Dashboard ist Uebergabedokument, CLAUDE.md Teil 5, Dauer-Invariante).
+  Bericht-Soll 8, hier 10: test_new_chain_is_task_and_finish_moves_it, test_verdict_moves_prereg_to_done_tab, test_status_file_goes_to_longest_literal_match, test_comparison_picks_newest_model_and_pools_seeds, test_page_has_tabs_comparison_and_no_em_dash, test_open_line_makes_prereg_active_and_marks_user_wait, test_no_artifacts_still_renders haben je eigene Pruefstruktur/Setup, nicht zusammengelegt (Regel 1/4).
+
+test_epoch_tradeoff_view.py: Tests 8 -> 6; Faelle gleich
+  ClassifyTest.test_four_zones + test_threshold_counts_as_held_and_zero_policy_is_no_gain -> ClassifyTest.test_classify_per_case (Tabelle 6 Zeilen)
+  SourceTest.test_report_marks_threshold_reference_and_missing_run + test_without_reference_uses_own_brier_best_epoch -> SourceTest.test_report_per_case (Tabelle 4 Zeilen: 2 aus dem ersten Test, 2 aus dem zweiten; je Manifest schreiben, build_report, Teilstrings pruefen)
+  Bewusst nicht zusammengelegt: HistoryTest.test_clean_history_drops_incomplete_and_sorts, test_pick_reference, test_best_in_target_is_policy_best (verschiedene Funktionen, verschiedene Pruefstruktur; clean_history-"drops incomplete" nirgends sonst abgedeckt), SourceTest.test_manifest_then_resume_under_lists (zustandsbehaftete Sequenz, braucht torch). Bericht-Soll 4, hier 6.
+
+test_target_audit.py: Tests 18 -> 9; Faelle 3+2+... jeweils gleich (Tabellenzeilen: policy_target 3, Masse-Metriken 4, wdl 4, policy_weight 11, Engine-Regeln 8, Klassifikatoren 7)
+  PolicyTargetTests.test_sum_and_sharpen + test_raw_sum_reported_unnormalized + test_zero_mass_stays_zero -> test_policy_target_per_case
+  PolicyTargetTests.test_entropy + test_illegal_mass -> test_mass_metrics_per_case
+  LoaderReplicaTests.test_wdl_outcome -> test_wdl_outcome_per_case
+  LoaderReplicaTests.test_policy_weight_ptv_and_ignore + test_policy_weight_masks_without_ignore_exception + test_policy_weight_tiling_and_start + test_policy_weight_asym_and_carrier -> test_policy_weight_per_case
+  EngineRuleTests.test_winner_and_m_star + test_settled_score_clamps_once -> EngineRuleTests.test_engine_rules_per_case
+  SamplingAndRecipeTests.test_match_recipe_class_longest_prefix + test_class_of_and_file_list + test_node_kind -> test_classifiers_per_case
+  Unveraendert: test_group_games_detects_scatter, test_sample_games_is_seeded_and_capped, test_deviations_cap_keeps_count.
+  Tautologie-Pruefung (Bericht: "Nachbau gegen Nachbau"): `loader_wdl_outcome` und `loader_policy_weight` sind Kopien der Lader-Logik (tools/probes/target_audit.py, loader_wdl_outcome/loader_policy_weight; Docstrings "Nachbildung von corpus_dataset.py:..."), importieren `corpus_dataset` aber NICHT auf Modulebene; der Test vergleicht sie gegen handgeschriebene Erwartungen, nicht gegen die Kopie selbst. Also keine Tautologie im strengen Sinn; sie sichern nur die Kopie, nicht den echten Lader (Drift gegen `corpus_dataset.py` faengt der Test nicht, das tut der Lauf des Audits selbst). Deshalb nicht ersatzlos gestrichen, alle Faelle als Tabellenzeilen erhalten. Bericht-Soll 8, hier 9 (Engine-Regeln blieben zusammen als 1 Tabelle).
+
+======== Gruppe C ========
+Stufe 3 (Verdichten), Gruppe C. Zaehlung: `def test_`-Funktionen je Datei (Grundmenge: Testfunktionen; Einheit: Tests);
+"Faelle" = einzelne Eingabe/Erwartung-Paare (Tabellenzeilen bzw. getrennte Fallbloecke). Alle Dateien einzeln gruen
+(`python -X utf8 -m unittest discover -s tools/tests -p "<datei>.py"`, Maschine unter Nebenlast: Training + Cache-Bau, GEBREMST).
+
+test_upward_tolerant_divergence.py: Tests 14 -> 3, Faelle 14 -> 15 (top_level_added/missing getrennt gezaehlt), Laufzeit 0,2 s
+  test_identical_records_are_green, test_added_field_is_tolerated_and_logged, test_top_level_added_is_tolerated_but_missing_is_red (gruene Haelfte),
+  test_chip_colors_are_order_insensitive, test_unused_chip_colors_are_order_insensitive      -> test_tolerated_cases_stay_green (GREEN_CASES, 5 Zeilen; `added` je Zeile wo vorher geprueft)
+  test_missing_field_stays_red, test_changed_value_stays_red, test_changed_value_next_to_added_field_stays_red,
+  test_top_level_added_is_tolerated_but_missing_is_red (rote Haelfte), test_list_length_mismatch_stays_red, test_step_count_is_still_checked,
+  test_moon_top_colors_stay_order_sensitive, test_row_colors_stay_order_sensitive, test_a_different_chip_colour_is_still_red
+                                                                                          -> test_deviations_stay_red (RED_CASES, 9 Zeilen; exakte Fundstelle bei "policy" und "<schrittzahl>" wie vorher)
+  test_canonicalisation_is_limited_to_two_fields -> unveraendert
+  Grund: Tabelle beider Seiten (gruen/rot) = Dauer-Invariante des Anker-Waechters bleibt, jede Eingabe als Zeile. Zusatz: `unittest.main()`-Block stand mitten in der Datei (vor ChipColorCanonicalisation), jetzt am Ende.
+
+test_eu_offline_metric.py: Tests 11 -> 8, Faelle 11 -> 10, Laufzeit 3,9 s
+  test_step_from_distribution -> ERSATZLOS (Tautologie: rechnet nur numpy, ruft nichts aus `eu_offline_metric` auf, test_eu_offline_metric.py:52-59 vorher)
+  test_isotone_data_unchanged, test_violation_pooled, test_ties_in_x -> test_small_cases (3 subTest-Zeilen)
+  Behalten: test_values, test_step_u_equals_brier, test_monotone_and_mean, test_crossfit_uses_other_half, test_eu_point_mass_rest_and_end,
+  test_rps_point_mass_zero_and_target_bin, test_target_bin_matches_training (einziger Abgleich gegen `margin_dist.margin_target_bins`).
+  Bewusst nicht gestrichen (Bericht sagte "rps, target_bin, crossfit Einmal-Verdikt"): jeder prueft eine eigene Funktion mit eigener Erwartung; kein Host deckt sie.
+
+test_net_search_divergence.py: Tests 20 -> 14, Faelle 20 -> 20, Laufzeit 0,07 s
+  test_narrow_net_414_to_415_exclude, _zero, test_narrow_net_without_stop_is_unaffected, test_full_width_net -> test_prior_from_logits_cases (4 Zeilen)
+  test_kl_zero_for_identical, test_kl_known_value, test_kl_smoothing_keeps_prior_zero_finite -> test_kl_cases (3 Zeilen, places wie vorher, zusaetzlich isfinite fuer alle)
+  test_single_option_and_no_search -> test_skipped_decisions_report_their_reason (2 Zeilen)
+  test_u_real_passthrough_and_default_none, test_cell_stats_carries_u_brier -> test_u_real_is_optional_and_carried_into_cell_stats
+  Bewusst nicht zusammengelegt: duplicate_ids (andere Funktion `search_policy_vector`), aggregate_class_cells (andere Funktion als cell_stats), argmax_set_ties, decision_values, stop_node_excluded, node_kind_fallback, masked_softmax, bootstrap_block_is_file, u_brier_values_and_sign: je eigene Pruefstruktur; Bericht-Soll 10 nicht erreicht (Regel 4, im Zweifel behalten).
+
+test_entity_role_ablation_probe.py: Tests 22 (+ Wrapper test_all) -> 6 (+ Wrapper), Laufzeit test_all 16,3 s -> 14,0 s (beide unter Nebenlast)
+  ERSATZLOS (Host deckt es; gelesen): test_apply_mean_ablation_changes_exactly_the_selected_units -> Host test_hooks_on_tiny_net_touch_only_selected_units_and_null_plan_is_identity
+    (gleiche drei Arten row/token/token_flat, gleiche Erwartung: unselektierte gleich, selektierte = Mittelwert, ueber `MeanAblationHooks` = `apply_mean_ablation`)
+  test_branch_ablation_leaves_other_points_untouched -> als Assertion `"branch_ablation" not in res and "usage_map" not in res` in test_evaluate_net_end_to_end_on_tiny_margin_net verschoben
+  ERSATZLOS laut Bericht (Einmal-Diagnose, Ergebnisse registriert `PREREG_entity_g4_experiment_plan.md:290-340`; KEIN Host deckt diese Faelle, Abdeckung sinkt hier bewusst):
+    test_ranking_and_selection_of_least_important_units, test_jaccard, test_importance_shapes_and_zero_weight_gives_zero, test_paired_summary_and_bootstrap,
+    test_threshold_levels_and_seed_combination, test_rule1_and_rule2_per_net, test_verdicts_across_seeds_including_not_decided,
+    test_carrier_set_hand_example_and_participation_ratio, test_consumer_classes, test_spearman_and_group_carriers, test_phase_codes_from_states,
+    test_grouped_importance_rounds_and_phases_sum_to_total_and_match_role_importance, test_towers_switch_default_detaches_and_probe_switch_reaches_base,
+    test_map_layer_verdict_by_the_registered_wording; Helfer _summ, _ablation, _net_entry entfernt (verwaist).
+  Behalten (6): hooks/null_plan, importance_matches_manual_taylor (einzige unabhaengige Nachrechnung der Kennzahl; ueber den Berichts-Soll 4 hinaus),
+    evaluate_net_end_to_end, usage_map_end_to_end (deckt Tuerme-Schalter mit), branch_ablation_hooks_cut_exactly_one_branch,
+    branch_ablation_end_to_end_with_round_blocks (einziger Test von `evaluate_branch_ablation`; g4-Prereg OFFEN nennt `--branch-only`; ueber Soll 4 hinaus).
+
+test_correct_corpus_k1_k2.py: Tests 7 -> 7, UNVERAENDERT (bewusst).
+  Grund: Bericht sagt "Rest Randfaelle"; gelesen: split_a_b, counterfactual_b_dropped, without_peek_only_stop, start_dropped_and_unchanged_identical,
+  known_reconstruction_from_own_block (inkl. fallback bei falscher Bestandszahl), output_name haben je eigene Eingabe/Erwartung (keine Vorlagen-Klone),
+  und der EngineOracle deckt weder Gegenfaktum-Verwurf, Start-Verwurf, pickle-Gleichheit noch Dateinamen. Zusammenlegen waere Aneinanderhaengen
+  ohne gemeinsame Pruefstruktur; Streichen wuerde Abdeckung senken. Entscheid, ob das Paket (Werkzeug + Probe + Test) archiviert wird, liegt beim Nutzer.
+
+======== Gruppe D ========
+Stufe 3 (Verdichten), Gruppe D. Zaehlung: Anzahl `def test_` je Datei vorher -> nachher (Einheit: Testmethoden).
+Alle Dateien einzeln gruen (python -X utf8 -m unittest discover -s tools/tests -p "<datei>.py").
+Faelle = einzelne Eingabe/Erwartung-Paare; in Tabellen (subTest) oder als Assert-Abschnitte erhalten, nur die zwei als Tautologie belegten Tests entfielen.
+
+test_sims_information_check.py: 10 -> 6
+  EffectiveMargin: test_sign_from_mover_view + test_tie_follows_winner + test_unknown (3, 7 Faelle) -> test_effective_margin_cases (Tabelle MARGIN_CASES, 7 Zeilen, Faelle benannt)
+  PairedRows: test_win_mode_unchanged + test_default_target_is_win -> test_win_mode_unchanged_and_is_default (gleiche Eingabe, Asserts beider)
+  PairedRows: test_u_mode + test_tie_counts_in_u_but_not_in_win_without_winner -> test_u_mode_and_tie (zwei Eingaben, beide Asserts erhalten)
+  Behalten: test_realized_utility, test_config_k, test_u_mode_skips_incomplete_and_needs_k.
+
+test_swarm_move_agreement.py: 9 -> 6
+  test_diverged_trajectory_aborts + test_diverged_played_action_aborts + test_missing_game_aborts + test_missing_fields_abort_with_hint -> test_aborts (4 Faelle, Tabelle mit Eingriff/Code/Hinweistext)
+  Bewusst behalten (Bericht sagte "weg"): test_run_files_pattern_separates_prefix_versions (echter Dateisystem-Fall s100 gegen s100-t400, anderes Setup als die Tabelle).
+
+test_value_residual_report.py: 13 -> 10
+  test_index_table_anchors -> in test_decode_values (Ankerwerte vorangestellt, einziger unabhaengiger Pin der Indextabelle)
+  test_cross_round_open + test_cross_round_other -> test_cross_round_features (beide Funktionen, alle Asserts)
+  test_rule_nets_registered -> ENTFERNT (Tautologie: test_value_residual_report.py alt :217-221 pruefte nur, dass Literale ("g2-b01s1", ..., RULE_CELL) in den Modulkonstanten NETS/RULE_CELL stehen, die sie selbst setzen; kein Verhalten)
+  Bewusst behalten (Bericht sagte "weg"): test_open_units_per_plate (echte Logik je Platte 1..8, kein Decodervariant), test_bootstrap_nan_for_empty_draws (andere Funktion, bootstrap_mean), test_assess_groups_and_list (assess_groups/conspicuous_list, eigene Logik).
+
+test_value_tower_move_divergence.py: 12 -> 10
+  test_equal_per_round_and_cap + test_cap_two -> test_equal_per_round_and_cap (cap in (1, 2) als subTest; Stufe cap=2 prueft jetzt zusaetzlich 20 je Runde, gleich Eingabe)
+  test_fraction_independent_blocks + test_fraction_clustered -> test_fraction (2 Faelle)
+  Bewusst behalten: test_deterministic_and_seed_sensitive, test_insufficient, test_derive_seed, test_compare, test_mean, test_kinds, test_cells, test_rules (je eigene Pruefstruktur; Bericht-Soll 7 nicht erreicht, im Zweifel nicht zusammengelegt).
+
+test_single_pass_target_quality_probe.py: 9 -> 4
+  test_spearman_known_values + test_kl_zero_for_equal_and_positive_otherwise + test_kl_hand_value_and_smoothing + test_kl_union_of_keys + test_sibling_spearman_threshold_rules + test_outcome_and_brier -> test_metric_function_cases (alle Faelle: 5 Spearman als subTest, 4 KL, 3 Sibling, 4 Outcome/Brier)
+  Behalten: test_bootstrap_mean_games_and_nan, test_position_metrics_pairing, test_evaluate_runs_on_tiny_input.
+  Importe: two_pass_arm_cost_probe.py:36 und world_check_cost_probe.py:30 nutzen sp.select_positions, sp.SEARCH_SEED_BASE, sp.digest (grep); der Test deckte diese vorher nicht und ruft sie weiter nicht. Der Testimport der Sonde bleibt.
+
+test_round5_enumeration_probe.py: 8 -> 5
+  test_collect_max_states_stops -> in test_collect_marks_first_record_per_game_and_board (zweiter Abschnitt)
+  test_summarize_numbers_with_n_and_base + test_summarize_handles_empty_and_no_torn + test_summarize_skips_rows_without_stock_choice -> test_summarize_cases (3 Faelle als subTest, Rumpf unveraendert als _summarize_*-Helfer)
+  Behalten: test_read_file_list_skips_comments_and_blank, test_is_round5_tiling_filters_phase_and_round, test_main_writes_result_with_runtime_block.
+
+test_replayer_skips_diagnostic_lines.py: 6 -> 2
+  test_rt_leaf_line_is_diagnostic + test_moon_order_line_is_diagnostic + test_body_without_round_prefix_is_diagnostic -> test_diagnostic_lines_are_skipped (3 Faelle)
+  test_real_action_line_is_not_diagnostic + test_game_over_line_is_not_diagnostic -> test_real_lines_are_not_diagnostic
+  test_markers_are_a_list_both_entries -> ENTFERNT (Tautologie: test_replayer_skips_diagnostic_lines.py alt :43-47 pruefte Literale in DIAGNOSTIC_LINE_MARKERS; die Positivfaelle rt_leaf/moon_order rufen is_diagnostic_log_line auf, das genau diese Konstante benutzt, analyze_game_log.py:252-258)
+
+test_start_tile_replay_from_log.py: 4 -> 2
+  test_both_lines_classify_with_all_fields + test_start_tile_is_a_primary_action_line -> test_both_lines_classify_with_all_fields
+  test_run_loop_applies_the_logged_placement_for_both_players + test_searched_slot_is_not_replaced_by_the_hand_rule_corner -> test_run_loop_applies_the_logged_placement (2 Faelle, subTest; Einzeilen-Fall behaelt seine Eingabe)

@@ -96,25 +96,25 @@ def with_threads(call, num_threads):
 
 class SequentialIsTheOldPath(unittest.TestCase):
     def test_order_and_arguments_unchanged(self):
-        mr = FakeEngine()
-        g1, g2 = call_block(mr)
-        self.assertEqual(mr.calls, [EXPECTED_CALL_1, EXPECTED_CALL_2])
-        self.assertEqual([r["call"] for r in g1], [["a.onnx", "b.onnx"]] * 5)
-        self.assertEqual([r["call"] for r in g2], [["b.onnx", "a.onnx"]] * 5)
-
-    def test_default_equals_explicit_sequential(self):
-        mr_default, mr_explicit = FakeEngine(), FakeEngine()
-        self.assertEqual(call_block(mr_default), call_block(mr_explicit, board_calls="sequential"))
-        self.assertEqual(mr_default.calls, mr_explicit.calls)
-
-    def test_log_games_only_added_when_on(self):
-        mr = FakeEngine()
-        call_block(mr, log_games=True)
-        self.assertTrue(all(kw.get("log_games") is True for _, kw in mr.calls))
-
-    def test_unknown_mode_is_rejected(self):
-        with self.assertRaises(ValueError):
-            call_block(FakeEngine(), board_calls="both")
+        # (Fall, Aufruf-Zusatz, Zusatz-Argumente an der Engine). `log_games` kommt nur dazu,
+        # wenn der Schalter an ist; ohne Schalter fehlt das Argument ganz (EXPECTED_CALL_*).
+        cases = [
+            ("default", {}, {}),
+            ("explicit_sequential", {"board_calls": "sequential"}, {}),
+            ("log_games_on", {"log_games": True}, {"log_games": True}),
+        ]
+        results = []
+        for name, overrides, extra in cases:
+            with self.subTest(case=name):
+                mr = FakeEngine()
+                g1, g2 = call_block(mr, **overrides)
+                self.assertEqual(mr.calls, [(m, {**kw, **extra})
+                                            for m, kw in (EXPECTED_CALL_1, EXPECTED_CALL_2)])
+                self.assertEqual([r["call"] for r in g1], [["a.onnx", "b.onnx"]] * 5)
+                self.assertEqual([r["call"] for r in g2], [["b.onnx", "a.onnx"]] * 5)
+                if not extra:
+                    results.append((g1, g2))
+        self.assertEqual(results[0], results[1])   # Default == ausdruecklich sequential
 
 
 class ParallelGivesTheSameResult(unittest.TestCase):
@@ -135,35 +135,36 @@ class ParallelGivesTheSameResult(unittest.TestCase):
         self.assertEqual(len(mr.calls), 2)
 
     def test_arguments_equal_sequential_except_threads(self):
-        mr = FakeEngine()
-        call_block(mr, board_calls="parallel")
-        by_models = {models: (models, kw) for models, kw in mr.calls}
-        self.assertEqual(by_models[("a.onnx", "b.onnx")], with_threads(EXPECTED_CALL_1, 7))
-        self.assertEqual(by_models[("b.onnx", "a.onnx")], with_threads(EXPECTED_CALL_2, 7))
+        # Gerade Zahl halbiert; ungerade: das erste Brett bekommt den Rest (8 + 7).
+        for threads, (n1, n2) in ((14, (7, 7)), (15, (8, 7))):
+            with self.subTest(threads=threads):
+                mr = FakeEngine()
+                call_block(mr, board_calls="parallel", threads=threads)
+                by_models = {models: (models, kw) for models, kw in mr.calls}
+                self.assertEqual(by_models[("a.onnx", "b.onnx")], with_threads(EXPECTED_CALL_1, n1))
+                self.assertEqual(by_models[("b.onnx", "a.onnx")], with_threads(EXPECTED_CALL_2, n2))
 
 
 class ParallelPassesExceptionsThrough(unittest.TestCase):
-    def test_exception_in_second_call_reaches_caller(self):
-        mr = FakeEngine(fail_on=("b.onnx", "a.onnx"), exc=ValueError("Netz B kaputt"))
-        with self.assertRaisesRegex(ValueError, "Netz B kaputt"):
-            call_block(mr, board_calls="parallel")
-
-    def test_exception_in_first_call_reaches_caller(self):
-        mr = FakeEngine(fail_on=("a.onnx", "b.onnx"), exc=RuntimeError("Netz A kaputt"),
-                        delays={("b.onnx", "a.onnx"): 0.1})
-        with self.assertRaisesRegex(RuntimeError, "Netz A kaputt"):
-            call_block(mr, board_calls="parallel")
-
-    def test_type_error_without_log_games_is_reraised(self):
-        mr = FakeEngine(fail_on=("b.onnx", "a.onnx"), exc=TypeError("falsche Signatur"))
-        with self.assertRaises(TypeError):
-            call_block(mr, board_calls="parallel")
-
-    def test_type_error_with_log_games_becomes_system_exit(self):
-        mr = FakeEngine(fail_on=("b.onnx", "a.onnx"), exc=TypeError("unexpected keyword log_games"))
-        with self.assertRaises(SystemExit) as ctx:
-            call_block(mr, board_calls="parallel", log_games=True)
-        self.assertIn("log_games", str(ctx.exception))
+    def test_exceptions_reach_the_caller(self):
+        # (Fall, fail_on, Ausnahme, Wartezeiten, Aufruf-Zusatz, erwarteter Typ, Text)
+        cases = [
+            ("exception_in_second_call", ("b.onnx", "a.onnx"), ValueError("Netz B kaputt"), None,
+             {}, ValueError, "Netz B kaputt"),
+            ("exception_in_first_call", ("a.onnx", "b.onnx"), RuntimeError("Netz A kaputt"),
+             {("b.onnx", "a.onnx"): 0.1}, {}, RuntimeError, "Netz A kaputt"),
+            # Der TypeError-Zweig fuer `log_games` greift nur, wenn der Schalter an ist.
+            ("type_error_without_log_games_is_reraised", ("b.onnx", "a.onnx"),
+             TypeError("falsche Signatur"), None, {}, TypeError, "falsche Signatur"),
+            ("type_error_with_log_games_becomes_system_exit", ("b.onnx", "a.onnx"),
+             TypeError("unexpected keyword log_games"), None, {"log_games": True}, SystemExit,
+             "log_games"),
+        ]
+        for name, fail_on, exc, delays, extra, expected, text in cases:
+            with self.subTest(case=name):
+                mr = FakeEngine(fail_on=fail_on, exc=exc, delays=delays)
+                with self.assertRaisesRegex(expected, text):
+                    call_block(mr, board_calls="parallel", **extra)
 
 
 class ThreadSplit(unittest.TestCase):
@@ -178,22 +179,24 @@ class ThreadSplit(unittest.TestCase):
             self.assertEqual(a + b, t)
             self.assertGreaterEqual(min(a, b), 1)
 
-    def test_one_and_negative_are_rejected(self):
-        for t in (1, -1):
-            with self.assertRaises(ValueError):
-                pg.split_board_threads(t)
-
-    def test_odd_threads_reach_the_calls(self):
-        mr = FakeEngine()
-        call_block(mr, board_calls="parallel", threads=15)
-        by_models = {models: kw["num_threads"] for models, kw in mr.calls}
-        self.assertEqual(by_models, {("a.onnx", "b.onnx"): 8, ("b.onnx", "a.onnx"): 7})
-
-    def test_parallel_with_one_thread_fails_before_any_call(self):
-        mr = FakeEngine()
-        with self.assertRaises(ValueError):
-            call_block(mr, board_calls="parallel", threads=1)
-        self.assertEqual(mr.calls, [])
+    def test_invalid_input_is_rejected_before_any_call(self):
+        # (Fall, Einstieg). Eine Zahl, die sich nicht auf zwei Bretter teilen laesst, und ein
+        # unbekannter Modus scheitern auf jedem Weg, ehe die Engine gerufen wird.
+        cases = [
+            ("split_one_thread", lambda mr: pg.split_board_threads(1)),
+            ("split_negative", lambda mr: pg.split_board_threads(-1)),
+            ("block_parallel_with_one_thread",
+             lambda mr: call_block(mr, board_calls="parallel", threads=1)),
+            ("block_unknown_mode", lambda mr: call_block(mr, board_calls="both")),
+            ("gating_parallel_with_one_thread_fails_before_the_first_block",
+             lambda mr: run_gating(mr, board_calls="parallel", threads=1)),
+        ]
+        for name, entry in cases:
+            with self.subTest(case=name):
+                mr = FakeEngine()
+                with self.assertRaises(ValueError):
+                    entry(mr)
+                self.assertEqual(mr.calls, [])
 
 
 def run_gating(mr, **overrides) -> dict:
@@ -233,12 +236,6 @@ class GatingArtefact(unittest.TestCase):
         for b_seq, b_par in zip(seq["blocks"], par["blocks"]):
             drop = lambda b: {k: v for k, v in b.items() if k != "duration_s"}
             self.assertEqual(drop(b_seq), drop(b_par))
-
-    def test_parallel_with_one_thread_fails_before_the_first_block(self):
-        mr = FakeEngine()
-        with self.assertRaises(ValueError):
-            run_gating(mr, board_calls="parallel", threads=1)
-        self.assertEqual(mr.calls, [])
 
 
 class CliKnowsTheSwitch(unittest.TestCase):

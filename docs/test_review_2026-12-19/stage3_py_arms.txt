@@ -1,0 +1,111 @@
+Stufe 3 (Python-Tests, Verdichten): Bilanz je Datei
+
+Zaehlweise: Spalte 'def test_' = Anzahl Testmethoden vorher (HEAD) -> nachher; 'Faelle' = Zahl der
+subTest(case=...)-Zeilen nach dem Umbau (Grundmenge: Zeilen mit `subTest(case="`). Jede alte Testmethode lebt
+als Fall (subTest) in der neuen weiter, ausser den unten ausdruecklich genannten Entfernungen.
+
+Alle Dateien einzeln gruen (python -X utf8 -m unittest discover -s tools/tests -p <datei>.py).
+
+Bekannte Sonderfaelle:
+- test_margin_dist_head.py: Selbstgleichheit `torch.equal(mask(g,.25,0,1), mask(g,.25,0,1))` in test_row_unit_unchanged
+  als Tautologie entfernt (Determinismus deckt test_epoch_and_seed_change_the_selection_deterministically).
+- Referenzen auf alte Namen ausserhalb der Dateien (grep ueber tools/, docs/, evaluations/): nur noch
+  evaluations/PREREG_entity_brier_minimum_teacher.md Z.116 (test_epoch_snapshots, test_epoch_snapshots_parser_and_train_signature,
+  jetzt Faelle von TrainChecks.test_snapshots) und evaluations/PREREG_entity_net_tiling.md Z.2210
+  (test_pinned_vector_matches_rust_test, jetzt Fall von test_mirrors_match_rust in test_tiling_cell_policy.py). Nicht nachgezogen (nur Tests geaendert).
+
+Dateien (vorher -> nachher):
+test_trajectory_bootstrap.py: 12 -> 6 def test_, Faelle 10
+  neue Methoden: test_lookup, test_reader, test_stock_path, test_td_lambda
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_first_record_of_same_side_k_rounds_later, test_value_is_record_space_without_remap, test_horizon_is_an_upper_bound_not_an_exact_distance, test_opponent_records_are_never_taken, test_unset_and_empty_mean_stock, test_valid_settings, test_no_knobs_means_stock, test_plain_trajectory_has_no_suffix_and_unchanged_values, test_values_and_marker, test_invalid_values_raise
+test_margin_dist_head.py: 48 -> 34 def test_, Faelle 16
+  neue Methoden: test_targets, test_subsample_wiring_pins, test_build_form, test_value_routing, test_gradient_flow, test_training_loop, test_aborts_on_mismatch_and_incompatible_flags, test_indices_match_state
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_effective_margin_sign_and_ties, test_clamped_scores_not_unclamped, test_sign_equals_winner_always, test_unknown_outcome_is_nan, test_margin_now_from_state, test_without_knob_no_marker, test_q_one_does_not_touch_the_batch, test_row_unit_unchanged, test_wdl_state_still_detected_as_wdl, test_output_names_are_additive, test_leaf_init_of_shared_modules_equals_none, test_leaf_routing_by_round, test_feed_value_reads_main_head, test_blocks_give_no_gradient_to_trunk, test_feed_main_head_gives_no_gradient_to_blocks, test_block_r_learns_only_from_round_r, test_leaf_training_leaves_trunk_and_main_bit_identical, test_feed_trains_and_blocks_move, test_check_round_fields_aborts_on_mismatch, test_train_aborts_on_incompatible_flags, test_index_matches_state_round, test_index_matches_player_scores
+test_margin_booked_features.py: 20 -> 13 def test_, Faelle 8
+  neue Methoden: test_knob_and_widths, test_hard_errors, test_margin_now_without_and_with_knob, test_margin_now_with_and_without_block, test_real_states
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_only_exact_one_switches_on, test_expected_width_for_all_eight_combinations, test_width_without_booking, test_wrong_length_before_is_an_error, test_missing_export_is_a_hard_error, test_without_knob_unchanged_and_wheel_untouched, test_with_knob_adds_deductions_by_player_index, test_without_block_unchanged, test_with_block_adds_both_columns, test_values_follow_deductions_and_the_visible_floor, test_margin_now_of_step_matches_the_graph_readout, test_both_builders_append_the_block_last
+test_round_block_forms.py: 3 -> 2 def test_, Faelle 2
+  neue Methoden: test_default_build_and_record
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_default_build_bit_identical_and_rng_untouched, test_default_block_form_record
+test_round_block_probe.py: 13 -> 11 def test_, Faelle 4
+  neue Methoden: test_flat_columns_layout, test_half_metrics_report
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_flat_columns_include_booking_columns, test_flat_columns_solver_free_width, test_identical_block_gives_zero_diff, test_better_block_is_significantly_better
+test_round_dist_convolved.py: 20 -> 15 def test_, Faelle 8
+  neue Methoden: test_convolution, test_perspective, test_existing_unchanged
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_hand_example_without_clamp, test_hand_example_with_clamp, test_mean_is_sum_of_means_without_clamp, test_shape_checks, test_mirror_then_shift_by_round_rest, test_delta_round_dist_equals_teacher_next_round_source, test_existing_choices_and_default_record, test_shift_teacher_probs_hand_example
+test_round_seam_metric.py: 9 -> 7 def test_, Faelle 0
+  neue Methoden: test_main_only_readings
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_no_seam_independent_noise, test_without_blocks_only_main, test_feed_dump_with_equal_main_is_main_only
+test_entity_net.py: 6 -> 4 def test_, Faelle 4
+  neue Methoden: test_checkpoint_building, test_moon_head_and_retired_heads
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_checkpoint_roundtrip_is_bitwise, test_2d_checkpoints_still_build_the_2d_class, test_moon_head_on_request_keeps_legacy_order, test_checkpoint_with_retired_heads_loads
+test_entity_row_info.py: 16 -> 10 def test_, Faelle 5
+  neue Methoden: test_full_vs_free_layout, test_state_dict_knob_off_and_on, test_warmstart_marker_rules
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_full_and_free_bases, test_free_layout_matches_free_indices_for_all_widths, test_same_result_on_full_and_free_vector, test_layer_equals_function, test_default_off_changes_nothing, test_knob_on_widens_embed_and_sets_marker, test_checkpoint_with_marker_into_net_without_knob_is_refused, test_no_knob_leaves_state_untouched, test_checkpoint_with_marker_into_net_with_knob_is_untouched
+test_param_head_shared.py: 21 -> 16 def test_, Faelle 8
+  neue Methoden: test_default_is_existing_and_rest_paired, test_b09_recipe, test_chain_accepts_b09_and_files_are_clean
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_default_is_existing, test_rest_of_net_and_rng_paired_with_free_head, test_logistic2_builds_too, test_free_checkpoint_unchanged, test_b09_is_b01_plus_param_head_and_snapshots, test_b09_parses_against_real_parser, test_chain_accepts_b09, test_no_em_dash_or_user_path_in_new_files
+test_policy_certainty.py: 9 -> 5 def test_, Faelle 5
+  neue Methoden: test_certainty_measure_cases, test_factor_edge_cases, test_knob_off_tiny_alpha_and_alpha_one
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_extremes, test_single_legal_action_is_certain, test_clamp_bounds_before_normalisation, test_no_valid_rows, test_knob_off_is_bitwise_existing_behaviour, test_knob_on_tiny_alpha_matches_existing, test_knob_on_changes_weights
+test_input_rescale_v1.py: 18 -> 14 def test_, Faelle 5
+  neue Methoden: test_flag_construction, test_checkpoint_field_and_marker, test_warmstart_and_resume_rules
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_no_flag_returns_inputs_unchanged, test_flag_needs_special_channels, test_flag_does_not_change_initialisation, test_build_model_from_checkpoint_takes_flag, test_field_and_marker_must_agree, test_warmstart_rule, test_resume_rule
+test_chip_memory_features.py: 15 -> 9 def test_, Faelle 4
+  neue Methoden: test_knob_and_expected_width, test_hard_errors, test_crops
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_only_exact_one_switches_on, test_expected_width_combines_both_knobs, test_wrong_length_before_is_an_error, test_missing_export_is_a_hard_error, test_wrong_block_length_is_a_hard_error, test_legacy_crops_still_work, test_wrong_or_cut_blocks_are_refused, test_model_wider_than_delivered_stays_an_error, test_states_cover_spent_chips
+test_chip_stage_features.py: 18 -> 10 def test_, Faelle 10
+  neue Methoden: test_layout_and_widths, test_values, test_knob_in_process, test_conditional_target, test_append_rows_refusals
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_layout_matches_rust_source, test_pinned_vector_matches_rust_test, test_without_stage_only_the_hand_of_the_current_player, test_widths, test_only_exact_one, test_not_combinable_with_margin_booked, test_key_gleichlauf_error_and_default_off, test_key_reads_env_without_parameter, test_chips_record_gives_root_row_and_substeps, test_prefix_that_is_valid_and_extendable_has_confirm_and_kind, test_stop_record_has_no_substeps_and_no_target_otherwise, test_append_rows_refuses_width_without_block, test_append_rows_requires_value_weights
+test_chip_policy_target.py: 11 -> 5 def test_, Faelle 9
+  neue Methoden: test_mirrors_match_rust, test_distribution_cases, test_default_off_and_config_error
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_constants_match_rust, test_chip_kind_table_matches_rust_test, test_options_match_rust_example, test_chips_record_gets_two_part_target, test_stop_with_open_chip_option, test_no_target_without_open_chip_option_or_other_choosers, test_no_guessed_target, test_config_error, test_build_record_arrays_default_is_off
+test_chip_usage_from_arena.py: 6 -> 4 def test_, Faelle 4
+  neue Methoden: test_parse_tiling_s0, test_balance
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_tiling_s0_fields, test_no_line_gives_none, test_balance_holds_on_real_line, test_balance_detects_break
+test_tiling_cell_policy.py: 16 -> 8 def test_, Faelle 11
+  neue Methoden: test_mirrors_match_rust, test_cell_ids, test_policy_target, test_distribution
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_constants_match_rust, test_python_formula_matches_rust_source_on_all_inputs, test_bijective_on_rule_conform_placements, test_old_tiling_id_unchanged_and_other_types_have_no_cell, test_s0_placement_gets_one_hot_on_its_cell_and_legal_cell_mask, test_played_cell_is_in_the_mask_even_if_valid_actions_miss_it, test_no_target_outside_s0_placements, test_s2_record_gives_normalized_full_distribution_over_cells, test_s2_masses_are_renormalized_and_merged_per_cell, test_s0_distribution_is_the_one_hot, test_no_distribution_for_other_choosers_or_broken_s2_targets, test_s0_records_exist_in_all_three_kinds
+test_tiling_cell_rows_train.py: 28 -> 13 def test_, Faelle 23
+  neue Methoden: test_mirrors_and_layer_keys, test_widen, test_build_cell_model, test_freeze_check, test_hit_metric, test_holdout_blocks_and_manifest_version, test_ensure_monolith
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_constants_mirror_runtime, test_widen_pads_zero_rows_and_keeps_old, test_widen_accepts_451_only_with_zero_cell_rows, test_widen_rejects_other_widths, test_last_layer_key_two_layer, test_model_451_with_round_blocks_matches_state, test_missing_blocks_are_reported, test_ok, test_ok_from_451_source, test_manipulated_tensor_fails, test_manipulated_old_policy_rows_fail, test_missing_key_fails, test_hand_example, test_cluster_rate_edge_cases, test_select_cell_rows_bitpacked, test_holdout_is_deterministic_sorted_and_bounded, test_file_blocks, test_base_manifest_version, test_existing_cache_is_left_alone, test_missing_without_switch_aborts, test_missing_with_switch_runs_builder, test_builder_failure_or_missing_output_aborts
+test_tiling_st_cost_probe.py: 4 -> 2 def test_, Faelle 3
+  neue Methoden: test_line_parsing_and_round5_cell
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_parse_line, test_round5_cell_is_parsed_and_kept_out_of_the_r1_r4_sum, test_bad_line_is_rejected
+test_sparse_policies.py: 7 -> 3 def test_, Faelle 6
+  neue Methoden: test_roundtrip_bitidentical, test_indexing_matches_dense
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_full_roundtrip_bitidentical, test_single_rows, test_batch_indexing_with_repeats, test_shape_len_and_size, test_source_kinds, test_float32_values_kept
+test_policy_mask_fallback.py: 3 -> 1 def test_, Faelle 3
+  neue Methoden: test_mask_position_and_form
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_mask_sits_between_return_order_mask_and_append, test_mask_zeroes_pol_w_without_ptv_exception, test_only_comments_between_the_two_masks
+test_policy_mask_revealed_fronts.py: 2 -> 1 def test_, Faelle 2
+  neue Methoden: test_mask_position_and_form
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_mask_sits_between_fallback_mask_and_append, test_mask_zeroes_pol_w_without_ptv_exception
+test_action_id_mirror.py: 11 -> 8 def test_, Faelle 5
+  neue Methoden: test_known_action_types_agree, test_rust_constants_mirror
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_python_table_matches_rust_known_types, test_rust_branches_cover_exactly_the_known_types, test_every_known_type_has_an_example, test_return_order_cap_matches_rust, test_unknown_sentinel_matches_rust
+test_no_solver_inputs.py: 16 -> 10 def test_, Faelle 10
+  neue Methoden: test_config_widths_by_knob, test_twin_and_positions_carry_values, test_marker_in_both_keys, test_warmstart
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_without_knob_nothing_changes, test_with_knob_width_is_smaller_by_the_removed_values, test_with_all_other_blocks, test_knob_vector_is_legacy_vector_without_the_92_positions, test_the_removed_positions_are_not_constant_in_the_legacy_vector, test_marker_in_both_keys_only_when_set, test_block_key_material_carries_the_marker, test_slice_drops_exactly_the_solver_columns, test_fresh_returns_none_and_wrong_widths_abort, test_mode_env
+test_solver_value_learnability.py: 15 -> 8 def test_, Faelle 12
+  neue Methoden: test_row_info_values_and_fit, test_exact_projection, test_scalar_metrics, test_summary_and_classification, test_batch_split_and_spread_segments
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_row_values_on_their_board_row, test_fits_follows_accepts, test_own_side_selection_and_exact, test_exact_needs_all_45_values, test_zero_baseline, test_bce_matches_formula, test_marginal_bce_of_constant_column_is_zero_ish, test_r2, test_summarize_and_by_round, test_thresholds_and_classification, test_batch_splits_free_and_solver_columns, test_spread_segments
+test_towers_value_arms.py: 34 -> 14 def test_, Faelle 32
+  neue Methoden: test_parametric_margin_logits, test_mu_one_is_hard, test_shift_teacher_probs, test_teacher_scope, test_reference_rows_and_batch, test_stored_table, test_teacher_output_and_compatibility, test_teacher_in_epoch, test_teacher_checks, test_snapshots, test_error_and_parser, test_offset_and_zero_equal_existing
+  aufgegangene alte Methoden (alt -> Fall in neuer): test_open_edges_and_finite_gradient, test_two_piece_with_equal_scales_equals_logistic, test_skew, test_target_mu_one_is_hard_and_mu_zero_is_cropped_teacher, test_shift, test_decomposed_ce_mu_one_equals_hard, test_scope_form_is_bit_identical_to_existing, test_scope_full_mu_one_equals_existing_without_teacher, test_scope_full_mu_zero_student_equal_teacher_has_zero_grad_and_ignores_outcome, test_scope_full_moves_side_mass_toward_teacher_form_does_not, test_scope_full_invalid_rows_get_existing_loss, test_next_round_rows, test_reference_and_batch, test_next_round_player_switch, test_shift_with_sign, test_stored_table_roundtrip_and_guards, test_table_material_depends_on_every_field, test_output_main_is_margin_logits_and_round_blocks_is_block_of_row_round, test_round_blocks_without_blocks_aborts, test_teacher_compatibility, test_teacher_mu_one_equals_hard_and_field_is_stripped, test_teacher_scope_full_reaches_loss, test_teacher_error, test_teacher_scope_error, test_teacher_scope_parser, test_first_epoch_snapshots, test_epoch_snapshots, test_epoch_snapshots_parser_and_train_signature, test_error, test_offset_matches_continuous_run, test_zero_is_existing_scheduler, test_parser_recipe_and_signature
+
+Unveraendert geprueft: test_margin_moments_export.py (4), test_asymmetric_policy_masks.py (5).
+Summe geaenderte Dateien: 381 -> 233 def test_ (28 Dateien geprueft, 26 geaendert).
+
+Bewusst NICHT umgesetzt (Loeschen/Umschreiben ist keine Verdichtung, braucht Entscheid):
+- test_param_head_shared: RecipeAndChain ganz weg, Parser-Tautologie TrainKnob, WarmStart.test_rejects, Build.test_rejects.
+- test_towers_value_arms: Duplikate zu test_param_head_shared (ParametricHead) nicht geloescht, nur zusammengefasst.
+- test_solver_value_learnability: Loeschen/Verschieben der Rechen-Tests laut Bericht.
+- test_policy_mask_*: verhaltensbasierter Umbau ueber build_record_arrays; beide Dateien bleiben (docs/tools_index.md verweist).
+- test_tiling_cell_rows_train: Einmal-Werkzeug-Tests nicht geloescht.
+- test_chip_memory_cache_keys: Loeschung laut Bericht nicht ausgefuehrt.
+- test_input_rescale_v1.test_cli_switch_present: bleibt (einzige Verdrahtungs-Pruefung neben test_train_manifest_flags).
+- test_margin_dist_head: Loss-, DecomposedLoss-, RoleWeights-, Checkpoint-/ONNX-/Validierungs-Tests nicht verschmolzen (andere Struktur / teurer Aufbau).
+- test_margin_moments_export (4): verschiedene Strukturen, schon auf Kanarienvogel reduziert.
+- test_round_block_probe: Build 3 und Training 2 nicht verschmolzen (Training/Netzbau).
+- test_no_raw_corpus_readers.EveryImporterCanActuallyFindCorpusIo: rot durch fremde Aenderung, nicht angefasst.

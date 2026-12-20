@@ -33,47 +33,43 @@ ANLASSFALL = "        let Some(net) = load_v18_legacy_test_net() else { return }
 
 
 class TheOriginalCaseIsCaught(unittest.TestCase):
-    """Beide Haelften muessen greifen -- eine allein meldet nichts."""
-
-    def test_return_pattern_matches(self):
-        self.assertTrue(SILENT_SKIP_RETURN.search(ANLASSFALL))
-
-    def test_trigger_matches(self):
-        self.assertTrue(SILENT_SKIP_TRIGGER.search(ANLASSFALL))
+    def test_both_halves_match(self):
+        """Beide Haelften muessen greifen -- eine allein meldet nichts."""
+        self.assertTrue(SILENT_SKIP_RETURN.search(ANLASSFALL), "Rueckgabemuster")
+        self.assertTrue(SILENT_SKIP_TRIGGER.search(ANLASSFALL), "Ausloeser")
 
 
 class ReturnForms(unittest.TestCase):
-    def test_plain_return_on_its_own_line(self):
-        self.assertTrue(SILENT_SKIP_RETURN.search("        return;"))
-
-    def test_return_ok_unit(self):
-        self.assertTrue(SILENT_SKIP_RETURN.search("        return Ok(());"))
-
-    def test_let_else_form(self):
-        self.assertTrue(SILENT_SKIP_RETURN.search("    let Ok(x) = f() else { return };"))
-
-    def test_panic_instead_of_return_is_not_flagged(self):
-        """Ein lautes Scheitern ist genau das gewuenschte Verhalten."""
-        self.assertFalse(SILENT_SKIP_RETURN.search('    let Some(x) = f() else { panic!("fehlt") };'))
-
-    def test_a_return_with_a_value_is_not_a_skip(self):
-        self.assertFalse(SILENT_SKIP_RETURN.search("        return 42;"))
+    def test_return_forms(self):
+        """(Fall, Zeile, soll als stiller Skip gelten?)."""
+        cases = [
+            ("plain_return_on_its_own_line", "        return;", True),
+            ("return_ok_unit", "        return Ok(());", True),
+            ("let_else_form", "    let Ok(x) = f() else { return };", True),
+            # Ein lautes Scheitern ist genau das gewuenschte Verhalten.
+            ("panic_instead_of_return_is_not_flagged",
+             '    let Some(x) = f() else { panic!("fehlt") };', False),
+            ("a_return_with_a_value_is_not_a_skip", "        return 42;", False),
+        ]
+        for case, line, expected in cases:
+            with self.subTest(case=case):
+                self.assertIs(bool(SILENT_SKIP_RETURN.search(line)), expected, line)
 
 
 class Triggers(unittest.TestCase):
-    def test_known_triggers(self):
-        for line in (
-            "    if !path.exists() {",
-            "    if res.is_err() {",
-            "    let Ok(net) = load() else { return };",
-            "    let Some(net) = load() else { return };",
-            "    // uebersprungen: kein Modell",
-        ):
+    def test_trigger_lines(self):
+        """(Zeile, soll als Ausloeser gelten?)."""
+        cases = [
+            ("    if !path.exists() {", True),
+            ("    if res.is_err() {", True),
+            ("    let Ok(net) = load() else { return };", True),
+            ("    let Some(net) = load() else { return };", True),
+            ("    // uebersprungen: kein Modell", True),
+            ("    let net = load_test_net();", False),      # gewoehnliche Zeile
+        ]
+        for line, expected in cases:
             with self.subTest(line=line):
-                self.assertTrue(SILENT_SKIP_TRIGGER.search(line))
-
-    def test_ordinary_line_is_no_trigger(self):
-        self.assertFalse(SILENT_SKIP_TRIGGER.search("    let net = load_test_net();"))
+                self.assertIs(bool(SILENT_SKIP_TRIGGER.search(line)), expected, line)
 
 
 class TestModuleDetection(unittest.TestCase):
@@ -83,14 +79,21 @@ class TestModuleDetection(unittest.TestCase):
     ignorieren -- eine Warnung, die man wegsehen soll, verdeckt die naechste echte.
     """
 
-    def test_recognises_the_usual_openers(self):
-        for line in ("#[cfg(test)]", "mod tests {", "    mod tests {", "pub mod tests {"):
+    def test_module_start_lines(self):
+        """(Zeile, soll als Beginn des Testmoduls gelten?). Wortgrenze: `mod testsuite`
+        ist kein Testmodul dieser Bauart; Produktionscode loest nicht aus."""
+        cases = [
+            ("#[cfg(test)]", True),
+            ("mod tests {", True),
+            ("    mod tests {", True),
+            ("pub mod tests {", True),
+            ("mod testsuite {", False),
+            ("fn apply_step() {", False),
+        ]
+        for line, expected in cases:
             with self.subTest(line=line):
-                self.assertTrue(TEST_MODULE_START.match(line))
+                self.assertIs(bool(TEST_MODULE_START.match(line)), expected, line)
 
-    def test_does_not_trip_on_a_similar_name(self):
-        """Wortgrenze: `mod testsuite` ist kein Testmodul dieser Bauart."""
-        self.assertFalse(TEST_MODULE_START.match("mod testsuite {"))
 
-    def test_does_not_trip_on_production_code(self):
-        self.assertFalse(TEST_MODULE_START.match("fn apply_step() {"))
+if __name__ == "__main__":
+    unittest.main()

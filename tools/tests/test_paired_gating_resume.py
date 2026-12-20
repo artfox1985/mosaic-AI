@@ -134,20 +134,16 @@ class PartialAfterEveryBlock(unittest.TestCase):
             self.assertEqual(final["next_block_index"], 4)
             self.assertEqual(final["next_block_seed"], BASE_SEED + 4 * STRIDE)
             self.assertEqual(len(final["block_records"]), 4)
+            # Ohne log_games bleiben je Partie nur die Wertungsfelder.
+            rec = final["block_records"][0]
+            self.assertEqual(set(rec["g1"][0]), set(pg.SCORING_RECORD_FIELDS))
+            self.assertEqual(len(rec["g1"]), 5)
+            self.assertEqual(len(rec["g2"]), 5)
             self.assertEqual([b["seed"] for b in final["blocks"]],
                              [BASE_SEED + k * STRIDE for k in range(4)])
             self.assertEqual(final["config"]["base_seed"], BASE_SEED)
             self.assertEqual(final["config"]["block_size"], 5)
             self.assertEqual(list(directory.glob("*.tmp")), [], "atomar: kein .tmp-Rest")
-
-    def test_without_log_games_only_scoring_fields_are_kept(self):
-        with tempfile.TemporaryDirectory() as d:
-            with quiet():
-                run_gating(Path(d), fake_block_player([]), max_pairs=5)
-            rec = read_json(Path(d) / "gating.json.partial.json")["block_records"][0]
-            self.assertEqual(set(rec["g1"][0]), set(pg.SCORING_RECORD_FIELDS))
-            self.assertEqual(len(rec["g1"]), 5)
-            self.assertEqual(len(rec["g2"]), 5)
 
     def test_without_partial_path_nothing_is_written(self):
         with tempfile.TemporaryDirectory() as d:
@@ -165,8 +161,10 @@ class ResumeContinues(unittest.TestCase):
             partial = interrupted_run(Path(d), fail_at_block=2)
             self.assertEqual(read_json(partial)["done_pairs"], 10)
             calls = []
-            with quiet():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
                 resumed = run_gating(Path(d), fake_block_player(calls), resume=True)
+        self.assertIn("Fortgesetzt ab Block 3 (10 Paare uebernommen", buf.getvalue())
         self.assertEqual(calls, [(BASE_SEED + 2 * STRIDE, 5), (BASE_SEED + 3 * STRIDE, 5)])
         for key in RESULT_KEYS_COMPARED:
             self.assertEqual(resumed[key], reference[key], key)
@@ -176,14 +174,6 @@ class ResumeContinues(unittest.TestCase):
         self.assertEqual(strip(resumed["blocks"]), strip(reference["blocks"]))
         self.assertEqual(resumed["laufzeit"]["fortgesetzt_ab_block"], 3)
         self.assertIsNotNone(resumed["laufzeit"]["segment_wanduhr_s"])
-
-    def test_resume_prints_progress_line(self):
-        with tempfile.TemporaryDirectory() as d:
-            interrupted_run(Path(d), fail_at_block=2)
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                run_gating(Path(d), fake_block_player([]), resume=True)
-        self.assertIn("Fortgesetzt ab Block 3 (10 Paare uebernommen", buf.getvalue())
 
     def test_resume_without_partial_runs_normally(self):
         with tempfile.TemporaryDirectory() as d:
@@ -260,24 +250,29 @@ class ConfigDeviationAborts(unittest.TestCase):
             self.assert_resume_aborts(directory, "model_a_sha256",
                                       model_a=str(model_a), model_b=str(model_b))
 
-    def test_mosaic_env_change_aborts(self):
-        with tempfile.TemporaryDirectory() as d:
-            interrupted_run(Path(d))
-            with mock.patch.dict(os.environ, {"MOSAIC_RESUME_TEST_KNOB": "1"}):
-                self.assert_resume_aborts(Path(d), "mosaic_env")
-
-    def test_tampered_llr_aborts(self):
-        with tempfile.TemporaryDirectory() as d:
-            partial = interrupted_run(Path(d))
+    def test_inconsistent_partial_aborts(self):
+        def tamper_llr(directory):
+            partial = interrupted_run(directory)
             data = read_json(partial)
             data["sprt_llr"] += 0.5
             partial.write_text(json.dumps(data), encoding="utf-8")
-            self.assert_resume_aborts(Path(d), "sprt_llr")
 
-    def test_foreign_file_aborts(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "gating.json.partial.json").write_text('{"done_pairs": 5}', encoding="utf-8")
-            self.assert_resume_aborts(Path(d), "kein Zwischenstand im Format")
+        def foreign_file(directory):
+            (directory / "gating.json.partial.json").write_text('{"done_pairs": 5}',
+                                                                 encoding="utf-8")
+
+        # (Fall, Vorbereitung, erwarteter Text, Umgebung waehrend der Fortsetzung)
+        cases = [
+            ("tampered_llr", tamper_llr, "sprt_llr", contextlib.nullcontext),
+            ("foreign_file", foreign_file, "kein Zwischenstand im Format", contextlib.nullcontext),
+            ("mosaic_env_change", interrupted_run, "mosaic_env",
+             lambda: mock.patch.dict(os.environ, {"MOSAIC_RESUME_TEST_KNOB": "1"})),
+        ]
+        for name, prepare, needle, environment in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as d:
+                prepare(Path(d))
+                with environment():
+                    self.assert_resume_aborts(Path(d), needle)
 
 
 class WithoutResumeThePartialIsIgnored(unittest.TestCase):
@@ -328,10 +323,6 @@ class MainHandlesThePartial(unittest.TestCase):
                 mock.patch.object(pg, "play_pair_block", player), quiet():
             pg.main(argv, recipe_pre=None)
 
-    def test_resume_flag_parses_and_defaults_off(self):
-        self.assertIs(pg.build_parser().parse_args(self._argv(Path("x.json"))).resume, False)
-        self.assertIs(pg.build_parser().parse_args(self._argv(Path("x.json"), "--resume")).resume, True)
-
     def test_main_resumes_and_deletes_the_partial_after_the_artifact(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "gating.json"
@@ -350,10 +341,17 @@ class MainHandlesThePartial(unittest.TestCase):
         self.assertEqual(artifact["done_pairs"], 10)
         self.assertEqual(artifact["laufzeit"]["fortgesetzt_ab_block"], 2)
 
-    def test_main_without_resume_deletes_the_partial_too(self):
+    def test_main_without_resume_ignores_and_deletes_the_partial(self):
+        # Der Schalter steht ohne Angabe auf aus: ein liegender Zwischenstand wird nicht
+        # uebernommen (beide Bloecke laufen neu), und nach dem Artefakt ist er weg.
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "gating.json"
-            self._main(self._argv(out), fake_block_player([]))
+            with self.assertRaises(Interrupted):
+                self._main(self._argv(out), fake_block_player([], fail_at_block=1))
+            self.assertTrue(pg.partial_path_for(out).exists())
+            calls = []
+            self._main(self._argv(out), fake_block_player(calls))
+            self.assertEqual(calls, [(BASE_SEED, 5), (BASE_SEED + STRIDE, 5)])
             self.assertTrue(out.exists())
             self.assertFalse(pg.partial_path_for(out).exists())
 
