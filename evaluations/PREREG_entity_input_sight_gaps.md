@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die Vorderseiten der gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit GEMESSEN (par.6a): Prior ueber die erste Stufe bitgleich (488/488, 215/215, 264/264 Paare), Suchwahl wechselt bei der Rotation aus der Auslage in 96 %; Zwischenknoten sind rund 28 % der Drafting-Records. Staerke unter Suche ungemessen. A1 ist fester Eingang aller g4-Netze (Nutzer 2026-12-20, par.7a), kein Kontrast; gebaut und gegen den Suchpfad geprueft (par.7b), Block in 29,0 % der Drafting-Records des g4-Probe-Chunks belegt. Block `pending_stage` (Breite 1822) deckt beide Luecken ab (par.3); tiled_max_row durch Formel 2 erledigt (par.4); Chip-Zaehler aus dem Offenen gebaut (par.10). -->
-<!-- OFFEN: Cache-Bau und Training bei Breite 1822 stehen aus, dabei SHA-Beleg 'Default aus heisst bitgleich' und native Inferenz bei 1822 pruefen (par.7b); Altbestand des g4-Fensters nur als Stichprobe gezaehlt (par.7b); N.2 und Mondreihenfolge von der Sonde nicht gemessen (par.6a); P.13 (Blockliste) zurueckgestellt (par.4) -->
+<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219 (par.7c). -->
+<!-- OFFEN: Cache-Bau und Training bei Breite 1219 stehen aus, dabei SHA-Beleg 'Default aus heisst bitgleich' und native Inferenz pruefen (par.7b); Altbestand des g4-Fensters nur als Stichprobe gezaehlt (par.7b); Nutzer-Entscheid: Stapelplatten ueber das Design adressieren statt ueber den Rang mit Deckel 4, aendert NUM_ACTIONS (par.7c); Mondreihenfolge von der Sonde nicht gemessen (par.6a); P.13 (Blockliste) zurueckgestellt (par.4) -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -31,6 +31,8 @@ ist aber mitzaehlbar; das Netz bekommt ihn exakt (`PREREG_stack_top_feature.md:4
 Gegenrichtung (Mensch sieht mehr als am Tisch): im Server behoben, siehe par.8.
 
 ## par.3 Was es schon gibt
+
+(Stand VOR dem Umbau par.7c: dieser Abschnitt beschreibt den 902er-Block, wie er aus der PPO-Linie vorlag.)
 
 Der Block `pending_stage` (Flach 902 Werte, `pending_stage.rs`) macht die erste Stufe sichtbar: Flags fuer die fuenf
 Stufen, gewaehlte Platte mit Farbmuster, Rueckgabe-Kopf, Stapelwahl nach dem Aufhoeren, bekannte gezogene Platten
@@ -169,7 +171,9 @@ Drafting-Records, Blattwert AM Zwischenknoten ungeprueft). Risiko ohne Kontrast:
 
 ### par.7b BAU von A1 (2026-12-20)
 
-Gebaut und geprueft; trainiert ist damit noch kein Netz, und kein Cache ist gebaut.
+Gebaut und geprueft; trainiert ist damit noch kein Netz, und kein Cache ist gebaut. Breiten und Indizes in diesem
+Abschnitt sind die des 902er-Blocks (Eingang 1822); seit par.7c ist der Block 299 Werte breit (Eingang 1219), die
+Bauform sonst unveraendert.
 
 - **Knopf:** `MOSAIC_PENDING_STAGE_FEATURES` 1 (Register `engine/src/knob_registry.rs`, `docs/knobs.md`). Mit den
   g4-Knoepfen (`MOSAIC_CHIP_MEMORY_FEATURES` 1, `MOSAIC_MARGIN_NOW_BOOKED` 1) ist `config.INPUT_SIZE` 1822, ohne den
@@ -214,6 +218,58 @@ Gebaut und geprueft; trainiert ist damit noch kein Netz, und kein Cache ist geba
 - **Nicht geprueft:** "Default aus heisst bitgleich" als SHA-256 der Gewichte nach einer Epoche (belegt ist nur:
   Breite, Cache-Schluessel und Warmstart sind ohne Knopf unveraendert); ein Training oder Cache-Bau bei 1822; native
   Inferenz (`MOSAIC_ENTITY_NATIVE` 1) bei 1822; die Wirkung des genullten Gegner-Passes auf die Spielstaerke.
+
+### par.7c N.2 GEMESSEN und Block auf 299 Werte umgebaut (2026-12-20, Nutzer: *"miss das mal und dann bau um auf die 299"*)
+
+**Messung N.2** (`tools/probes/stack_front_sight_probe.py`, Artefakt
+`evaluations/artifacts/stack_front_sight_probe_20261220.json`; Champion g3-b18s2, Flach 920). Frage: sieht das Netz
+am Knoten "Stapelwahl nach dem Aufhoeren", WELCHE Platten gezogen sind? Zwilling: eine gezogene Platte wird gegen eine
+Platte gleicher Rueckseite getauscht, die noch im unbekannten Teil des Stapels liegt; Maske und Stapelreihenfolge
+werden mitgezogen, sonst nichts. Korpus: `selfplay_g2-b90s{1,2}-policy`, jede 8. Datei (63 Dateien, 130.708 Records;
+der Korpus der Sonde par.6a liegt nicht mehr im Baum). Einheit ueberall: Paar (ein Zwilling je Record).
+
+| Teil | n | Ergebnis | Stelle im Artefakt |
+| --- | --- | --- | --- |
+| Eingang | 1.000 Paare | 0 blind; in 1.000 von 1.000 weichen genau 2 Flachwerte ab, beide in der Kuppelstapel-Maske (Index 8-25); Planes gleich | `part_a_input` |
+| Prior je Aktions-ID | 1.000 Paare | groesste Abweichung im Median 0,0070; anderes Top-1 in 4,9 % | `part_b_prior.id_level` |
+| Prior je Platte und Slot | 967 Paare mit gleicher Menge | anderes Top-1 in 21,7 % | `part_b_prior.plate_level` |
+| Suchwahl je Platte und Slot | 978 Paare, 200 Sims | wechselt in 31,8 % (311); Kontrolle anderer Such-Seed 4,5 % (44) | `part_c_search` |
+
+Lesart: der Champion ist an diesem Knoten NICHT blind. Er sieht die gezogene Menge aber nur indirekt, als Luecke in
+der Stapel-Maske, nie die Vorderseiten selbst; Prior und Suche reagieren darauf klar ueber dem Seed-Rauschen. Nicht
+gemessen: ob die geaenderte Wahl besser ist (kein q-Verlust ausgewertet); Records ohne Tauschpartner (1.281 von
+3.062); Tausche mit anderer Rueckseite. Die Ruecklese-Kontrolle des unveraenderten Zustands ist in 366 von 1.000
+Paaren nicht bitgleich zum Record (Flach-Indizes 89, 141, 744-754, 771-790, 884-887); Ursache nicht untersucht, die
+Zwillinge sind darum aus dem Record-Zustand gebaut.
+
+Zaehlung am selben Knoten (3.062 Records, Einheit Record, `part_z_counts`): mehr als 4 verschiedene gezogene Platten
+in 159 Records (5,2 %). Dort faellt jede Platte ab der fuenften auf die Aktions-IDs der vierten
+(`features.rs` `MAX_PENDING_STACK_TILES`).
+
+**Umbau auf 299 Werte** (Layout im Modulkopf von `engine/src/pending_stage.rs`). Der 902er-Block trug je gezogener
+Platte ein Farbmuster auf 13 Plaetzen, zweimal (728 Werte), dazu 23 Werte der entfernten PPO-Umgebung (Startsetzung,
+Chip-Einzelwahl), die im Suchpfad immer 0 waren. Neu:
+
+- Rotation, Rueckgabe-Kopf, Mondreihenfolge unveraendert (Indizes 1-150), Flag "nach dem Aufhoeren" auf Index 0.
+- Gezogene Platten nach dem Aufhoeren: 4 Muster-Plaetze (so viele, wie die Aktions-IDs unterscheiden) plus Maske
+  ueber die 18 Designs (Indizes 151-280).
+- Bekannte gezogene Platten vor dem Aufhoeren: Maske ueber die 18 Designs (281-298).
+- Breiten: 888 + 299 = 1187, mit E4 1235, mit Chip-Gedaechtnis 1217 / 1265, je mit Buchung + 2; g4 ist **1219**. Die
+  902er-Breiten sind keine Block-Breiten mehr (Test `widths_and_layout`).
+
+Geprueft: `cargo test --release` 581 bestanden, 0 fehlgeschlagen, 9 ignoriert (Paritaetstest prueft an der
+Stapel-Stufe zusaetzlich Maske gleich gezogene Menge und 4 gesetzte Werte je belegtem Muster-Platz); Wheel neu, Drift
+gegen `hv1_wega` und Konservierung `hv1_anchor_seg2` GRUEN (1.763 Schritte je Lauf,
+`anchor_drift_hv1_wega_20261220_pending_stage_299.json`, `anchor_conservation_seg2_20261220_pending_stage_299.json`);
+Python 75 Tests in 6 Modulen gruen; Encoder am Stueck bei 1219 (Formel 2, `MOSAIC_FEATURES_FROM_RUST` 1): 6.002
+Records, 0 Abweichungen gegen den Einzel-Export, 1.317 mit Block ungleich 0; Zaehlungen neu gefahren, Zahlen wie in
+par.7b (Probe-Chunk 30.503 Records, Block in 6.667 belegt; Altbestand-Stichprobe 31.283 / 6.813; je 0 Abweichungen
+Feld gegen Flag).
+
+**Benannte Grenze (Nutzer 2026-12-20: *"das kommt mir selbstlimitierend und handgemacht vor"*):** die 4 Muster-Plaetze
+uebernehmen den Deckel des Aktionsraums (36 IDs = 4 Platten mal 9 Slots, adressiert ueber den Rang nach `tile_id`).
+Ohne Deckel ginge es nur mit Adressierung ueber das Design (18 mal 9 = 162 IDs); das aendert `NUM_ACTIONS` und macht
+alle Bestandsnetze unladbar. Nicht gebaut, Nutzer-Entscheid.
 
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
 

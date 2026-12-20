@@ -175,7 +175,7 @@ def _chip_memory_key() -> bool:
 def _pending_stage_key() -> bool:
     """Liest `MOSAIC_PENDING_STAGE_FEATURES` fuer BEIDE Cache-Schluessel (g4).
 
-    `PREREG_entity_input_sight_gaps.md` par.7a: mit dem Knopf traegt jeder Block 902
+    `PREREG_entity_input_sight_gaps.md` par.7a: mit dem Knopf traegt jeder Block 299
     Flachwerte mehr (Zwischenstufen-Block, `engine/src/pending_stage.rs`). Muster
     `_chip_memory_key`: Marker versioniert die FORMEL (`_v1`), die Gleichlauf-Pruefung
     `pending_stage_features.pending_stage_key` bricht ab, wenn Knopf und

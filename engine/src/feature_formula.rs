@@ -387,7 +387,7 @@ mod tests {
                 widths.push(b + extra);
             }
         }
-        // Zwischenstufen-Breiten (1790, 1838) mit Chip-Gedaechtnis und Buchung.
+        // Zwischenstufen-Breiten (1187, 1235) mit Chip-Gedaechtnis und Buchung.
         for b in [
             crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE,
             crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,

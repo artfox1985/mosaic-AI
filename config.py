@@ -75,14 +75,14 @@ _CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" 
 # margin_booked_features.margin_booked_key. Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" else 0
 # g4, Zwischenstufen-Block "pending stage" (PREREG_entity_input_sight_gaps.md par.7a, engine/src/pending_stage.rs,
-# engine/py/pending_stage_features.py): mit MOSAIC_PENDING_STAGE_FEATURES=1 haengt der Python-Encoder 902 Werte
+# engine/py/pending_stage_features.py): mit MOSAIC_PENDING_STAGE_FEATURES=1 haengt der Python-Encoder 299 Werte
 # hinter Basis und (falls an) E4 an, VOR Chip-Gedaechtnis und Buchung (Reihenfolge wie pending_stage::flat_blocks).
-# Breiten: 888 + 902 = 1790, mit E4 1838, mit Chip-Gedaechtnis 1820 / 1868, je mit Buchung +2 (1792, 1840, 1822, 1870).
+# Breiten: 888 + 299 = 1187, mit E4 1235, mit Chip-Gedaechtnis 1217 / 1265, je mit Buchung +2 (1189, 1237, 1219, 1267).
 # Die Engine erkennt den Block an der Flach-Breite (pending_stage::pending_stage_wanted), nicht an diesem Knopf.
 # Nicht kombinierbar mit MOSAIC_NO_SOLVER_INPUTS und MOSAIC_CHIP_STAGE_FEATURES
 # (pending_stage_features.pending_stage_config_error). Gleichlauf-Pruefung pending_stage_features.pending_stage_key.
 # Auch dieser Knopf muss VOR dem Prozessstart stehen (Bindung beim Import). Exakt "1", nichts sonst.
-_PENDING_STAGE_EXTRA = 902 if os.environ.get("MOSAIC_PENDING_STAGE_FEATURES") == "1" else 0
+_PENDING_STAGE_EXTRA = 299 if os.environ.get("MOSAIC_PENDING_STAGE_FEATURES") == "1" else 0
 # S3 des Netz-Tilings, Eingangsblock "offene Chip-Stufe" (PREREG_entity_net_tiling.md par.4i-h-7, engine/src/chip_stage.rs,
 # engine/py/chip_stage_features.py): mit MOSAIC_CHIP_STAGE_FEATURES=1 haengt der Python-Encoder 36 Werte GANZ HINTEN an
 # (888 -> 924, mit E4 972, mit Chip-Gedaechtnis 954, beides 1002). Nicht kombinierbar mit MOSAIC_MARGIN_NOW_BOOKED

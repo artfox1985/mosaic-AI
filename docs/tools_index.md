@@ -185,7 +185,7 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/chance_node_pretest.py` | tools/chance_node_pretest.py -- Billiger Vortest zur Stochastic-MuZero- | docs 2, evaluations 2 | 2026-09-21 |
 | `tools/d3_graft_round_blocks.py` | Arm D3 Stufe 1 (evaluations/PREREG_entity_net_tiling.md par.4i-h-5): setzt die Rundenbloecke des | docs 1, evaluations 1 | 2026-12-16 |
 | `tools/game_log_report.py` | tools/game_log_report.py -- die MARKDOWN-DARSTELLUNG einer Partie-Analyse. | Kommentar 1, docs 2, evaluations 3 | 2026-10-08 |
-| `tools/generate_tools_index.py` | Erzeugt `docs/tools_index.md`: was liegt in tools/, wozu, und wird es benutzt? | docs 2, evaluations 2 | 2026-09-09 |
+| `tools/generate_tools_index.py` | Erzeugt `docs/tools_index.md`: was liegt in tools/, wozu, und wird es benutzt? | docs 2, evaluations 3 | 2026-09-09 |
 | `tools/gumbel_scale_calibration.py` | tools/gumbel_scale_calibration.py -- Task #18, Schritt 1: ist GUMBEL_C_SCALE | Kommentar 1, docs 3, evaluations 9 | 2026-12-17 |
 | `tools/hybrid_paired_arena.py` | Task #88 (Hybrid-Suche 2x2, kausaler Kopf-Test) -- gepaarter Arena-Runner | Kommentar 1, docs 3, evaluations 2 | 2026-09-02 |
 | `tools/platt_fit_dump.py` | tools/platt_fit_dump.py -- Platt-Fit (A, B) fuer die Anzeige-Kalibrierung aus einem | Kommentar 1, docs 1, evaluations 1 | 2026-12-17 |
@@ -325,6 +325,7 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/probes/round_margin_distribution_count.py` | tools/probes/round_margin_distribution_count.py -- Auszaehlung der Rundenmargin vor dem Bau von | evaluations 2 | 2026-12-08 |
 | `tools/probes/solver_free_value_gap.py` | Netz-Tiling (evaluations/PREREG_entity_net_tiling.md par.4i-h-5): Abstand eines loeserfreien Netzes zum | evaluations 2 | 2026-12-18 |
 | `tools/probes/stack_chance_from_arena.py` | K6b-Auswertung eines gepaarten Arena-Artefakts (`tools/paired_gating.py --log-games`). | evaluations 1 | 2026-12-01 |
+| `tools/probes/stack_front_sight_probe.py` | Vorderseiten-Sonde: sieht das Champion-Netz am Knoten "Stapelwahl nach dem Aufhoeren", WELCHE Platten gezogen wurden? | evaluations 3 | - |
 | `tools/probes/stale_tiling_lock_in_solver_preview.py` | Sonde: rechnet die Loeser-Vorschau mitten im Drafting mit der Reihen-Sperre der Vorrunde? | evaluations 1 | 2026-12-18 |
 | `tools/probes/subsample_mask_equivalence_probe.py` | Pruefung "q je Runde" gegen das skalare q (evaluations/PREREG_entity_value_target.md par.10.31). | evaluations 2 | 2026-12-02 |
 | `tools/probes/tiling_module_native_check.py` | Arm D3 (evaluations/PREREG_entity_net_tiling.md par.4i-h-5): laedt die Engine das Gesamtnetz (Tiling-Modul vor dem | evaluations 1 | 2026-12-17 |

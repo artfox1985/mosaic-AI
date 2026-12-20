@@ -666,7 +666,7 @@ const fn solver_input_indices() -> [usize; SOLVER_INPUT_VALUES] {
 
 /// Basisbreiten (vor Chip-Gedaechtnis und Rundenabrechnung), fuer die die
 /// Variante gebaut ist: 888 und E4 (936). Der Zwischenstufen-Block
-/// (`pending_stage.rs`, 1790/1838) gehoert der entfernten PPO-Linie und ist
+/// (`pending_stage.rs`, 1187/1235, g4) ist mit dieser Variante nicht kombiniert und
 /// bewusst NICHT abgedeckt: ein Modell mit so einer Breite minus 92 faellt laut
 /// an der Tensorform durch, statt still etwas Falsches zu sehen.
 const SOLVER_FREE_BASE_WIDTHS: [usize; 2] = [INPUT_SIZE, crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE];
@@ -2247,7 +2247,7 @@ pub fn features_for_net_other_view(net: &crate::net::Net, flipped: &GameState) -
 /// wie vorher, und der Block wird fuer es nicht einmal gerechnet.
 ///
 /// Zwischenstufen-Block (`pending_stage.rs`, PREREG_ppo_entity_training.md
-/// par.8a Punkt 1c): bei Flach-Breite 1790 bzw. 1838 haengt er hinter Basis
+/// par.8a Punkt 1c): bei Flach-Breite 1187 bzw. 1235 haengt er hinter Basis
 /// (bzw. Basis + E4). Im Suchpfad ohne die Stufen, die nur `BatchEnv` kennt
 /// (`EnvStage::default()`): die Suche entscheidet die Startsetzung in EINEM
 /// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"
@@ -3969,8 +3969,8 @@ mod tests {
     }
 
     /// Ast C (`chip_memory.rs`, PREREG_entity_search_generations.md par.4m),
-    /// "Knopf aus = bitgleich": jede bisherige Flach-Breite (888, 936, 1790,
-    /// 1838, flach und 2D) bekommt Wert fuer Wert den Puffer, den der Bauer
+    /// "Knopf aus = bitgleich": jede bisherige Flach-Breite (888, 936, 1187,
+    /// 1235, flach und 2D) bekommt Wert fuer Wert den Puffer, den der Bauer
     /// VOR Ast C gebaut hat (hier unabhaengig von `flat_blocks` aus den
     /// Einzelbloecken zusammengesetzt). Und jede Chip-Breite W + 30 bekommt
     /// genau den Puffer von W plus den Chip-Block ganz hinten.
@@ -4040,7 +4040,7 @@ mod tests {
         // W + 2 bekommt genau den Puffer von W plus die zwei Werte ganz hinten.
         {
             use crate::margin_booked::{margin_booked_values_direct, MARGIN_BOOKED_VALUES};
-            let widths = [888usize, 936, 1790, 1838, 918, 966, 1820, 1868];
+            let widths = [888usize, 936, 1187, 1235, 918, 966, 1217, 1265];
             let mut checked = 0usize;
             for seed in 0..3u64 {
                 for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {

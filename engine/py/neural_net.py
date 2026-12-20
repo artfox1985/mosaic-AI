@@ -25,7 +25,7 @@ from file_cache_key import td_lambda_from_env as _td_lambda_from_env
 # E4-Arm: gemeinsame Schaltstelle fuer beide Bauer (Rust und Zwilling), damit sie
 # nicht auseinanderlaufen. Die Regel selbst steckt in engine/src/supply_demand.rs.
 from supply_demand_features import append_supply_demand
-# g4 (PREREG_entity_input_sight_gaps.md par.7a): Zwischenstufen-Block, 902 Werte, hinter Basis und E4,
+# g4 (PREREG_entity_input_sight_gaps.md par.7a): Zwischenstufen-Block, 299 Werte, hinter Basis und E4,
 # VOR dem Chip-Gedaechtnis (Reihenfolge `pending_stage::flat_blocks`). Regel in engine/src/pending_stage.rs.
 from pending_stage_features import append_pending_stage, width_without_pending_stage, PENDING_STAGE_PY_WIDTHS
 # Ast C (par.4m): Chip-Gedaechtnis, direkt nach E4 bzw. dem Zwischenstufen-Block (Reihenfolge der
@@ -204,7 +204,7 @@ def state_to_tensor_rust(data):
     # (features.rs::features_for_layout). Bei 888 ein No-Op ohne Wheel-Aufruf.
     _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
     _v = append_supply_demand(_v, data, width_without_pending_stage(_w0))  # E4 entscheidet an der Restbreite
-    # g4: Zwischenstufen-Block (902) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
+    # g4: Zwischenstufen-Block (299) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
     _v = append_pending_stage(_v, data, _w0)
     # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
     # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
@@ -788,7 +788,7 @@ def _state_to_tensor_python_full(data):
     # (`supply_demand_values_from_json`). Bei INPUT_SIZE 888 ein No-Op.
     _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
     features = append_supply_demand(features, data, width_without_pending_stage(_w0))  # Restbreite
-    # g4: Zwischenstufen-Block (902) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
+    # g4: Zwischenstufen-Block (299) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
     features = append_pending_stage(features, data, _w0)
     # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
     # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
@@ -2837,11 +2837,11 @@ _FLAT_BLOCK_BOUNDARIES = {
     CHIP_MEMORY_PY_WIDTHS[0]: (888, CHIP_MEMORY_PY_WIDTHS[0]),
     CHIP_MEMORY_PY_WIDTHS[1]: (888, 936, CHIP_MEMORY_PY_WIDTHS[1]),
 }
-# g4: Zwischenstufen-Block (902) VOR dem Chip-Gedaechtnis: Basis, [E4], Block, [Chip-Gedaechtnis].
-_FLAT_BLOCK_BOUNDARIES[888 + 902] = (888, 888 + 902)
-_FLAT_BLOCK_BOUNDARIES[936 + 902] = (888, 936, 936 + 902)
-_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[2]] = (888, 888 + 902, CHIP_MEMORY_PY_WIDTHS[2])
-_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[3]] = (888, 936, 936 + 902, CHIP_MEMORY_PY_WIDTHS[3])
+# g4: Zwischenstufen-Block (299) VOR dem Chip-Gedaechtnis: Basis, [E4], Block, [Chip-Gedaechtnis].
+_FLAT_BLOCK_BOUNDARIES[888 + 299] = (888, 888 + 299)
+_FLAT_BLOCK_BOUNDARIES[936 + 299] = (888, 936, 936 + 299)
+_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[2]] = (888, 888 + 299, CHIP_MEMORY_PY_WIDTHS[2])
+_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[3]] = (888, 936, 936 + 299, CHIP_MEMORY_PY_WIDTHS[3])
 # Offene Rundenabrechnung (par.6c): jede Breite oben plus 2, die Grenzen der Breite
 # ohne Buchung bleiben gueltige Schnitte (920 -> 918 ist Basis + Chip-Gedaechtnis).
 for _w_booked in MARGIN_BOOKED_PY_WIDTHS:

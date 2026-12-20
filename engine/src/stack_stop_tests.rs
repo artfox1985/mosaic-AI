@@ -24,7 +24,7 @@ use crate::serialize::{json_to_state, json_to_state_exact, state_to_json, state_
 use crate::state::{GameState, KnownPoolBlock, Phase, NUM_PLAYERS};
 use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
 
-/// Alle Layouts, die ein Netz heute haben kann (Flach 888/936/1790/1838 und
+/// Alle Layouts, die ein Netz heute haben kann (Flach 888/936/1187/1235 und
 /// Planes+Flat mit denselben Flachbreiten).
 fn layouts() -> Vec<InputLayout> {
     let widths = [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE, PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE];
@@ -170,7 +170,7 @@ fn twin_states_differing_in_hidden_drawn_plate_look_alike_before_stop() {
         sb.apply_drafting(&Action::StopDrawStack).unwrap();
         assert!(!sa.state.stack_faces_hidden());
         assert_ne!(all_inputs(&sa.state)[0], all_inputs(&sb.state)[0], "seed {seed}: nach Stop gleich (888)");
-        assert_ne!(all_inputs(&sa.state)[2], all_inputs(&sb.state)[2], "seed {seed}: nach Stop gleich (1790)");
+        assert_ne!(all_inputs(&sa.state)[2], all_inputs(&sb.state)[2], "seed {seed}: nach Stop gleich (1187)");
         assert_ne!(drafting_actions(&sa.state), drafting_actions(&sb.state), "seed {seed}: Wahlliste nach Stop gleich");
         assert_ne!(state_to_view_json(&sa.state, false, sa.state.current_player), state_to_view_json(&sb.state, false, sb.state.current_player), "seed {seed}: UI nach Stop");
     }

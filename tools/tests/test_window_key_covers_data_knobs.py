@@ -53,7 +53,7 @@ DATA_KNOBS = {
     "_margin_dist_key": "Zusatzfelder margin_eff_final/margin_now fuer Ast M (par.4j, M0)",
     "_supply_demand_key": "Angebots-Bedarfs-Block (48 Flachwerte) fuer den E4-Arm (v34)",
     "_chip_memory_key": "Chip-Gedaechtnis (30 Flachwerte) fuer Ast C (par.4m)",
-    "_pending_stage_key": "Zwischenstufen-Block (902 Flachwerte) fuer g4 (PREREG_entity_input_sight_gaps.md par.7a)",
+    "_pending_stage_key": "Zwischenstufen-Block (299 Flachwerte) fuer g4 (PREREG_entity_input_sight_gaps.md par.7a)",
     "_margin_booked_key": "offene Rundenabrechnung (2 Flachwerte, margin_now mit Buchung), par.6c",
     "_mask_dice_trigger_key": "W-Maske: policy_weights 0 auf dice_trigger-Records (asymmetrisch)",
     "_tiling_cell_policy_key": "S1 Netz-Tiling: Zell-Ziel, Zell-Maske und policy_weights 1 auf S0-Platzierungen",

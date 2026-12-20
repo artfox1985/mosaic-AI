@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Zaehlung des Zwischenstufen-Blocks auf einem Korpus (PREREG_entity_input_sight_gaps.md par.7a/par.7b).
 
-Frage: traegt der Korpus, auf dem die g4-Netze lernen, den Block `pending_stage` (902 Werte,
+Frage: traegt der Korpus, auf dem die g4-Netze lernen, den Block `pending_stage` (299 Werte,
 `engine/src/pending_stage.rs`) dort, wo eine Zwischenstufe offen ist, und stimmt das Record-Feld
 `pending_stage` mit dem gebauten Block ueberein?
 
@@ -38,16 +38,16 @@ sys.path.insert(0, str(_ROOT / "tools"))
 from corpus_io import load_records  # noqa: E402
 
 # Spiegel der Layout-Konstanten aus `engine/src/pending_stage.rs` (dort per `const _` festgenagelt).
-PENDING_STAGE_VALUES = 902
+PENDING_STAGE_VALUES = 299
 FLAGS = {
     "rotation_display": 1,
     "rotation_stack": 2,
     "return_first": 3,
     "moon_order": 4,
-    "stack_choice_after_stop": 151,
+    "stack_choice_after_stop": 0,
 }
 RECORD_FIELD_FLAGS = ("rotation_display", "rotation_stack", "return_first", "moon_order")
-KNOWN_DRAWN_RANGE = (516, 880)
+KNOWN_DRAWN_RANGE = (281, 299)
 FILE_RE = re.compile(r"selfplay_(.+?)_\d{8}_\d{4}_g\d+\.pkl$")
 
 

@@ -202,12 +202,12 @@ class ModelWidthReaders(unittest.TestCase):
         import neural_net as nn
         import margin_booked_features as mbf
         free = [796, 844, 826, 874, 798, 846, 828, 876]
-        legacy = [888, 936, 918, 966, 890, 938, 920, 968, 1790, 1838, 1820, 1868, 1792, 1840, 1822, 1870]
+        legacy = [888, 936, 918, 966, 890, 938, 920, 968, 1187, 1235, 1217, 1265, 1189, 1237, 1219, 1267]
         for w in free:
             self.assertTrue(nn.is_solver_free_width(w), w)
         for w in legacy + [794, 884, 755]:
             self.assertFalse(nn.is_solver_free_width(w), w)
-        self.assertEqual(tuple(mbf.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1792, 1840, 1822, 1870))
+        self.assertEqual(tuple(mbf.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1189, 1237, 1219, 1267))
         self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876))
         self.assertEqual(mbf._SOLVER_INPUT_VALUES, 92)
         for w in (798, 846, 828, 876, 890, 968):

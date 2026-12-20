@@ -658,7 +658,7 @@ keinem Paar signifikant schlechter (gepoolt R1 +0,00016 [-0,00096; +0,00124], R2
   (oben), und der Skalen-Umbau vor dem g2-Training bringt ohnehin ein neues Training mit A1 auf dem reparierten Werkzeug.
 **GEBAUT (2026-12-02):** `engine/src/margin_booked.rs` (Abzug `pending_settlement_deduction`, Wheel-Exporte
 `margin_booked_values_from_json`, `pending_settlement_deductions_from_json`), Knopf `MOSAIC_MARGIN_NOW_BOOKED`, Block
-`[d_ego/100, d_opp/100]` ganz hinten im Flachvektor (Breiten 890/938/920/968, Engine 1792/1840/1822/1870), Cache-Marker
+`[d_ego/100, d_opp/100]` ganz hinten im Flachvektor (Breiten 890/938/920/968, Engine mit Zwischenstufen-Block 1189/1237/1219/1267, bis 2026-12-20 1792/1840/1822/1870), Cache-Marker
 `|marginbooked_v1`/`+marginbooked_v1`, Auslese im Graphen und nativ. Buchung OHNE Klemmung. Abnahme: Rust-Tests gruen
 (u.a. Buchung = ungeklemmte Abrechnung ueber 20 Zufallspartien, Tiling-Abzug konstant bis zur Abrechnung), Python 99
 Tests gruen, Anker Drift und Konservierung GRUEN (`anchor_*_20261202d.json`); Paritaet nativ gegen PyTorch auf einem

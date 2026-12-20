@@ -570,12 +570,12 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      Obergrenze der zugehoerigen Entscheidung rund 0,005 Siegwahrscheinlichkeit je Partie
      (`PREREG_dome_return_order.md` par.12.5, 2D-Linie). Abschnitt 18 bleibt in der alten Form.
  12. **Zwischenstufen-Block kommt in g4 (Nutzer 2026-12-20: "ja, nimm den zwischenstufen-block in g4 auf").** Arm A1
-     aus `PREREG_entity_input_sight_gaps.md` (par.7a dort): Eingangsblock `pending_stage` (902 Werte), Flach-Breite
-     920 + 902 = 1822. Grundlage ist die Sonde par.6a dort: der Prior des Champions ist an Rotation und
+     aus `PREREG_entity_input_sight_gaps.md` (par.7a dort): Eingangsblock `pending_stage` (299 Werte, par.7c dort; bis zum Umbau am 2026-12-20
+     902), Flach-Breite 920 + 299 = 1219. Grundlage ist die Sonde par.6a dort: der Prior des Champions ist an Rotation und
      Rueckgabe-Kopf ueber die erste Stufe bitgleich (488/488, 215/215, 264/264 Paare), die Zwischenknoten sind rund
      28 % der Drafting-Records; ein Staerke-Nachweis unter Suche fehlt. Gebaut 2026-12-20 (par.7b dort): Knopf
-     `MOSAIC_PENDING_STAGE_FEATURES` 1, mit Chip-Gedaechtnis und Rundenabrechnung `config.INPUT_SIZE` 1822, Marker in
-     beiden Cache-Schluesseln, Warmstart 920 -> 1822 fuegt die Nullspalten an der Blockstelle ein; Cache-Bau und
+     `MOSAIC_PENDING_STAGE_FEATURES` 1, mit Chip-Gedaechtnis und Rundenabrechnung `config.INPUT_SIZE` 1219, Marker in
+     beiden Cache-Schluesseln, Warmstart 920 -> 1219 fuegt die Nullspalten an der Blockstelle ein; Cache-Bau und
      Training stehen aus.
      **Form (Nutzer 2026-12-20: "Fester Eingang"):** fester Eingang ALLER g4-Netze, kein Faktor des Trainingsplans,
      kein eigener Kontrast; die Staerke-Frage bleibt bewusst ungemessen.

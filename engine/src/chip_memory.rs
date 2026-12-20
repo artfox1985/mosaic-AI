@@ -53,15 +53,15 @@
 //! |---|---|
 //! | 888 + 30 = 918 | Basis + dieser Block |
 //! | 936 + 30 = 966 | Basis + E4 + dieser Block |
-//! | 1790 + 30 = 1820 | Basis + Zwischenstufen-Block + dieser Block |
-//! | 1838 + 30 = 1868 | Basis + E4 + Zwischenstufen-Block + dieser Block |
+//! | 1187 + 30 = 1217 | Basis + Zwischenstufen-Block + dieser Block |
+//! | 1235 + 30 = 1265 | Basis + E4 + Zwischenstufen-Block + dieser Block |
 //!
-//! Jede bisherige Breite (888, 936, 1790, 1838) bekommt Wert fuer Wert
+//! Jede bisherige Breite (888, 936, 1187, 1235) bekommt Wert fuer Wert
 //! denselben Puffer wie vorher, und der Block wird fuer sie nicht gerechnet
 //! (Test `features::tests::flat_blocks_without_chip_memory_or_margin_booked_are_unchanged`).
 //!
 //! Nachtrag par.6c: hinter diesem Block kann noch die offene Rundenabrechnung
-//! stehen (2 Werte, `margin_booked.rs`, Breiten 920/968/1822/1870); erkannt wird
+//! stehen (2 Werte, `margin_booked.rs`, Breiten 920/968/1219/1267); erkannt wird
 //! sie VOR diesem Block (`pending_stage::flat_blocks`).
 //!
 //! # Record-Pfad
@@ -252,8 +252,8 @@ mod tests {
     #[test]
     fn widths_and_layout() {
         assert_eq!(CHIP_MEMORY_VALUES, 30);
-        assert_eq!(CHIP_MEMORY_WIDTHS, [918, 966, 1820, 1868]);
-        for w in [888usize, 936, 1790, 1838, 884, 917, 919] {
+        assert_eq!(CHIP_MEMORY_WIDTHS, [918, 966, 1217, 1265]);
+        for w in [888usize, 936, 1187, 1235, 884, 917, 919] {
             assert!(!chip_memory_wanted(w), "Breite {w}");
         }
         let full = full_pool_kind_counts();

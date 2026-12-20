@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""g4: Eingangsblock "pending stage" (Zwischenstufen-Block, 902 Werte), Python-Seite.
+"""g4: Eingangsblock "pending stage" (Zwischenstufen-Block, 299 Werte), Python-Seite.
 
 `evaluations/PREREG_entity_input_sight_gaps.md` par.7a (fester Eingang aller
 g4-Netze). Die Regel steckt AUSSCHLIESSLICH in der Engine
@@ -9,21 +9,21 @@ den Knopf, der ihn im Python-Encoder einschaltet. Muster:
 `chip_memory_features.py` (Ast C).
 
 Der Knopf `MOSAIC_PENDING_STAGE_FEATURES` wirkt NUR in Python (Cache-Bau,
-Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 902 und laesst
+Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 299 und laesst
 `neural_net.state_to_tensor` den Block anhaengen. Die Engine braucht ihn nicht:
 sie erkennt den Block an der Flach-Breite (`pending_stage::pending_stage_wanted`,
-Restbreite exakt 1790 oder 1838).
+Restbreite exakt 1187 oder 1235).
 
 Reihenfolge (Engine `pending_stage::flat_blocks` / `features::append_flat_blocks`):
-Basis 888, E4 48 (optional), DIESER BLOCK 902, Chip-Gedaechtnis 30 (optional),
+Basis 888, E4 48 (optional), DIESER BLOCK 299, Chip-Gedaechtnis 30 (optional),
 offene Rundenabrechnung 2 (optional). Der Block sitzt also VOR Chip-Gedaechtnis
-und Buchung, nicht hinten. Breiten: 1790, 1838; mit Chip-Gedaechtnis 1820, 1868;
-je mit Buchung +2: 1792, 1840, 1822, 1870.
+und Buchung, nicht hinten. Breiten: 1187, 1235; mit Chip-Gedaechtnis 1217, 1265;
+je mit Buchung +2: 1189, 1237, 1219, 1267.
 
-Ausserhalb einer offenen Zwischenstufe sind alle 902 Werte 0. Die Stufen, die
-nur `BatchEnv` kennt (`pending_start`, `stack_stopped`, `known_drawn_mask`,
-`pending_chips`), sind im Zustands-Dict nicht enthalten: der Python-Weg liefert
-dafuer Nullen (Wheel-Export `pending_stage_values_from_json`).
+Ausserhalb einer offenen Zwischenstufe sind alle 299 Werte 0. Die Stapel-Stufe
+(gezogene Platten nach dem Aufhoeren, bekannte gezogene Platten davor) leitet der
+Wheel-Export aus den Record-Feldern `stack_draw_stopped`, `stack_faces_hidden` und
+`pending_stack_draw_known` ab (`pending_stage.rs` `pending_stage_values_from_json`).
 
 Importarm (kein torch, kein neural_net), aus denselben Gruenden wie
 `chip_memory_features.py`.
@@ -36,7 +36,7 @@ import os
 KNOB = "MOSAIC_PENDING_STAGE_FEATURES"
 # Spiegel von `pending_stage.rs::PENDING_STAGE_VALUES`;
 # `tools/tests/test_pending_stage_features.py` haelt ihn gegen den Rust-Quelltext.
-PENDING_STAGE_VALUES = 902
+PENDING_STAGE_VALUES = 299
 # Restbreiten (ohne Chip-Gedaechtnis und Buchung), an denen die Engine den Block
 # verlangt: Basis + Block, Basis + E4 + Block (Spiegel von
 # `PENDING_STAGE_ONLY_INPUT_SIZE` / `PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE`).
@@ -64,7 +64,7 @@ def is_pending_stage_width(width: int) -> bool:
 
 
 def width_without_pending_stage(width: int) -> int:
-    """Flach-Breite ohne diesen Block: an einer Block-Breite 902 weniger, sonst
+    """Flach-Breite ohne diesen Block: an einer Block-Breite 299 weniger, sonst
     unveraendert. Die davorliegenden Bloecke (E4) entscheiden an dieser Breite
     wie die Engine (`pending_stage::flat_blocks`, Restbreite)."""
     return width - PENDING_STAGE_VALUES if is_pending_stage_width(width) else width
@@ -121,7 +121,7 @@ def pending_stage_key() -> bool:
 
 
 def pending_stage_values(data) -> list:
-    """Die 902 Werte fuer EIN Zustands-Dict (`serialize::state_to_json`), aus dem
+    """Die 299 Werte fuer EIN Zustands-Dict (`serialize::state_to_json`), aus dem
     Wheel. Ein fehlender Export ist ein HARTER Fehler, kein stiller Nullblock
     (Muster E4 / Ast C): ein Nullblock unter dem Cache-Schluessel waere ein
     stiller Cache-Unfall."""
@@ -143,14 +143,14 @@ def pending_stage_values(data) -> list:
 
 def append_pending_stage(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Block-Breite ist
-    (1790/1838, mit Chip-Gedaechtnis 1820/1868, je mit Buchung 1792/1840/1822/1870);
+    (1187/1235, mit Chip-Gedaechtnis 1217/1265, je mit Buchung 1189/1237/1219/1267);
     sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
     `append_supply_demand` und VOR `append_chip_memory`. Entschieden wird an der
-    Restbreite OHNE Buchung und OHNE Chip-Gedaechtnis (1790 oder 1838), wie
+    Restbreite OHNE Buchung und OHNE Chip-Gedaechtnis (1187 oder 1235), wie
     `pending_stage::flat_blocks`. Die Laenge vorher wird GEPRUEFT: sie muss
-    genau `Restbreite - 902` sein (888 bzw. 936 mit E4), sonst saesse der Block
+    genau `Restbreite - 299` sein (888 bzw. 936 mit E4), sonst saesse der Block
     an falscher Stelle.
     """
     if not is_pending_stage_width(input_size):
@@ -172,14 +172,14 @@ def pending_stage_gained(old_width: int, new_width: int) -> bool:
 
 def widen_with_pending_stage(old_weight, new_width: int, widen_rest):
     """Warmstart der ersten Flach-Schicht, wenn der Zwischenstufen-Block NEU ist
-    (z.B. 920 -> 1822). Gibt (Gewicht, Einfuegestelle) zurueck.
+    (z.B. 920 -> 1219). Gibt (Gewicht, Einfuegestelle) zurueck.
 
     Der Block sitzt hinter Basis und E4 (888 bzw. 936) und VOR Chip-Gedaechtnis und
     Buchung. Darum: erst die alte Breite mit `widen_rest` (die bisherige Logik,
     `train.widen_flat_input_weight`) auf die Breite der neuen OHNE Block bringen,
-    dann die 902 Nullspalten an der Blockstelle einfuegen. Die alten Spalten
+    dann die 299 Nullspalten an der Blockstelle einfuegen. Die alten Spalten
     wandern dadurch mit ihren Werten (Chip-Gedaechtnis und Buchung stehen danach
-    ab Spalte 1790 bzw. 1838). Ein alter Eingang MIT Block, der anders gebaut ist
+    ab Spalte 1187 bzw. 1235). Ein alter Eingang MIT Block, der anders gebaut ist
     (E4 neu), bricht ab: dort liefe die Verbreiterung an falscher Stelle."""
     import torch
     rest_width = width_without_pending_stage(new_width)

@@ -99,7 +99,7 @@
 //! | 936 + 2 = 938 | Basis + E4 + dieser Block |
 //! | 918 + 2 = 920 | Basis + Chip-Gedaechtnis + dieser Block |
 //! | 966 + 2 = 968 | Basis + E4 + Chip-Gedaechtnis + dieser Block |
-//! | 1790/1838/1820/1868 + 2 | dasselbe mit Zwischenstufen-Block |
+//! | 1187/1235/1217/1265 + 2 | dasselbe mit Zwischenstufen-Block |
 //!
 //! Wie bei Ast C entscheidet die ENGINE an der Flach-Breite des Modells
 //! ([`margin_booked_wanted`], `pending_stage::flat_blocks`), nicht an einem
@@ -298,8 +298,8 @@ mod tests {
 
     #[test]
     fn widths_and_layout() {
-        assert_eq!(MARGIN_BOOKED_WIDTHS, [890, 938, 920, 968, 1792, 1840, 1822, 1870]);
-        for w in [888usize, 936, 918, 966, 1790, 1838, 1820, 1868, 884, 889, 891, 919, 921] {
+        assert_eq!(MARGIN_BOOKED_WIDTHS, [890, 938, 920, 968, 1189, 1237, 1219, 1267]);
+        for w in [888usize, 936, 918, 966, 1187, 1235, 1217, 1265, 884, 889, 891, 919, 921] {
             assert!(!margin_booked_wanted(w), "Breite {w}");
         }
         // Keine Breite mit Buchung ist zugleich eine Chip-Breite oder eine

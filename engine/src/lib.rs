@@ -2564,7 +2564,7 @@ fn supply_demand_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
 /// `PREREG_entity_search_generations.md` par.4m) als EIGENER Block: 30 Werte
 /// (15 Chip-Arten noch verdeckt, 15 ausgegeben von beiden Spielern zusammen,
 /// je Art auf den vollen Vorrat normiert), die ein Modell mit Chip-Breite
-/// (918, 966, 1820, 1868) ganz hinten im Flachvektor erwartet.
+/// (918, 966, 1217, 1265) ganz hinten im Flachvektor erwartet.
 ///
 /// Liest die Record-Felder `hidden_bonus_chip_kinds` und `spent_bonus_chips`
 /// (seit 3d3e0fcf); fehlt `hidden_bonus_chip_kinds`, ist der Record aelter
@@ -2584,10 +2584,10 @@ fn chip_memory_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
 }
 
 /// Zwischenstufen-Block (`pending_stage.rs`, `PREREG_entity_input_sight_gaps.md`
-/// par.7a, Knopf `MOSAIC_PENDING_STAGE_FEATURES`) als EIGENER Block: 902 Werte
+/// par.7a, Knopf `MOSAIC_PENDING_STAGE_FEATURES`) als EIGENER Block: 299 Werte
 /// (schwebende erste Stufe von Rotation, Rueckgabe-Kopf, Mondreihenfolge und
-/// die Stapel-Stufe), die ein Modell mit Block-Breite (1790, 1838, mit
-/// Chip-Gedaechtnis 1820, 1868, jeweils auch + 2) hinter Basis bzw. E4 erwartet.
+/// die Stapel-Stufe), die ein Modell mit Block-Breite (1187, 1235, mit
+/// Chip-Gedaechtnis 1217, 1265, jeweils auch + 2) hinter Basis bzw. E4 erwartet.
 /// Liest das Record-Feld `pending_stage`. Bitgleich zum Suchpfad
 /// (`features::append_flat_blocks`), Test
 /// `pending_stage::tests::json_path_matches_search_path`.

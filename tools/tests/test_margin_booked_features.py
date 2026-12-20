@@ -112,7 +112,7 @@ class MirrorsMatchRust(unittest.TestCase):
         self.assertEqual(mbf.MARGIN_BOOKED_SCALE, config.FLAT_SCORE_SCALE)
         # Keine Buchungs-Breite ist eine Bestandsbreite.
         for w in mbf.MARGIN_BOOKED_WIDTHS:
-            self.assertNotIn(w, (888, 936, 918, 966, 1790, 1838, 1820, 1868))
+            self.assertNotIn(w, (888, 936, 918, 966, 1187, 1235, 1217, 1265))
 
 
 class KnobSemantics(_EnvGuard):
@@ -140,7 +140,7 @@ class KnobSemantics(_EnvGuard):
                         want = 888 + 48 * e4 + 30 * chip + 2 * booked
                         self.assertEqual(cmf.expected_input_size(), want, (e4, chip, booked))
         with self.subTest(case="width_without_booking"):
-            for w in (890, 938, 920, 968, 1792, 1840, 1822, 1870):
+            for w in (890, 938, 920, 968, 1189, 1237, 1219, 1267):
                 self.assertEqual(mbf.width_without_margin_booked(w), w - 2, w)
             for w in (888, 936, 918, 966, 889, 891):
                 self.assertEqual(mbf.width_without_margin_booked(w), w, w)

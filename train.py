@@ -708,8 +708,8 @@ def widen_flat_input_weight(old_weight, new_width: int):
     Buchungs-Gewichte an den ersten zwei Chip-Werten und die Buchung bekaeme Null (Fund 2026-12-03 beim Paket
     fuer die zweite Maschine). Ohne Buchungs-Block bleibt das Anhaengen am Ende (Bestand).
 
-    Zwischenstufen-Block (g4, 902 Werte, `pending_stage_features`): bekommt der neue Eingang ihn und der alte nicht
-    (z.B. 920 -> 1822), werden die 902 Nullspalten an der Blockstelle eingefuegt (Index 888, mit E4 936), die
+    Zwischenstufen-Block (g4, 299 Werte, `pending_stage_features`): bekommt der neue Eingang ihn und der alte nicht
+    (z.B. 920 -> 1219), werden die 299 Nullspalten an der Blockstelle eingefuegt (Index 888, mit E4 936), die
     Rueckgabe nennt DIESE Stelle; Chip-Gedaechtnis und Buchung wandern mit ihren Gewichten dahinter."""
     from margin_booked_features import MARGIN_BOOKED_VALUES, width_without_margin_booked
     from pending_stage_features import pending_stage_gained, widen_with_pending_stage

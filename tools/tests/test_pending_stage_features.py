@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""g4: Zwischenstufen-Block (pending stage, 902 Werte), Python-Seite.
+"""g4: Zwischenstufen-Block (pending stage, 299 Werte), Python-Seite.
 
 Bezug: `engine/src/pending_stage.rs` (Regel, Breiten, Reihenfolge),
 `engine/py/pending_stage_features.py` (Knopf, Wheel-Aufruf, Warmstart),
@@ -13,7 +13,7 @@ Geprueft ohne neues Wheel (Wheel-Aufruf ersetzt):
   4. beide Python-Bauer in Engine-Reihenfolge (Basis, E4, Block, Chip, Buchung),
   5. Vorderschnitt-Grenzen, `margin_now_from_flat`-Breitenerkennung,
   6. BEIDE Cache-Schluessel aendern sich nur mit dem Knopf,
-  7. Warmstart: Einfuegestelle der 902 Nullspalten.
+  7. Warmstart: Einfuegestelle der 299 Nullspalten.
 Klasse `ParityWithRealWheel` braucht das NEUE Wheel und schlaegt ohne den Export LAUT fehl.
 """
 from __future__ import annotations
@@ -89,22 +89,22 @@ class MirrorsMatchRust(unittest.TestCase):
         src = RUST_MODULE.read_text(encoding="utf-8")
         flags = int(re.search(r"pub const PENDING_STAGE_FLAGS: usize = (\d+);", src).group(1))
         self.assertEqual(flags, 5)
-        self.assertIn("pub const PENDING_STAGE_VALUES: usize = CHIP_CHOSEN_OFFSET + crate::features::BONUS_CHIP_KINDS;", src)
-        # Layout im Modulkopf: Chip-Zwischenstufe endet bei Index 901, also 902 Werte.
-        self.assertIn("| 887-901 |", src)
-        self.assertEqual(psf.PENDING_STAGE_VALUES, 902)
+        self.assertIn("pub const PENDING_STAGE_VALUES: usize = KNOWN_DRAWN_MASK_OFFSET + NUM_DOME_TILE_DESIGNS;", src)
+        # Layout im Modulkopf: die Maske der bekannten gezogenen Platten endet bei Index 298, also 299 Werte.
+        self.assertIn("| 281-298 |", src)
+        self.assertEqual(psf.PENDING_STAGE_VALUES, 299)
         self.assertIn("PENDING_STAGE_ONLY_INPUT_SIZE: usize = crate::features::INPUT_SIZE + PENDING_STAGE_VALUES;", src)
         self.assertIn("SUPPLY_DEMAND_INPUT_SIZE + PENDING_STAGE_VALUES;", src)
-        self.assertEqual(psf.PENDING_STAGE_REST_WIDTHS, (1790, 1838))
+        self.assertEqual(psf.PENDING_STAGE_REST_WIDTHS, (1187, 1235))
         # Spiegel der Nachbarbloecke, an denen die Tabelle haengt.
         self.assertEqual(cmf.CHIP_MEMORY_VALUES, 30)
         self.assertEqual(mbf.MARGIN_BOOKED_VALUES, 2)
 
     def test_width_tables(self):
-        self.assertEqual(psf.PENDING_STAGE_PY_WIDTHS, (1790, 1792, 1820, 1822, 1838, 1840, 1868, 1870))
-        self.assertEqual(cmf.CHIP_MEMORY_PY_WIDTHS, (918, 966, 1820, 1868))
+        self.assertEqual(psf.PENDING_STAGE_PY_WIDTHS, (1187, 1189, 1217, 1219, 1235, 1237, 1265, 1267))
+        self.assertEqual(cmf.CHIP_MEMORY_PY_WIDTHS, (918, 966, 1217, 1265))
         # Reihenfolge wie `margin_booked.rs::MARGIN_BOOKED_WIDTHS` (dort im Test festgenagelt).
-        self.assertEqual(mbf.MARGIN_BOOKED_PY_WIDTHS, (890, 938, 920, 968, 1792, 1840, 1822, 1870))
+        self.assertEqual(mbf.MARGIN_BOOKED_PY_WIDTHS, (890, 938, 920, 968, 1189, 1237, 1219, 1267))
         self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS, mbf.MARGIN_BOOKED_PY_WIDTHS)
         # Die Variante ohne Loeser-Werte bleibt bei den vier Bestands-Breiten.
         self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876))
@@ -112,7 +112,7 @@ class MirrorsMatchRust(unittest.TestCase):
             self.assertTrue(psf.is_pending_stage_width(w))
         for w in (888, 890, 918, 920, 936, 938, 966, 968, 1789, 1791, 1900):
             self.assertFalse(psf.is_pending_stage_width(w), w)
-        self.assertEqual([psf.width_without_pending_stage(w) for w in (1790, 1822, 1868, 920)],
+        self.assertEqual([psf.width_without_pending_stage(w) for w in (1187, 1219, 1265, 920)],
                          [888, 920, 966, 920])
 
 
@@ -126,9 +126,9 @@ class KnobSemantics(_EnvGuard):
         self.assertTrue(psf.pending_stage_features_active())
 
     def test_expected_width_combines_all_knobs(self):
-        cases = ((None, None, None, None, 888), (None, None, None, "1", 1790), ("1", None, None, "1", 1838),
-                 (None, "1", None, "1", 1820), ("1", "1", None, "1", 1868), (None, "1", "1", "1", 1822),
-                 ("1", "1", "1", "1", 1870), (None, None, "1", "1", 1792), ("1", None, "1", "1", 1840),
+        cases = ((None, None, None, None, 888), (None, None, None, "1", 1187), ("1", None, None, "1", 1235),
+                 (None, "1", None, "1", 1217), ("1", "1", None, "1", 1265), (None, "1", "1", "1", 1219),
+                 ("1", "1", "1", "1", 1267), (None, None, "1", "1", 1189), ("1", None, "1", "1", 1237),
                  ("1", "1", "1", None, 968))
         for e4, chip, book, pend, want in cases:
             with self.subTest(e4=e4, chip=chip, book=book, pend=pend):
@@ -177,19 +177,19 @@ class AppendSwitch(_EnvGuard):
     def test_block_widths_append_exactly_the_block(self):
         sys.modules["mosaic_rust"] = _FakeWheel()
         for width in psf.PENDING_STAGE_PY_WIDTHS:
-            before = 888 if width - 1790 in (0, 2, 30, 32) else 936
+            before = 888 if width - 1187 in (0, 2, 30, 32) else 936
             base = [0.25] * before
             out = psf.append_pending_stage(base, {}, width)
-            self.assertEqual(len(out), before + 902, width)
+            self.assertEqual(len(out), before + 299, width)
             self.assertEqual(out[:before], base)
-            self.assertEqual(out[before:], [0.75] * 902)
+            self.assertEqual(out[before:], [0.75] * 299)
 
     def test_hard_errors(self):
         cases = [
-            ("e4_missing_before_1838", _FakeWheel(), lambda: psf.append_pending_stage([0.0] * 888, {}, 1838)),
-            ("e4_extra_before_1790", _FakeWheel(), lambda: psf.append_pending_stage([0.0] * 936, {}, 1790)),
-            ("chip_already_appended_before_1820", _FakeWheel(),
-             lambda: psf.append_pending_stage([0.0] * 918, {}, 1820)),
+            ("e4_missing_before_1235", _FakeWheel(), lambda: psf.append_pending_stage([0.0] * 888, {}, 1235)),
+            ("e4_extra_before_1187", _FakeWheel(), lambda: psf.append_pending_stage([0.0] * 936, {}, 1187)),
+            ("chip_already_appended_before_1217", _FakeWheel(),
+             lambda: psf.append_pending_stage([0.0] * 918, {}, 1217)),
             ("missing_export", types.ModuleType("mosaic_rust"), lambda: psf.pending_stage_values({})),
             ("wrong_block_length", _FakeWheel(901), lambda: psf.pending_stage_values({})),
         ]
@@ -215,7 +215,7 @@ class BuildersKeepEngineOrder(unittest.TestCase):
 
     def test_both_builders_in_engine_order(self):
         nn, mr = self.nn, self.mr
-        block = [0.5 + i / 4096.0 for i in range(902)]
+        block = [0.5 + i / 4096.0 for i in range(299)]
         for builder in (nn.state_to_tensor_rust, nn.state_to_tensor_python):
             for s in self.states[::11]:
                 js = json.dumps(s)
@@ -226,10 +226,10 @@ class BuildersKeepEngineOrder(unittest.TestCase):
                 chip = t(mr.chip_memory_values_from_json(js)).tolist()
                 booked = t(mr.margin_booked_values_from_json(js)).tolist()
                 want = {
-                    1790: base + block, 1838: base + e4 + block,
-                    1820: base + block + chip, 1868: base + e4 + block + chip,
-                    1792: base + block + booked, 1840: base + e4 + block + booked,
-                    1822: base + block + chip + booked, 1870: base + e4 + block + chip + booked,
+                    1187: base + block, 1235: base + e4 + block,
+                    1217: base + block + chip, 1265: base + e4 + block + chip,
+                    1189: base + block + booked, 1237: base + e4 + block + booked,
+                    1219: base + block + chip + booked, 1267: base + e4 + block + chip + booked,
                 }
                 for width, expected in want.items():
                     with self.subTest(builder=builder.__name__, width=width):
@@ -254,34 +254,34 @@ class CropAndModelWidths(unittest.TestCase):
         return out
 
     def test_valid_cuts(self):
-        for delivered, model_width in ((1870, 1838), (1870, 1868), (1870, 936), (1870, 888), (1868, 1838),
-                                       (1868, 936), (1822, 1820), (1822, 1790), (1822, 888), (1840, 1838),
-                                       (1838, 936), (1790, 888), (1820, 1790), (1822, 1822)):
+        for delivered, model_width in ((1267, 1235), (1267, 1265), (1267, 936), (1267, 888), (1265, 1235),
+                                       (1265, 936), (1219, 1217), (1219, 1187), (1219, 888), (1237, 1235),
+                                       (1235, 936), (1187, 888), (1217, 1187), (1219, 1219)):
             with self.subTest(delivered=delivered, model_width=model_width):
                 self.assertEqual(self._crop(delivered, model_width).shape[1], model_width)
 
     def test_cuts_through_a_block_are_refused(self):
         # Eine andere Block-Zusammensetzung ist nie ein Vorderschnitt (E4 fehlt, Block anders gelegen,
         # Buchung steht nicht hinten).
-        for delivered, model_width in ((1822, 1792), (1822, 918), (1822, 920), (1790, 936), (1838, 1790),
-                                       (1822, 1000), (1870, 1790), (1870, 1840), (1870, 1822), (1868, 1820)):
+        for delivered, model_width in ((1219, 1189), (1219, 918), (1219, 920), (1187, 936), (1235, 1187),
+                                       (1219, 1000), (1267, 1187), (1267, 1237), (1267, 1219), (1265, 1217)):
             with self.subTest(delivered=delivered, model_width=model_width):
                 with self.assertRaises(RuntimeError):
                     self._crop(delivered, model_width)
 
     def test_margin_booked_readout_recognises_the_new_widths(self):
-        for w in (1792, 1840, 1822, 1870):
+        for w in (1189, 1237, 1219, 1267):
             self.assertTrue(mbf.is_margin_booked_width(w), w)
-        for w in (1790, 1838, 1820, 1868):
+        for w in (1187, 1235, 1217, 1265):
             self.assertFalse(mbf.is_margin_booked_width(w), w)
-        self.assertEqual([mbf.width_without_margin_booked(w) for w in (1792, 1822, 1790)], [1790, 1820, 1790])
+        self.assertEqual([mbf.width_without_margin_booked(w) for w in (1189, 1219, 1187)], [1187, 1217, 1187])
 
-    def test_model_accepts_1822_flat_width(self):
-        """Das Modell hat an Breite 1822 keine Tabelle, die abweist: `margin_now_from_flat` liest die
+    def test_model_accepts_1219_flat_width(self):
+        """Das Modell hat an Breite 1219 keine Tabelle, die abweist: `margin_now_from_flat` liest die
         letzten beiden Werte, die Eingangs-Umrechnung skaliert sie."""
         nn = self.nn
-        self.assertTrue(nn.is_margin_booked_width(1822))
-        self.assertFalse(nn.is_solver_free_width(1822))
+        self.assertTrue(nn.is_margin_booked_width(1219))
+        self.assertFalse(nn.is_solver_free_width(1219))
 
 
 class CacheKeys(unittest.TestCase):
@@ -313,15 +313,15 @@ class CacheKeys(unittest.TestCase):
         w_off, b_off = self._keys()
         os.environ[KNOB] = "1"
         importlib.reload(self.config)
-        self.assertEqual(self.config.INPUT_SIZE, 1790)
+        self.assertEqual(self.config.INPUT_SIZE, 1187)
         w_on, b_on = self._keys()
         self.assertNotEqual(w_on, w_off)
         self.assertNotEqual(b_on, b_off)
-        # Mit allen Anhang-Bloecken: 1870, wieder ein eigener Schluessel.
+        # Mit allen Anhang-Bloecken: 1267, wieder ein eigener Schluessel.
         for k in (E4_KNOB, CHIP_KNOB, BOOK_KNOB):
             os.environ[k] = "1"
         importlib.reload(self.config)
-        self.assertEqual(self.config.INPUT_SIZE, 1870)
+        self.assertEqual(self.config.INPUT_SIZE, 1267)
         w_all, b_all = self._keys()
         self.assertNotIn(w_all, (w_off, w_on))
         self.assertNotIn(b_all, (b_off, b_on))
@@ -355,14 +355,14 @@ class WarmstartInsertion(unittest.TestCase):
         torch = self.torch
         torch.manual_seed(0)
         old = torch.randn(5, 920)
-        new, at = self.widen(old, 1822)
+        new, at = self.widen(old, 1219)
         self.assertEqual(at, 888)
-        self.assertEqual(tuple(new.shape), (5, 1822))
+        self.assertEqual(tuple(new.shape), (5, 1219))
         self.assertTrue(torch.equal(new[:, :888], old[:, :888]))
-        self.assertTrue(torch.equal(new[:, 888:1790], torch.zeros(5, 902)))
-        self.assertTrue(torch.equal(new[:, 1790:1822], old[:, 888:920]))
+        self.assertTrue(torch.equal(new[:, 888:1187], torch.zeros(5, 299)))
+        self.assertTrue(torch.equal(new[:, 1187:1219], old[:, 888:920]))
         # gleiche Ausgabe: alter Vektor gegen neuen mit eingeschobenem Block (beliebige Werte)
-        base, chips_booked, block = torch.randn(3, 888), torch.randn(3, 32), torch.rand(3, 902)
+        base, chips_booked, block = torch.randn(3, 888), torch.randn(3, 32), torch.rand(3, 299)
         y_old = torch.cat([base, chips_booked], 1) @ old.T
         y_new = torch.cat([base, block, chips_booked], 1) @ new.T
         self.assertTrue(torch.allclose(y_old, y_new, atol=1e-4))
@@ -370,18 +370,18 @@ class WarmstartInsertion(unittest.TestCase):
     def test_with_e4_the_block_sits_behind_e4(self):
         torch = self.torch
         old = torch.randn(4, 968)
-        new, at = self.widen(old, 1870)
+        new, at = self.widen(old, 1267)
         self.assertEqual(at, 936)
         self.assertTrue(torch.equal(new[:, :936], old[:, :936]))
-        self.assertTrue(torch.equal(new[:, 936:1838], torch.zeros(4, 902)))
-        self.assertTrue(torch.equal(new[:, 1838:], old[:, 936:]))
+        self.assertTrue(torch.equal(new[:, 936:1235], torch.zeros(4, 299)))
+        self.assertTrue(torch.equal(new[:, 1235:], old[:, 936:]))
 
     def test_all_pairs_keep_old_columns_at_their_values(self):
         """(alt, neu): jede alte Spalte steht im neuen Gewicht an der Stelle ihres Werts; die Spalten
         des Blocks (und weiterer neuer Bloecke) sind null."""
         torch = self.torch
-        pairs = ((888, 1790), (888, 1820), (918, 1820), (890, 1792), (920, 1822), (890, 1822),
-                 (936, 1838), (966, 1868), (938, 1840), (968, 1870), (918, 1822 - 2 + 2))
+        pairs = ((888, 1187), (888, 1217), (918, 1217), (890, 1189), (920, 1219), (890, 1219),
+                 (936, 1235), (966, 1265), (938, 1237), (968, 1267), (918, 1219 - 2 + 2))
         for old_w, new_w in pairs:
             with self.subTest(old=old_w, new=new_w):
                 old = torch.arange(1, old_w + 1, dtype=torch.float32).repeat(2, 1)
@@ -392,19 +392,19 @@ class WarmstartInsertion(unittest.TestCase):
                     self.assertNotEqual(psf_has_booking(old_w), psf_has_booking(new_w))
                     continue
                 self.assertEqual(tuple(new.shape), (2, new_w))
-                self.assertEqual(at, 936 if new_w in (1838, 1840, 1868, 1870) else 888)
+                self.assertEqual(at, 936 if new_w in (1235, 1237, 1265, 1267) else 888)
                 # Spalte der Basis (0..887) bleibt, Block-Stelle ist null
                 self.assertTrue(torch.equal(new[:, :at], old[:, :at]))
-                self.assertTrue(torch.equal(new[:, at:at + 902], torch.zeros(2, 902)))
+                self.assertTrue(torch.equal(new[:, at:at + 299], torch.zeros(2, 299)))
                 # der Rest der alten Spalten (Chip-Gedaechtnis/Buchung) steht ganz hinten, in Reihenfolge
                 tail_old = old[:, at:]
-                kept = new[:, at + 902:]
+                kept = new[:, at + 299:]
                 nonzero = kept[:, (kept != 0).any(0)]
                 self.assertTrue(torch.equal(nonzero, tail_old))
 
     def test_refusals(self):
         torch = self.torch
-        for old_w, new_w in ((936, 1790), (888, 1838), (918, 1868), (966, 1790), (888, 1822)):
+        for old_w, new_w in ((936, 1187), (888, 1235), (918, 1265), (966, 1187), (888, 1219)):
             with self.subTest(old=old_w, new=new_w):
                 with self.assertRaises(SystemExit):
                     self.widen(torch.randn(2, old_w), new_w)
@@ -437,14 +437,14 @@ class ParityWithRealWheel(unittest.TestCase):
         raw = mr.self_play_games(n_games=1, base_sims=8, seed=20261220, num_threads=1, prefix="pendpar")
         cls.states = [s["state"] for s in json.loads(raw) if isinstance(s.get("state"), dict)]
 
-    def test_no_open_stage_gives_902_zeros(self):
+    def test_no_open_stage_gives_299_zeros(self):
         # Offene Stufe = Record-Feld `pending_stage` (serialize::state_to_json) oder gezogene Stapelplatten.
         closed = [s for s in self.states if not s.get("pending_stage") and not s.get("pending_stack_draw")]
         self.assertGreater(len(closed), 0, "kein Zustand ohne offene Stufe in der Probepartie")
         for s in closed:
             got = psf.pending_stage_values(s)
-            self.assertEqual(len(got), 902)
-            self.assertEqual(got, [0.0] * 902)
+            self.assertEqual(len(got), 299)
+            self.assertEqual(got, [0.0] * 299)
 
     def test_record_field_sets_the_matching_flag(self):
         # Flags laut Layout in pending_stage.rs: 1 Rotation Auslage, 2 Rotation Stapel, 3 Rueckgabe-Kopf, 4 Mond.

@@ -177,7 +177,7 @@ in jener Prereg par.11.
 `pending_moon_order` und `pending_return_order` nicht (`pending_stage.rs` Modulkopf ~:11-12;
 in `features.rs` kein Lesezugriff auf diese Felder, auch nicht auf `stack_draw_stopped`). An den
 Zwischenknoten (Rotation, Rueckgabe-Kopf, Mondreihenfolge, Wahl nach dem Aufhoeren) ist er
-damit blind fuer die schwebende erste Stufe. Der 1790er-Block (`pending_stage.rs`, 888 + 902)
+damit blind fuer die schwebende erste Stufe. Der Zwischenstufen-Block (`pending_stage.rs`, 888 + 299 = 1187)
 hat sie, die Records tragen sie nicht (`state_to_json` serialisiert die `pending_*`-Wahlen
 nicht, Kommentar `serialize.rs::json_to_state` ~:1514-1518). Fuer Self-Play-Generationen
 muesste ein Record-Feld VOR der Erzeugung kommen; aus Alt-Korpora ist es nicht nachholbar.

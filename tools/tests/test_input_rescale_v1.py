@@ -89,7 +89,7 @@ class TestForwardEquivalence(unittest.TestCase):
         self.assertEqual(nn_.SPECIAL_UNLOCK_DISTANCE_CHANNEL, 78)
         self.assertEqual(nn_.INPUT_RESCALE_META_KEY, "mosaic.input_rescale")
         self.assertEqual((nn_.INPUT_RESCALE_V1, nn_.INPUT_RESCALE_NONE), ("v1", "none"))
-        self.assertEqual(tuple(nn_.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1792, 1840, 1822, 1870))
+        self.assertEqual(tuple(nn_.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1189, 1237, 1219, 1267))
 
     def test_flag_on_raw_equals_no_flag_on_prescaled_wdl(self):
         for cls in (nn_.Mosaic2DNet, nn_.MosaicEntityNet):

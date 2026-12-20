@@ -9,14 +9,14 @@ den Knopf, der ihn im Python-Encoder einschaltet. Muster:
 
 Der Knopf `MOSAIC_CHIP_MEMORY_FEATURES` wirkt NUR in Python (Cache-Bau,
 Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 30 (888 -> 918, mit E4
-936 -> 966, mit Zwischenstufen-Block 1790 -> 1820, 1838 -> 1868) und laesst `neural_net.state_to_tensor` den Block anhaengen. Die
+936 -> 966, mit Zwischenstufen-Block 1187 -> 1217, 1235 -> 1265) und laesst `neural_net.state_to_tensor` den Block anhaengen. Die
 Engine braucht ihn nicht: sie erkennt ein Chip-Modell an seiner Flach-Breite
-(`chip_memory.rs::chip_memory_wanted`, exakt 918 / 966 / 1820 / 1868).
+(`chip_memory.rs::chip_memory_wanted`, exakt 918 / 966 / 1217 / 1265).
 
 Reihenfolge wie die Engine (`pending_stage::flat_blocks`): hinter Basis, E4 und
-(falls an) dem Zwischenstufen-Block (`pending_stage_features.py`, 902 Werte), vor
-der offenen Rundenabrechnung. Breiten: 918, 966; mit Zwischenstufen-Block 1820,
-1868 (Knopf `MOSAIC_PENDING_STAGE_FEATURES`).
+(falls an) dem Zwischenstufen-Block (`pending_stage_features.py`, 299 Werte), vor
+der offenen Rundenabrechnung. Breiten: 918, 966; mit Zwischenstufen-Block 1217,
+1265 (Knopf `MOSAIC_PENDING_STAGE_FEATURES`).
 
 Importarm (kein torch, kein neural_net), aus denselben Gruenden wie
 `supply_demand_features.py`.
@@ -127,14 +127,14 @@ def chip_memory_values(data) -> list:
 
 def append_chip_memory(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Chip-Breite ist
-    (918, 966, 1820 oder 1868, oder dieselben mit der offenen Rundenabrechnung
-    dahinter, 920/968/1822/1870: entschieden wird an der Breite OHNE deren 2
+    (918, 966, 1217 oder 1265, oder dieselben mit der offenen Rundenabrechnung
+    dahinter, 920/968/1219/1267: entschieden wird an der Breite OHNE deren 2
     Werte, wie `pending_stage::flat_blocks`); sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
     `append_pending_stage`. Die Laenge vorher wird GEPRUEFT: sie muss genau
-    `input_size - 30` sein (888 bzw. 936 mit E4, mit Zwischenstufen-Block 1790
-    bzw. 1838), sonst saesse der Block an
+    `input_size - 30` sein (888 bzw. 936 mit E4, mit Zwischenstufen-Block 1187
+    bzw. 1235), sonst saesse der Block an
     falscher Stelle.
     """
     from margin_booked_features import width_without_margin_booked

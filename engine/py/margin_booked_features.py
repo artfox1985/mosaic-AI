@@ -22,9 +22,9 @@ Das Modell liest m_now im Graphen an seiner Flach-Breite
 ebenso (`margin_booked.rs::margin_booked_wanted`, `entity_infer.rs`).
 
 Reihenfolge der Bloecke, festgelegt (Engine `pending_stage::flat_blocks`):
-Basis 888, E4 48, Zwischenstufen-Block 902 (`pending_stage_features.py`),
+Basis 888, E4 48, Zwischenstufen-Block 299 (`pending_stage_features.py`),
 Chip-Gedaechtnis 30, offene Rundenabrechnung 2. Python-Breiten: 890, 938, 920, 968,
-mit Zwischenstufen-Block 1792, 1840, 1822, 1870.
+mit Zwischenstufen-Block 1189, 1237, 1219, 1267.
 
 Importarm (kein torch, kein neural_net), aus denselben Gruenden wie
 `chip_memory_features.py`.
@@ -141,7 +141,7 @@ def pending_settlement_deductions(data) -> list:
 
 def append_margin_booked(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Buchungs-Breite ist
-    (890/938/920/968, mit Zwischenstufen-Block 1792/1840/1822/1870); sonst unveraendert zurueck.
+    (890/938/920/968, mit Zwischenstufen-Block 1189/1237/1219/1267); sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
     `append_chip_memory`. Die Laenge vorher wird GEPRUEFT (`input_size - 2`),

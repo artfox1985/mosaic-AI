@@ -134,10 +134,10 @@
     }
   },
   "laufzeit": {
-    "wanduhr_s": 42.4,
-    "cpu_s": 35.5,
+    "wanduhr_s": 17.8,
+    "cpu_s": 16.9,
     "threads": 1,
     "s_je_partie": null,
-    "lastlage": "neben tools_index-Generator"
+    "lastlage": "neben N.2-Sonde (Agent), GEBREMST"
   }
 }

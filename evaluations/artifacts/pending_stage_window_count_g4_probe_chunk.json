@@ -1,6 +1,8 @@
 {
   "probe": "pending_stage_window_count",
   "glob": "data/probe_g4_chunk/selfplay_*.pkl",
+  "classes": [],
+  "max_files_per_class": 0,
   "unit": "Anzahl Records",
   "population": "alle Records der gelesenen Dateien",
   "total": {
@@ -58,10 +60,10 @@
     }
   },
   "laufzeit": {
-    "wanduhr_s": 56.6,
-    "cpu_s": 36.4,
+    "wanduhr_s": 17.9,
+    "cpu_s": 16.3,
     "threads": 1,
     "s_je_partie": null,
-    "lastlage": "exklusiv"
+    "lastlage": "neben N.2-Sonde (Agent) und cache_inventory der anderen Sitzung, GEBREMST"
   }
 }

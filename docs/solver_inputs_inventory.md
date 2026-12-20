@@ -103,7 +103,7 @@ Fazit: Der Huellen-Such-Term laesst sich von der Eingangsvariante nicht beruehre
   des geladenen Modells erkennt; (c) beim Entfernen entfaellt der Loeseraufruf im Merkmalsbau, bei
   Nullen nicht ohne weiteren Eingriff.
 - **Breiten** (Bestand -> Variante): 888 -> 796; 936 -> 844; 918 -> 826; 966 -> 874; mit Buchung je +2
-  (798, 846, 828, 876). Zwischenstufen-Breiten (1790/1838 samt Chip/Buchung) der entfernten PPO-Linie
+  (798, 846, 828, 876). Zwischenstufen-Breiten (1187/1235 samt Chip/Buchung, g4)
   sind bewusst nicht abgedeckt.
 - **Erkennung**: Rust an der Modell-Flach-Breite (`features.rs::solver_free_legacy_width`), Python am
   Knopf `MOSAIC_NO_SOLVER_INPUTS` (`config.py`).
