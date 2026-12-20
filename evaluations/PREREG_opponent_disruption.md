@@ -329,3 +329,7 @@ Koerper verschoben bei der Kopf-Kuerzung 2026-08-28):
 `PREREG_opponent_disruption_v2.md` – dort wird die Stoerung als
 Gleichwertigkeits-Tausch INNERHALB der Suche gebaut statt als
 Uebersteuerung davor.
+
+## Rueckbau (2026-12-20)
+
+Das LOESCHVERBOT der Zeilen 141 und 303 ist vom Nutzer am 2026-12-20 aufgehoben (Entscheid E1: Aufheben und entfernen). Entfernt: `provocation.rs` ganz (Stoer-Vorzug `disruption_preference`, `opponent_demand`, `preference_move_for_color`, Knopf `MOSAIC_OPPONENT_DISRUPTION`), die Plattenbauer-Kette `plate_builder.rs` samt `.or_else`-Zweig und `MOSAIC_PLATTENBAU` (Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 6c). Die Ablehnung (par.7) bleibt das Verdikt.

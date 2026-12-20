@@ -43,10 +43,8 @@ pub mod net_mcts;
 #[cfg(feature = "ort_cuda_probe")]
 pub mod net_ort;
 pub mod pending_stage;
-pub mod plate_builder;
 pub mod profiling;
 pub mod color_supply;
-pub mod provocation;
 pub mod py;
 pub mod referee;
 pub mod round5;
@@ -1752,14 +1750,13 @@ pub(crate) fn root_report_one(
     }
     let actions = crate::game::drafting_actions(&state);
     let mut rng = StdRng::seed_from_u64(seed);
-    let preference = crate::self_play::builder_drafting_preference(&state);
     let id_of = |a: &crate::moves::Action| crate::self_play::action_to_id_direct(&state, a);
     if actions.len() == 1 {
         let a = &actions[0];
         return Ok(json!({
             "round": state.round_number, "n_actions": 1, "sims_effective": 0,
             "chosen": crate::serialize::action_to_dict(a), "chosen_id": id_of(a),
-            "preference": preference.as_ref().map(crate::serialize::action_to_dict),
+            "preference": serde_json::Value::Null,
             "root_q": serde_json::Value::Null, "root_win_p": serde_json::Value::Null, "children": [],
         }));
     }
@@ -1780,7 +1777,7 @@ pub(crate) fn root_report_one(
     Ok(json!({
         "round": state.round_number, "n_actions": actions.len(), "sims_effective": s,
         "chosen": crate::serialize::action_to_dict(&chosen), "chosen_id": id_of(&chosen),
-        "preference": preference.as_ref().map(crate::serialize::action_to_dict),
+        "preference": serde_json::Value::Null,
         "root_q": rep.root_q, "root_win_p": rep.root_win_p, "children": children,
     }))
 }

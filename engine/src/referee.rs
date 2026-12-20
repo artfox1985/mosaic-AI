@@ -253,7 +253,7 @@ pub(crate) fn choose_drafting_action_json(
     }
     let actions = drafting_actions(&state);
     let mut rng = StdRng::seed_from_u64(seed);
-    let chosen = net_arena_choose_action(net, &state, &actions, &mut rng, sims, c_puct, true, search_config);
+    let chosen = net_arena_choose_action(net, &state, &actions, &mut rng, sims, c_puct, search_config);
     Ok(action_to_dict(&chosen))
 }
 
@@ -902,7 +902,7 @@ impl RefereeGame {
         // Aufloesung gar nicht gelesen -- byte-identisch zum Bestand.
         let net = load_cached(&mut self.nets, &model_path)?;
         let chosen =
-            net_arena_choose_action(net, &self.game.state, &actions, &mut search_rng, sims, c_puct, true, &search_config);
+            net_arena_choose_action(net, &self.game.state, &actions, &mut search_rng, sims, c_puct, &search_config);
         let dict = action_to_dict(&chosen);
         if via_chosen_action {
             // Letztes Argument `None`: die ERZEUGUNGS-Streuung der

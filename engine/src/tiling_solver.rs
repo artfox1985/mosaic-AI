@@ -1746,112 +1746,6 @@ pub fn best_first_step_valued(
     select_best_tiling_candidate(cands, tiling_select_mode_env(), evaluator)
 }
 
-/// Task #20: kompletter Entscheid fuer den echten Tiling-Zug INKLUSIVE der
-/// Anwendungsbedingung (Toggle + Rundenfenster) -- die einzige Stelle, die
-/// diese Bedingung kennt, damit `self_play.rs::resolve_tiling_step` und
-/// `py.rs::ai_tiling_step` sie nicht redundant duplizieren (und nie
-/// auseinanderlaufen koennen).
-///
-/// REIHENFOLGE der Zweige (Task #100 NEU an erster Stelle). Sobald ein Zweig
-/// einen Zug liefert, wird sofort `return`et -- kein Doppelweg, die folgenden
-/// Zweige entscheiden diesen Zug dann nie mehr:
-///
-/// 1. `MOSAIC_TILING_PLATTEN_W != 0` UND Runde in `1..=4` ->
-///    `best_first_step_plate_valued` (Task #100, additive Endwertungs-Summe,
-///    KEIN Netz noetig). Liefert das `Some`, ist der Zug entschieden.
-/// 2. Sonst: `net_tiling_tiebreak` UND Runde in `2..=4` UND ein
-///    Evaluator vorhanden -> `best_first_step_valued` (Task #20, Netz-
-///    Stichentscheid `punkte * P(Sieg)` bzw. `P(Sieg)`).
-/// 3. Sonst: `best_first_step_exact` -- deckt Runde >= 5 selbst ab
-///    (`ROUND5_ENDSCORING_ENABLED`/`best_first_step_round5`, Task #21) und ist
-///    andernfalls die reine Punktemaximierung, byte-identisch zum Vor-
-///    Task-#20-Verhalten.
-///
-/// `evaluator: None` (Heuristik-Spieler, kein Netz geladen) oder Runde
-/// ausserhalb [2,4] oder Toggle aus → Zweig 2 entfaellt. Ist zusaetzlich
-/// `MOSAIC_TILING_PLATTEN_W` unveraendert `0.0` (Default, siehe
-/// `tiling_plate_weight`) oder die Runde ausserhalb [1,4], entfaellt auch
-/// Zweig 1 -- dann EXAKT `best_first_step_exact`, byte-identisch zum
-/// Vor-Task-#20-Verhalten.
-///
-/// Runde 1 in Zweig 2 bewusst ausgeschlossen: das Value-Head ist dort blind
-/// (RMSE 0,2531 ~ Zielstreuung 0,2538, siehe Projekt-Notizen zu Task #20) --
-/// eine Multiplikation mit im Wesentlichen Rauschen waere reiner Schaden.
-/// Zweig 1 (Task #100) schliesst Runde 1 dagegen bewusst EIN, siehe dessen
-/// Modul-Kommentar oben -- `calculate_end_scoring` ist dort eine berechnete
-/// Formel ohne Schaetzfehler, der Ausschlussgrund von Zweig 2 greift nicht.
-///
-/// Runde >= 5 in Zweig 1 UND Zweig 2 bewusst ausgeschlossen: dort gilt
-/// stattdessen Task #21 (`ROUND5_ENDSCORING_ENABLED`/`best_first_step_round5`)
-/// -- die dort exakt berechenbare Endwertung (Kuppelraster final, kein
-/// Naeherungsfehler mehr) schlaegt sowohl einen gelernten Proxy als auch die
-/// in Runden 1-4 nur naeherungsweise gueltige `calculate_end_scoring`
-/// strukturell, siehe dessen Doku oben. `best_first_step_exact` deckt diesen
-/// Fall bereits selbst ab (eigene `ROUND5_ENDSCORING_ENABLED`-Verzweigung) --
-/// hier also nichts zusaetzlich zu tun, nur nicht versehentlich mit einem der
-/// beiden Stichentscheide ueberschreiben.
-/// Tiling-Haelfte des Vorzugsmodus (`MOSAIC_VORZUG_SPALTE`, gleicher Knopf
-/// wie die Drafting-Haelfte in `provocation.rs::preference_move`).
-///
-/// GEMESSEN BEGRUENDET (generator_matrix, 18 Partien an der 5/6-Mauer): in 10
-/// von 18 Faellen hat die Musterreihe geliefert und das TILING die Fliese in
-/// eine andere Zelle derselben Rasterreihe gelegt -- der groessere Blocker sass
-/// hier, nicht im Drafting. Alle drei bisherigen Mechanismen (Belohnung,
-/// Zwang, Praeferenz) wirkten nur auf das Drafting.
-///
-/// Gleiches Prinzip wie die Drafting-Haelfte: PRAEFERENZ, kein Zwang. Unter
-/// den vollstaendigen Tiling-Abschluessen wird der gewaehlt, der die meisten
-/// Ziel-Spalten-Zellen fuellt; bei Gleichstand entscheidet wie bisher die
-/// Punktzahl. Fuellt kein Kandidat mehr Ziel-Zellen als jeder andere, faellt
-/// die Wahl auf den Bestandspfad zurueck -- der Vorzug verschenkt dann nichts.
-/// Nur Runden 1..=4; Runde 5 gehoert dem exakten Endwertungs-Loeser.
-fn preference_tiling_step(state: &GameState, pi: usize) -> Option<TilingStep> {
-    let spalte = crate::provocation::preference_column()?;
-    preference_tiling_step_for_column(state, pi, spalte)
-}
-
-/// Kern von [`preference_tiling_step`], mit EXPLIZITER Ziel-Spalte statt des
-/// Env-Knopfs -- ausgelagert (2026-08-13, Spaltenbau-Auftrag) aus demselben
-/// Grund wie `provocation::preference_move_for_column`: `column_build.rs` braucht
-/// dieselbe Routing-Praeferenz fuer eine je Entscheid dynamisch bestimmte
-/// Spalte. Reiner Parameter-Extrakt, `preference_tiling_step` bleibt
-/// byte-identisch.
-pub(crate) fn preference_tiling_step_for_column(
-    state: &GameState,
-    pi: usize,
-    spalte: usize,
-) -> Option<TilingStep> {
-    if !(1..=4).contains(&state.round_number) {
-        return None;
-    }
-    let ziel_zellen = |s: &GameState| -> usize {
-        (0..6usize)
-            .filter(|&r| {
-                s.players[pi]
-                    .dome_grid
-                    .get_space(r, spalte)
-                    .map_or(false, |sp| sp.is_filled())
-            })
-            .count()
-    };
-    let vorher = ziel_zellen(state);
-    let cands = top_k_tilings(state, pi, MAX_TILING_LEAVES);
-    let best = cands
-        .into_iter()
-        .map(|c| {
-            let z = ziel_zellen(&c.final_state);
-            (z, c.points, c.first_step)
-        })
-        .max_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)))?;
-    // Nur eingreifen, wenn der Vorzug tatsaechlich MEHR Ziel-Zellen fuellt als
-    // der Ausgangszustand hat -- sonst Bestandsverhalten (None).
-    if best.0 > vorher {
-        Some(best.2)
-    } else {
-        None
-    }
-}
-
 /// Bestandssignatur ohne Ownership-Karte -- delegiert an
 /// [`best_first_step_exact_or_valued_ex`] mit `own_marg = None`.
 ///
@@ -1928,9 +1822,6 @@ pub fn best_first_step_exact_or_valued_envelope(
     margin_evaluator: Option<&dyn Fn(&GameState) -> Option<f64>>,
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
-    if let Some(step) = preference_tiling_step(state, pi) {
-        return step;
-    }
     // Zweig 1 (Task #100), KORRIGIERT 2026-08-12: der Plattenterm ERGAENZT den
     // Netz-Stichentscheid, statt ihn zu verdraengen. Vorher stand hier "kein
     // Doppelweg" -- meine eigene Auftragsformulierung -- und dieser Zweig kehrte

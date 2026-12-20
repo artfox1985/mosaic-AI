@@ -891,3 +891,7 @@ inzwischen zum **Moon-Order-Kopf** und wird nicht mehr fuer sich entschieden.
 
 **Zustand des Bestands: nichts gebaut, kein Knopf im Code.** Der Zaehlmodus
 aus Stufe 1 war Messinstrument, kein Spielverhalten.
+
+## Rueckbau (2026-12-20)
+
+Das LOESCHVERBOT (Zeilen 13 und 416) gilt nicht mehr: der Nutzer hat am 2026-12-20 entschieden, den Code der Stoerung zu entfernen (E1); `opponent_demand_acute`, `floor_line_growth` und `disruption_score` standen zuletzt nur noch hv3 und der Denial-Sonde zur Verfuegung und sind mit beiden gegangen (Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 6c).

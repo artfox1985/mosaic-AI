@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 157 Knoepfe (79 aktiv, 71 diagnose, 7 tot, 0 geplant).
+Stand: 153 Knoepfe (79 aktiv, 67 diagnose, 7 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**121 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**118 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (74)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (71)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -81,9 +81,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_TIE_MIRROR_P` (ENTSCHIEDEN, PREREG_tie_mirror.md)
 - `MOSAIC_EXCURSION_RESHUFFLE` (ENTSCHIEDEN, evaluations/review/code_review_2026-09-26_verification.md #14, PREREG_start_position_seeding.md par.9f)
 - `MOSAIC_EXCURSION_KL_WEIGHT` (ENTSCHIEDEN, PREREG_targeted_branching.md par.7)
-- `MOSAIC_PROVOKATION_SPALTE` (ENTSCHIEDEN, PREREG_provocation.md par.4)
-- `MOSAIC_VORZUG_SPALTE` (ENTSCHIEDEN, PREREG_provocation.md)
-- `MOSAIC_OPPONENT_DISRUPTION` (ENTSCHIEDEN, PREREG_opponent_disruption.md par.3)
 - `MOSAIC_VOLLE_VERSORGUNG` (ENTSCHIEDEN, PREREG_placement_side.md par.10)
 - `MOSAIC_FROZEN_STATES_JSON` (ENTSCHIEDEN, PREREG_gpu_inference_path.md)
 - `MOSAIC_CACHE_FINAL_MARGIN` (ENTSCHIEDEN, PREREG_evaluator_pretests.md par.4; PREREG_v34_window.md par.3)
@@ -257,10 +254,6 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_START_TILE_RANDOM_P1` | ungesetzt (= Bestandswahl) | diagnose | ENTSCHIEDEN | wie MOSAIC_START_TILE_RANDOM_P0, nur fuer SPIELER 1 (self_play.rs::random_start_tile_enabled). In der Sonde start_dome_tile_probe.py bleibt er ungesetzt: gestreut wird nur die eigene Seite, die Gegenseite spielt Bestand | PREREG_start_dome_choice.md par.9a Punkt 1 |
 | `MOSAIC_UPDATE_FEATURE_FIXTURE` | aus (Opt-in =1) | diagnose | - | schreibt die Feature-Golden-Fixture neu statt zu pruefen; NUR fuer gewollte Feature-Aenderungen (features.rs::maybe_update_fixture) | - |
 | `MOSAIC_UPDATE_NET_PARITY_FIXTURE` | aus (Opt-in =1) | diagnose | - | schreibt die Netz-Paritaets-Fixture (engine/tests/fixtures/net_parity_champion.txt) neu statt zu pruefen; Pflicht-Schritt bei jedem Champion-Wechsel, siehe docs/promotion_checklist.md 5d (self_play.rs::maybe_update_net_parity_fixture) | - |
-| `MOSAIC_PLATTENBAU` | aus (0..8 oder auto) | diagnose | - | generischer Plattenbauer fuer alle 8 Wertungskriterien (plate_builder.rs:83); 8 = Huellen-Bauer (PREREG_geometric_envelope.md par.8.8, 2026-09-03): Draft-, Kuppel- und Tiling-Vorzug auf die Zellen der bestpassenden Dreiecks-Huelle, Zielkarte = Zellenkosten r+1, Orientierung per Kostenvergleich | STATUS.md Architektur-Fahrplan P.5 |
-| `MOSAIC_PROVOKATION_SPALTE` | aus (0..5 oder auto) | diagnose | ENTSCHIEDEN | Beschneidung der Drafting-Aktionsmenge auf eine Ziel-Spalte, nie im Gating (provocation.rs:49) | PREREG_provocation.md par.4 |
-| `MOSAIC_VORZUG_SPALTE` | aus (0..5) | diagnose | ENTSCHIEDEN | Vorzugsmodus: konstruktiver Spaltenzug wird bevorzugt gespielt, kein Verbot (provocation.rs:440) | PREREG_provocation.md |
-| `MOSAIC_OPPONENT_DISRUPTION` | aus | diagnose | ENTSCHIEDEN | Gegner-Stoerungs-Schicht, nie im Gating (provocation.rs:703) | PREREG_opponent_disruption.md par.3 |
 | `MOSAIC_VOLLE_VERSORGUNG` | aus (=1 oder true) | diagnose | ENTSCHIEDEN | Versorgungs-Deckenprobe: Fabriken deterministisch aus vollem Farbkreis (state.rs:208) | PREREG_placement_side.md par.10 |
 | `MOSAIC_PLATTENKOPF_GAMES` | - | tot | - | entfallen 2026-12-20: die #[ignore]-Messtests in scoring.rs waren die einzige Lesestelle und wurden im Test-Review (Stufe 2) entfernt | - |
 | `MOSAIC_PLATTENKOPF_SIMS` | - | tot | - | entfallen 2026-12-20: Lesestelle (die #[ignore]-Messtests in scoring.rs) im Test-Review (Stufe 2) entfernt | - |

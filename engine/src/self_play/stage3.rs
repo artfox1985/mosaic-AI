@@ -450,15 +450,10 @@ pub(super) fn play_stage3_vs_stage1_game<R: Rng + ?Sized>(
                         )
                     } else {
                         let s = net_effective_sims(sims1, actions.len());
-                        crate::provocation::preference_move(&game.state)
-                            .or_else(|| crate::plate_builder::drafting_preference(&game.state))
-                            .or_else(|| crate::plate_builder::dome_preference(&game.state))
-                            .or_else(|| {
-                                net_search_drafting_action(
-                                    net, &game.state, s, c_puct, false, rng, &SearchConfig::from_env(),
-                                )
-                            })
-                            .unwrap_or_else(|| actions[0].clone())
+                        net_search_drafting_action(
+                            net, &game.state, s, c_puct, false, rng, &SearchConfig::from_env(),
+                        )
+                        .unwrap_or_else(|| actions[0].clone())
                     };
                     apply_chosen_action(&mut game, chosen)
                         .unwrap_or_else(|e| panic!("apply_chosen_action fehlgeschlagen: {e}"));

@@ -165,9 +165,8 @@ fn taken(state: &GameState, source: TakeSource, factory_id: Option<usize>, color
 /// darum auch. Nur die fuenf ziehbaren Farben: WILD ist "kein ziehbarer
 /// Stein" (tile.rs:11).
 ///
-/// Der Diagnose-Knopf `MOSAIC_PROVOKATION_SPALTE`
-/// (`provocation::prune_moves`) bleibt bewusst AUSSEN vor: eine
-/// Netz-Eingabe darf nicht an einem Diagnose-Schalter haengen.
+/// Die Netz-Eingabe haengt an keinem Diagnose-Schalter (der Beschneidungs-Knopf
+/// `MOSAIC_PROVOKATION_SPALTE` ist seit Rueckbau-Schritt 6c entfernt).
 pub fn take_sizes(state: &GameState) -> Vec<(TileColor, usize)> {
     let mut out: Vec<(TileColor, usize)> = Vec::with_capacity(32);
     for &color in TileColor::NORMAL.iter() {

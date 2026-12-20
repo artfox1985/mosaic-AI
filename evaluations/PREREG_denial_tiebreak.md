@@ -231,3 +231,7 @@ Default 0) -- beide gleichzeitig gesetzt = Abbruch mit Fehlermeldung.
 ## Rueckbau (2026-12-20)
 
 E3 und E3b sind gemessen negativ, der Knopf blieb AUS und hatte keinen Setzer (`git grep` ueber `models/`, `tools/`, `engine/py`, `*.py`: 0 Treffer). Entfernt (Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 6a): `MOSAIC_DENIAL_TIEBREAK_EPS`, `MOSAIC_DENIAL_UNCERT_Z`, `MOSAIC_DENIAL_MIN_VISIT_FRAC`, der Stoerfenster-Zaehlmodus (`MOSAIC_COLOR_DENIAL_PROBE_*`), `net_mcts/denial.rs` und die vier PyO3-Zaehler `denial_tiebreak_stats`, `reset_denial_tiebreak_stats`, `color_denial_probe_stats`, `reset_color_denial_probe_stats`. Die finale Wurzelwahl ist jetzt `gumbel_final_root_action` ohne Nachbearbeitung (bitgleich, weil der Tie-Break bei Default im Fruehausstieg nichts aenderte).
+
+## Nachtrag (2026-12-20)
+
+Mit Schritt 6c sind auch die letzten Stoer-Helfer weg, auf die der Denial-Tie-Break aufsetzen konnte (`provocation.rs`).

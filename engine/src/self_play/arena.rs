@@ -284,7 +284,7 @@ fn play_net_game<R: Rng + ?Sized>(
     // tatsaechlich gated/trainiert wird; die Heuristik-Seite bleibt bewusst
     // ohne Netz). Spaltenbau-Trace nur Netz-Seite (Nutzer 2026-08-13).
     let net_agent =
-        NetArenaAgent { net, base_sims: net_sims, c_puct, preference: true, search_config, retained_tree: Default::default() };
+        NetArenaAgent { net, base_sims: net_sims, c_puct, search_config, retained_tree: Default::default() };
     let heur_agent = HeuristicArenaAgent { base_sims: heur_sims, c, variant: crate::mcts::HeuristicVariant::Hv1 };
     let net_player = PlayerLoopConfig {
         agent: &net_agent,
@@ -420,7 +420,6 @@ pub fn run_net_arena_match(
         // richtigen Thread. Reset danach, damit ein rayon-recycelter Thread
         // nicht den Seed der VORHERIGEN Partie fuer die naechste `column_build`-
         // Anfrage ausserhalb dieser Funktion mitschleppt.
-        crate::plate_builder::set_game_seed(Some(game_seed));
         let mut rng = StdRng::seed_from_u64(game_seed);
         let ids = sample_valid_scoring_ids(3, &mut rng);
         let first = i % 2;
@@ -429,7 +428,6 @@ pub fn run_net_arena_match(
             &net, 0, net_sims, heur_sims, c, c_puct, ids, names, first, &mut rng, game_seed, log_games,
             search_config,
         );
-        crate::plate_builder::set_game_seed(None);
         result
     };
 
@@ -485,9 +483,9 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
     // Zuordnung wie beim Drafting), sequenzielle Stapel-Zieh-Aufloesung
     // (`apply_chosen_action`) beidseitig, kein Spaltenbau-Trace (Bestand).
     let agent_a =
-        NetArenaAgent { net: net_a, base_sims: sims_a, c_puct: c_puct_a, preference: true, search_config: search_config_a, retained_tree: Default::default() };
+        NetArenaAgent { net: net_a, base_sims: sims_a, c_puct: c_puct_a, search_config: search_config_a, retained_tree: Default::default() };
     let agent_b =
-        NetArenaAgent { net: net_b, base_sims: sims_b, c_puct: c_puct_b, preference: true, search_config: search_config_b, retained_tree: Default::default() };
+        NetArenaAgent { net: net_b, base_sims: sims_b, c_puct: c_puct_b, search_config: search_config_b, retained_tree: Default::default() };
     let cfg = GameLoopConfig {
         // Arena: grosszuegiger Haenger-Alarm statt Abbruch-Wanduhr (siehe
         // `MAX_GAME_STEPS`-Abschnitt); eigene Runde-5-Sims zaehlen mit.
@@ -599,7 +597,6 @@ pub fn run_net_vs_net_arena(
             None => seed.wrapping_add((i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)),
         };
         // Siehe Kommentar in `run_net_arena_match`s `play`-Closure.
-        crate::plate_builder::set_game_seed(Some(game_seed));
         let mut rng = StdRng::seed_from_u64(game_seed);
         let ids = sample_valid_scoring_ids(3, &mut rng);
         let first = i % 2;
@@ -608,7 +605,6 @@ pub fn run_net_vs_net_arena(
             &net_a, &net_b, sims_a, sims_b, c_puct_a, c_puct_b, ids, names, first, &mut rng, game_seed,
             log_games, search_config_a, search_config_b, None,
         );
-        crate::plate_builder::set_game_seed(None);
         result
     };
 
@@ -731,7 +727,6 @@ pub fn run_net_playouts_from_state(
             Ok(x) => x,
             Err(e) => return json!({ "error": e }),
         };
-        crate::plate_builder::set_game_seed(Some(game_seed));
         let mut rng = StdRng::seed_from_u64(game_seed);
         let first = state.current_player;
         // Wird bei `start_state` ignoriert (Namen stecken im Zustand, s. `build`).
@@ -740,7 +735,6 @@ pub fn run_net_playouts_from_state(
             &net, &net, sims, sims, c_puct, c_puct, state.scoring_tile_ids.clone(), names, first, &mut rng,
             game_seed, log_games, search_config, search_config, Some(state),
         );
-        crate::plate_builder::set_game_seed(None);
         result
     };
     let all: Vec<Value> = match thread_plan(num_threads) {
@@ -890,16 +884,11 @@ pub(super) fn play_net_vs_net_hybrid_game<R: Rng + ?Sized>(
                             &game.state, sims_plain, &crate::net_mcts::SearchConfig::from_env(),
                         );
                         let s = net_effective_sims(base, actions.len());
-                        crate::provocation::preference_move(&game.state)
-                            .or_else(|| crate::plate_builder::drafting_preference(&game.state))
-                            .or_else(|| crate::plate_builder::dome_preference(&game.state))
-                            .or_else(|| {
-                                net_search_drafting_action(
-                                    plain_net, &game.state, s, c_puct_plain, false, rng,
-                                    &crate::net_mcts::SearchConfig::from_env(),
-                                )
-                            })
-                            .unwrap_or_else(|| actions[0].clone())
+                        net_search_drafting_action(
+                            plain_net, &game.state, s, c_puct_plain, false, rng,
+                            &crate::net_mcts::SearchConfig::from_env(),
+                        )
+                        .unwrap_or_else(|| actions[0].clone())
                     };
                     apply_chosen_action(&mut game, chosen)
                         .unwrap_or_else(|e| panic!("apply_chosen_action fehlgeschlagen: {e}"));

@@ -261,12 +261,7 @@ pub fn generate_valid_moves(state: &GameState) -> Vec<Move> {
         }
     }
 
-    // Spalten-Provokation (Diagnose-Knopf, `evaluations/PREREG_provocation.md`):
-    // Default aus -> No-Op, byte-identisch zum Bestand. Einbaustelle bewusst
-    // HIER (im Generator selbst, "Single Source of Truth" fuer Suche/GUI/
-    // Rundenabschluss-Check `game::current_player_can_move`), nicht am
-    // gespielten Zug -- sonst plant die Suche an der Beschraenkung vorbei.
-    crate::provocation::prune_moves(state, moves)
+    moves
 }
 
 #[cfg(test)]

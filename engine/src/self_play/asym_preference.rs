@@ -1,16 +1,6 @@
-//! Bauer-Vorzug und Zustands-Fixup (aus self_play.rs ausgelagert, reine Verschiebung; die asymmetrische Vorzugsseite `MOSAIC_ASYM_VORZUG` ist seit Rueckbau-Schritt 4 entfernt).
+//! Bauer-Vorzug und Zustands-Fixup (aus self_play.rs ausgelagert, reine Verschiebung; die asymmetrische Vorzugsseite `MOSAIC_ASYM_VORZUG` ist seit Rueckbau-Schritt 4 entfernt, die Bauer-Vorzugskette seit Schritt 6c).
 
 use super::*;
-
-/// Bauer-Vorzugskette (Provokation/Plattenbauer) -- die EINE
-/// kanonische Reihenfolge fuer alle Vorzugs-Stellen. Bei unbesetzten
-/// Knoepfen (`MOSAIC_PLATTENBAU` unset) liefern alle
-/// Glieder `None` (dokumentiertes No-Op-Verhalten der Module selbst).
-pub(crate) fn builder_drafting_preference(state: &GameState) -> Option<Action> {
-    crate::provocation::preference_move(state)
-        .or_else(|| crate::plate_builder::drafting_preference(state))
-        .or_else(|| crate::plate_builder::dome_preference(state))
-}
 
 /// Nach-Korrektur fuer Seeding-Startzustaende (PREREG_start_position_seeding
 /// par.3, Befund 2026-08-22): `json_to_state` rekonstruiert

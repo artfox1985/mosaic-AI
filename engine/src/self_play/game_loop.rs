@@ -401,90 +401,88 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             None
                         };
                     if let Some((distinguisher, seed_counter, quelle)) = deviate_stream {
-                        if d.preference.is_none() {
-                            // par.7 (Exploiter): das Netz der abweichenden Seite.
-                            if let Some(net) = cfg.deviate_net.map(|nets| nets[player]) {
-                                let want = deviate_candidates();
-                                let mut deviate_rng =
-                                    StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
-                                        cfg.game_seed ^ distinguisher,
-                                        seed_counter,
-                                    ));
-                                // par.9k (2026-09-09): der Suchzug ist aus der
-                                // Kandidatenmenge AUSGESCHLOSSEN -- fuer BEIDE
-                                // Quellen. Eine "Abweichung", die den Suchzug
-                                // reproduziert, ist in beiden Faellen keine:
-                                // beim Ausflug (Weg B) bricht sie die Zusage
-                                // "genau EIN Zug anders" (gemessen 11 % von
-                                // 200 Paaren), bei Weg C ersetzt sie `d.chosen`
-                                // durch sich selbst und die Partie ist trotz
-                                // `[deviate]`-Zeile unabgewichen.
-                                let search_action = d.chosen.clone();
-                                // Klasse W (par.3b Punkt 5): an einem Wuerfel-
-                                // Knoten waehlt die Abweichung aus der
-                                // ZUSAMMENGEFASSTEN Wurzelliste ("Platte legen"
-                                // als eine Kante). Sonst (Bestand, G-Seite,
-                                // Knopf aus) kein Klon, dieselbe Liste wie bisher.
-                                let dice_collapsed: Option<(Vec<Action>, Action)> = cfg
-                                    .dome_dice
-                                    .as_ref()
-                                    .filter(|dd| dd.side == player && dome_dice_open_state(&game.state, dd.last_round()))
-                                    .map(|_| collapse_plate_actions_for_deviation(&actions, &search_action));
-                                let (dev_actions, dev_exclude): (&[Action], &Action) = match &dice_collapsed {
-                                    Some((list, excl)) => (list.as_slice(), excl),
-                                    None => (actions.as_slice(), &search_action),
-                                };
-                                let pool_len =
-                                    dev_actions.iter().filter(|a| *a != dev_exclude).count();
-                                if let Some(a) = deviation_best_action(
-                                    net,
-                                    &game.state,
-                                    dev_actions,
-                                    player,
-                                    want,
-                                    Some(dev_exclude),
-                                    &mut deviate_rng,
-                                ) {
-                                    if quelle == "ausflug" {
-                                        if let Some(cell) = cfg.excursion_deviated {
-                                            cell.set(true);
-                                        }
+                        // par.7 (Exploiter): das Netz der abweichenden Seite.
+                        if let Some(net) = cfg.deviate_net.map(|nets| nets[player]) {
+                            let want = deviate_candidates();
+                            let mut deviate_rng =
+                                StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
+                                    cfg.game_seed ^ distinguisher,
+                                    seed_counter,
+                                ));
+                            // par.9k (2026-09-09): der Suchzug ist aus der
+                            // Kandidatenmenge AUSGESCHLOSSEN -- fuer BEIDE
+                            // Quellen. Eine "Abweichung", die den Suchzug
+                            // reproduziert, ist in beiden Faellen keine:
+                            // beim Ausflug (Weg B) bricht sie die Zusage
+                            // "genau EIN Zug anders" (gemessen 11 % von
+                            // 200 Paaren), bei Weg C ersetzt sie `d.chosen`
+                            // durch sich selbst und die Partie ist trotz
+                            // `[deviate]`-Zeile unabgewichen.
+                            let search_action = d.chosen.clone();
+                            // Klasse W (par.3b Punkt 5): an einem Wuerfel-
+                            // Knoten waehlt die Abweichung aus der
+                            // ZUSAMMENGEFASSTEN Wurzelliste ("Platte legen"
+                            // als eine Kante). Sonst (Bestand, G-Seite,
+                            // Knopf aus) kein Klon, dieselbe Liste wie bisher.
+                            let dice_collapsed: Option<(Vec<Action>, Action)> = cfg
+                                .dome_dice
+                                .as_ref()
+                                .filter(|dd| dd.side == player && dome_dice_open_state(&game.state, dd.last_round()))
+                                .map(|_| collapse_plate_actions_for_deviation(&actions, &search_action));
+                            let (dev_actions, dev_exclude): (&[Action], &Action) = match &dice_collapsed {
+                                Some((list, excl)) => (list.as_slice(), excl),
+                                None => (actions.as_slice(), &search_action),
+                            };
+                            let pool_len =
+                                dev_actions.iter().filter(|a| *a != dev_exclude).count();
+                            if let Some(a) = deviation_best_action(
+                                net,
+                                &game.state,
+                                dev_actions,
+                                player,
+                                want,
+                                Some(dev_exclude),
+                                &mut deviate_rng,
+                            ) {
+                                if quelle == "ausflug" {
+                                    if let Some(cell) = cfg.excursion_deviated {
+                                        cell.set(true);
                                     }
-                                    // K3 (par.9): der Record DIESES Entscheids
-                                    // wird gleich unten als naechster gepusht,
-                                    // sein Index ist also `records.len()`.
-                                    if recording {
-                                        deviation_site_rec = Some(DeviationSite {
-                                            source: if quelle == "ausflug" { "excursion" } else { "wegc" },
-                                            site: BranchSite {
-                                                move_number,
-                                                round: game.state.round_number,
-                                                round_index: round_move_index,
-                                            },
-                                            player,
-                                            record_index: records.len(),
-                                        });
-                                    }
-                                    // Zuordnung als Log-Zeile, nicht als
-                                    // Record-Feld -- derselbe Praezedenzfall
-                                    // wie `[seed_position]`
-                                    // (par.6: das Record-Schema hat mehrere
-                                    // Python-Konsumenten). Nur bei aktivem
-                                    // Knopf, also hoechstens einmal je Partie.
-                                    eprintln!(
-                                        "[deviate] quelle={} seed={} move={} runde={} index={} \
-                                         player={} legal={} candidates={}",
-                                        quelle,
-                                        cfg.game_seed,
-                                        move_number,
-                                        game.state.round_number,
-                                        round_move_index,
-                                        player,
-                                        actions.len(),
-                                        want.max(2).min(pool_len)
-                                    );
-                                    d.chosen = a;
                                 }
+                                // K3 (par.9): der Record DIESES Entscheids
+                                // wird gleich unten als naechster gepusht,
+                                // sein Index ist also `records.len()`.
+                                if recording {
+                                    deviation_site_rec = Some(DeviationSite {
+                                        source: if quelle == "ausflug" { "excursion" } else { "wegc" },
+                                        site: BranchSite {
+                                            move_number,
+                                            round: game.state.round_number,
+                                            round_index: round_move_index,
+                                        },
+                                        player,
+                                        record_index: records.len(),
+                                    });
+                                }
+                                // Zuordnung als Log-Zeile, nicht als
+                                // Record-Feld -- derselbe Praezedenzfall
+                                // wie `[seed_position]`
+                                // (par.6: das Record-Schema hat mehrere
+                                // Python-Konsumenten). Nur bei aktivem
+                                // Knopf, also hoechstens einmal je Partie.
+                                eprintln!(
+                                    "[deviate] quelle={} seed={} move={} runde={} index={} \
+                                     player={} legal={} candidates={}",
+                                    quelle,
+                                    cfg.game_seed,
+                                    move_number,
+                                    game.state.round_number,
+                                    round_move_index,
+                                    player,
+                                    actions.len(),
+                                    want.max(2).min(pool_len)
+                                );
+                                d.chosen = a;
                             }
                         }
                     }
@@ -506,7 +504,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     // Sperre wie Runde 5, keine Zufallszahl. Bei Knopf 0 rechnet
                     // `excursion_branch_weight` exakt den Bestandsausdruck.
                     if let Some(cell) = cfg.excursion_branch {
-                        if excursion_active && d.preference.is_none() {
+                        if excursion_active {
                             let w = excursion_branch_weight(
                                 &excursion_profile,
                                 game.state.round_number,

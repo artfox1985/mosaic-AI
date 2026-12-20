@@ -176,10 +176,6 @@ pub const KNOBS: &[KnobEntry] = &[
     KnobEntry { name: "MOSAIC_START_TILE_RANDOM_P1", default: "ungesetzt (= Bestandswahl)", status: KnobStatus::Diagnose, purpose: "wie MOSAIC_START_TILE_RANDOM_P0, nur fuer SPIELER 1 (self_play.rs::random_start_tile_enabled). In der Sonde start_dome_tile_probe.py bleibt er ungesetzt: gestreut wird nur die eigene Seite, die Gegenseite spielt Bestand", prereg: "PREREG_start_dome_choice.md par.9a Punkt 1" },
     KnobEntry { name: "MOSAIC_UPDATE_FEATURE_FIXTURE", default: "aus (Opt-in =1)", status: KnobStatus::Diagnose, purpose: "schreibt die Feature-Golden-Fixture neu statt zu pruefen; NUR fuer gewollte Feature-Aenderungen (features.rs::maybe_update_fixture)", prereg: "-" },
     KnobEntry { name: "MOSAIC_UPDATE_NET_PARITY_FIXTURE", default: "aus (Opt-in =1)", status: KnobStatus::Diagnose, purpose: "schreibt die Netz-Paritaets-Fixture (engine/tests/fixtures/net_parity_champion.txt) neu statt zu pruefen; Pflicht-Schritt bei jedem Champion-Wechsel, siehe docs/promotion_checklist.md 5d (self_play.rs::maybe_update_net_parity_fixture)", prereg: "-" },
-    KnobEntry { name: "MOSAIC_PLATTENBAU", default: "aus (0..8 oder auto)", status: KnobStatus::Diagnose, purpose: "generischer Plattenbauer fuer alle 8 Wertungskriterien (plate_builder.rs:83); 8 = Huellen-Bauer (PREREG_geometric_envelope.md par.8.8, 2026-09-03): Draft-, Kuppel- und Tiling-Vorzug auf die Zellen der bestpassenden Dreiecks-Huelle, Zielkarte = Zellenkosten r+1, Orientierung per Kostenvergleich", prereg: "STATUS.md Architektur-Fahrplan P.5" },
-    KnobEntry { name: "MOSAIC_PROVOKATION_SPALTE", default: "aus (0..5 oder auto)", status: KnobStatus::Diagnose, purpose: "Beschneidung der Drafting-Aktionsmenge auf eine Ziel-Spalte, nie im Gating (provocation.rs:49)", prereg: "PREREG_provocation.md par.4" },
-    KnobEntry { name: "MOSAIC_VORZUG_SPALTE", default: "aus (0..5)", status: KnobStatus::Diagnose, purpose: "Vorzugsmodus: konstruktiver Spaltenzug wird bevorzugt gespielt, kein Verbot (provocation.rs:440)", prereg: "PREREG_provocation.md" },
-    KnobEntry { name: "MOSAIC_OPPONENT_DISRUPTION", default: "aus", status: KnobStatus::Diagnose, purpose: "Gegner-Stoerungs-Schicht, nie im Gating (provocation.rs:703)", prereg: "PREREG_opponent_disruption.md par.3" },
     KnobEntry { name: "MOSAIC_VOLLE_VERSORGUNG", default: "aus (=1 oder true)", status: KnobStatus::Diagnose, purpose: "Versorgungs-Deckenprobe: Fabriken deterministisch aus vollem Farbkreis (state.rs:208)", prereg: "PREREG_placement_side.md par.10" },
     KnobEntry { name: "MOSAIC_PLATTENKOPF_GAMES", default: "-", status: KnobStatus::Tot, purpose: "entfallen 2026-12-20: die #[ignore]-Messtests in scoring.rs waren die einzige Lesestelle und wurden im Test-Review (Stufe 2) entfernt", prereg: "-" },
     KnobEntry { name: "MOSAIC_PLATTENKOPF_SIMS", default: "-", status: KnobStatus::Tot, purpose: "entfallen 2026-12-20: Lesestelle (die #[ignore]-Messtests in scoring.rs) im Test-Review (Stufe 2) entfernt", prereg: "-" },
@@ -526,11 +522,7 @@ mod tests {
     #[test]
     fn mandated_statuses_are_recorded() {
         let by_name = |n: &str| KNOBS.iter().find(|k| k.name == n).unwrap_or_else(|| panic!("{n} fehlt"));
-        for n in [
-            "MOSAIC_PLATTENBAU",
-            "MOSAIC_VOLLE_VERSORGUNG",
-            "MOSAIC_PROVOKATION_SPALTE",
-        ] {
+        for n in ["MOSAIC_VOLLE_VERSORGUNG"] {
             assert_eq!(by_name(n).status, KnobStatus::Diagnose, "{n} muss Diagnose sein");
         }
         for n in ["MOSAIC_UNLOCK_SHAPING_W", "MOSAIC_UNLOCK_BETA", "MOSAIC_TORCH_IPC_ENABLED"] {

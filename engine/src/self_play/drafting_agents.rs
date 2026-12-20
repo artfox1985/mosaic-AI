@@ -32,8 +32,6 @@ pub(super) struct DraftingDecision {
     /// `--mode mcts`). Frueher `pcr_is_full` -- der Name log, seit der zweite
     /// Schreiber dazukam.
     pub(super) policy_target_valid: Option<bool>,
-    /// Vorzugs-Kandidat der Bauer-Kette, falls einer existierte.
-    pub(super) preference: Option<Action>,
     /// #16 (Code-Review 2026-09-26): `true` GENAU DANN, wenn die Suche keine
     /// brauchbare Besuchsverteilung lieferte und der Zug eine rein zufaellige
     /// legale Aktion ist (Rueckfall in [`drafting_policy`] bzw.
@@ -64,7 +62,6 @@ impl DraftingDecision {
             search_sims: None,
             root_child_q: Vec::new(),
             policy_target_valid: None,
-            preference: None,
             fallback_random_action: false,
             policy_kl: None,
         }
@@ -205,7 +202,6 @@ pub(super) struct NetArenaAgent<'n> {
     pub(super) net: &'n Net,
     pub(super) base_sims: u32,
     pub(super) c_puct: f64,
-    pub(super) preference: bool,
     /// PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot): pro-Seite
     /// Suchkonfiguration (Welle 1: nur `implicit_minimax_alpha`). Aufloesung
     /// Spec-Datei -> `SearchConfig` bzw. `None` -> `SearchConfig::from_env()`
@@ -227,13 +223,6 @@ impl DraftingAgent for NetArenaAgent<'_> {
         search_rng: &mut StdRng,
         _move_number: u64,
     ) -> DraftingDecision {
-        let preference_candidate = if actions.len() == 1 {
-            None
-        } else if self.preference {
-            builder_drafting_preference(state)
-        } else {
-            None
-        };
         let chosen = if self.search_config.tree_reuse {
             // PREREG_tree_reuse.md par.2: derselbe Auswahlweg, nur mit dem
             // gehaltenen Baum dieser Seite.
@@ -245,16 +234,15 @@ impl DraftingAgent for NetArenaAgent<'_> {
                 search_rng,
                 self.base_sims,
                 self.c_puct,
-                self.preference,
                 &self.search_config,
                 Some(&mut *retained),
             )
         } else {
             net_arena_choose_action(
-                self.net, state, actions, search_rng, self.base_sims, self.c_puct, self.preference, &self.search_config,
+                self.net, state, actions, search_rng, self.base_sims, self.c_puct, &self.search_config,
             )
         };
-        DraftingDecision { preference: preference_candidate, ..DraftingDecision::plain(chosen) }
+        DraftingDecision::plain(chosen)
     }
 }
 
@@ -272,11 +260,10 @@ pub(crate) fn net_arena_choose_action(
     search_rng: &mut StdRng,
     base_sims: u32,
     c_puct: f64,
-    preference: bool,
     search_config: &SearchConfig,
 ) -> Action {
     net_arena_choose_action_with_tree(
-        net, state, actions, search_rng, base_sims, c_puct, preference, search_config, None,
+        net, state, actions, search_rng, base_sims, c_puct, search_config, None,
     )
 }
 
@@ -295,35 +282,30 @@ pub(crate) fn net_arena_choose_action_with_tree(
     search_rng: &mut StdRng,
     base_sims: u32,
     c_puct: f64,
-    preference: bool,
     search_config: &SearchConfig,
     retained: Option<&mut Option<crate::net_mcts::RetainedTree>>,
 ) -> Action {
     if actions.len() == 1 {
         return actions[0].clone();
     }
-    let preference_candidate = if preference { builder_drafting_preference(state) } else { None };
     // par.5b (`PREREG_r5_net_vs_solver.md`): eigene Runde-5-Sims dieser Seite,
     // par.4d (`PREREG_entity_search_generations.md`): eigene Sims je Runde 1-4;
     // bei ungesetzten Feldern exakt `base_sims` (Bestand).
     let base = crate::net_mcts::round_adjusted_base_sims(state, base_sims, search_config);
     let s = net_effective_sims(base, actions.len());
-    preference_candidate
-        .or_else(|| {
-            // par.4d Arm R2: Beleg je Knotenart (Budget `s`, gelaufene
-            // Simulationen als Differenz des thread-lokalen Zaehlers). Reine
-            // Zaehlung; ausgegeben nur, wenn eine Seite `node_kind_net_sims` setzt.
-            let before = crate::net_mcts::search_simulations_executed();
-            let chosen = match retained {
-                None => net_search_drafting_action(net, state, s, c_puct, false, search_rng, search_config),
-                Some(tree) => crate::net_mcts::net_search_drafting_action_reuse(
-                    net, state, s, c_puct, search_rng, search_config, tree,
-                ),
-            };
-            let executed = crate::net_mcts::search_simulations_executed() - before;
-            crate::net_mcts::note_node_sims(state, actions, search_config, s, executed);
-            chosen
-        })
+    // par.4d Arm R2: Beleg je Knotenart (Budget `s`, gelaufene Simulationen als
+    // Differenz des thread-lokalen Zaehlers). Reine Zaehlung; ausgegeben nur,
+    // wenn eine Seite `node_kind_net_sims` setzt.
+    let before = crate::net_mcts::search_simulations_executed();
+    let chosen = match retained {
+        None => net_search_drafting_action(net, state, s, c_puct, false, search_rng, search_config),
+        Some(tree) => crate::net_mcts::net_search_drafting_action_reuse(
+            net, state, s, c_puct, search_rng, search_config, tree,
+        ),
+    };
+    let executed = crate::net_mcts::search_simulations_executed() - before;
+    crate::net_mcts::note_node_sims(state, actions, search_config, s, executed);
+    chosen
         .unwrap_or_else(|| actions[0].clone())
 }
 
@@ -347,7 +329,6 @@ pub(super) struct NetSelfPlayAgent<'n> {
     pub(super) deterministic: bool,
     pub(super) pcr_full_prob: Option<f64>,
     pub(super) pcr_cheap_sims: u32,
-    pub(super) preference: bool,
     /// PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot): siehe
     /// `NetArenaAgent`s gleichnamiges Feld -- Self-Play (item 3 der Prereg-
     /// Spezifikation) nutzt EIN Spec fuer beide Seiten (beide Seiten SIND
@@ -386,7 +367,6 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             Some(false) => crate::net_mcts::pcr_cheap_base_sims(state, self.pcr_cheap_sims, &self.search_config),
             _ => crate::net_mcts::round_adjusted_base_sims(state, self.base_sims, &self.search_config),
         };
-        let preference_candidate = if self.preference { builder_drafting_preference(state) } else { None };
         // Sechster Wert (PREREG_targeted_branching.md par.7): Policy-Diskrepanz,
         // nur aus einer echten Suche und nur bei aktivem Knopf `Some`.
         let mut root_win_p = None;
@@ -394,9 +374,6 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
         let mut search_sims = None;
         let (chosen, policy, root_q, root_child_q, fallback, policy_kl) = if actions.len() == 1 {
             let a = actions[0].clone();
-            let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
-            (a, vec![e], None, Vec::new(), false, None)
-        } else if let Some(a) = preference_candidate.clone() {
             let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
             (a, vec![e], None, Vec::new(), false, None)
         } else {
@@ -445,7 +422,6 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             // PCR-Wurf (Muster Startkuppel-Streuung). Ohne Rueckfall exakt der
             // Bestandswert `pcr_is_full`.
             policy_target_valid: if fallback { Some(false) } else { pcr_is_full },
-            preference: preference_candidate,
             fallback_random_action: fallback,
             policy_kl,
         }

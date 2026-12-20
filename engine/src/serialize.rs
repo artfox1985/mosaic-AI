@@ -270,7 +270,7 @@ fn serialize_player(state: &GameState, pi: usize) -> Value {
     // Erreichbarkeits-Groessen, einmal gerechnet (siehe Kommentar am
     // json!-Block unten).
     let remaining = crate::color_supply::remaining_colors(state);
-    let f_max = crate::plate_builder::achievable_column_fill(p, &remaining);
+    let f_max = crate::column_build::achievable_column_fill(p, &remaining);
     let mut reachable_mask: u64 = 0;
     for r in 0..6usize {
         for c in 0..6usize {

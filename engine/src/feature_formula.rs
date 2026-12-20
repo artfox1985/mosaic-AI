@@ -351,8 +351,8 @@ mod tests {
                 let cur = s.current_player;
                 let rem1 = crate::color_supply::remaining_colors(s);
                 let rem2 = crate::color_supply::still_reachable_colors(s, cur);
-                let a1 = crate::plate_builder::achievable_column_fill(&s.players[cur], &rem1);
-                let a2 = crate::plate_builder::achievable_column_fill(&s.players[cur], &rem2);
+                let a1 = crate::column_build::achievable_column_fill(&s.players[cur], &rem1);
+                let a2 = crate::column_build::achievable_column_fill(&s.players[cur], &rem2);
                 for c in 0..6 {
                     assert_eq!(f1[B1_FLAT_START + c], (a1[c] / 6.0) as f32, "{ctx}: B1 Formel 1 Stelle {c}");
                     assert_eq!(f2[B1_FLAT_START + c], (a2[c] / 6.0) as f32, "{ctx}: B1 Formel 2 Stelle {c}");

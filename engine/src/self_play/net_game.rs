@@ -238,7 +238,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         deterministic,
         pcr_full_prob,
         pcr_cheap_sims,
-        preference: true,
         search_config: agent_config(0),
         tau_argmax_override,
     };
@@ -250,7 +249,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         deterministic,
         pcr_full_prob,
         pcr_cheap_sims,
-        preference: true,
         search_config: agent_config(1),
         tau_argmax_override,
     };

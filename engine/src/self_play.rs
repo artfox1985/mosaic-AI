@@ -664,22 +664,6 @@ pub fn run_net_self_play(
             } else {
                 None
             });
-            // PREREG_ownership_corpus.md §3.1-Nachruestung: `plate_builder::
-            // PARTIE_SEED` ist wie `GAME_WEIGHT` oben thread-lokal -- MUSS
-            // HIER gesetzt werden (nicht in der aeusseren `play`-Closure),
-            // aus demselben Grund (`run_with_watchdog` spawnt einen NEUEN OS-
-            // Thread fuer genau diese Closure). Kein Reset auf `None` noetig:
-            // dieser Thread ist NEU (ein frischer `std::thread::spawn` je
-            // Partie, siehe `run_with_watchdog`-Doku), es gibt keine
-            // Folge-Partie, die ihn wiederverwenden koennte -- anders als bei
-            // rayon-Worker-Threads (siehe die ausfuehrlichen Leck-Warnungen in
-            // column_build.rs) ist ein "vorher"-Zustand hier strukturell
-            // ausgeschlossen. Ohne diesen Aufruf bliebe `PARTIE_SEED` auf
-            // `None` -- `column_build::choose_column`s/`plate_builder::waehle_
-            // kandidat`s Seed-Streuung wuerde dann nie greifen (Bestands-
-            // verhalten des jeweiligen "kein Seed"-Zweigs: stabil kleinste
-            // Spalte/kleinster Index statt gestreut).
-            crate::plate_builder::set_game_seed(Some(per_game_seed));
             // Blatt-Stichprobe (par.7f Stufe 2): Reservoir in DIESEM Partie-Faden,
             // eigener Strom aus dem Partie-Seed. Bei k = 0 nichts abgeleitet.
             if leaf_k > 0 {
@@ -796,7 +780,6 @@ pub fn run_net_self_play(
                 } else {
                     None
                 });
-                crate::plate_builder::set_game_seed(Some(excursion_seed));
                 crate::profiling::selfplay_profile::timed(
                     crate::profiling::selfplay_profile::SelfplayCat::TotalSelfplay,
                     || {
@@ -933,7 +916,6 @@ pub fn run_net_self_play(
                             } else {
                                 None
                             });
-                            crate::plate_builder::set_game_seed(Some(playout_seed));
                             let (records, _branch, _deviated) = play_net_self_play_game(
                                 &net_leaf_thread,
                                 base_sims,
