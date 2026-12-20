@@ -954,7 +954,7 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
 | Groesse | 52.000 Partien, EINE Klasse, alle mit Policy | Fenster 52.000 gegen 26.000 +4,36 je Partie (z 9,0), `PREREG_entity_g3_experiment_plan.md` par.13a; groessere Fenster sind nicht gemessen |
 | Anteil Erzeuger | 40.000 Partien (77 %) vom g4-Erzeuger, zwei Seeds je Haelfte | wie g3 |
 | Arten im Erzeuger-Teil | Wuerfel 4.000, normal 8.000, Ausflug 14.000, Weg C 14.000 (10/20/35/35 %) | Uebernahme aus g3, kein eigener g4-Beleg |
-| S | ALLE Partien mit S-Spec (`two_pass_symmetric` 1), kein Einpass-Teil | par.4c NACHTRAG 2026-12-20 (Nutzer "S ueberall"); der fruehere Split 50 % ist ueberholt |
+| S | Weg C und Wuerfel mit S-Spec (`two_pass_symmetric` 1), die Ausflug-Klasse (14.000) Einpass | par.4c NACHTRAG 2026-12-20 (Nutzer "S ueberall"), fuer die Ausflug-Klasse zurueckgenommen 2026-12-20 (par.11d Nr. 6, Nutzer "Einpass für die ausflugklasse") |
 | Altbestand | 12.000 Partien (23 %): die 8.000 g1-b58 und 4.000 Tessa aus dem g3-Fenster, ODER statt ihrer g2-b90-Partien (Wahl offen, siehe unten) | g3: Altbestand-Tausch bei diesem n nicht aufloesbar (`PREREG_entity_g3_window.md` Zeile 409); kleinster Eingriff ist die unveraenderte Uebernahme |
 | Erzeuger-Netz | ohne Loeser-Eingaben: g3-b31 (beide Seeds, Merkmalsformel 2, ONNX `models/alphazero_g3-b31sN_leafeu.onnx`); frueher g3-b30 (bedingt auf t104/t105, erfuellt) | ENTSCHIEDEN 2026-12-20 (Nutzer: *"ja, g3-b31 als erzeuger."*), `PREREG_entity_net_tiling.md` par.4i-h-12 (Entscheid) und par.4i-h-13 (g3-b31 gegen g3-b30 -0,44 je Partie, z -0,86, 80 Bloecke: gleich stark; Formel 2 wie das g4-Training); Grundlage g3-b30: ebd. par.4i-g, par.4i-h-8 |
 | Erzeuger-Spec | S0 und ST (`tiling_leaf_enumeration` 1) mit ST auch in Runde 5 (`tiling_leaf_round5` 1), dazu S fuer alle Partien | ebd. par.4i-g; par.4c NACHTRAG; ST in Runde 5 ist seit 2026-12-20 Standard der ST-Specs (Nutzer, `PREREG_entity_net_tiling.md` Z.1905 und Z.3189; `models/g3-b30sN_st.spec.json` tragen das Feld). Specs `models/g3-b31s1_st.spec.json` / `g3-b31s2_st.spec.json` (Commit 7f21c7a7), byte-gleich mit `g3-b30sN_st.spec.json` (cmp 2026-12-20). Die Arena S am g3-b30 (t108/t109, ebd. par.4i-h-12) traegt: +5,66 je Partie, z 8,9; am g3-b31 UNGEMESSEN (Uebertragung angenommen, ebd.) |
@@ -1020,7 +1020,8 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    laufen wie in g3 als eine Klasse "policy" mit 11.000). Rezept `models/entity_g4_generation.recipe.json`; Dateien
    heissen nach dem Erzeuger `selfplay_g3-b31sN-<art>`; Seed-Basen ab 20400000 (gegreppt frei in Rezepten und
    Ketten, 2026-12-20).
-6. **Kosten.** HERLEITUNG aus par.4c NACHTRAG: rund 4,36 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also
+6. **Kosten.** (UEBERHOLT durch den Probe-Chunk unten: 8,3 s je Partie, rund 90 h auf einer Maschine.) HERLEITUNG aus
+   par.4c NACHTRAG: rund 4,36 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also
    rund 48 h auf einer Maschine (beim frueheren Split 3,80 s und rund 42 h). Die Mehrkosten von ST im Self-Play sind nicht gemessen (`PREREG_entity_net_tiling.md` par.4i-g);
    vorher ein Probe-Chunk je Spec mit gemessener Wanduhr.
    **Probe-Chunk registriert VOR dem Lauf (2026-12-20):** Kette `tools/chains/entity_g4_probe_chunk.ps1`, je Art von
@@ -1170,3 +1171,10 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    eine Generation lang wieder nur rund ein Zehntel aufnahm, in R4/R5 kaum etwas. **Die Sims-Zahl ist damit nicht der
    Engpass; die Grenze sitzt bei Training, Kapazitaet oder Datenmenge** (dasselbe Muster wie g3: 9 Prozent; Epochen-
    Befund dort: spaete Epochen nehmen kaum mehr auf). Kein Entscheid allein aus diesem Punkt; er stuetzt "Sims bleiben".
+9. **Generationswechsel, Stand 2026-12-20.** Speicher: der g3-Cache `data/.cache_g3_52k_chip1_nosolver_ff2.h5` traegt
+   9.820.780 Zeilen in 1.727.650.329 Byte Datensaetzen (h5py `get_storage_size`), rund 176 Byte je Zustand; das
+   g4-Fenster ist gleich gross (52.000 Partien), rund 1,7 GB (HERLEITUNG). Wheel: Kontrakt `a1741081e1b02a96`, Engine
+   1.1.0, im Lauf-Manifest des Probe-Chunks. Golden-Probe des Erzeugers entfaellt (g3-b31 wird nicht eingefroren,
+   Nutzer 2026-12-20). Dosispruefung (Skill Schritt 1b) ist fuer g4 NICHT vorbereitet; die g2-Dosiskurve ist auf
+   Nutzer-Anweisung geschlossen (`PREREG_entity_g2_dose_curve.md`). Erzeugungskette `tools/chains/entity_g4_generation.ps1`
+   (Trockenlauf gruen, beide Seeds).
