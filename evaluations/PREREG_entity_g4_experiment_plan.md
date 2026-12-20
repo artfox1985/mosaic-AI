@@ -1143,3 +1143,30 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      noch eine Staerkearena direkt (H1 in g3: Spielstaerke durch 2N gepaart -0,06, `PREREG_entity_net_tiling.md`).
    - **NUTZER-ENTSCHEID 2026-12-20: Staerkearena N gegen 2N gestrichen, Sims bleiben** (*"Streichen"*). Spec
      `models/g3-b31s1_st_2n.spec.json` bleibt als Messbeleg von (2).
+8. **Rueckblick: hat das g3-Training die Luecke aufgenommen? (registriert 2026-12-20 VOR dem Lauf; Skill Schritt 1b Nr.
+   6, Vorbild `PREREG_entity_g3_window.md` par.13.4 (c)).** Kette `tools/chains/entity_g4_absorption.ps1`,
+   `net_search_divergence.py` auf dem g3-Val-Satz (`data/window_entity_g3_val.txt`, nicht trainiert), Klassen
+   `g2-b90s1-policy` (31 Dateien) und `g2-b90s2-policy` (27), Grundmenge Drafting-Entscheide mit Suche und mehr als einer
+   legalen Aktion, Einheit nats je Entscheid. Prior des g3-Erzeugers g2-b87sN (die Luecke) gegen g3-b31sN (was bleibt),
+   je Seed auf der Klasse seines eigenen Erzeugers (s1-Netze auf `g2-b90s1-policy`, s2 auf `-s2-`). Aufnahme = 1 -
+   KL(g3-b31) / KL(g2-b87), je Runde und gepoolt. BESCHREIBEND; Lesehilfe: g3 nahm 9 Prozent auf (rund 0,09 nats), das
+   Zielrauschen liegt nach par.7 Nr. 8 bei rund 0,17 nats (HERLEITUNG). Kein Entscheid aus diesem Punkt allein.
+   **ERGEBNIS 2026-12-20: wieder rund 9,5 Prozent aufgenommen, die lernbare Luecke bleibt gross.** Artefakte
+   `evaluations/artifacts/g4_absorption_{g2-b87s1,g2-b87s2,g3-b31s1,g3-b31s2}.json`, Kette 972 s (cuda); Grundmenge
+   Drafting-Entscheide mit Suche und mehr als einer legalen Aktion, s1 n 45.585, s2 n 39.168, Einheit nats je Entscheid.
+
+   | Runde | s1 KL g2-b87 / g3-b31 | Aufnahme s1 | s2 KL g2-b87 / g3-b31 | Aufnahme s2 |
+   | --- | --- | --- | --- | --- |
+   | R1 | 0,632 / 0,522 | 17,5 % | 0,738 / 0,628 | 14,9 % |
+   | R2 | 0,995 / 0,878 | 11,8 % | 1,018 / 0,896 | 12,0 % |
+   | R3 | 1,031 / 0,938 | 9,0 % | 1,077 / 0,964 | 10,5 % |
+   | R4 | 1,038 / 0,989 | 4,7 % | 1,042 / 0,988 | 5,2 % |
+   | R5 | 0,922 / 0,881 | 4,5 % | 0,853 / 0,833 | 2,3 % |
+   | gepoolt | 0,923 / 0,836 | 9,4 % | 0,951 / 0,861 | 9,5 % |
+
+   Zug der Suche ungleich Prior-Favorit gepoolt 0,508 -> 0,489 (s1), 0,512 -> 0,495 (s2). Lesart nach der Sims-Lesart im
+   Skill (Schritt 1b): nach dem g3-Training bleiben 0,84-0,86 nats; abzueglich des g3-Rauschbodens von rund 0,17 nats
+   (Bezug, fuer g3-b31 in Erzeugungsform nicht messbar, HERLEITUNG) rund 0,67-0,69 nats lernbar, von denen das Training
+   eine Generation lang wieder nur rund ein Zehntel aufnahm, in R4/R5 kaum etwas. **Die Sims-Zahl ist damit nicht der
+   Engpass; die Grenze sitzt bei Training, Kapazitaet oder Datenmenge** (dasselbe Muster wie g3: 9 Prozent; Epochen-
+   Befund dort: spaete Epochen nehmen kaum mehr auf). Kein Entscheid allein aus diesem Punkt; er stuetzt "Sims bleiben".

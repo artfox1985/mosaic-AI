@@ -58,14 +58,34 @@ Partien", `PREREG_entity_g2_window.md` par.7c) werden VOR dem Start beantwortet,
 Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b, `PREREG_entity_g2_generation_sims.md` par.4b-4d).
 
 **Sims (je Klasse, vor allem der Schwarm):**
+
+**Die Frage hinter allen Sims-Messungen (Nutzer 2026-12-20):** *"die frage war ob die sim Anzahl reicht um dem netz
+was neues beizubringen"*. Nicht gefragt ist, ob mehr Sims staerker SPIELEN; eine Staerkearena N gegen 2N beantwortet
+eine andere Frage (in g3 schon als Nullbefund gemessen, Arm H1, `PREREG_entity_net_tiling.md`). Die Lesart je Teil:
+- **Wert:** sagt der Suchwert den Ausgang besser voraus als das rohe Netz (Nr. 1, U-Brier Netz minus Suche
+  signifikant positiv), hat die Suche beim Wert etwas zu lehren.
+- **Policy:** weicht die Suche vom Prior-Favoriten ab (Nr. 2), ist das nur dann Lehrstoff, wenn die Abweichung
+  WIEDERHOLBAR ist: zwei Suchen desselben Netzes mit gleichen Sims und anderem Seed muessen deutlich seltener
+  voneinander abweichen als die Suche vom Prior (Rauschboden). Abweichung vom Prior weit ueber dem Rauschboden =
+  lernbares Signal; in der Naehe des Rauschbodens = Zielrauschen.
+- **Rueckblick (Nr. 6):** nimmt das Training von der lernbaren Luecke (KL(Suche || Prior) minus Rauschboden) nur
+  wenig auf, obwohl sie gross ist, fehlen keine Sims; der Engpass sitzt bei Training, Kapazitaet oder Datenmenge.
+  Erst wenn die lernbare Luecke klein wird, ist die Sims-Zahl der Engpass und eine hoehere Stufe zu pruefen.
+- **N gegen 2N (Nr. 3):** zeigt nur, ob 2N die Ziele AENDERT. Ob das mehr Lernbares ist, beantwortet der Vergleich
+  nicht; "aendert Zuege" ist kein Beleg fuer "lehrt mehr".
 1. **Suche gegen Netz beim Wert**, je Sims-Stufe und Runde, auf identischen Zustaenden (Vorstufe, Stammdatei par.6b;
    Werkzeuge `tools/checkpoint_val_eval.py` Block `root_q_compare` bzw. `tools/probes/net_search_divergence.py`).
    **Skala pruefen:** spielt die Suche mit E[u] (Margin-Kopf), ist der Brier gegen den Sieg die falsche Groesse;
    dann U-Brier fuer `root_q` und Brier gegen den Sieg fuer `root_win_p` (seit 2026-12-02 P(Sieg) bei Netzen mit
    Ausgang `value_p`). Regel vor dem Lauf registrieren.
 2. **Divergenz Netz gegen Suche** (wie oft, wie weit; `net_search_divergence.py`): Saettigung je Stufe.
-3. **Information oder Rauschen** auf denselben Stellungen (Lehrer @N gegen @2N ueber den DAgger-Pfad,
-   `tools/probes/sims_information_check.py`; Kontrolle: eine Runde mit gleichen Sims muss bitgleich sein).
+3. **Information oder Rauschen** auf denselben Stellungen. Der DAgger-Lehrerpfad (`sims_information_check.py`) ist seit
+   Commit 6b07a729 zurueckgebaut; Ersatz ist der Zugvergleich ueber den Arena-Entscheid,
+   `tools/probes/value_tower_move_divergence.py --spec <N> --spec-b <2N> --no-root-value` (gleiches Netz, Spec B mit
+   verdoppelten `node_kind_net_sims`, `r5_net_sims` gleich): Anteil verschiedener Zuege N gegen 2N gegen den
+   Rauschboden N gegen N mit zweitem Seed; Kontrolle R5 bitgleich. Grenze: der Arena-Entscheid sucht ohne
+   Wurzelrauschen und liefert nur Zuege, keine Policy-Verteilung; der Rauschboden der Erzeugung (mit Wurzelrauschen)
+   ist damit nicht messbar (g3-Wert als Bezug, `PREREG_entity_g3_window.md` "ERGEBNIS Rauschboden").
 4. **Spielt die kleinere Stufe gleichwertig?** Zugvergleich mit argmax auf den eigenen Stellungen
    (`tools/probes/swarm_move_agreement.py`, Record-Felder `MOSAIC_RECORD_PLAYED_ACTION=1`) und, wenn die Stufe
    kleiner als die Sockel-Stufe ist, die Staerkearena (g2-Fenster par.7d Punkt 1). Eine kleinere Stufe gewinnt
@@ -88,7 +108,8 @@ Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b,
 
 **Zeitpunkt:** Nr. 1 bis 5 sind die Vorschau mit dem neuen Erzeuger und laufen VOR der Erzeugung (danach sind die
 Partien gespielt); Nr. 6 ist der Rueckblick auf die abgelaufene Generation und laeuft beim Wechsel; Nr. 7 laeuft
-mit der Erzeugung. Eine Staerkearena N gegen 2N nur, wenn Nr. 3 Information zeigt (Nutzer 2026-12-11).
+mit der Erzeugung. Eine Staerkearena N gegen 2N nur, wenn Nr. 3 Information zeigt (Nutzer 2026-12-11) UND die Frage
+Spielstaerke ist; fuer die Lehrfrage oben traegt sie nicht (Nutzer 2026-12-20, g4: Arena gestrichen).
 
 **Partienzahl (je Klasse):**
 1. Fenster-Mengen in der Fenster-Prereg ENTSCHIEDEN (Sockel mit Policy, Schwarm nur Wert, Altbestand), mit Bestand
