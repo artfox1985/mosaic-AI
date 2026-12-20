@@ -148,7 +148,7 @@ erhoben. `strafleiste_gesamt` sind ueberwiegend Slot-Strafpunkte, keine Steine (
 | T6 Rumpftiefe 4 statt 2 | ungemessen, Knopf vorhanden | | g4-Prereg par.3 und par.8 (Agent) |
 | T2 `root_child_q`, T3 TD-Bootstrap, T5 weicheres Ziel | ungemessen, nicht gebaut | | g4-Prereg par.3 (Agent) |
 | T4 Zielsicherheit der Policy | ungemessen, GEBAUT | `train.py:192`, `engine/py/policy_certainty.py` | selbst gegreppt |
-| Exploration im Tiling (F4), Maximum-Verzerrung an ST-Blaettern (F5) | ungemessen | | Netz-Tiling Z.2542-2560 |
+| Exploration im Tiling (F4), Maximum-Verzerrung an ST-Blaettern (F5) | F4 in Runde 5 offline gemessen 2026-12-20: Wertkopf von g3-b30 verliert 1,65 / 1,81 Punkte je Stellung gegen den Bestabschluss (n 1.929), der Bestand 0,05; im Spiel waehlt in Runde 5 aber der Bestand. R1 bis R4 und F5 ungemessen; R1 bis R4 wird in g4 nicht gemessen (Nutzer 2026-12-20), Wiedervorlage bei der Planung der naechsten Generation | | g4-Prereg par.7 Nr. 9; Netz-Tiling Z.2542-2560 |
 | Adaptive Sims je Entscheid | ungemessen, nicht gebaut | | `PREREG_adaptive_sims.md` Kopf |
 | Ast W (mehrere Welten), Punkte-Utility, M4 | ungemessen | | search_knobs (Agent) |
 | Nutzen von Weg C und Ausflug in der Erzeugung | ungemessen, Nebenwirkung -3,73 fuer die abweichende Seite | | deviation_excursion_benefit (Agent) |
@@ -265,11 +265,9 @@ Fest, weil gemessen oder entschieden: Fenster 52.000 nach par.11d, Erzeuger g3-b
 Loeser-Eingaben, Kopf-Ast, Punktekoepfe mit Gewicht 0,5, Chip-Gedaechtnis. Merkmalsformel 2 wird fest oder faellt weg,
 je nach g3-b31.
 
-**Nachtrag 2026-12-20 (Nutzer: *"nimm das fuer g4 mit"*, registriert in der g4-Prereg par.7 Nr. 6):** die drei
-gebauten, nie gelaufenen Hebel laufen in g4 mit. T4 ist nach der Vorpruefung wieder gestrichen (g4-Prereg par.7 Nr. 7); Plan T4 bleibt damit bei drei Faktoren,
-jetzt T6, T2 und T1 (vollstaendig, 8 Zellen zu je 2 Seeds; T1 unter der Sichtbarkeit, mit diesem Vorbehalt gelesen) und Plan S4 ein 2^(4-1) mit
-Pass-Modus, c_scale, Sims-Profil und Ast W (`world_check`, Specs `models/g3-b15sN.spec.json`). Die Tabellen unten
-zeigen noch die Form mit je drei Faktoren.
+**Stand 2026-12-20 nach den Nutzer-Entscheiden des Tages** (g4-Prereg par.7 Nr. 6 bis 8): lambda je Runde und Ast W
+laufen mit (*"nimm das fuer g4 mit"*), T4 ist gestrichen (*"t4 kann raus"*) und das Thema Zielrauschen fuer g4
+geschlossen. Die Planform selbst (Faktorzahl) ist weiter Vorschlag.
 
 **Plan T4, Training: 3 Faktoren vollstaendig, 8 Zellen mit je 2 Seeds (16 Trainings, 16 Arenen).**
 
@@ -277,30 +275,36 @@ zeigen noch die Form mit je drei Faktoren.
 |---|---|---|
 | T6 Rumpftiefe | 2 / 4 Schichten | Knopf vorhanden; natives Lesen von mehr als 2 Schichten UNGEPRUEFT, Warmstart der neuen Schichten offen |
 | T2 `root_child_q` als Zusatzziel | aus / an | Verlust nicht gebaut, Daten vorhanden |
-| T4 Zielsicherheit der Policy | GESTRICHEN 2026-12-20 (Nutzer: *"t4 kann raus"*) | Vorpruefung: gewichtete Zugabweichung zweier Suchen -7,2 Prozent bei alpha 1, n 14.407, Zusammenhang nicht monoton (g4-Prereg par.7 Nr. 7) |
+| T1 lambda je Runde | einheitlich / kleiner in R1 und R2 | gebaut (`--value-target-lambda-by-round`); offline 0,001 bis 0,003 Brier, unter der Sichtbarkeit des Plans, laeuft auf Nutzer-Wort mit |
+
+Gestrichen: T4 Zielsicherheit (Vorpruefung -7,2 Prozent bei alpha 1, Zusammenhang nicht monoton) und alles zum
+Zielrauschen (das Mittel zweier Suchen nimmt 9,0 Prozent aus der Luecke Suche gegen Netz, n 14.407).
 
 - Bezug jeder Zelle: die Grundzelle (alle aus), gepaart, 200 Paare je Seed.
 - Genauigkeit eines Haupteffekts: 4 gegen 4 Zellen mal 2 Seeds; Plan T erreichte in derselben Form SE 0,48, sichtbar
   also ab rund 1,0 Punkt. Block-SD in den g3-Arenen 4,8 bis 6,4 (selbst gerechnet), nicht 5,7 fest.
 - Ein vierter Faktor (dann 2^(4-1), Aufloesung IV, weiter 8 Zellen) waere Formel 2, falls g3-b31 nicht entscheidet.
-  lambda je Runde bleibt draussen (offline 0,001 bis 0,003 Brier, unter der Sichtbarkeit).
 - Kosten (HERLEITUNG): Rumpf einer 52.000er-Zelle 2.800 bis 3.450 s je Seed ohne Nebenlast (measured_runtimes
   Z.657-658, Agent), die Kette rund das Dreifache; 16 Trainings also grob 35 bis 45 GPU-Stunden, mit 4 Schichten mehr.
 
-**Plan S4, Suche am Erzeuger g3-b30 mit ST: 3 Faktoren vollstaendig, 8 Zellen mit je 2 Seeds.**
+**Plan S4, Suche am Erzeuger g3-b30 mit ST: 4 Faktoren als 2^(4-1), Aufloesung IV, 8 Zellen mit je 2 Seeds.**
 
 | Faktor | Stufen | Stand |
 |---|---|---|
 | Pass-Modus | Z (zwei Paesse roh) / S | Spec-Feld vorhanden |
-| c_scale | 1,0 / Wert des Kalibrierwerkzeugs (0,269) | Spec-Feld vorhanden; der Wert ist gemessen, nicht gesetzt |
+| c_scale (Gewicht der Suchwerte gegen den Prior in der Gumbel-Wurzel) | 1,0 / Wert des Kalibrierwerkzeugs (0,269) | KORREKTUR 2026-12-20: KEIN Spec-Feld, nur `MOSAIC_GUMBEL_C_SCALE`, prozessglobal (`engine/src/net_mcts/gumbel.rs:57-75`); je Seite erst nach Umzug in `SearchConfig`, sonst nur armweise gegen einen gemeinsamen Gegner. Vorgeschichte an der 2D-Linie negativ: 0,3 senkte die Punkte beider Seiten um 13 Prozent (ebd. Z.35-46), 0,5 holte die Spalten nicht zurueck (`PREREG_gumbel_c_scale_arm.md`, Index). Im Plan nur, weil Diagnostik 5c mit 3,72 ueber der Schwelle 3 liegt |
 | Sims je Knotenart | heutiges Profil (Hauptentscheid 565) / Sparform (Hauptentscheid 400, N4) | Spec-Feld vorhanden |
+| Ast W, mehrere Welten bei knappen Zuegen | aus / `world_check` 2 | gebaut, nie gelaufen; Spec `models/g3-b15sN.spec.json` muss auf die Erzeuger-Spec umziehen, Zusammenspiel mit ST UNGEPRUEFT |
 
-- Fest dazu: ST auch in Runde 5 (H2, +0,52, Kostenfaktor 1,00).
+- Fest dazu: ST auch in Runde 5 (H2, +0,52, Kostenfaktor 1,00; seit 2026-12-20 Standard der ST-Specs).
+- Der Faktor Pass-Modus entfaellt als Faktor, wenn die Arena S am g3-b30 (t108/t109, eingetaktet) vorher entscheidet;
+  S waere dann fest oder verworfen, und der Plan haette drei Faktoren vollstaendig.
 - Kosten: 16 Arenen zu rund 3.590 s (t105), mit S das 1,3- bis 1,45-fache: rund 18 bis 20 Stunden, auf zwei Maschinen
   die Haelfte.
 - **Reihenfolge:** die Zelle "S an, sonst Grundform" zuerst und VOR der Erzeugung (Abschnitt 3.2).
 
-Ueberzaehlig, naechste Generation: T3, T5, Exploration im Tiling (F4), Ast W, Punkte-Utility, adaptive Sims.
+Ueberzaehlig, naechste Generation: T3, Exploration im Tiling (F4), Punkte-Utility, adaptive Sims. T5 (weicheres
+Policy-Ziel) faellt mit dem Thema Zielrauschen (Lesart des Koordinators).
 
 ## 7. Offene Messungen (benannt, nicht gefahren)
 

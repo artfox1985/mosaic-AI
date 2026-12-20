@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus (par.7 Nr. 7), Rueckbau des Knopfs nach g3-b31 und auf Freigabe des Nutzers -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), Rueckbau des T4-Knopfs nach g3-b31 und auf Freigabe des Nutzers; Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -451,6 +451,78 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      k = 2 rund 0,085 nats nicht lernbaren Anteil; der Hauptteil der Luecke Suche gegen Netz ist Signal, das das
      Netz nicht aufnimmt. NICHT geprueft: Abgleich Record-`policy` gegen das Cache-Ziel; ob der Blattwert-Modus die
      Policy-Logits unberuehrt laesst (Annahme).
+   - **VERDIKT 2026-12-20: Thema Zielrauschen fuer g4 GESCHLOSSEN** (Nutzer: *"thema zielrauschen für g4
+     schließen"*). In g4 wird weder ein Sicherheitsmass aus zwei Suchen noch ein gemitteltes Ziel gebaut, und es
+     gibt keine Zweitsuche in der Erzeugung. Damit entfallen fuer g4 die drei Hebel aus
+     `PREREG_entity_g3_window.md` par.14 ("Zielrauschen der Policy senken") und die Vorarbeiten "Sicherheitsmass je
+     Record festlegen" und "Lernbarer Anteil des Zielrauschens" (par.6; der zweite ist mit dem Ergebnis oben
+     beantwortet). Lesart des Koordinators, nicht Wortlaut des Nutzers: T5 (weicheres Policy-Ziel, par.3) greift am
+     selben Rauschen an und faellt mit; soll T5 aus einem anderen Grund laufen, braucht es ein eigenes Wort.
+9. **Vorpruefung Tiling-Wahl in Runde 5 gegen den wahren Endstand (Nutzer 2026-12-20: *"Nur Vorprüfung"*;
+   registriert VOR Bau und Lauf).** Anlass: Befund F4 in `PREREG_entity_net_tiling.md` (Z.2544-2553): die
+   Tiling-Wahl per Wertkopf (S0) ist ein Argmax ohne Streuung; ein unterschaetzter Abschluss wird nie gespielt.
+   Runde 5 ist die einzige Runde, in der der wahre eigene Endstand jedes Abschlusses bekannt ist
+   (`tiling_enumeration::completion_final_score`: Rundenpunkte plus Endwertung; das eigene Tiling haengt nicht vom
+   Gegner ab, ebd. par.4i-c Nachtrag).
+   - Grundmenge: Tiling-Beginne der Runde 5 (erster Tiling-Record je Partie und Spieler) aus
+     `data/window_entity_g3_val.txt`; Stellungen mit gerissener Aufzaehlung (`budget_exhausted`, `cap_hit`) werden
+     gezaehlt und ausgeschlossen. Einheit: Stellung. Die Partien stammen vom g3-Erzeuger g2-b90, NICHT von g3-b30.
+   - Netz: der g4-Erzeuger g3-b30 (beide Seeds), Bewertung jedes Abschlusses in der Form, die S0 dem Netz zeigt.
+     Kein Engine-Umbau, kein Wheel-Bau; nur vorhandene Bindings.
+   - Messgroessen: Anteil der Stellungen, an denen die Wahl den Endstand aendert (mehr als ein Endstand unter den
+     Abschluessen); dort Anteil, an dem der Netz-Favorit ein wahrer Bestabschluss ist; Verlust = bester Endstand
+     minus Endstand des Netz-Favoriten in Punkten (Mittel ueber ALLE Stellungen, P90, Anteil > 0 und >= 3);
+     Rangkorrelation Netzwert gegen Endstand je Stellung; worin sich Netz-Favorit und Bestabschluss unterscheiden
+     (gelegte Reihen, verbrauchte Chips), soweit aus dem Zustand lesbar.
+   - Leseregel (Festlegung des Koordinators, Schwellen von Hand): F4 gilt in Runde 5 als BELEGT, wenn der mittlere
+     Verlust mindestens 0,5 Punkte je Stellung betraegt ODER der Netz-Favorit an mindestens 20 Prozent der
+     Stellungen mit echter Wahl kein Bestabschluss ist; als NICHT belegt bei mittlerem Verlust unter 0,2 Punkten
+     UND unter 10 Prozent. Dazwischen beschreibend.
+   - Grenze: Runde 5 hat keinen Rest der Partie; ein Befund dort sagt, wie gut der Wertkopf Abschluesse ordnet,
+     nicht, was Streuung im Self-Play der Runden 1 bis 4 braechte. Fuer Runde 5 selbst gibt es mit
+     `round5_tiling_enumeration` eine Wahl ohne Netz (SR5); ein grosser Verlust waere zuerst ein Argument dafuer.
+   - **ERGEBNIS 2026-12-20: nach der Leseregel BELEGT, aber es ist KEIN Spielverlust in Runde 5.** Artefakt
+     `evaluations/artifacts/round5_tiling_choice_regret.json`, Sonde `tools/probes/round5_tiling_choice_regret.py`
+     (von einem Agenten gebaut; Zahlen am Artefakt, Code-Stelle selbst nachgelesen). Grundmenge 2.000
+     Tiling-Beginne der Runde 5 aus 100 Val-Dateien, 71 wegen `cap_hit` ausgeschlossen, n 1.929; Einheit Stellung,
+     Verlust in Punkten Endstand.
+     **Berichtigung der Registrierung:** die Wertkopf-Wahl S0 gilt im Spiel nur in Runde 1 bis 4
+     (`engine/src/self_play/tiling_step.rs:60`); in Runde 5 spielt der Bestand `best_first_step_round5`. Gemessen
+     ist also, wie der Wertkopf Abschluesse ordnen WUERDE, nicht, was die Linie in Runde 5 spielt.
+
+     | Kennzahl | g3-b30s1 | g3-b30s2 | Bestandswahl (ohne Netz) |
+     | --- | --- | --- | --- |
+     | Stellungen mit echter Wahl | 1.735 von 1.929 (89,9 %) | gleich | |
+     | Netz-Favorit ist Bestabschluss (echte Wahl) | 63,9 % | 64,1 % | |
+     | mittlerer Verlust, alle Stellungen | 1,65 [1,51; 1,81] | 1,81 [1,64; 1,99] | 0,05 [0,03; 0,08] (n 1.928) |
+     | Anteil Verlust > 0 / >= 3 | 32,5 % / 19,3 % | 32,2 % / 18,9 % | 1,5 % / 0,9 % |
+     | P90 / Maximum | 6 / 39 | 6 / 37 | 0 / 8 |
+     | Spearman Netzwert gegen Endstand je Stellung | 0,62 | 0,63 | |
+
+     Abschluesse je Stellung: Median 15, P90 168. An Stellungen mit Verlust behaelt der Netz-Favorit gegen den
+     Bestabschluss im Mittel 3,03 Bonuschips mehr, legt 0,98 Steine weniger und laesst 0,87 Reihen mehr ungelegt
+     (gepoolt n 1.248 Stellung-Netz-Paare). Kontrollen: bester Endstand der Sonde gleich dem Binding in 1.929 von
+     1.929 Stellungen; die Netz-Bewertung stimmt in Runde 1 bis 4 mit `tiling_s0_compare_batch_json` ueberein (59
+     von 59 je Seed), fuer Runde 5 lehnt das Binding ab, dort also nur Analogie. Laufzeit 590 s, 6 Threads, CPU,
+     GEBREMST (neben Training g3-b31).
+     **Lesart (HERLEITUNG):** der Wertkopf haelt in Runde 5 Chips zurueck, die nach Partieende nichts mehr wert
+     sind. Das ist das Verhalten, das in Runde 1 bis 4 richtig sein kann, und es ist in Runde 5 nie durch gespielte
+     Partien korrigiert worden, weil dort der Bestand legt: genau der Mechanismus von F4 (ein nie gespielter
+     Abschluss wird nie am Ausgang gemessen), nur an der Stelle, an der das Netz gar nicht waehlt. Ob S0 in Runde 1
+     bis 4 aehnlich danebenliegt, sagt die Messung NICHT; dort fehlt die Wahrheit, und dort wird gespielt, was das
+     Netz waehlt, die Abschluesse des Favoriten werden also korrigiert, die der Nicht-Favoriten nicht.
+     **Folgen:** (1) Runde 5 nicht auf den Wertkopf umstellen; der Bestand verliert 0,05 Punkte, das Netz 1,7.
+     (2) ST in Runde 5 (H2) bewertet nur den Abschluss mit dem hoechsten Endstand und ist davon nicht betroffen
+     (`engine/src/net_mcts/search_config.rs:533-538`). (3) F4 fuer Runde 1 bis 4 bleibt offen; messbar ueber
+     gepaarte Fortsetzungen (gleiche Stellung, zwei Abschluesse, Rest der Partie mit gleichen Seeds), das waere ein
+     Self-Play-Lauf und braucht ein Nutzer-Wort.
+     **Entscheid des Nutzers 2026-12-20: NICHT messen, Wiedervorlage bei der Planung der naechsten Generation.**
+     Gruende (Herleitung, nicht gemessen): keine Entscheidung in g4 haengt daran, weil Exploration im Tiling schon
+     auf die naechste Generation verschoben ist; der R5-Befund (Chips zurueckhalten, die nach Partieende wertlos
+     sind) uebertraegt sich vermutlich nicht auf Runde 1 bis 4, wo Chips ihren Wert behalten; die Messung haette
+     je Abschluss nur den Ausgang EINER ausgespielten Partie und braeuchte Tausende Paare. Faellt die Wahl in der
+     naechsten Generation knapp aus: kleine Stichprobe an Stellungen, an denen die zwei besten Abschluesse im
+     Netz-Wert eng beieinander liegen.
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 

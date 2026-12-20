@@ -970,6 +970,9 @@ Planung dazu (Entwurf, 2026-12-11): `PREREG_entity_g4_experiment_plan.md`.
   2. Ziele entrauschen: mehrere Suchen je Stellung mitteln (Re-Analyse, ggf. nur Runden 2-4, wo der Boden am hoechsten
      ist), oder das Suchziel weicher machen (Temperatur), damit ein einzelner Seed es weniger kippt.
   3. Verlust nach Zielsicherheit gewichten: Stellungen, an denen zwei Suchen sich widersprechen, zaehlen weniger.
+  **FUER g4 GESCHLOSSEN 2026-12-20 (Nutzer):** Hebel 1 gemessen (Rauschen rund 18 Prozent der Luecke, HERLEITUNG aus
+  9,0 Prozent bei zwei Suchen), Hebel 3 in der gebauten Form gestrichen, Hebel 2 nicht gebaut. Fundstelle
+  `PREREG_entity_g4_experiment_plan.md` par.7 Nr. 7 und 8.
 - **Bedingt: kuerzerer Generationstakt (Nutzer 2026-12-11: *"den takt koennen wir verringern wenn mal das netz
   stabil ist in der schleife"*).** Kleinere Generationen, oefter ein neuer Erzeuger, statt 52.000 Partien je
   Generation (Erzeugung rund 85 Stunden Maschinenzeit, par.13.4). Ausloeser: das Netz ist in der Schleife stabil;
