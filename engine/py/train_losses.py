@@ -9,7 +9,7 @@ Optimierer, Summen fuehren) und importiert die Namen zurueck, damit `train.LossS
 
 Entstanden als Refactor ohne Verhaltensaenderung (wortgleiche Operationen in gleicher
 Reihenfolge, Trainingslauf bitgleich). Ein neuer Verlust-Arm kommt in ein EIGENES Modul
-nach dem Muster von `policy_certainty.py` und wird hier nur eingehaengt (CLAUDE.md,
+nach dem Muster von `search_margin_form.py` und wird hier nur eingehaengt (CLAUDE.md,
 "Ausfuehrungsdateien wachsen nicht mit jedem Arm"), nicht in die Epochenschleifen.
 """
 from __future__ import annotations
@@ -22,7 +22,6 @@ import torch.nn.functional as F
 from config import MARGIN_ROUND_BLOCKS
 from margin_dist import margin_dist_loss, margin_dist_loss_by_round, margin_round_block_loss
 from neural_net import named_outputs, unpack_planes_batch, unpack_masks_batch
-from policy_certainty import certainty_weight_factor
 
 
 def plackett_luce_moon_loss(pred_moon, moon_targets):
@@ -115,9 +114,6 @@ class LossSetup:
     # `role_weighted_loss` die Summe, und ein Term mit Gewicht 0 wird NICHT addiert (kein
     # Gradient, auch kein 0 * NaN), aber weiter berechnet und protokolliert.
     role_weights: object = None
-    # g4 T4 (policy_certainty.py, `--policy-certainty-measure/-alpha`): (Mass, alpha) oder None =
-    # Bestand, bitgleich (der Block unten wird dann ganz uebersprungen).
-    policy_certainty: object = None
 
 
 @dataclass(frozen=True)
@@ -317,10 +313,9 @@ def prepare_base_batch(batch, dataset, device, encoder, pre_unpacked):
             rounds, targets_opp_points, opp_mask, targets_v_wdl, wdl_outcome)
 
 
-def policy_loss(pred_p, masks, targets_p, pol_w, rounds, loss_setup, device, apply_certainty):
+def policy_loss(pred_p, masks, targets_p, pol_w, rounds, loss_setup, device):
     """Policy-Verlust mit Maske. Gibt `(p_loss, rw)` zurueck; `rw` ist das Zeilengewicht
-    (--exclude-round5) oder None und geht in die Wert-artigen Verluste weiter.
-    `apply_certainty` True nur im Training (g4 T4), die Validierung gewichtet nicht."""
+    (--exclude-round5) oder None und geht in die Wert-artigen Verluste weiter."""
     # Policy Loss mit Masking:
     # Illegale Aktionen aus pred_p rausrechnen, dann renormalisieren
     masked_logits = pred_p + (masks - 1) * 1e9   # illegale Aktionen auf -inf
@@ -341,9 +336,6 @@ def policy_loss(pred_p, masks, targets_p, pol_w, rounds, loss_setup, device, app
 
     w = pol_w if rw is None else pol_w * rw
 
-    # g4 T4: Gewichtung nach Zielsicherheit (policy_certainty.py), nur im Training.
-    if apply_certainty and loss_setup.policy_certainty is not None:
-        w = w * certainty_weight_factor(targets_p, masks, w, *loss_setup.policy_certainty)
     p_loss = (per_sample_ce * w).sum() / w.sum().clamp(min=1e-6)
     return p_loss, rw
 

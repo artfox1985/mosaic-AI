@@ -2,7 +2,7 @@
 `_train_one_epoch`-Durchgang. Kein `test_`-Praefix, damit `unittest discover` die Datei nicht
 als Testdatei sammelt.
 
-Verbraucher: test_policy_certainty.py, test_lr_start_fraction.py, test_param_head_shared.py,
+Verbraucher: test_lr_start_fraction.py, test_param_head_shared.py,
 test_towers_value_arms.py. Stammt aus test_towers_followup_arms.py (Tuerme-Arm geschlossen,
 evaluations/PREREG_entity_shared_base_towers.md Zeile 1); das Netz ist seither das gemeinsame
 `MosaicEntityNet`, nicht mehr die Tuerme-Klasse.

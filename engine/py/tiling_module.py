@@ -178,7 +178,7 @@ def parse_spec(text) -> dict:
 
 
 def tiling_config_error(stage, spec, load_version, model_encoder, no_solver_inputs=False):
-    """Fehlertext oder None (Vorab-Pruefung, Muster `policy_certainty.certainty_config_error`).
+    """Fehlertext oder None (Vorab-Pruefung vor dem Datenaufbau).
     Ohne Stufe (Bestand) darf auch keine Spec gesetzt sein."""
     if stage is None:
         return None if not spec else "--tiling-module-spec ohne --tiling-module-stage."

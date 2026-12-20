@@ -189,7 +189,6 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
                     FLAT_ROUND_SCALE)
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
-from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
 from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 import feature_formula as ff  # Formel 2 (par.4i-h-11), Logik im Baustein
@@ -687,8 +686,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         (pred_points_logits, pred_value_wdl_logits,
          pred_opp_points) = _unpack_optional_outputs(model, _out)
 
-        p_loss, rw = policy_loss(pred_p, masks, targets_p, pol_w, s_rounds, loss_setup, device,
-                                 True)
+        p_loss, rw = policy_loss(pred_p, masks, targets_p, pol_w, s_rounds, loss_setup, device)
         rw = fold_value_weight(rw, s_value_w, device)
         p_loss = add_moon_term(p_loss, pred_moon, moon_targets, loss_setup, device)
 
@@ -755,7 +753,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 (_v_pred_points_logits, v_pred_value_wdl_logits,
                  v_pred_opp_points) = _unpack_optional_outputs(model, _vout)
                 v_p_loss, v_rw = policy_loss(v_pred_p, v_masks, v_targets_p, v_pol_w, v_rounds,
-                                             loss_setup, device, False)
+                                             loss_setup, device)
                 # par.5d: wie im Trainingsdurchgang -- Wertgewicht NACH dem
                 # Policy-Gewicht in `v_rw` falten (nur Wert-artige Verluste).
                 v_rw = fold_value_weight(v_rw, v_value_w, device)
@@ -1032,7 +1030,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
           file_list=None,
-          policy_certainty_measure=None, policy_certainty_alpha=None,
           tiling_module_stage=None, tiling_module_spec=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
@@ -1198,10 +1195,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_form_teacher_scope)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
-    # g4 T4: Gewichtung nach Zielsicherheit, Pruefung VOR dem Datenaufbau.
-    _certainty_err = certainty_config_error(policy_certainty_measure, policy_certainty_alpha)
-    if _certainty_err is not None:
-        sys.exit(f"❌ {_certainty_err}")
     _tiling_err = tiling_config_error(tiling_module_stage, tiling_module_spec, load_version, model_encoder, NO_SOLVER_INPUTS)
     if _tiling_err is not None:
         sys.exit(f"❌ {_tiling_err}")
@@ -1631,9 +1624,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # sonst schweigt das Manifest ueber den gefahrenen Arm.
         "moon_loss_weight": moon_loss_weight,
         "moon_target_source": moon_target_source,
-        **({"policy_certainty_measure": policy_certainty_measure,
-            "policy_certainty_alpha": policy_certainty_alpha}
-           if policy_certainty_measure is not None else {}),
         **({"tiling_module_stage": tiling_module_stage, "tiling_module_spec": tiling_module_spec}
            if tiling_module_stage is not None else {}),
         "extra_data_dir": extra_data_dir,
@@ -2659,8 +2649,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         exclude_round5=exclude_round5,
         value_weight=effective_value_weight, points_weight=effective_points_weight,
         moon_loss_weight=moon_loss_weight,
-        policy_certainty=(None if policy_certainty_measure is None
-                          else (policy_certainty_measure, float(policy_certainty_alpha))),
         mse_loss=mse_loss,
         margin_dist=((MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
                      if value_head == "margin" else None),
@@ -3930,14 +3918,6 @@ if __name__ == "__main__":
                              "Gegenstueck zu build_cache_incremental --file-list; gedacht "
                              "fuer rotierende Fenster, die sich nicht als Regex schreiben "
                              "lassen.")
-    # Ohne choices: der Name wird in certainty_config_error gegen CERTAINTY_MEASURES geprueft (die
-    # Parser-Tests bauen den Parser ohne Importe, tools/tests/source_parser.py).
-    parser.add_argument("--policy-certainty-measure", dest="policy_certainty_measure", default=None,
-                        help="g4 T4 (policy_certainty.py): Policy-Verlust nach Zielsicherheit gewichten. "
-                             "Mass aus dem Policy-Ziel (target_entropy = 1 - H/ln(n_legal)); Gewicht = "
-                             "(Mass/Mittel)^alpha, gekappt [0,25; 4,0], Mittel 1. Ungesetzt = Bestand.")
-    parser.add_argument("--policy-certainty-alpha", dest="policy_certainty_alpha", type=float,
-                        default=None, help="g4 T4: Exponent, Pflicht mit --policy-certainty-measure.")
     parser.add_argument("--tiling-module-stage", dest="tiling_module_stage", type=int, default=None,
                         help="D3 (tiling_module.py, par.4i-h-5): 1 = Modul anlernen (Basisnetz aus --load eingefroren), "
                              "2 = Gesamtnetz aus Stufe 1 weitertrainieren. Ungesetzt = Bestand.")
@@ -4302,8 +4282,6 @@ if __name__ == "__main__":
           head_warmstart=not args.no_head_warmstart, extra_data_dir=args.extra_data_dir,
           cache_file=args.cache_file,
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
-          policy_certainty_measure=args.policy_certainty_measure,
-          policy_certainty_alpha=args.policy_certainty_alpha,
           tiling_module_stage=args.tiling_module_stage, tiling_module_spec=args.tiling_module_spec,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
