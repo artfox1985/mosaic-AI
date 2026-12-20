@@ -1178,3 +1178,8 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    Nutzer 2026-12-20). Dosispruefung (Skill Schritt 1b) ist fuer g4 NICHT vorbereitet; die g2-Dosiskurve ist auf
    Nutzer-Anweisung geschlossen (`PREREG_entity_g2_dose_curve.md`). Erzeugungskette `tools/chains/entity_g4_generation.ps1`
    (Trockenlauf gruen, beide Seeds).
+   Altbestand-Liste `data/window_entity_g4_legacy.txt` (Nutzer 2026-12-20 *"Ja, wie vorgeschlagen"*), gebaut mit
+   `tools/build_window_entity_g4.py --legacy-out`: 1.200 Dateien = 12.000 Partien, je Klasse die ersten N Dateien des
+   g3-Fensters ohne g3-Val (g2-b90sN policy 220, excursion 140, dice 40; g1-b58-g3 policy 200, excursion 200). Das
+   ganze g4-Fenster samt Val baut dasselbe Werkzeug nach der Erzeugung (Val 50 je Erzeuger-Seed,
+   `random.Random(20261220 + Seed)`; der Seed ist vom Bauer gesetzt, Nutzer-Rueckfrage offen).
