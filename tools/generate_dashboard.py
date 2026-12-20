@@ -667,12 +667,15 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
 
     c_e, c_t = pc["cols"]["entity"], pc["cols"]["tessa"]
     tot = pc.get("totals", {})
-    def row(label, key, src_e, src_t, part, nd=2, lower_better=False):
+    def row(label, key, src_e, src_t, part, nd=2, lower_better=False, is_difference=False):
         e, t = src_e.get(key), src_t.get(key)
         if e is None or t is None:
             return ""
+        # Eine Groesse, die selbst schon Entity minus Gegner ist (Margin), wird nicht noch einmal
+        # differenziert: e - t waere die doppelte Margin.
+        d = e if is_difference else e - t
         return (f'<tr><th>{label}</th><td>{fmt(t, nd)}</td><td>{fmt(e, nd)}</td>'
-                f'<td class="{"pos" if (e - t >= 0) != lower_better else "neg"}">{fmt(e - t, nd, True)}</td>'
+                f'<td class="{"pos" if (d >= 0) != lower_better else "neg"}">{fmt(d, nd, True)}</td>'
                 f'<td>{part_chips(part, preregs, running) if part else ""}</td></tr>')
     te, tt = tot.get("entity", {}), tot.get("tessa", {})
     krows = [
@@ -692,7 +695,7 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
         krows.append(row(f"4 Platte: {esc(crit)}", crit, pc["criteria"]["entity"], pc["criteria"]["tessa"], "platten"))
     krows += [
         row("5 eigene Punkte", "punkte", c_e, c_t, None),
-        row("6 Margin zum Gegner", "margin", c_e, c_t, None),
+        row("6 Margin zum Gegner", "margin", c_e, c_t, None, is_difference=True),
     ]
     kpi = ('<table class="cmp"><tr><th>Kennzahl (je Partie)</th><th>Tessa</th><th>Entity</th><th>Entity-Tessa</th>'
            '<th>wird bearbeitet in</th></tr>' + "".join(x for x in krows if x) + "</table>")

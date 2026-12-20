@@ -18,8 +18,9 @@ def write_summary(art: Path, model: str, seed_no: int, seed: str, mean: float, r
             for m in ("net", "tiling_points", "special_points", "penalty") for r in range(1, 6)]
     doc = {"side_a": "EngineA", "side_b": "v35-b16_brierbest", "n_games": 400,
            "paired": {"mean": mean, "se": 1.0, "blocks": 40},
-           "kennzahlen": {"EngineA": {"volle_spalten": 1.5, "max_hoehe": 6.0, "punkte": 60.0},
-                          "v35-b16_brierbest": {"volle_spalten": 1.0, "max_hoehe": 5.0, "punkte": 50.0}},
+           "kennzahlen": {"EngineA": {"volle_spalten": 1.5, "max_hoehe": 6.0, "punkte": 60.0, "margin": mean},
+                          "v35-b16_brierbest": {"volle_spalten": 1.0, "max_hoehe": 5.0, "punkte": 50.0,
+                                                "margin": -mean}},
            "plate_points_mean": {"EngineA": {"Eckplatten": 11.0, "gesamt": 9.0},
                                  "v35-b16_brierbest": {"Eckplatten": 10.0, "gesamt": 8.0}},
            "rounds": {"rows": rows}}
@@ -65,6 +66,10 @@ class RefereeEdgeTest(unittest.TestCase):
         self.assertIn("minus eingefrorene Tessa (v35-b16_frozen)", page)
         self.assertIn("400 Partien", page)
         self.assertNotIn("\u2014", page)
+        # Margin ist schon Entity minus Gegner: Differenzspalte = Margin, nicht doppelt
+        margin_row = page.split("6 Margin zum Gegner")[1].split("</tr>")[0]
+        self.assertIn("+16.00", margin_row)
+        self.assertNotIn("+32.00", margin_row)
 
 
 if __name__ == "__main__":
