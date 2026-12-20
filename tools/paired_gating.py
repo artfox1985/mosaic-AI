@@ -630,8 +630,10 @@ def progress_line(tally: "GatingTally", n: int, max_pairs: int, block_size: int,
         if sd > 0:
             z_txt = f" (z {cum / (sd / len(means) ** 0.5):+.1f})"
     total = -(-max_pairs // block_size)
-    line = (f"  Block {tally.block_idx}/{total} ({dur:.0f}s) | Siege A:B {tally.a_wins_total}:{tally.b_wins_total}"
-            f" | Margin A-B Block {block_margin:+.2f}, kumulativ {cum:+.2f}{z_txt}")
+    # Modellnamen statt "A:B" (Nutzer 2026-12-20: "dort will ich die modellnamen sehen").
+    a, b = tally.name_a, tally.name_b
+    line = (f"  Block {tally.block_idx}/{total} ({dur:.0f}s) | Siege {a} {tally.a_wins_total} : "
+            f"{tally.b_wins_total} {b} | Margin {a} minus {b}: Block {block_margin:+.2f}, kumulativ {cum:+.2f}{z_txt}")
     if not fixed_length:
         line += f" | LLR {tally.llr:+.3f}"
     return line

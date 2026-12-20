@@ -13,9 +13,10 @@ from collections import Counter
 
 
 class SeedProgress:
-    def __init__(self, seeds: list[int], block: int = 5):
+    def __init__(self, seeds: list[int], block: int = 5, names: tuple[str, str] = ("A", "B")):
         self.expected = Counter(int(s) for s in seeds)
         self.block = block
+        self.name_a, self.name_b = names  # Modellnamen in der Zeile (Nutzer 2026-12-20)
         self.total_blocks = -(-len(self.expected) // block)
         self.pending: dict[int, list[float]] = {}
         self.done_margins: list[float] = []
@@ -57,5 +58,6 @@ class SeedProgress:
         self.t_block = time.monotonic()
         draws = f":{self.draws}R" if self.draws else ""
         short = f", {chunk_len} Seeds" if chunk_len != self.block else ""
-        return (f"[referee] Block {len(m)}/{self.total_blocks} ({dur:.0f}s{short}) | Siege A:B "
-                f"{self.wins_a}:{self.wins_b}{draws} | Margin A-B Block {m[-1]:+.2f}, kumulativ {cum:+.2f}{z}")
+        a, b = self.name_a, self.name_b
+        return (f"[referee] Block {len(m)}/{self.total_blocks} ({dur:.0f}s{short}) | Siege {a} {self.wins_a} : "
+                f"{self.wins_b} {b}{draws} | Margin {a} minus {b}: Block {m[-1]:+.2f}, kumulativ {cum:+.2f}{z}")

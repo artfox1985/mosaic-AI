@@ -832,7 +832,10 @@ def main() -> int:
     t_start = time.perf_counter()
     t_mono = time.monotonic()
     from arena_progress import SeedProgress
-    progress = SeedProgress(seeds, block=5)
+    # Anzeigename Seite A: Netzdatei ohne Endung, sonst der Log-Name (Heuristik, Artefakt A).
+    label_a = (Path(args.model_a).stem.removeprefix("alphazero_") if args.model_a and names[0] == "EngineA"
+               else names[0])
+    progress = SeedProgress(seeds, block=5, names=(label_a, names[1]))
     if len(blocks) == 1:
         # Seriell im ELTERNPROZESS -- die bereits gestarteten Worker werden
         # weiterbenutzt, kein zweiter Start. Bestandsverhalten.
