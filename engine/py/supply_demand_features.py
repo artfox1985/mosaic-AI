@@ -24,8 +24,8 @@ import json
 import os
 
 # Spiegel von `supply_demand.rs::SUPPLY_DEMAND_VALUES` (2 Spieler x 6 Reihen x
-# 4 Groessen). `tools/tests/test_supply_demand_features.py` haelt den Spiegel
-# gegen den Rust-Quelltext.
+# 4 Groessen). Den Spiegel gegen den Rust-Quelltext hielt
+# `test_supply_demand_features.py` (im Test-Review 2026-12-19 entfernt, E4 ist geschlossen; Spiegel jetzt ungeprueft).
 SUPPLY_DEMAND_VALUES = 48
 # Spiegel von `supply_demand.rs::SUPPLY_DEMAND_OFFSET`: der Block sitzt fest
 # hinter dem 888er-Basisvektor (= `neural_net.LEN_WITH_ORDERED_DESIGNS`).

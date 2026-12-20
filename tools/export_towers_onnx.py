@@ -19,7 +19,7 @@ STILL ueber tract, `Net::load_auto_forcing_native` lehnt es ab. Arenen mit diese
 deshalb auf BEIDEN Seiten ohne den Schalter (Muster g2-b30). Die Annahme, dass torch.onnx die
 Initializer unter ihrem Modulpfad ablegt, ist dieselbe wie beim Akteur/Kritiker-Export
 (`net.rs` sucht dort `actor.conv.pos`); geprueft wird sie in tools/probes/towers_parity.py
-(Punkt "native lehnt ab") und im Test tools/tests/test_entity_towers_net.py (mit onnx).
+(Punkt "native lehnt ab") und im Test `test_entity_towers_net.py` (mit onnx; im Test-Review 2026-12-19 entfernt).
 
 Der Exportweg ist der von `export_onnx.py` (`load_state_checked`, `_apply_margin_leaf_mode`,
 `_export_2d_graph`); `export_onnx.py` selbst bleibt unveraendert. train.py ruft `export` hier am

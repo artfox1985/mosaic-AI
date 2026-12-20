@@ -102,7 +102,7 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
   `--towers-phase 1|2`; Rezept `models/entity_g2_b35.recipe.json` (Klassen `phase1`, `phase2_row`, `phase2_game`; `phase2_game` am 2026-12-17 gestrichen);
   Kette `tools/chains/entity_g2_b35.ps1` (Schritte train1, eval1, train2, eval2); Export
   `tools/export_towers_onnx.py`; Paritaet `tools/probes/towers_parity.py`; Tests
-  `tools/tests/test_entity_towers_net.py`. Versionen `g2-b35sN_p1`, `_p2row`, `_p2game`.
+  `tools/tests/test_entity_towers_net.py` [Test im Test-Review 2026-12-19 entfernt]. Versionen `g2-b35sN_p1`, `_p2row`, `_p2game`.
   - **Kopf-Zuordnung (Bericht des Subagenten):** S1 = Token-Rumpf, Flach-Zweig, `points` (samt `points_dist`);
     S2 = `fusion`, `policy_head`; S3 = `value_fusion`, `value_head` (Margin), `margin_round_heads`. `opp_points`
     entfaellt. **OFFEN: Mondkopf** (keinem Turm zugeordnet, der Konstruktor lehnt ihn ab, :69).
@@ -247,7 +247,7 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
   ein Netz ohne `opp_points`), ein nativer Pfad waere eine weitere Engine-Aenderung.
 
 **Abnahme des Baus, 2026-12-04 abends (ausgefuehrt, Maschine frei):** `python -m unittest` ueber
-test_entity_towers_net, test_train_manifest_flags, test_train_recipe, test_margin_dist_head, dazu die beiden
+test_entity_towers_net [Test im Test-Review 2026-12-19 entfernt], test_train_manifest_flags, test_train_recipe, test_margin_dist_head, dazu die beiden
 Sonden-Tests: 133 von 133 gruen (im Export-Test fehlte `dynamo=False`, berichtigt). `cargo test --release`: 983
 bestanden, 0 fehlgeschlagen, darin die neuen Tuerme-Tests der nativen Inferenz. Wheel neu gebaut; Bitvergleich des
 Einzelnetz-Pfads alt gegen neu BITGLEICH (g2-b28s1, g2-b25s1, g1-b58, je 64 Zustaende,
@@ -799,7 +799,7 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
   alte Rechenweg. Knoepfe `--margin-form-sigma` und `--margin-form-sigma-by-round` in `train.py` (schliessen sich
   aus, nur mit Margin-Kopf und Suchwert-Beimischung; stehen im Manifest, im Resume-Abdruck und im Checkpoint).
   Rezeptklassen `phase2_b47a` bis `phase2_b47d` = `phase2_w128` (g2-b38) plus Breite; Kette `-Arm b47a..b47d`,
-  Versionen g2-b47asN bis g2-b47dsN. Tests `tools/tests/test_margin_form_soft.py` (17) gruen, volle Suite gruen
+  Versionen g2-b47asN bis g2-b47dsN. Tests `tools/tests/test_margin_form_soft.py` (17) [Test im Test-Review 2026-12-19 entfernt], damals gruen, volle Suite gruen
   (Bericht des Bau-Agenten: 989 Tests; vom Koordinator nachgefahren: die 49 Tests der drei betroffenen Dateien
   und die Zielverteilung von Hand an drei Zeilen).
   - **Bauform genau:** Glocke um die MITTE des Zielbereichs, ueber die Bereichskanten integriert, auf die Seite

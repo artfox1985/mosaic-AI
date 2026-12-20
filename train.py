@@ -3815,7 +3815,7 @@ if __name__ == "__main__":
                         help="Anzahl Trainings-Batches, die ein Hintergrund-Thread im Voraus baut "
                              "(get_batch, pin_memory, Entpacken von planes/masks; engine/py/"
                              "batch_prefetch.py). 0 = Bestand (Hauptthread). Gleiche Batches, gleiche "
-                             "Reihenfolge; Beleg tools/tests/test_batch_prefetch_parity.py.")
+                             "Reihenfolge; der Paritaetstest wurde im Test-Review 2026-12-19 entfernt.")
     parser.add_argument("--no-epoch-checkpoint", action="store_true",
                         help="Zwischenstand je Epoche NICHT schreiben (Default: schreiben, "
                              "rund 35 MB, atomar, nach erfolgreichem Ende geloescht). Aendert "

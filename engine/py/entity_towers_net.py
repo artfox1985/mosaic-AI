@@ -34,7 +34,7 @@ Warmstart aus einem gemeinsamen Entity-Checkpoint (par.3 Punkt 3): `towers_state
 kopiert dessen Fusion nach `fusion` UND `value_fusion` und laesst `points_head`/
 `opp_points_head` weg (der `points`-Kopf startet neu). Damit rechnet das Netz beim Start fuer
 Policy und Wert-Seite dasselbe wie der Ausgangs-Checkpoint
-(tools/tests/test_entity_towers_net.py).
+(Test `test_entity_towers_net.py` im Test-Review 2026-12-19 entfernt, Tuerme-Arm geschlossen).
 
 Erkennung im Checkpoint: Marker-Puffer `neural_net.TOWERS_MARKER_KEY`; `neural_net.
 build_model_from_checkpoint` baut damit diese Klasse. ADDITIV: `MosaicEntityNet` und alle
@@ -412,7 +412,7 @@ class MosaicEntityTowersNet(MosaicEntityNet):
 
         # Ab hier die Kopf-Logik von Mosaic2DNet.forward, mit `base` fuer points, `shared` fuer
         # die Policy und `value_shared` fuer die Wert-Seite. Die Gleichheit mit dem Elternteil
-        # beim Warmstart prueft tools/tests/test_entity_towers_net.py.
+        # beim Warmstart pruefte `test_entity_towers_net.py` (im Test-Review 2026-12-19 entfernt).
         pts_out = self.points_head(base)
         pts_logits = None
         if self.points_dist_bins > 0:

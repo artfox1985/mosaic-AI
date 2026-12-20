@@ -367,7 +367,7 @@ aus plattenblindem Spiel** -- fuer einen wirklich starken Spieler bleibt der
 Betrag offen.
 
 **Der Test, der das Netz ganz herausnimmt.** Geschrieben und bereitgelegt als
-`stack_draw_depth_probe.rs` (Anhang fuer das Dateiende von
+`stack_draw_depth_probe.rs` [Test im Test-Review 2026-12-19 entfernt] (Anhang fuer das Dateiende von
 `engine/src/self_play.rs`, `#[cfg(test)]`-Modul, kein Eingriff in
 Bestandscode). Er konstruiert Bretter statt sie zu spielen und variiert genau
 zwei Groessen: ob Kriterium 6 in `scoring_tile_ids` steht, und wie viele
@@ -452,7 +452,7 @@ konstruierte Test aus par.6b bleibt noetig.
 ### ERGEBNIS par.6b (2026-08-25, gelaufen)
 
 Angehaengt an `engine/src/self_play.rs` als
-`stack_draw_depth_probe::ziehtiefe_haengt_an_wertungsplatte_6_und_am_brettniveau`,
+`stack_draw_depth_probe::ziehtiefe_haengt_an_wertungsplatte_6_und_am_brettniveau` [Test im Test-Review 2026-12-19 entfernt],
 `cargo test --release --lib`, Laufzeit 0,04 s. Kein Netz, kein Korpus, kein
 Wurzelrauschen.
 

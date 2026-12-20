@@ -8,7 +8,7 @@ laufen Batch-Bau (corpus_dataset.MosaicDataset.get_batch: Fancy-Indexing je Feld
 duennen Policy-Ziele, pin_memory) und GPU-Schritt strikt NACHEINANDER. Dieser Baustein baut den
 naechsten Batch, waehrend die GPU den laufenden rechnet.
 
-BITGLEICHHEIT (Begruendung am Code, Beleg ueber tools/tests/test_batch_prefetch_parity.py):
+BITGLEICHHEIT (Begruendung am Code; der Paritaetstest wurde im Test-Review 2026-12-19 entfernt):
 - Der Iterator wird im HAUPTthread an derselben Stelle angelegt wie im Bestand (`iter(dataloader)`
   beim ersten `next` des Generators, also am Epochenanfang), und der ERSTE Batch wird ebenfalls im
   Hauptthread geholt. `RandomSampler` zieht seinen Seed aus dem globalen torch-RNG beim ersten

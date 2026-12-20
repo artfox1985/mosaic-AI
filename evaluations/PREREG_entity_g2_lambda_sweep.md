@@ -249,7 +249,7 @@ registriert VOR dem Lauf; ERGEBNIS registriert 2026-12-04, beide Lesungen gestue
 - **Bau (2026-12-04, VOR dem Lauf):** Dateimengen `tools/build_train_val_brier_file_sets.py`, Kette
   `tools/chains/entity_g2_train_val_brier.ps1` (je Arm und Seed zwei Aufrufe von `checkpoint_val_eval.py`, Umgebung
   `tools/chains/entity_g2_train_val_brier_env.json`), Auswertung `tools/probes/train_val_brier_readout.py` (Test
-  `tools/tests/test_train_val_brier_readout.py`, synthetisch).
+  `tools/tests/test_train_val_brier_readout.py` [Test im Test-Review 2026-12-19 entfernt], synthetisch).
 - **Dateimengen (geprueft, `evaluations/artifacts/train_val_brier_file_sets.json`):** der Val-Split steht in keinem
   Manifest; nachgerechnet wie `train.py` (Block `MOSAIC_VAL_POOL`: Fenster 2.600 Dateien, val_frac 0,0154, Pool 200
   Dateien, Split-Seed 20260707) ergibt er 40 Dateien, gleich `data/window_entity_g2_val.txt`. Die 40 Trainingsdateien

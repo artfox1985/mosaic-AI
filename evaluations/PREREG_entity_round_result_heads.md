@@ -452,7 +452,7 @@ Lesung: *"ja die lesung stimmt, registriere d als b87"*.
   `models/round_margin_blocks_g2-b87s<Seed>_r.pth` (nicht exportierbar). Vom Koordinator geprueft: Faltung an
   einer Handrechnung mit Randklemmung (Ergebnis 0,12 / 0,38 / 0,50 wie erwartet), `test_round_dist_convolved`
   16 Tests OK (selbst gelaufen). Laut Subagent dazu OK: `test_round_block_forms` 24, `test_round_block_probe` 23,
-  `test_entity_towers_net` 33, `test_towers_value_arms` 62. UNGEPRUEFT: ein Lauf auf echten Daten (Laufzeit und
+  `test_entity_towers_net` 33 [Test im Test-Review 2026-12-19 entfernt], `test_towers_value_arms` 62 (danach auf 34 gekuerzt). UNGEPRUEFT: ein Lauf auf echten Daten (Laufzeit und
   Speicher der Faltung je Batch, Stufe-1-Stand mit echten Gewichten laden); die Lehrer-Tabelle
   `data/.teacher_form_*.pt` liegt auf der Hauptmaschine nicht und wird beim ersten Lauf neu gerechnet. Die Kette
   bricht ab, wenn Zieldateien schon liegen (kein Neustart ohne Aufraeumen).
