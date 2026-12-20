@@ -219,6 +219,85 @@ oben. Ein `shuffle`, der nicht sagen kann, wessen Unwissen er modelliert, ist ei
 Wartestellung -- und eine Buendelung, die nicht sagen kann, welche Entscheidungen sie
 absichtlich zusammenlegt, genauso.
 
+## Aktionsraum (aus der README uebernommen und gegen den Code geprueft, 2026-12-20)
+
+Die README fuehrte bis 2026-12-20 eine Tabelle mit 414 Aktionen. **Das war der
+Stand vor den additiven Anbauten**; heute gilt `NUM_ACTIONS_BASE = 451`
+(`config.py:118`), mit dem Knopf `MOSAIC_CHIP_POLICY=1` 467 (`config.py:119-120`).
+Quelle der ID-Bildung ist `engine/src/features.rs::action_to_id` (:2538-2601);
+die Ausgabebereiche und ihre Kollisionsfreiheit prueft der Test
+`action_to_id_ranges_stay_within_num_actions_and_dont_collide` (:3479).
+
+| Typ (`type`) | IDs | Bedeutung | Fundstelle |
+| --- | --- | --- | --- |
+| `pass` | 0 | kein legaler Zug | features.rs:2542 |
+| `end_tiling` | 1 | Tiling-Phase beenden | :2543 |
+| (reserviert) | 2 | `UNKNOWN_ACTION_ID`, nie eine echte Aktion | :2374 |
+| `stone` | 10 bis 243 (Formel `10 + Farbe*48 + (Reihe+1)*6 + Fabrikindex`, Deckel 273) | Steine nehmen: Fabrik, Farbe, Zielreihe (Reihe -1 = Strafleiste) | :2544-2549 |
+| `tiling` | 274 bis 327 (`274 + Musterreihe*9 + Slotzeile*3 + Slotspalte`) | Platte in der Tiling-Phase setzen | :2550 |
+| `dome` / `choose_dome_slot` | 328 bis 354 (`328 + Auslage*9 + Slotzeile*3 + Slotspalte`) | Kuppelplatte aus der Auslage in einen Slot (auch die Startsetzung; die vier Rotationen fallen zusammen) | :2567-2569 |
+| `choose_draw_stack_slot` | 355 bis 390 (`355 + gezogene Platte*9 + Slotzeile*3 + Slotspalte`) | gezogene Stapelplatte in einen Slot | :2570-2573 |
+| `choose_dome_rotation` | 391 bis 394 | Rotation, gemeinsam fuer beide Pfade | :2574 |
+| `use_chips` | 395 bis 400 (`395 + Musterreihe`) | Reihe mit Bonuschips vollenden | :2575 |
+| `bonus_chip` | 401 bis 404 (`401 + Fabrikindex`) | aufgedeckten Chip nehmen | :2576 |
+| `dome_stack_peek` | 405 | 1 Punkt zahlen, verdeckte Platte ziehen (parameterlos) | :2578 |
+| `choose_moon_top` | 406 bis 410 (eine je Farbe) | Reihenfolge der Mondstapel (Weg A, 2026-09-18) | :2588 |
+| `choose_return_first` | 411 bis 413 (nach Zieh-Position) | Reihenfolge der zurueckgelegten Platten (R3, 2026-09-18) | :2592-2595 |
+| `dome_stack_stop` | 414 | "aufhoeren zu ziehen" (K2, 2026-11-30) | :2419, :2580 |
+| Zell-IDs des Tilings | 415 bis 450 (`415 + Zeile6*6 + Spalte6`) | zweite Abbildung derselben Tiling-Aktion, Zelle im 6x6-Raster (S1, 2026-12-03/07) | :2424-2450 |
+| Chip-Arten (nur mit `MOSAIC_CHIP_POLICY=1`) | 451 bis 465, 466 = Abschluss der Chip-Auswahl | S3 des Netz-Tilings | :2455-2462, `config.py:114-120` |
+
+Die Erweiterung ist ADDITIV (neue IDs hinten angehaengt), damit Alt-Modelle mit
+schmalerem Ausgang spielbar bleiben; die Suche gibt ihnen fuer fehlende IDs ein
+virtuelles Logit (`net_mcts::policy_logit_for_id`, features.rs:2415-2418).
+Die zwei Abbildungen der Tiling-Platzierung (274..327 und 415..450) stehen
+nebeneinander, weil die alte ID den `space_index` nicht kennt und in den Masken
+aller Bestandskorpora steckt (features.rs:2430-2438).
+
+## Cache-Format (aus der README uebernommen und gegen den Code geprueft, 2026-12-20)
+
+Der Trainings-Cache ist eine HDF5-Datei je Fenster (Monolith), zusammengesetzt
+aus Bloecken je Selfplay-Datei (`tools/build_cache_incremental.py`,
+`engine/py/corpus_cache_io.py::write_window_cache`, :376-396). Er traegt
+Kern-Felder (`states`, `policies`, `masks`, `values_wdl`, `wdl_outcome`,
+`root_q` u. a., `_CORE_FIELDS` :356-361), optionale Feldgruppen je Knopf
+(`_OPTIONAL_GROUPS` :366) und `planes` als eigenes Dataset.
+
+- **Bitpacken (geprueft):** `masks` ist strikt binaer und wird mit
+  `np.packbits` auf 1 Bit je Aktion gepackt (`corpus_dataset.py:185-210`; die
+  Datei nennt dort 406 Bit = 51 Byte als Rechenbeispiel aus der 406er-Zeit,
+  bei 451 Aktionen ergibt dieselbe Rechnung 57 Byte, **hergeleitet, nicht am
+  Cache gemessen**). `planes` ist ZWEITEILIG: die ersten 77 Kanaele (2772 Bit)
+  werden zu 347 Byte gepackt, die zwei wertetragenden Spezialfeld-Kanaele
+  (Werte 1..6 bzw. 0..3) haengen roh dahinter (72 Byte): **419 Byte je Zustand**
+  (`neural_net.py:884`, `:900`, `:1744-1747`). Ein Voll-Pack haette die zwei
+  Kanaele still auf 0/1 gedrueckt; `_pack_planes` bricht deshalb ab, wenn ein
+  Wert > 1 in den ersten 77 Kanaelen steht (corpus_dataset.py:228-243).
+- **Kompression: gzip Stufe 1, NICHT mehr lzf.** Die README nannte lzf. Seit
+  2026-11-21 gilt `CACHE_COMPRESSION = {"compression": "gzip",
+  "compression_opts": 1}` (`corpus_dataset.py:282-288`), weil das Schliessen
+  einer lzf-Datei unter h5py 3.16 / HDF5 2.0 auf Windows abstuerzt
+  (`docs/pitfalls.md`). Der Filter aendert nur die Ablage, nicht den Inhalt.
+- **Selbstauskunft:** die Datei traegt ihren Fenster-Schluessel als
+  Datei-Attribut (`mosaic_cache_key`, `mosaic_cache_key_full`,
+  `corpus_dataset.py:290-292`), damit `--cache-file` nie still den falschen
+  Korpus trainiert.
+- **Groesse: Altstand, nicht neu gemessen.** Die README nannte "2.025.784
+  Zustaende in 577 MB, rund 0,28 KB je Zustand" (Monolith v35-b01, lzf). Die
+  Zustandszahl steht belegt in `evaluations/PREREG_v35_window.md` (:243) und
+  `docs/measured_runtimes.md` (:611); die 577 MB habe ich NICHT wiedergefunden
+  und seit dem Wechsel auf gzip nicht neu gemessen. Der heutige Bedarf je
+  Zustand (888+ Merkmale, 451 Aktionen, Zusatzfelder je Knopf) ist ungemessen.
+- **Schluessel-Fallen** (Cache-Bau, bleiben gueltig): Knoepfe wie
+  `MOSAIC_IGNORE_POLICY_TARGET_VALID` und die Merkmalsbreite `INPUT_SIZE` sind
+  Teil des Block-Schluessels (`engine/py/file_cache_key.py`), die Bau-Umgebung
+  muss der Trainings-Umgebung gleichen; waehrend ein Waechter laeuft, darf
+  nichts geaendert werden, was seine Worker importieren (`config.py`,
+  `neural_net.py`); der Merge lehnt Bloecke abweichender Form ab, bevor er
+  schreibt. Diese Fallen stammen aus der alten README und sind
+  hier NICHT neu am Code nachgestellt (Schluessel-Beteiligung von
+  `INPUT_SIZE` und Knoepfen: `file_cache_key.py` geprueft, Rest ungeprueft).
+
 ## Konstanten mit Fallstrick
 
 - `bonus_points` in `dome.rs` ist ein **Diskriminator** (Special = 3,

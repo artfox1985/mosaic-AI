@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Explainer for non-specialists. Deliberately free of generation numbers, Elo values and counts that age; the live picture is docs/dashboard.html. Diagrams are inline SVG. -->
+<title>How Sumsi Thinks</title>
+<style>
+:root{--bg:#f6f4ee;--fg:#1f2430;--muted:#5b6170;--line:#d9d4c7;--card:#fffdf8;
+  --net:#2b6cb0;--net-soft:#dbe7f7;--search:#c2691b;--search-soft:#fbe6d0;--data:#2f855a;--data-soft:#d9f0e1}
+@media (prefers-color-scheme:dark){:root{--bg:#15181f;--fg:#eceae2;--muted:#a4a9b5;--line:#2f3440;--card:#1c2029;
+  --net:#7fb0ea;--net-soft:#1e2f45;--search:#f0a35c;--search-soft:#3d2a15;--data:#6fcf97;--data-soft:#17352a}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:"Segoe UI",system-ui,sans-serif;font-size:17px;line-height:1.55;margin:0;padding:0 16px 64px}
+.wrap{max-width:860px;margin:0 auto}
+header{padding:48px 0 24px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:Georgia,serif;font-size:clamp(34px,6vw,52px);line-height:1.05;margin:.2em 0 .3em}
+h2{font-family:Georgia,serif;font-size:clamp(22px,3.4vw,30px);margin:0 0 .4em}
+p{max-width:64ch;margin:0 0 1em}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+figure{margin:18px 0 0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+.tag{display:inline-block;padding:0 8px;border-radius:4px;font-size:14px}
+.n{background:var(--net-soft);color:var(--net)} .s{background:var(--search-soft);color:var(--search)} .d{background:var(--data-soft);color:var(--data)}
+svg text{fill:var(--fg);font-family:"Segoe UI",system-ui,sans-serif;font-size:14px}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <div class="eyebrow">Mosaic-AI</div>
+  <h1>How Sumsi Thinks</h1>
+  <p>Sumsi is the computer opponent in this project's board game, a private re-creation of <em>Azul Duel</em>. This page shows what happens inside the program when it makes a move, and how it got good. No formulas.</p>
+  <p><span class="tag n">Network: the gut feeling</span> <span class="tag s">Search: the calculating</span> <span class="tag d">Games: the teacher</span></p>
+</header>
+
+<section>
+  <h2>Two parts that need each other</h2>
+  <p>Sumsi is built from a <span class="tag n">network</span> and a <span class="tag s">search</span>.</p>
+  <p>The network is a large table of numbers that settled into place during training. Show it a position and it answers at once, with no calculation: <em>which moves look good?</em> and <em>how is this game going for me?</em> It is like an experienced player glancing at the board and having a feeling.</p>
+  <p>The search does the opposite. It tries things out: play a move, imagine the opponent's reply, keep going a few moves deep, then ask the network how the resulting position looks. It does this several hundred times for a single move.</p>
+  <p>The network tells the search where trying is worth the effort. The search corrects the network's feeling. Together they are one move.</p>
+  <figure>
+    <svg viewBox="0 0 760 170" role="img" aria-label="Position goes into the network, the network suggests moves to the search, the search tries them and asks the network again, the best move is played">
+      <rect x="10" y="50" width="130" height="60" rx="8" fill="none" stroke="currentColor" opacity=".5"/><text x="75" y="85" text-anchor="middle">Position</text>
+      <rect x="210" y="20" width="170" height="60" rx="8" fill="var(--net-soft)" stroke="var(--net)"/><text x="295" y="46" text-anchor="middle">Network</text><text x="295" y="66" text-anchor="middle">"these look good"</text>
+      <rect x="210" y="100" width="170" height="60" rx="8" fill="var(--search-soft)" stroke="var(--search)"/><text x="295" y="126" text-anchor="middle">Search</text><text x="295" y="146" text-anchor="middle">tries them out</text>
+      <rect x="610" y="50" width="130" height="60" rx="8" fill="none" stroke="currentColor" opacity=".5"/><text x="675" y="85" text-anchor="middle">The move</text>
+      <path d="M140 80 L210 55 M295 80 L295 100 M380 130 L610 90" stroke="currentColor" fill="none" opacity=".6"/>
+      <path d="M330 100 L330 80" stroke="currentColor" fill="none" opacity=".6"/>
+      <text x="460" y="62" text-anchor="middle" style="font-size:12px;fill:var(--muted)">"how does this end up?" asked again and again</text>
+    </svg>
+    <figcaption>Schematic. The search keeps asking the network about the positions it imagines.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>What the network looks at</h2>
+  <p>A network cannot see a board, only numbers, so every position is translated first. Sumsi's network reads the board as a grid of 36 cells (the 6×6 mosaic) and lets the cells <em>talk to each other</em>: a cell can ask "what is around me, and what does that mean for scoring?" This mechanism is called attention. It suits the game, because points come from patterns that span several cells.</p>
+  <p>Further numbers describe what is not on the board: the factories, the penalty track, the scores, the round, the active scoring plates, and what the player knows about hidden plates.</p>
+  <p>Out come the two answers: a score for every legal move, and a verdict on who is ahead. The verdict is not just "win or lose". The network predicts <em>by how many points</em> the game is likely to be won or lost, and the win chance is read off that. Betting on a margin gives it a finer signal than a plain yes or no.</p>
+</section>
+
+<section>
+  <h2>What the search does</h2>
+  <p>The search does not look at every move equally. It takes the few moves the network likes best (with a pinch of randomness so it does not always pick the same ones), tries each a number of times, drops the weaker half, and gives the survivors more attempts. This repeats until one move is left. That elimination in rounds is the core of the Gumbel search used here.</p>
+  <p>Why not simply calculate everything? There are far more possible games than atoms in the universe. The search gets by with a few hundred attempts per move only because the network tells it where to look.</p>
+  <p>The game also hides information, such as the faces of plates in the draw stack. The search therefore does not trust a single guess: it imagines possible hidden worlds that are consistent with what the player has actually seen, and never peeks at what it should not know.</p>
+</section>
+
+<section>
+  <h2>Where the learning comes from</h2>
+  <p>Before the search starts, the network has already made its guess. After the search, there is a better answer, because it was actually tried. The <strong>gap between the two</strong> is the lesson. Training nudges the network's numbers so that next time its first guess lands closer to what the search found. The same goes for the verdict: it is compared with how the game really ended.</p>
+  <p>Every time the network closes the gap, the search starts from better suggestions, so its answers improve too, and the gap opens again at a higher level. Feeling and calculation pull each other up.</p>
+</section>
+
+<section>
+  <h2>The loop: one generation after another</h2>
+  <p>Sumsi did not start from nothing and was not taught by a person. The starting point was a simple hand-written player, a rule-of-thumb program. It plays the game on a basic level, and it is still the fixed reference of the strength scale (defined as 1000 on the Elo scale, the rating system known from chess; 100 points of difference mean about a 64 % win rate for the stronger side).</p>
+  <p>From there, strength came in two ways:</p>
+  <ul>
+    <li><strong>Generations.</strong> Each generation plays a large number of games against itself, writes down every position with what the search found and how the game ended, trains a new network on that, and has it play a long match against the reigning champion. Only a clearly proven lead makes it the new champion. Then the loop starts again with the better player generating the games.</li>
+    <li><strong>Many small improvements.</strong> Between generations the recipe itself was tuned: a bigger pool of training games, the margin-based verdict described above, better search settings, and more. Each change was written down together with the rule for judging it before it was tried, so that results could not be talked into something they never were.</li>
+  </ul>
+  <figure>
+    <svg viewBox="0 0 760 120" role="img" aria-label="Loop: self-play, write down, train, prove against the champion, then repeat">
+      <g font-size="14">
+      <rect x="10" y="30" width="150" height="60" rx="8" fill="var(--data-soft)" stroke="var(--data)"/><text x="85" y="66" text-anchor="middle">1 · Self-play</text>
+      <rect x="205" y="30" width="150" height="60" rx="8" fill="var(--data-soft)" stroke="var(--data)"/><text x="280" y="66" text-anchor="middle">2 · Write it down</text>
+      <rect x="400" y="30" width="150" height="60" rx="8" fill="var(--net-soft)" stroke="var(--net)"/><text x="475" y="66" text-anchor="middle">3 · Train</text>
+      <rect x="595" y="30" width="150" height="60" rx="8" fill="var(--search-soft)" stroke="var(--search)"/><text x="670" y="66" text-anchor="middle">4 · Prove</text>
+      </g>
+      <path d="M160 60 L205 60 M355 60 L400 60 M550 60 L595 60" stroke="currentColor" opacity=".6" fill="none"/>
+      <path d="M670 92 L670 112 L85 112 L85 92" stroke="currentColor" opacity=".6" fill="none"/>
+    </svg>
+    <figcaption>The winner of step 4 plays the games of the next round of step 1.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Where to look next</h2>
+  <p>The current strength and the running experiments are on the generated dashboard (<code>dashboard.html</code>). The rules as the engine implements them are in <code>engine_manual.md</code>. The step-by-step view of a single search is in <code>entity_search_walkthrough.html</code>.</p>
+</section>
+</div></body>
+</html>
