@@ -60,4 +60,4 @@ class SeedProgress:
         short = f", {chunk_len} Seeds" if chunk_len != self.block else ""
         a, b = self.name_a, self.name_b
         return (f"[referee] Block {len(m)}/{self.total_blocks} ({dur:.0f}s{short}) | Siege {a} {self.wins_a} : "
-                f"{self.wins_b} {b}{draws} | Margin {a} minus {b}: Block {m[-1]:+.2f}, kumulativ {cum:+.2f}{z}")
+                f"{self.wins_b} {b}{draws} | Margin: Block {m[-1]:+.2f}, kumulativ {cum:+.2f}{z}")
