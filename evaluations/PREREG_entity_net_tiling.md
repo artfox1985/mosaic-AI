@@ -3236,8 +3236,11 @@ Spec ohne DAgger-Knoepfe) das Spiel nicht (HERLEITUNG aus der Commit-Liste, nich
   gegen 2,43 / 2,43; volle Reihen 0,21 / 0,21 gegen 0,22 / 0,23; Strafleiste gesamt 8,44 / 8,79 gegen 8,38 / 8,32;
   Plattenpunkte 12,06 / 10,19 gegen 13,87 / 11,59; eigene Punkte 67,49 / 65,51 gegen 72,99 / 71,32. Je Kriterium
   gleichgerichtet: Vertikale Reihen +1,15 / +1,44, Spezialfelder +1,45 / +0,77, Eckplatten +0,49 / +0,84.
-- Kosten: auf der Hauptmaschine t108 4.502 s gegen t104 4.596 s (gleiche Seeds, ohne S, ohne H2): kein messbarer
-  Aufpreis (n = 1 Lauf je Seite). t109 ist auf anderer Hardware gelaufen und nicht vergleichbar.
+- Kosten: NICHT sauber gemessen. t108 11,26 s je Partie (4.502 s, 400 Partien, 14 Threads, S auf EINER Seite); der
+  saubere Vergleichslauf ohne S ist t105 mit 8,97 s je Partie (t104 war GEBREMST, `docs/measured_runtimes.md`), also
+  rund Faktor 1,26 je Partie, aber mit anderen Paarungen (t105 g3-b30 gegen g3-b18) und ohne H2; ob t108 Nebenlast
+  hatte (Wheel-Bauten der Test-Review-Sitzung am 2026-12-20 vormittags), ist nicht geklaert. Kostentor g3-b14
+  (exklusiv): Faktor 1,45. t109 lief auf anderer Hardware und ist nicht vergleichbar.
 Folge: die g4-Erzeugung mit S fuer die Haelfte der Partien (`PREREG_entity_g4_experiment_plan.md` par.4c, par.11d) hat
 ihre g3-Messung; ob S fuer ALLE Partien oder fuer die Arena-Specs gilt, ist Nutzer-Entscheid.
 
