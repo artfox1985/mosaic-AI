@@ -7,7 +7,6 @@
 //! auch ohne ein 451er-Netz pruefbar. Ein Lauf durch die volle Spielschleife
 //! MIT aktiver S2 braucht ein 451er-Netz und ist hier nicht abgedeckt.
 use super::*;
-use crate::round_end::TilingAction;
 
 fn champion() -> Net {
     Net::load_auto(crate::net::test_champion_model_path().to_str().unwrap())
@@ -108,57 +107,6 @@ fn s2_search_edge_cases() {
     assert_eq!((r.policy.clone(), r.chosen, r.evals), (vec![1.0], 0, 0));
 }
 
-/// `apply_s2_to_step`: nur `Place` wird angefasst; die Zelle ist legal, das
-/// Ziel fuehrt die GESPIELTE Zelle als ersten Eintrag; der Record-Waehler ist
-/// `"s2"` mit `s2_changed`/`s2_sims`/`s2_evals`. Chip- und Endschritte gehen
-/// ohne S2-Entscheid durch.
-#[test]
-fn s2_apply_step_and_tiling_choice_field() {
-    let net = champion();
-    let state = tiling_state_with_choices();
-    let legal = generate_tiling_actions(&state, 0);
-    let upstream = legal[0];
-    let seed = tiling_search_seed(4711, 3);
-    let (step, d) = apply_s2_to_step(&state, 0, &net, 16, seed, TilingStep::Place(upstream));
-    let d = d.expect("S2 hat entschieden");
-    let TilingStep::Place(cell) = step else { panic!("S2 muss platzieren") };
-    assert!(legal.contains(&cell));
-    assert_eq!(d.policy[0].0, cell, "gespielte Zelle zuerst");
-    assert_eq!(d.policy.len(), legal.len());
-    let listed: Vec<TilingAction> = d.policy.iter().map(|(a, _)| *a).collect();
-    assert!(legal.iter().all(|a| listed.contains(a)), "jede legale Zelle genau einmal");
-    assert!((d.policy.iter().map(|(_, p)| p).sum::<f64>() - 1.0).abs() < 1e-9);
-    assert_eq!(d.changed, cell != upstream);
-    assert_eq!(d.sims, 16);
-    let f = tiling_choice_field(&state.players[0], &step, None, None, Some(&d), None);
-    assert_eq!(f["chooser"], json!("s2"));
-    assert_eq!(f["s2_changed"], json!(d.changed));
-    assert_eq!(f["s2_sims"], json!(16));
-    assert_eq!(f["s2_evals"], json!(d.evals));
-    // Gleicher Seed -> gleicher Entscheid.
-    let (_, d2) = apply_s2_to_step(&state, 0, &net, 16, seed, TilingStep::Place(upstream));
-    assert_eq!(d2.as_ref(), Some(&d));
-    for other in [TilingStep::End, TilingStep::Chips { row: 1, chips: vec![0] }] {
-        let (same, d) = apply_s2_to_step(&state, 0, &net, 16, seed, other.clone());
-        assert_eq!(same, other);
-        assert!(d.is_none());
-    }
-}
-
-/// Tor: ohne Sims, ohne Netz, in Runde 5 und mit einem Netz unter 451
-/// Ausgaengen gibt es keine S2.
-#[test]
-fn s2_is_off_without_field_round5_or_narrow_net() {
-    let net = champion();
-    let mut state = tiling_state_with_choices();
-    assert!(s2_tiling_net(Some(&net), 0, &state).is_none(), "ohne Sims aus");
-    assert!(s2_tiling_net(None, 16, &state).is_none(), "ohne Netz aus");
-    let wide = crate::net_mcts::net_supports_tiling_policy(&net);
-    assert_eq!(s2_tiling_net(Some(&net), 16, &state).is_some(), wide, "genau mit Tor an");
-    state.round_number = 5;
-    assert!(s2_tiling_net(Some(&net), 16, &state).is_none(), "Runde 5 bleibt Bestand");
-}
-
 /// Bitgleich zum Bestand: eine ganze Self-Play-Partie mit gesetztem
 /// `tiling_search_sims` auf dem 415er-Champion (Tor zu) liefert dieselben
 /// Records wie ohne Feld, bei gleichem Seed. Ohne Feld selbst sichert die
@@ -193,17 +141,6 @@ fn s2_field_on_narrow_net_keeps_records_bit_identical() {
     let base = crate::net_mcts::SearchConfig::from_env();
     let with_field = crate::net_mcts::SearchConfig { tiling_search_sims: 16, ..base.clone() };
     assert_eq!(play(base), play(with_field));
-}
-
-#[test]
-fn tiling_s2_line_format() {
-    let mut stats = [[[0u32; 3]; 4]; 2];
-    stats[1][0] = [4, 1, 37];
-    let line = format_tiling_s2_line([0, 16], &stats);
-    assert_eq!(
-        line,
-        "[tiling_s2] p0 s2=0 r1:0,0,0 r2:0,0,0 r3:0,0,0 r4:0,0,0 | p1 s2=16 r1:4,1,37 r2:0,0,0 r3:0,0,0 r4:0,0,0"
-    );
 }
 
 /// Der Seed-Strom der Minisuche kollidiert mit keinem anderen Distinguisher

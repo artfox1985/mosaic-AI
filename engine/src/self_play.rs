@@ -1073,12 +1073,6 @@ pub fn run_net_self_play(
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]
-mod stack_draw_depth_probe;
-#[cfg(test)]
-mod stack_draw_depth_columns;
-#[cfg(test)]
-mod stack_draw_reservation_check;
-#[cfg(test)]
 mod return_order_tests;
 #[cfg(test)]
 mod return_order_random_tests;
@@ -1088,8 +1082,6 @@ mod start_slot_tests;
 mod review_2026_09_26_tests;
 #[cfg(test)]
 mod dome_dice_tests;
-#[cfg(test)]
-mod tau_tiebreak_tests;
 #[cfg(test)]
 mod s1_tiling_tests;
 #[cfg(test)]

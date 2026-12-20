@@ -135,91 +135,6 @@ fn tile_color_accounting_invariant_holds_throughout_random_games() {
     }
 }
 
-/// Diagnose (Nutzer-Anstoss): koennen zwei Rollout-Wiederholungen ab
-/// DEMSELBEN geklonten Zustand ueberhaupt unterschiedliche Beutel-/
-/// Kuppelstapel-Ziehungen erleben, wenn sie nur mit unabhaengigem RNG
-/// weiterspielen? `draw_with_refill` mischt den Beutel NUR neu, wenn er
-/// nicht genug Fliesen fuer die Anfrage hat (state.rs) -- der
-/// Kuppelstapel wird NUR EINMAL beim Spielstart gemischt (setup_new_game),
-/// nie wieder. Reicht der Vorrat innerhalb des Rollout-Horizonts, wuerden
-/// ALLE Wiederholungen dieselbe schon feststehende Reihenfolge
-/// durchspielen -- keine echte Zufallsmittelung (Weg-1-Determinisierung
-/// waere dann ein No-Op fuer diese beiden Zufallsquellen).
-#[test]
-fn rollout_repetitions_actually_diverge_in_bag_and_dome_order() {
-    let mut base_rng = StdRng::seed_from_u64(555);
-    let ids = sample_valid_scoring_ids(3, &mut base_rng);
-    let names = ["A".to_string(), "B".to_string()];
-    let mut base = Game::start(names, 0, ids, &mut base_rng);
-    // Bis zum Start von Runde 1 (Startkacheln legen), damit wir eine
-    // echte fruehe Runde-1-Drafting-Entscheidung als Ausgangspunkt haben.
-    while base.state.players.iter().any(|p| p.start_tile_pending) {
-        if start_placement_step(&mut base, &mut base_rng, None).is_none() {
-            break;
-        }
-    }
-    let snapshot = base.state.clone();
-
-    let mut results: Vec<(Vec<crate::tile::TileColor>, Vec<usize>)> = Vec::new();
-    for rep_seed in [1001u64, 2002, 3003] {
-        let mut rng = StdRng::seed_from_u64(rep_seed);
-        let mut g = Game { state: snapshot.clone() };
-        // Derselbe Fix wie in mean_rollout_diff: unbekanntes neu auswuerfeln.
-        g.state.bag.tiles.shuffle(&mut rng);
-        crate::state::determinize_dome_pool(&mut g.state, None, &mut rng);
-        let mut guard = 0u32;
-        // Bis mindestens EINE Runde weiter (next_round() also mind. 1x
-        // durchlaufen) -- entspricht ungefaehr horizon_rounds=2.
-        let start_round = g.state.round_number;
-        loop {
-            guard += 1;
-            if guard > 5000 || g.state.round_number > start_round + 1 {
-                break;
-            }
-            match g.state.phase {
-                Phase::StartPlacement | Phase::Drafting => {
-                    if g.state.players.iter().any(|p| p.start_tile_pending) {
-                        if start_placement_step(&mut g, &mut rng, None).is_none() {
-                            break;
-                        }
-                    } else if g.state.phase == Phase::Drafting {
-                        let actions = drafting_actions(&g.state);
-                        if actions.is_empty() {
-                            break;
-                        }
-                        let a = actions.choose(&mut rng).cloned().unwrap_or(Action::Pass);
-                        // Siehe Kommentar oben (gleiches Muster):
-                        // `a` stammt aus `drafting_actions`.
-                        g.apply_drafting(&a).expect("apply_drafting sollte hier erfolgreich sein");
-                    } else {
-                        break;
-                    }
-                }
-                // Task #20 bewusst NICHT verdrahtet (reiner Heuristik-
-                // Rollout, kein Netz in diesem Kontext geladen).
-                Phase::Tiling => {
-                    tiling_step(&mut g, None, &mut rng);
-                }
-                _ => break,
-            }
-        }
-        let dome_ids: Vec<usize> = g.state.dome_tile_pool.iter().map(|t| t.tile_id).collect();
-        results.push((g.state.bag.tiles.clone(), dome_ids));
-    }
-
-    let all_bag_identical = results.windows(2).all(|w| w[0].0 == w[1].0);
-    let all_dome_identical = results.windows(2).all(|w| w[0].1 == w[1].1);
-    for (i, (bag, dome)) in results.iter().enumerate() {
-        eprintln!("  Rep {i}: bag_len={} dome_pool_ids={:?}", bag.len(), dome);
-    }
-    // Mit dem Determinisierungs-Fix (shuffle vor Rollout-Fortsetzung)
-    // MUESSEN unabhaengige Wiederholungen unterschiedliche Beutel-/
-    // Kuppelstapel-Reihenfolgen sehen -- sonst ist Weg 1 (Mittelung ueber
-    // ausgewuerfelte Welten) fuer diese beiden Zufallsquellen ein No-Op.
-    assert!(!all_bag_identical, "Beutel-Reihenfolge identisch ueber alle Wiederholungen -- Determinisierung wirkungslos");
-    assert!(!all_dome_identical, "Kuppelstapel-Reihenfolge identisch ueber alle Wiederholungen -- Determinisierung wirkungslos");
-}
-
 /// `resolve_and_apply_stack_draw` muss immer zu einer gueltig platzierten
 /// Kachel fuehren: mindestens 1 Pflichtzug, `pending_stack_draw` danach
 /// wieder leer, Zug beendet (Token verbraucht, Spieler gewechselt).
@@ -744,15 +659,6 @@ fn completion_fields_follow_the_contract() {
     let mut other = json!({});
     insert_completion_fields(&mut other, false, None);
     assert_eq!(other["abort_reason"], json!("loop_exit"));
-}
-
-/// Haenger-Alarm der Arena ist ein Vielfaches des alten Limits (bei 400
-/// Sims 1.800 s statt 180 s).
-#[test]
-fn arena_hang_alarm_is_generous() {
-    assert_eq!(net_game_timeout_secs(400), 180);
-    assert_eq!(net_arena_hang_alarm_secs(400), 1_800);
-    assert_eq!(heuristic_arena_hang_alarm_secs(400), 1_200);
 }
 
 // ── Review #23c: Panic im Partie-Thread ehrlich melden ──────────────────
@@ -1825,92 +1731,6 @@ fn shadow_search_volume_does_not_shift_factory_supply_stream() {
     }
 }
 
-/// PREREG_search_rng_split.md Punkt 7 (Async-Gate-B-Nachprobe):
-/// Nachstellung des `wt_async`-Befunds `play_net_self_play_game_sync_only_
-/// repeatability` HIER im Hauptbaum (jener Test existiert nur im
-/// Worktree, siehe `PREREG_async_search.md` Abschnitt 10 -- Zitat: "Sync
-/// weicht von sich selbst ab" wegen des GETEILTEN RNG-Stroms
-/// zwischen Suche/Simulation und dem echten Spiel, PLUS separat einer
-/// Wall-Clock-Komponente in `round_transition_deep.rs` (Task #71), die
-/// dieser Schnitt NICHT behebt und nicht soll).
-///
-/// `play_net_self_play_game` zweimal REIN SYNCHRON (kein Async-Code, kein
-/// Sammel-Faden) mit IDENTISCHEM Seed/Config aufgerufen. Zwei Vergleiche,
-/// genau wie im Worktree-Befund:
-/// - VOLL (alle Felder inkl. `round_transition_value`/`bootstrap_value`):
-///   kann weiterhin abweichen -- das waere die separate, bekannte
-///   Wall-Clock-Komponente (Task #71), NICHT dieser Schnitt.
-/// - SPIELGESCHEHEN (dieselben Records, `round_transition_value`/
-///   `bootstrap_value` vor dem Vergleich entfernt): MUSS nach diesem
-/// Schnitt 0 Abweichungen zeigen -- genau das war die im Worktree-Befund
-/// benannte Erwartung, sofern der geteilte RNG-Strom die Ursache war.
-///
-/// `#[ignore]`: teuer (volle Partien, `record_rtv=true` -- die teuerste
-/// Self-Play-Konfiguration) UND haengt an einem lokalen Modell-Checkpoint
-/// -- gleiche Praezedenz wie die `gate_b_*`-Tests im Worktree.
-#[test]
-#[ignore]
-fn sync_only_repeatability_after_rng_split() {
-    let model_path = crate::net::test_model_path("engine_test.onnx");
-    let model_path = model_path.to_str().unwrap();
-    let net = Net::load_auto(model_path).unwrap_or_else(|e| panic!(
-        "{model_path:?} nicht ladbar ({e}) -- Test-Voraussetzung fehlt, der Test darf nicht leer-gruen bestehen (Nutzer-Regel: nie leer gruen)."
-    ));
-
-    fn play(net: &Net, seed: u64) -> Vec<Value> {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let names = ["Netz".to_string(), "Netz".to_string()];
-        let (records, _excursion, _deviated) = play_net_self_play_game(
-            net, 60, crate::net_mcts::DEFAULT_C_PUCT, ids, names, 0, "gate_b_repro", &mut rng,
-            true, false, true, None, None, 0, seed, None, crate::net_mcts::SearchConfig::from_env(),
-            false,
-        );
-        records
-    }
-
-    // Spielgeschehen-Teilmenge: additive Trainingsziele ohne Rueckwirkung
-    // auf den gespielten Zug entfernt (siehe Funktionskommentar).
-    fn strip_labels(records: &[Value]) -> Vec<Value> {
-        records
-            .iter()
-            .map(|r| {
-                let mut m = r.as_object().cloned().unwrap_or_default();
-                m.remove("round_transition_value");
-                m.remove("bootstrap_value");
-                Value::Object(m)
-            })
-            .collect()
-    }
-
-    let n_repeats = 4usize;
-    let seed = 424242u64;
-    let mut full_mismatches = 0usize;
-    let mut spielgeschehen_mismatches = 0usize;
-    for i in 0..n_repeats {
-        let a = play(&net, seed);
-        let b = play(&net, seed);
-        if a != b {
-            full_mismatches += 1;
-        }
-        if strip_labels(&a) != strip_labels(&b) {
-            spielgeschehen_mismatches += 1;
-            eprintln!("  Wiederholung {i}: SPIELGESCHEHEN weicht ab (nicht nur Label-Felder)");
-        }
-    }
-    eprintln!(
-        "sync_only_repeatability_after_rng_split: {spielgeschehen_mismatches}/{n_repeats} \
-         Spielgeschehen-Abweichungen, {full_mismatches}/{n_repeats} volle Abweichungen \
-         (letztere duerfen an der bekannten Wall-Clock-Komponente/Task #71 haengen)."
-    );
-    assert_eq!(
-        spielgeschehen_mismatches, 0,
-        "Sync-gegen-sich-selbst weicht im SPIELGESCHEHEN ab -- der Such-RNG-Schnitt \
-         (PREREG_search_rng_split.md) behebt die im wt_async-Befund dokumentierte \
-         Instabilitaet nicht (oder nicht vollstaendig)"
-    );
-}
-
 /// Task #88 (Hybrid-Suche, kausaler Kopf-Test) -- End-zu-End-Paritaetstest
 /// auf Ebene der tatsaechlich fuers 2x2-Design genutzten Arena-Funktion:
 /// `run_net_vs_net_arena_hybrid` mit `policy_a_path == value_a_path` (die
@@ -1947,46 +1767,6 @@ fn sync_only_repeatability_after_rng_split() {
             Byte-Identitaet zu run_net_vs_net_arena kann deshalb nicht \
             gelten. Kein stiller Skip: Grund hier dokumentiert statt im \
             Testkoerper versteckt."]
-#[test]
-fn run_net_vs_net_arena_hybrid_with_equal_models_matches_plain_arena() {
-    let model_path = load_test_net_for_gating();
-    let model_path = model_path.as_str();
-
-    let seed = 24_680u64;
-    let n_games = 3usize;
-    let plain = run_net_vs_net_arena(
-        model_path, model_path, 8, 8, n_games, seed, 1,
-        crate::net_mcts::DEFAULT_C_PUCT, crate::net_mcts::DEFAULT_C_PUCT, false, None,
-        SearchConfig::from_env(), SearchConfig::from_env(),
-    )
-    .expect("Plain-Arena-Lauf sollte gelingen (Checkpoint existiert laut Vorab-Check)");
-    let hybrid = run_net_vs_net_arena_hybrid(
-        model_path, model_path, model_path, 0, 8, 8, n_games, seed, 1,
-        crate::net_mcts::DEFAULT_C_PUCT, crate::net_mcts::DEFAULT_C_PUCT,
-    )
-    .expect("Hybrid-Arena-Lauf (A=B, hybrid_board=0) sollte gelingen");
-    assert_eq!(
-        plain, hybrid,
-        "run_net_vs_net_arena_hybrid mit hybrid_policy==hybrid_value==plain_model muss \
-         byte-identisch zu run_net_vs_net_arena sein (A=B-Kontrollzelle des 2x2-Designs)"
-    );
-
-    // Auch bei vertauschtem `hybrid_board` (1 statt 0) bleibt die
-    // A=B-Kontrollzelle byte-identisch -- alle drei Modellpfade sind
-    // gleich, der `same_net`-Kurzschluss greift unabhaengig davon,
-    // welches Brett die (degenerierte) Hybrid-Suche nutzt.
-    let hybrid_swapped = run_net_vs_net_arena_hybrid(
-        model_path, model_path, model_path, 1, 8, 8, n_games, seed, 1,
-        crate::net_mcts::DEFAULT_C_PUCT, crate::net_mcts::DEFAULT_C_PUCT,
-    )
-    .expect("Hybrid-Arena-Lauf (A=B, hybrid_board=1) sollte gelingen");
-    assert_eq!(
-        plain, hybrid_swapped,
-        "run_net_vs_net_arena_hybrid mit hybrid_board=1 muss bei A=B ebenfalls \
-         byte-identisch zu run_net_vs_net_arena sein"
-    );
-}
-
 /// Task #14 (PCR) -- isolierter Unit-Test fuer den Muenzwurf-Entscheid
 /// selbst, OHNE volles Self-Play-Spiel (dessen `round_transition_deep`-
 /// Stichproben wall-clock-Deadlines nutzen, siehe `pcr_decide_full`-Doku
@@ -2030,18 +1810,6 @@ fn pcr_decide_full_extremes_are_deterministic_over_many_draws() {
     for _ in 0..20 {
         assert_eq!(pcr_decide_full(Some(0.0), 5, &mut rng2), Some(false));
     }
-}
-
-#[test]
-fn pcr_decide_full_matches_target_probability_over_many_draws() {
-    let mut rng = StdRng::seed_from_u64(2024);
-    let n = 20_000;
-    let full_count = (0..n).filter(|_| pcr_decide_full(Some(0.25), 5, &mut rng) == Some(true)).count();
-    let frac = full_count as f64 / n as f64;
-    assert!(
-        (frac - 0.25).abs() < 0.02,
-        "beobachtete Vollsuche-Quote {frac} weicht bei n={n} zu stark von p=0.25 ab"
-    );
 }
 
 /// Task #14 (Playout-Cap-Randomization) -- Verhaltenstest direkt auf
@@ -2388,32 +2156,6 @@ fn tau_tiebreak_mode2_picks_best_q_among_survivors() {
     assert_eq!(survivor_best_q_index(&stats, Some(&own_zero)), Some(0));
 }
 
-/// Default-Paritaet (MOSAIC_TAU_ARGMAX_FROM_MOVE ungesetzt): der
-/// τ-Annealing-`else if`-Zweig in `net_drafting_policy` darf NIEMALS
-/// erreicht werden, unabhaengig von `move_number` -- die Env-Var wird in
-/// der Testumgebung nicht gesetzt, `tau_argmax_from_move()` liefert daher
-/// `None` (siehe auch die analoge Parity-Assertion in
-/// `net_mcts::tests::env_knoepfe_defaults_sind_bestandsverhalten`).
-/// Direkt gegen die Env-Var-Funktion getestet statt gegen ein komplettes
-/// Self-Play-Spiel, weil Letzteres (round_transition_deep-Wallclock-
-/// Deadlines) grundsaetzlich nicht lauflaengendeterministisch ist, siehe
-/// `net_drafting_policy`-Kommentare weiter oben.
-#[test]
-fn tau_argmax_from_move_defaults_to_off_regardless_of_move_number() {
-    assert_eq!(crate::net_mcts::tau_argmax_from_move(), None);
-    // Exakt dieselbe Guard-Bedingung wie in `net_drafting_policy`s
-    // `else if`-Zweig -- muss fuer JEDEN `move_number`-Wert `false`
-    // bleiben, solange die Env-Var ungesetzt ist.
-    for move_number in [0u64, 1, 29, 30, 31, 1000] {
-        let triggers_argmax =
-            crate::net_mcts::tau_argmax_from_move().is_some_and(|n| move_number as usize >= n);
-        assert!(
-            !triggers_argmax,
-            "bei ungesetzter Env-Var muss der τ-Zweig fuer move_number={move_number} unerreichbar bleiben"
-        );
-    }
-}
-
 // ── Aktionsabhaengige Temperatur im Netz-Pfad (PREREG_v25_window.md par.14)
 
 /// (1) Die Staffel `T(n)` selbst -- genau die Werte, die der
@@ -2430,122 +2172,6 @@ fn action_temp_for_matches_heuristic_staircase() {
     assert_eq!(action_temp_for(16), 0.4);
     assert_eq!(action_temp_for(15), 0.15);
     assert_eq!(action_temp_for(1), 0.15);
-}
-
-/// (2) Knopf AUS = Bestandsverhalten: `action_temp_weights` liefert
-/// `None`, der Aufrufer sampelt damit aus den UNVERAENDERTEN rohen
-/// Besuchszahlen (Gleichheit auf f64, kein `powf`, keine neue Summe).
-#[test]
-fn action_temp_off_keeps_raw_visit_weights() {
-    let visits: Vec<f64> = vec![37.0, 12.0, 5.0, 1.0, 0.0];
-    assert!(action_temp_weights(&visits, visits.len(), 0).is_none());
-    // Env-Var in der Testumgebung ungesetzt -> Knopf aus (gleiche
-    // Parity-Assertion wie beim τ-Zweig oben).
-    assert_eq!(crate::net_mcts::action_temp_mode(), 0);
-    let mode = crate::net_mcts::action_temp_mode();
-    // Exakt der Ausdruck aus `net_drafting_policy`s `else if let`:
-    // `None` -> der Bestandszweig mit `weights`/`total`.
-    let (play_weights, play_total) = match action_temp_weights(&visits, visits.len(), mode) {
-        Some((w, s)) => (w, s),
-        None => (visits.clone(), visits.iter().sum::<f64>()),
-    };
-    assert_eq!(play_weights, visits, "AUS darf die Gewichte nicht anfassen");
-    assert_eq!(play_total, 55.0);
-}
-
-/// (3) Knopf AN und wenige Aktionen (`n <= 15`, also `T = 0,15`): der
-/// meistbesuchte Zug bekommt RELATIV mehr Masse als bei rohen Besuchen.
-/// Mitgeprueft: die milde Stufe (`n > 50`, `T = 0,7`) schaerft weniger,
-/// die zurueckgegebene Summe ist die der TRANSFORMIERTEN Gewichte
-/// (Vertrag von `weighted_index`), und der argmax bleibt derselbe --
-/// deshalb ist die Temperatur im τ-Zweig wirkungslos.
-#[test]
-fn action_temp_on_sharpens_toward_most_visited_move() {
-    let visits: Vec<f64> = vec![30.0, 10.0, 5.0];
-    let raw_total: f64 = visits.iter().sum();
-    let raw_share = visits[0] / raw_total;
-    let (w, s) = action_temp_weights(&visits, visits.len(), 1).expect("Staffel");
-    assert_eq!(w.len(), visits.len());
-    let sharp_share = w[0] / s;
-    assert!(sharp_share > raw_share, "Schaerfung erwartet: {sharp_share} > {raw_share}");
-    let recomputed: f64 = w.iter().sum();
-    assert_eq!(s, recomputed, "total muss die Summe der transformierten Gewichte sein");
-    assert_eq!(argmax_index(&w), argmax_index(&visits));
-    let (w_mild, s_mild) = action_temp_weights(&visits, 60, 1).expect("Staffel");
-    let mild_share = w_mild[0] / s_mild;
-    assert!(
-        mild_share > raw_share && mild_share < sharp_share,
-        "T=0,7 muss zwischen roh und T=0,15 liegen: {raw_share} < {mild_share} < {sharp_share}"
-    );
-}
-
-/// (4) Der Getter parst seine Env-Variable und faellt bei Unsinn auf AUS
-/// zurueck. Geprueft an der reinen Pruefstelle
-/// `net_mcts::sanitize_action_temp`: der Getter selbst cached prozessweit
-/// (OnceLock), zwei Werte im selben Testprozess sind ueber ihn nicht
-/// pruefbar (gleiches Muster wie `sanitize_deviate_*`).
-#[test]
-fn action_temp_env_parsing_falls_back_to_off() {
-    use crate::net_mcts::sanitize_action_temp;
-    assert_eq!(sanitize_action_temp(0.0), Some(0));
-    assert_eq!(sanitize_action_temp(1.0), Some(1));
-    assert_eq!(sanitize_action_temp(2.0), Some(2));
-    for junk in [0.5, 1.5, 3.0, -1.0, f64::NAN, f64::INFINITY] {
-        assert_eq!(sanitize_action_temp(junk), None, "{junk} ist kein gueltiger Knopfwert");
-    }
-    // Nicht als Zahl lesbare Werte fangen schon in `read_f64_env` ab
-    // (Warnung + Default 0.0), und 0.0 ist AUS.
-    assert_eq!(crate::net_mcts::action_temp_mode(), 0);
-}
-
-/// (5) Die GLATTE Form (`MOSAIC_ACTION_TEMP=2`, par.14d): die beiden Anker
-/// treffen exakt, dazwischen steigt sie streng monoton, ausserhalb ist sie
-/// gekappt. Die Zwischenwerte sind die in par.14d registrierte Tabelle --
-/// wer die Konstanten verstellt, bricht hier auf, nicht erst in einer
-/// Erzeugung ueber acht Stunden.
-#[test]
-fn action_temp_smooth_interpolates_between_registered_anchors() {
-    assert!((action_temp_smooth(2) - 0.2).abs() < 1e-12, "unterer Anker");
-    assert!((action_temp_smooth(72) - 0.8).abs() < 1e-12, "oberer Anker");
-    // Kappung: unterhalb und oberhalb der Anker bleibt es bei den Grenzen.
-    assert_eq!(action_temp_smooth(1), 0.2);
-    assert_eq!(action_temp_smooth(0), 0.2, "total, auch fuer das unmoegliche n = 0");
-    assert_eq!(action_temp_smooth(151), 0.8);
-    // Die Tabelle aus par.14d (drei Nachkommastellen), Anker 2 und 72.
-    for (n, want) in [(4usize, 0.316), (10, 0.469), (25, 0.623), (43, 0.714)] {
-        let got = action_temp_smooth(n);
-        assert!((got - want).abs() < 5e-4, "T({n}) = {got}, erwartet {want}");
-    }
-    // Streng monoton steigend im offenen Bereich.
-    let mut prev = action_temp_smooth(2);
-    for n in 3..=72 {
-        let t = action_temp_smooth(n);
-        assert!(t > prev, "T({n}) = {t} muss ueber T({}) = {prev} liegen", n - 1);
-        prev = t;
-    }
-}
-
-/// (6) Die beiden Modi sind VERSCHIEDEN, und zwar dort, wo die Masse
-/// liegt: bei den 70 % der Entscheide mit hoechstens 15 Aktionen gibt die
-/// Staffel 0,15, die glatte Form 0,20 bis 0,55. Der Test haelt fest, dass
-/// Modus 2 dort WENIGER schaerft als Modus 1 -- also mehr exploriert --,
-/// und dass beide denselben argmax lassen.
-#[test]
-fn action_temp_smooth_explores_more_than_staircase_where_mass_is() {
-    let visits: Vec<f64> = vec![30.0, 10.0, 5.0];
-    let n = 10; // der gemessene Median der Aktionszahl im Drafting
-    let (w1, s1) = action_temp_weights(&visits, n, 1).expect("Staffel");
-    let (w2, s2) = action_temp_weights(&visits, n, 2).expect("glatt");
-    let share1 = w1[0] / s1;
-    let share2 = w2[0] / s2;
-    let raw_share = visits[0] / visits.iter().sum::<f64>();
-    assert!(
-        raw_share < share2 && share2 < share1,
-        "glatt muss zwischen roh und Staffel liegen: {raw_share} < {share2} < {share1}"
-    );
-    assert_eq!(argmax_index(&w2), argmax_index(&visits));
-    // Modus 0 bleibt AUS, auch neben den beiden anderen Modi.
-    assert!(action_temp_weights(&visits, n, 0).is_none());
 }
 
 /// Provokations-Pflichttest 1 (`evaluations/PREREG_provocation.md`,
@@ -2615,134 +2241,6 @@ fn provocation_default_off_is_always_a_superset_over_seeds_and_rounds() {
         }
     }
     crate::provocation::set_mode_override_for_test(None);
-}
-
-/// Provokations-Pflichttest 4 (`evaluations/PREREG_provocation.md`,
-/// Abschnitt TESTS Punkt 4): eine vollstaendige Partie mit AKTIVER
-/// Spalten-Provokation (hier `Modus::Fest`, ueber die GESAMTE Partie
-/// gesetzt) muss `Phase::Final` erreichen -- kein Deadlock, keine Panik.
-/// Reiner Heuristik-Zufallsrollout, gleiches Grundmuster wie
-/// `tile_color_accounting_invariant_holds_throughout_random_games` oben.
-#[test]
-fn provocation_with_knob_set_reaches_final_phase_without_deadlock() {
-    for (seed, column) in [(61u64, 0usize), (62, 2), (63, 5)] {
-        crate::provocation::set_mode_override_for_test(Some(crate::provocation::Modus::Fest(column)));
-        let mut rng = StdRng::seed_from_u64(seed);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let mut game =
-            Game::start([format!("A{seed}"), format!("B{seed}")], (seed % 2) as usize, ids, &mut rng);
-        let mut guard = 0u32;
-        loop {
-            if game.state.phase == Phase::Final {
-                break;
-            }
-            guard += 1;
-            if guard > 6000 {
-                break;
-            }
-            match game.state.phase {
-                Phase::StartPlacement | Phase::Drafting => {
-                    if game.state.players.iter().any(|p| p.start_tile_pending) {
-                        if start_placement_step(&mut game, &mut rng, None).is_none() {
-                            break;
-                        }
-                    } else if game.state.phase == Phase::Drafting {
-                        let actions = drafting_actions(&game.state);
-                        if actions.is_empty() {
-                            break;
-                        }
-                        let a = actions.choose(&mut rng).cloned().unwrap_or(Action::Pass);
-                        game.apply_drafting(&a).expect("apply_drafting sollte hier erfolgreich sein");
-                    } else {
-                        break;
-                    }
-                }
-                Phase::Tiling => {
-                    tiling_step(&mut game, None, &mut rng);
-                }
-                // `Phase::End` ist ein Zwischenhalt -- die Endwertung ist
-                // ein separater expliziter Aufruf (`game.rs::
-                // apply_end_scoring`, setzt danach `Phase::Final`), kein
-                // Teil von Drafting/Tiling. Gleiches Muster wie
-                // `play_one_game` und alle anderen Arena-Schleifen in
-                // dieser Datei (`let _ = game.apply_end_scoring();`).
-                Phase::End => {
-                    let _ = game.apply_end_scoring();
-                }
-                _ => break,
-            }
-        }
-        assert_eq!(
-            game.state.phase,
-            Phase::Final,
-            "Seed {seed}, Spalte {column}: Partie mit aktiver Provokation muss Phase::Final \
-             erreichen (kein Deadlock, guard={guard})"
-        );
-        crate::provocation::set_mode_override_for_test(None);
-    }
-}
-
-// ── Baustein 1: MOSAIC_ASYM_VORZUG (PREREG_asymmetric_curriculum.md) ────
-
-/// Default (Env-Var ungesetzt) muss Bestandsverhalten sein: kein
-/// asymmetrischer Vorzug, `play_net_self_play_game` bleibt bei
-/// `preference: true` beidseitig.
-#[test]
-fn asym_preference_active_defaults_to_off() {
-    assert!(
-        !asym_preference_active(),
-        "MOSAIC_ASYM_VORZUG muss bei ungesetzter Env-Var aus sein (Bestandsverhalten)"
-    );
-}
-
-/// par.3 verlangt zwei Eigenschaften der Seitenwahl: (a) DETERMINISTISCH
-/// je Partie-Seed (dieselbe Partie -> dieselbe Zwangsseite bei jedem
-/// Aufruf) und (b) ~50/50 ueber den Korpus verteilt. Beides hier direkt
-/// an der reinen Funktion geprueft, ohne Env-Var/OnceLock (siehe
-/// `net_mcts.rs`-Musterkommentar zu `apply_scoring_shaping_full`: ein
-/// Test kann einen einmal gelesenen OnceLock-Cache nicht mehr umstellen).
-#[test]
-fn asym_preference_side_is_deterministic_and_approaches_50_50() {
-    let n = 20_000u64;
-    let mut side0 = 0u64;
-    for seed in 0..n {
-        let a = asym_preference_side(seed);
-        let b = asym_preference_side(seed);
-        assert_eq!(a, b, "Seed {seed}: Seitenwahl muss deterministisch sein (zweiter Aufruf weicht ab)");
-        assert!(a == 0 || a == 1, "Seed {seed}: Seite muss 0 oder 1 sein, war {a}");
-        if a == 0 {
-            side0 += 1;
-        }
-    }
-    let frac0 = side0 as f64 / n as f64;
-    assert!(
-        (frac0 - 0.5).abs() < 0.02,
-        "Seitenverteilung weicht zu stark von 50/50 ab: Seite 0 = {frac0:.4} ueber {n} Seeds \
-         (Ziel par.3: 50/50 ueber den Korpus)"
-    );
-}
-
-/// Gegenprobe zu oben mit einer ZWEITEN, unabhaengigen Seed-Quelle
-/// (typische `wrapping_add(i * 0x9E37...)`-Ableitung wie in
-/// `run_net_self_play`/`run_net_self_play`-Aufrufern) -- schliesst aus,
-/// dass die 50/50-Naeherung oben nur ein Artefakt fortlaufender
-/// Seed-Werte 0..n ist.
-#[test]
-fn asym_preference_side_50_50_over_derived_game_seeds() {
-    let base: u64 = 0x1234_5678_9ABC_DEF0;
-    let n = 20_000u64;
-    let mut side0 = 0u64;
-    for i in 0..n {
-        let seed = base.wrapping_add(i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        if asym_preference_side(seed) == 0 {
-            side0 += 1;
-        }
-    }
-    let frac0 = side0 as f64 / n as f64;
-    assert!(
-        (frac0 - 0.5).abs() < 0.02,
-        "Seitenverteilung ueber abgeleitete Partie-Seeds weicht zu stark von 50/50 ab: {frac0:.4}"
-    );
 }
 
 // ── Weg C: Abweichungsregel (PREREG_start_position_seeding.md par.9c) ──

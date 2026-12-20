@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 168 Knoepfe (82 aktiv, 81 diagnose, 5 tot, 0 geplant).
+Stand: 168 Knoepfe (82 aktiv, 79 diagnose, 7 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -283,8 +283,8 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_VORZUG_SPALTE` | aus (0..5) | diagnose | ENTSCHIEDEN | Vorzugsmodus: konstruktiver Spaltenzug wird bevorzugt gespielt, kein Verbot (provocation.rs:440) | PREREG_provocation.md |
 | `MOSAIC_OPPONENT_DISRUPTION` | aus | diagnose | ENTSCHIEDEN | Gegner-Stoerungs-Schicht, nie im Gating (provocation.rs:703) | PREREG_opponent_disruption.md par.3 |
 | `MOSAIC_VOLLE_VERSORGUNG` | aus (=1 oder true) | diagnose | ENTSCHIEDEN | Versorgungs-Deckenprobe: Fabriken deterministisch aus vollem Farbkreis (state.rs:208) | PREREG_placement_side.md par.10 |
-| `MOSAIC_PLATTENKOPF_GAMES` | 1000 bzw. 400 je Messtest | diagnose | - | Partienzahl der Plattenkopf-Referenzlaeufe (#[ignore]-Messtests, scoring.rs:1330/1347/1374) | - |
-| `MOSAIC_PLATTENKOPF_SIMS` | 150 | diagnose | - | Heuristik-Sims der Plattenkopf-Referenzlaeufe (scoring.rs:1348) | - |
+| `MOSAIC_PLATTENKOPF_GAMES` | - | tot | - | entfallen 2026-12-20: die #[ignore]-Messtests in scoring.rs waren die einzige Lesestelle und wurden im Test-Review (Stufe 2) entfernt | - |
+| `MOSAIC_PLATTENKOPF_SIMS` | - | tot | - | entfallen 2026-12-20: Lesestelle (die #[ignore]-Messtests in scoring.rs) im Test-Review (Stufe 2) entfernt | - |
 | `MOSAIC_FROZEN_STATES_JSON` | unset (Pfad; Tests sonst uebersprungen) | diagnose | ENTSCHIEDEN | Pfad zum frozen-Drafting-States-Export fuer Entscheidungsgleichheits-Tests (net_mcts.rs, ort_cuda_/interleaved_-Tests) | PREREG_gpu_inference_path.md |
 | `MOSAIC_DATA_EXCLUDE` | unset (Regex) | aktiv | - | Fenster-Pinning: Dateien vor Cache-Key-Bildung und Training ausschliessen (corpus_dataset.py, MosaicDataset.__init__) | - |
 | `MOSAIC_MOON_TARGET_SOURCE` | label (Bestand) | aktiv | ENTSCHIEDEN | Zielquelle des moon-Kopfs beim Cache-Bau (PREREG_moon_stack_order.md par.12.1, Arm v29-b04): label = Bestandslabel moon_order_target (laut par.12.0 ein No-Op: der Rundenloeser liest die Fabriken nicht, das Label ist immer die kanonische Reihenfolge), played = Suchverteilung aus dem policy-Feld des Records (corpus_dataset.moon_target_from_policy: Basis mit der groessten Gesamtmasse, darin die Reihenfolge mit der groessten Einzelmasse). Gesetzt von train.py aus --moon-target-source; geht in BEIDE Cache-Schluessel ein (file_cache_key.py Block-Schluessel, corpus_dataset.window_cache_key Fenster-Schluessel), damit b03- und b04-Datensaetze nie kollidieren (Vorfall 2026-09-16, docs/pitfalls.md). Ungueltiger Wert -> Abbruch in file_cache_key.py | PREREG_moon_stack_order.md par.12.1 |

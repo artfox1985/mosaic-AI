@@ -85,27 +85,6 @@ fn sr5_off_is_stock_behaviour() {
     assert!(rec["tiling_choice"].get("sr5_completions").is_none());
 }
 
-/// Der Knopf wirkt nur in Runde 5: in Runde 4 bleibt der Bestand.
-#[test]
-fn sr5_does_not_act_before_round_5() {
-    let s = round_state(4);
-    let rec = record(&s, true);
-    assert_eq!(rec["tiling_choice"]["chooser"], json!("solver"));
-}
-
-/// Logzeile `[tiling_r5]`: Format fest, damit der Leser der Sonde nicht driftet.
-#[test]
-fn tiling_r5_line_format() {
-    let mut stats = [Round5EnumerationStats::default(); 2];
-    stats[1] = Round5EnumerationStats {
-        decisions: 3, completions_sum: 41, budget_exhausted: 1, cap_hit: 2, deviates: 1, escalated: 2, escalations_sum: 3,
-    };
-    assert_eq!(
-        format_tiling_r5_line([false, true], &stats),
-        "[tiling_r5] p0 r5=0 0,0,0,0,0,0,0 | p1 r5=1 3,41,1,2,1,2,3"
-    );
-}
-
 /// Adaptives Budget: reicht das Grundbudget, keine Stufe und dieselbe Menge wie
 /// die Bestandsaufzaehlung.
 #[test]

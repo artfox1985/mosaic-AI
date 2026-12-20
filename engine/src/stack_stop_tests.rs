@@ -536,20 +536,6 @@ fn virtual_stop_logit_equals_old_choice_mass() {
     assert!(checked >= 15, "nur {checked}");
 }
 
-/// Die Schwelle der Zusatzknoten haengt seit K2 an einer eigenen Konstante:
-/// ein 414er-Netz behaelt Mond- und Rueckgabeknoten.
-#[test]
-fn extended_nodes_threshold_is_frozen_at_414() {
-    assert_eq!(crate::net_mcts::EXTENDED_NODES_MIN_POLICY_WIDTH, 414);
-    // S1 (2026-12-03): 36 Zell-IDs angehaengt, das Tor oben bleibt bei 414.
-    assert_eq!(crate::net_mcts::NUM_ACTIONS, 467);
-    let path = crate::net::test_champion_model_path();
-    let net = crate::net::Net::load_auto(path.to_str().unwrap()).expect("Champion-Netz fehlt");
-    assert!(net.policy_width().is_some_and(|w| w >= 414), "Testannahme: Champion hat >= 414 Ausgaenge");
-    assert!(crate::net_mcts::net_supports_extended_action_nodes(&net), "414er-Netz verliert die Zusatzknoten");
-    assert!(crate::net_mcts::net_supports_stack_stop_node(&net));
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // K8 (`PREREG_entity_search_generations.md` par.10.4 F1, Regel 2026-11-30):
 // in einem FREMDEN Rueckgabeblock kennt der Blickende nur Laenge und

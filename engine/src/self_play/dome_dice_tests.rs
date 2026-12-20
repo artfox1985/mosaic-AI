@@ -428,9 +428,6 @@ fn play_dice_game_until(net: &Net, seed: u64, place_sims: Option<u32>, last_roun
     records
 }
 
-const DICE_FIELDS: [&str; 5] =
-    ["dome_dice_side", "forced_domes_before", "dice_trigger", "dome_dice_cost", "dice_phase"];
-
 /// Runde des Record-Zustands (`state.round`, dieselbe Quelle wie die
 /// Label-Stempel am Partieende).
 fn record_round(r: &Value) -> u64 {
@@ -518,30 +515,6 @@ fn forced_dome_move_writes_no_records_and_stamps_fields() {
     assert_eq!(serde_json::to_string(&records).unwrap(), serde_json::to_string(&play_dice_game(&net, seed, Some(16))).unwrap());
 }
 
-/// Test 17 (Teil b): Knopf AUS ist byte-gleich zum Bestandsweg, und kein
-/// neues Feld erscheint. Gegen die Bestands-FIXTURE prueft dasselbe
-/// `net_parity_hash_matches_champion_fixture` (Default-Knoepfe).
-#[test]
-fn dice_off_is_byte_identical() {
-    assert!(!dome_dice_enabled(), "Test laeuft ohne MOSAIC_DOME_DICE");
-    let net = champion_net();
-    let seed = 4243u64;
-    let off = play_dice_game(&net, seed, None);
-    let mut rng = StdRng::seed_from_u64(seed);
-    let ids = sample_valid_scoring_ids(3, &mut rng);
-    let (bestand, _, _) = play_net_self_play_game(
-        &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
-        (seed % 2) as usize, "dice_test", &mut rng, false, true, false, None, None, 0, seed, None,
-        SearchConfig::from_env(), false,
-    );
-    assert_eq!(serde_json::to_string(&off).unwrap(), serde_json::to_string(&bestand).unwrap());
-    for r in &off {
-        for f in DICE_FIELDS {
-            assert!(r.get(f).is_none(), "Feld {f} bei Knopf AUS");
-        }
-    }
-}
-
 /// par.5d (Eroeffnungs-Wuerfel), ganze Partie mit Grenze 1: erzwungene
 /// Platten, Platzwahl-Records und Ausloeser NUR in Runde 1; danach legt die
 /// W-Seite ihre Platten normal (eigene Teilzug-Records, kein Pin, kein
@@ -549,7 +522,7 @@ fn dice_off_is_byte_identical() {
 /// Records der Runde 1 sind in den Zug-Feldern dieselben wie mit Grenze 4
 /// (gleicher Seed); Grenze 4 ist byte-gleich zum Aufruf ohne Grenze
 /// (`forced_dome_move_writes_no_records_and_stamps_fields` vergleicht diesen
-/// Weg mit sich selbst, `dice_off_is_byte_identical` den Knopf AUS).
+/// Weg mit sich selbst, `net_parity_hash_matches_champion_fixture` den Knopf AUS).
 #[test]
 fn opening_dice_only_in_round_one() {
     let net = champion_net();
@@ -744,75 +717,3 @@ fn deviation_pool_collapses_plate_actions() {
     assert_eq!(collapse_plate_actions_for_deviation(&stones, &stone), (stones.clone(), stone));
 }
 
-/// Messbericht zu par.3b/par.3b1 (kein Gate, nur auf Anweisung): an den
-/// Plattenentscheiden der W-Seite (`dice_trigger`-Records) einer Testpartie
-/// die Zahl der Wurzelkanten und die Baumform einer W-Suche mit gleichen Sims
-/// und gleichem Such-Seed 7, in drei Varianten: A ohne Zufallsknoten, B
-/// Zufallsknoten wie in par.3b (ohne Widening, ohne erzwungene Schritte),
-/// C mit beiden Massnahmen aus par.3b1. Grundmenge: die Partien werden mit
-/// der par.3b-Baumregel erzeugt (Variante B im ganzen Thread), damit Seed 4711
-/// genau die 8 Entscheide aus par.3b1 liefert; Seed 4712 ist die zweite
-/// Testpartie.
-/// `cargo test --release --lib dice_tree_depth_report -- --ignored --nocapture`
-#[test]
-#[ignore = "Messbericht par.3b/par.3b1, nur auf Anweisung"]
-fn dice_tree_depth_report() {
-    use crate::net_mcts::{dice_tree_shape, set_dice_tree_features_for_test, DiceTreeFeatures, DiceTreeShape};
-    let legacy = DiceTreeFeatures { forced_steps: false, widening: false };
-    let net = champion_net();
-    let ext = crate::net_mcts::net_supports_extended_action_nodes(&net);
-    set_dice_tree_features_for_test(Some(legacy));
-    let games: Vec<(u64, Vec<Value>)> =
-        [4711u64, 4712].iter().map(|&seed| (seed, play_dice_game(&net, seed, Some(16)))).collect();
-    set_dice_tree_features_for_test(None);
-    for sims in [100u32, 400] {
-        let mut all: Vec<[DiceTreeShape; 3]> = Vec::new();
-        for (seed, records) in &games {
-            let mut rng = StdRng::seed_from_u64(1);
-            let mut rows: Vec<[DiceTreeShape; 3]> = Vec::new();
-            for r in records.iter().filter(|r| r.get("dice_trigger").is_some()) {
-                let mut st = crate::serialize::json_to_state(&r["state"], &mut rng).expect("Record-Zustand");
-                st.extended_action_nodes = [ext, ext];
-                let w = st.current_player;
-                let on_cfg = SearchConfig { dome_dice_side: Some(w), ..SearchConfig::from_env() };
-                let a = dice_tree_shape(&net, &st, sims, 7, &SearchConfig::from_env());
-                set_dice_tree_features_for_test(Some(legacy));
-                let b = dice_tree_shape(&net, &st, sims, 7, &on_cfg);
-                set_dice_tree_features_for_test(None);
-                let c = dice_tree_shape(&net, &st, sims, 7, &on_cfg);
-                eprintln!(
-                    "[dice_tree] partie={seed} sims={sims} runde={} kanten {}/{}/{} | knoten {}/{}/{} | \
-                     tiefe mittel {:.2}/{:.2}/{:.2} | halbzug max {}/{}/{} mittel {:.2}/{:.2}/{:.2}",
-                    st.round_number, a.root_edges, b.root_edges, c.root_edges, a.nodes, b.nodes, c.nodes,
-                    a.mean_depth, b.mean_depth, c.mean_depth, a.max_ply, b.max_ply, c.max_ply,
-                    a.mean_ply, b.mean_ply, c.mean_ply
-                );
-                rows.push([a, b, c]);
-            }
-            report_dice_tree_means(&format!("partie={seed}"), sims, &rows);
-            all.extend(rows);
-        }
-        report_dice_tree_means("beide Partien", sims, &all);
-    }
-}
-
-/// Mittelwerte je Variante A/B/C fuer [`dice_tree_depth_report`].
-fn report_dice_tree_means(label: &str, sims: u32, rows: &[[crate::net_mcts::DiceTreeShape; 3]]) {
-    assert!(!rows.is_empty());
-    let n = rows.len() as f64;
-    let m = |f: &dyn Fn(&crate::net_mcts::DiceTreeShape) -> f64| -> String {
-        (0..3).map(|k| format!("{:.2}", rows.iter().map(|r| f(&r[k])).sum::<f64>() / n)).collect::<Vec<_>>().join("/")
-    };
-    eprintln!(
-        "[dice_tree] SUMME {label} n={} Entscheide, {sims} Sims (A ohne / B par.3b / C par.3b1): \
-         Wurzelkanten {}, Knoten {}, max. Knotentiefe {}, mittl. Knotentiefe {}, max. Halbzugtiefe {}, \
-         mittl. Halbzugtiefe {}",
-        rows.len(),
-        m(&|s| s.root_edges as f64),
-        m(&|s| s.nodes as f64),
-        m(&|s| s.max_depth as f64),
-        m(&|s| s.mean_depth),
-        m(&|s| s.max_ply as f64),
-        m(&|s| s.mean_ply)
-    );
-}

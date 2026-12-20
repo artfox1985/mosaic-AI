@@ -735,10 +735,7 @@ impl SearchConfig {
             score_utility_c: read_f64_env("MOSAIC_SCORE_UTILITY_C", 0.0),
             // A3: nicht-positive/nicht-endliche Werte -> Default plus einmalige
             // Warnung (siehe `sanitized_score_utility_b`).
-            score_utility_b: sanitized_score_utility_b(read_f64_env(
-                "MOSAIC_SCORE_UTILITY_B",
-                SCORE_UTILITY_B_DEFAULT,
-            )),
+            score_utility_b: sanitized_score_utility_b(read_f64_env("MOSAIC_SCORE_UTILITY_B", SCORE_UTILITY_B_DEFAULT)),
             score_utility_root_margin: None,
             envelope_search_c: read_f64_env("MOSAIC_ENVELOPE_SEARCH_C", 0.0),
             envelope_tiling_w: read_f64_env("MOSAIC_ENVELOPE_TILING_W", 0.0),
