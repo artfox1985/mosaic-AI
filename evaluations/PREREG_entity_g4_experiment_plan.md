@@ -1080,3 +1080,52 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    gefahren (nicht geprueft). Der Chunk zu 50 liegt mit 415 s weiter knapp unter dem Deckel 450 s; der Vorschlag
    Chunk 25 bleibt stehen. **NUTZER-ENTSCHEID 2026-12-20: Chunk bleibt 50** (*"Bei 50 bleiben"*); ein Chunk, der
    den Deckel reisst, wird wie oben gerettet, mit dem offenen Zaehlfehler in der Ausflug-Klasse.
+7. **Sims-Vorschau mit dem Erzeuger g3-b31s1 (registriert 2026-12-20 VOR dem Lauf; Nutzer: *"Ja arbeite sie ab"*, Skill
+   `mosaic-generation-turnover` Schritt 1b).** Der Lehrerpfad der g3-Vorschau (`PREREG_entity_g3_window.md` par.13.4
+   (a)) ist mit Commit 6b07a729 zurueckgebaut; Ersatz fuer "Information oder Rauschen" ist der Zugvergleich auf festen
+   Stellungen. Kette `tools/chains/entity_g4_sims_preview.ps1`, exklusiv.
+   - (1) **Divergenz Netz gegen Suche, Wert und Zug** (Skill Nr. 1, 2 und 7): `tools/probes/net_search_divergence.py`,
+     Netz `alphazero_g3-b31s1.pth`, Blattwert eu, U-Brier, auf den Records der Probe-Chunks (Weg C und Wuerfel mit S,
+     Ausflug Einpass; Ordner `data/probe_g4_chunk_mixed`). Grundmenge Zuege mit Suche und mehr als einer legalen
+     Aktion je Klasse. BESCHREIBEND, Vergleich mit der g4-Sonde par.4b (Netz g2-b87s1: Zug ungleich Prior rund 0,50).
+   - (2) **Zugvergleich N gegen 2N** (Ersatz fuer Skill Nr. 3): `tools/probes/value_tower_move_divergence.py` mit dem neuen
+     Schalter `--spec-b`; beide Seiten `alphazero_g3-b31s1_moments_leafeu.onnx`, Seite A Spec `g3-b31s1_st` (N), Seite B
+     `g3-b31s1_st_2n` (alle `node_kind_net_sims` verdoppelt, `r5_net_sims` 400 gleich), Arena-Entscheid
+     (`FrozenWorkerEngine`, Sims je Knotenart aus der Spec ueber `round_adjusted_base_sims`,
+     `engine/src/self_play/drafting_agents.rs:294`), 100 Drafting-Stellungen je Runde aus `data/window_entity_g3_val.txt`,
+     gleicher Such-Seed je Stellung; Rauschboden N gegen N mit zweitem Seed. Grundmenge Stellungen, Einheit Anteil
+     verschiedener Zuege, SE mit Partie als Block. Kontrolle: R5 muss N gegen 2N bitgleich sein (Anteil 0).
+     **Leseregel:** liegt der Anteil N gegen 2N gepoolt (R1-R4) NICHT ueber dem Rauschboden (Differenz unter 2 SE),
+     bewegt die Verdopplung den Zug weniger als ein neuer Seed: kein Hinweis auf Information, die Sims bleiben (Muster
+     g3: 17,7 gegen 26,5 Prozent). Liegt er signifikant darueber, aendert die Verdopplung systematisch Zuege; ob das
+     besser spielt, sagt erst eine Staerkearena N gegen 2N (Nutzer-Entscheid). Ein Zugvergleich misst Aenderung, nicht
+     Guete.
+   - Skill Nr. 4 (kleinere Stufe) und Nr. 5 (Suchform des Wert-Schwarms) ENTFALLEN: g4 hat keine kleinere Stufe und
+     keinen Wert-Schwarm (Rezept `models/entity_g4_generation.recipe.json`: drei Klassen, alle 400 / Spec-Sims). Nr. 6
+     (Rueckblick) folgt als eigener Punkt.
+   - **ERGEBNIS 2026-12-20 (Kette 693 s exklusiv, Staffelstab mit der Test-Review-Sitzung; Laufzeit
+     `evaluations/artifacts/g4_sims_preview_laufzeit.json`).**
+     (2) Zugvergleich, Artefakt `g4_sims_preview_n_vs_2n.json`, n 500 Stellungen (100 je Runde), Einheit Anteil
+     verschiedener Zuege:
+
+     | Runde | N gegen 2N | Rauschboden N gegen N (zweiter Seed) |
+     | --- | --- | --- |
+     | R1 | 0,18 (SE 0,039) | 0,16 (0,037) |
+     | R2 | 0,25 (0,044) | 0,09 (0,029) |
+     | R3 | 0,25 (0,044) | 0,08 (0,027) |
+     | R4 | 0,18 (0,039) | 0,10 (0,030) |
+     | R5 Kontrolle | 0,00 | 0,05 (0,022) |
+
+     Gepoolt R1-R4: 86 von 400 = 0,215 gegen 43 von 400 = 0,108; Differenz 0,108, rund 4 SE (HERLEITUNG, SE der
+     Differenz aus beiden Binomial-SE ohne Paarung). Kontrolle R5 bitgleich (0 von 100). **Nach der Leseregel:
+     die Verdopplung aendert Zuege systematisch, ueber dem Rauschboden.** Ob 2N besser spielt, ist damit offen; das
+     beantwortet nur die Staerkearena N gegen 2N (Nutzer-Entscheid). Abweichung vom g3-Muster: dort lag N gegen 2N
+     (17,7 Prozent) UNTER dem Seed-Rauschen (26,5 Prozent), aber auf dem Lehrerpfad mit Wurzelrauschen; der
+     Arena-Entscheid hier sucht ohne Wurzelrauschen, der Rauschboden ist darum kleiner. Die beiden Zahlen sind nicht
+     dieselbe Groesse.
+     (1) Divergenz, Artefakt `g4_sims_preview_divergence.json`, Netz g3-b31s1, Grundmenge Zuege mit Suche und mehr als
+     einer legalen Aktion: Weg C n 7.138, Wuerfel 6.998, Ausflug Einpass 11.866. Suchzug ungleich Prior-Favorit 0,457
+     / 0,475 / 0,478 (g4-Sonde par.4b mit g2-b87s1: rund 0,50); Anteil |Wurzelwert minus Netz| > 0,10 0,257 / 0,289 /
+     0,264; KL(Suche || Prior) Mittel 0,81 / 0,86 / 0,89 nats. Je Runde liegt der Zug-Anteil in R2-R4 bei 0,47-0,53,
+     in R1 und R5 bei 0,39-0,42. BESCHREIBEND: die Suche weicht weiter in rund der Haelfte der Zuege vom Prior ab, etwas
+     weniger als bei g2-b87s1.

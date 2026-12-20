@@ -251,9 +251,10 @@ def _decision_task(task: dict) -> dict:
         for label, model, seed in (("a", task["model_a"], pos["seed1"]),
                                    ("b", task["model_b"], pos["seed1"]),
                                    ("a2", task["model_a"], pos["seed2"])):
-            key = (model, task["spec"])
+            spec = task["spec_b"] if label == "b" else task["spec"]
+            key = (model, spec)
             if key not in _ENGINES:
-                _ENGINES[key] = mr.FrozenWorkerEngine(model, task["spec"])
+                _ENGINES[key] = mr.FrozenWorkerEngine(model, spec)
             ans = json.loads(_ENGINES[key].choose(exact, task["sims"], task["c_puct"], seed))
             res[label] = ans["action"]
         out.append({"pos": pos["pos"], "actions": res})
@@ -407,6 +408,10 @@ def main(argv=None) -> int:
     ap.add_argument("--model-a", required=True)
     ap.add_argument("--model-b", required=True)
     ap.add_argument("--spec", required=True)
+    ap.add_argument("--spec-b", default=None,
+                    help="Spec nur fuer Seite B (Default: --spec). Mit abweichender Spec ist der Vergleich "
+                         "Spec gegen Spec bei gleichem oder anderem Netz; verlangt --no-root-value, weil der "
+                         "Wurzelwert-Weg nur EINE Spec-Umgebung kennt.")
     ap.add_argument("--window", default=WINDOW_DEFAULT)
     ap.add_argument("--per-round", type=int, default=100)
     ap.add_argument("--max-per-game-round", type=int, default=1)
@@ -426,7 +431,10 @@ def main(argv=None) -> int:
     if out.exists():
         print(f"FEHLER: {out} existiert schon, wird nicht ueberschrieben.", flush=True)
         return 2
-    for p in (args.model_a, args.model_b, args.spec):
+    if args.spec_b is not None and not args.no_root_value:
+        print("FEHLER: --spec-b verlangt --no-root-value.", flush=True)
+        return 2
+    for p in (args.model_a, args.model_b, args.spec, args.spec_b or args.spec):
         if not Path(p).exists():
             print(f"FEHLER: {p} fehlt.", flush=True)
             return 2
@@ -434,6 +442,7 @@ def main(argv=None) -> int:
     model_b = str(Path(args.model_b).resolve())
     spec_path = str(Path(args.spec).resolve())
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    spec_b_path = str(Path(args.spec_b).resolve()) if args.spec_b else spec_path
 
     t_start = time.time()
     cpu_main0 = time.process_time()
@@ -466,7 +475,8 @@ def main(argv=None) -> int:
     env_batch = dict(env_batch_full)
     env_batch["MOSAIC_ENTITY_NATIVE"] = native
 
-    common = {"model_a": model_a, "model_b": model_b, "spec": spec_path, "c_puct": args.c_puct}
+    common = {"model_a": model_a, "model_b": model_b, "spec": spec_path, "spec_b": spec_b_path,
+              "c_puct": args.c_puct}
     slim = [{k: s[k] for k in ("pos", "state_json", "recon_seed", "seed1", "seed2")} for s in sample]
     dec_tasks = [dict(common, sims=args.sims, positions=ch) for ch in _chunks(slim, args.chunk)]
     t_dec0 = time.time()
@@ -529,7 +539,9 @@ def main(argv=None) -> int:
         "gestartet": started,
         "konfiguration": {
             "model_a": _rel(model_a), "model_b": _rel(model_b), "spec": _rel(spec_path),
-            "spec_inhalt": spec, "sims_basis": args.sims, "c_puct": args.c_puct,
+            "spec_b": _rel(spec_b_path),
+            "spec_inhalt": spec, "spec_b_inhalt": json.loads(Path(spec_b_path).read_text(encoding="utf-8")),
+            "sims_basis": args.sims, "c_puct": args.c_puct,
             "inference": args.inference, "seed_basis": args.seed,
             "seed_ableitung": "sha256('<seed>|<datei>#<idx>|recon|search1|search2')[:8] little-endian",
             "chunk": args.chunk, "threads": args.threads,
