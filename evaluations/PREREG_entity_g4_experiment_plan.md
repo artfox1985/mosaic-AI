@@ -1129,3 +1129,17 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      0,264; KL(Suche || Prior) Mittel 0,81 / 0,86 / 0,89 nats. Je Runde liegt der Zug-Anteil in R2-R4 bei 0,47-0,53,
      in R1 und R5 bei 0,39-0,42. BESCHREIBEND: die Suche weicht weiter in rund der Haelfte der Zuege vom Prior ab, etwas
      weniger als bei g2-b87s1.
+   - **Lesart zur eigentlichen Frage (Nutzer 2026-12-20: *"die frage war ob die sim Anzahl reicht um dem netz was neues
+     beizubringen"*): JA, bei N enthaelt die Suche Neues fuer das Netz, beim Wert und bei der Policy.**
+     Wert: gegen den Ausgang (U-Brier, `--u-brier`, Grundmenge wie (1)) sagt der Blattwert der Suche `root_win_p` den
+     Ausgang in allen drei Klassen signifikant besser voraus als das rohe Netz: Netz minus Suche +0,0038 [0,0012; 0,0062]
+     (Weg C), +0,0051 [0,0016; 0,0076] (Wuerfel), +0,0065 [0,0050; 0,0079] (Ausflug); `root_q` mit Korrekturen nicht
+     signifikant. Policy: die Suche spielt in 46-48 Prozent der Zuege nicht den Prior-Favoriten, zwei Suchen mit
+     verschiedenem Seed waehlen aber nur in 9,6 Prozent verschiedene Zuege (Rauschboden aus (2), Arena-Entscheid ohne
+     Wurzelrauschen, andere Stellungsmenge: g3-Val-Satz statt Probe-Chunk; HERLEITUNG, nicht gepaart). Die Abweichung
+     vom Prior ist also ueberwiegend wiederholbar, kein Rauschen. Grenze: die Erzeugung sucht MIT Wurzelrauschen und
+     Sampling; deren Zielrauschen ist groesser (g3: 26,5 Prozent, `PREREG_entity_g3_window.md` "ERGEBNIS
+     Rauschboden"). Die Verdopplung (2) aendert weitere Zuege; ob sie dem Netz MEHR Lernbares gibt, misst weder (2)
+     noch eine Staerkearena direkt (H1 in g3: Spielstaerke durch 2N gepaart -0,06, `PREREG_entity_net_tiling.md`).
+   - **NUTZER-ENTSCHEID 2026-12-20: Staerkearena N gegen 2N gestrichen, Sims bleiben** (*"Streichen"*). Spec
+     `models/g3-b31s1_st_2n.spec.json` bleibt als Messbeleg von (2).
