@@ -84,6 +84,8 @@ class EveryImporterCanActuallyFindCorpusIo(unittest.TestCase):
     _ANCHOR = re.compile(
         r"sys\.path\.insert\(\s*0,\s*(?:str\()?[^\n]*"
         r"(?:parents\[\d\]|parent\.parent|_?ROOT|_?REPO|_?BASE_DIR)"
+        # Schleifenform: for _p in (ROOT, ROOT / "tools", ...): sys.path.insert(0, str(_p))
+        r"|for\s+_?\w+\s+in\s+\(\s*_?(?:ROOT|REPO)\b[^\n]*:\s*\n(?:[^\n]*\n)?\s*sys\.path\.insert\(\s*0,"
     )
 
     def test_no_tool_relies_on_the_current_directory(self):

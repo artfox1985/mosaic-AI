@@ -316,7 +316,6 @@ class TrainKnob(unittest.TestCase):
 
 class RecipeAndChain(unittest.TestCase):
     RECIPE = REPO / "models" / "entity_g3_train.recipe.json"
-    CHAIN = REPO / "tools" / "chains" / "entity_g3_plan_t.ps1"
 
     def test_b09_recipe(self):
         import test_train_recipe as trr
@@ -342,16 +341,13 @@ class RecipeAndChain(unittest.TestCase):
             self.assertEqual(ns.epoch_snapshots, "0.25,0.5,0.75")
             self.assertEqual(ns.epochs, 4)
 
-    def test_chain_accepts_b09_and_files_are_clean(self):
-        with self.subTest(case="chain_accepts_b09"):
-            text = self.CHAIN.read_text(encoding="utf-8")
-            m = re.search(r'ValidateSet\(([^)]*)\)\]\[string\]\$Cell', text)
-            self.assertIsNotNone(m)
-            self.assertIn('"b09"', m.group(1))
+    # Die Kette tools/chains/entity_g3_plan_t.ps1 ist beim Generationswechsel g3 -> g4 geloescht (2026-12-20,
+    # archive/history.md); ihr Fall "chain_accepts_b09" faellt mit ihr weg, die Git-Historie behaelt sie.
+    def test_files_are_clean(self):
         with self.subTest(case="no_em_dash_or_user_path_in_new_files"):
-            for f in (self.RECIPE, self.CHAIN, Path(__file__)):
+            for f in (self.RECIPE, Path(__file__)):
                 self.assertNotIn("\u2014", f.read_text(encoding="utf-8"), f.name)
-            for f in (self.RECIPE, self.CHAIN):   # die Suchmuster stehen nicht in dieser Datei selbst
+            for f in (self.RECIPE,):   # die Suchmuster stehen nicht in dieser Datei selbst
                 self.assertIsNone(re.search("Pat" + "rick|OneDrive.(Documents|Backups)",
                                             f.read_text(encoding="utf-8")), f.name)
 
