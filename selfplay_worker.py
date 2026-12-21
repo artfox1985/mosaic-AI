@@ -37,14 +37,18 @@ from selfplay_knobs import SelfPlayKnobs, export_worker_env
 # versucht, statt den ganzen Lauf zu blockieren.
 GAME_HANG_SAFETY_FACTOR = 5  # externe Grenze = Vielfaches des internen Timeouts
 MIN_CHUNK_TIMEOUT_SECS = 120
-# Harte AUSSEN-Obergrenze (2026-07-21, netcq-Batch), NICHT mehr der primäre
-# Kill-Trigger seit Task #71 (siehe HEARTBEAT_TIMEOUT_SECS unten) -- reiner
-# Not-Deckel gegen den Fall, dass der Herzschlag selbst aus irgendeinem Grund
-# dauerhaft weiterläuft, ohne dass der Chunk je fertig wird. Die Hänger sind
-# INTRINSISCH (seltener Spielzustand -> 1 Rust-Thread spinnt auf 100%, alle
-# anderen rayon-Worker idle; auch SOLO ohne Parallellast beobachtet, py-spy-
-# Dump: Python-Hauptthread parkt in rayons WaitOnAddress).
-MAX_CHUNK_TIMEOUT_SECS = 450
+# Aeusserer Not-Deckel, NICHT der primaere Kill-Trigger (seit Task #71 ist das
+# der Herzschlag, HEARTBEAT_TIMEOUT_SECS unten): faengt nur den Fall, dass der
+# Herzschlag dauerhaft weiterlaeuft, ohne dass der Chunk je fertig wird. Die
+# Haenger sind INTRINSISCH (seltener Spielzustand -> 1 Rust-Thread spinnt auf
+# 100%, alle anderen rayon-Worker idle; py-spy-Dump: Python-Hauptthread parkt
+# in rayons WaitOnAddress). Bis 2026-12-21 klemmte eine feste Obergrenze von
+# 450 s (2026-07-21, Heuristik-Zeit) die Formel in `_chunk_timeout_secs`: sie
+# kannte weder Chunk-Groesse noch Netzkosten noch Maschine und beendete Chunks,
+# die nachweislich Fortschritt machten (g4-Erzeugung Seed 1, Chunk-Seed
+# 20400032; Zweitmaschine 537 s je Policy-Chunk). Damit entschied die Wanduhr,
+# welche (bevorzugt lange) Partien ins Korpus kommen. Seitdem gilt die Formel
+# ungeklemmt (PREREG_entity_g4_experiment_plan.md par.7 Nr. 13).
 # Task #71: primärer Kill-Trigger -- der Supervisor beendet einen Chunk NICHT
 # mehr, sobald er insgesamt "zu lange" braucht (das verwechselt "langsam
 # unter Last" mit "tot"), sondern nur noch, wenn der Fortschritts-Herzschlag
@@ -112,8 +116,7 @@ def _chunk_timeout_secs(n_games: int, threads: int, sims: int, has_model: bool) 
     workers = threads if threads and threads > 0 else (os.cpu_count() or 1)
     waves = -(-n_games // max(1, workers))  # ceil
     per_game = _internal_game_timeout_secs(sims, has_model)
-    return min(MAX_CHUNK_TIMEOUT_SECS,
-               max(MIN_CHUNK_TIMEOUT_SECS, waves * per_game * GAME_HANG_SAFETY_FACTOR))
+    return max(MIN_CHUNK_TIMEOUT_SECS, waves * per_game * GAME_HANG_SAFETY_FACTOR)
 
 
 def _scale_timeout_for_followups(timeout_secs: int, leaf_sample_k: int, excursion_prob: float) -> int:
@@ -258,7 +261,7 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
     Kill-Trigger ist jetzt der Fortschritts-HERZSCHLAG (`heartbeat_path`s
     mtime), nicht mehr ein starres Gesamt-Timeout -- unterscheidet "läuft
     noch, nur langsam unter Last" von "hängt/ist tot". `timeout_secs` bleibt
-    als äußerer Not-Deckel (MAX_CHUNK_TIMEOUT_SECS-basiert) zusätzlich aktiv.
+    als äußerer Not-Deckel (`_chunk_timeout_secs`) zusätzlich aktiv.
     Gibt das rohe JSON zurück, oder None bei Hänger/Timeout (Aufrufer liest
     dann `progress_path` für die bereits geflushten Spiele und retried nur
     den fehlenden Rest -- siehe `generate_data`)."""

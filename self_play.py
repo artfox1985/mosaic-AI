@@ -122,7 +122,7 @@ except ImportError as e:  # pragma: no cover
 
 from selfplay_worker import (  # noqa: F401 (Re-Export; Heimat ist selfplay_worker.py)
     ENGINE_CONFIG_PROBE_TIMEOUT_SECS, GAME_HANG_SAFETY_FACTOR, HEARTBEAT_POLL_INTERVAL_SECS,
-    HEARTBEAT_TIMEOUT_SECS, MAX_CHUNK_TIMEOUT_SECS, MAX_CONSECUTIVE_CHUNK_FAILURES,
+    HEARTBEAT_TIMEOUT_SECS, MAX_CONSECUTIVE_CHUNK_FAILURES,
     MIN_CHUNK_TIMEOUT_SECS, _allow_system_sleep, _chunk_timeout_secs, _cleanup_progress_files,
     _scale_timeout_for_followups,
     _internal_game_timeout_secs, _keep_system_awake, _probe_worker_engine_config,
@@ -356,7 +356,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     has_model = bool(model)
     timeout_secs = _chunk_timeout_secs(chunk, threads, simulations, has_model and mode == "mcts")
     # par.7f: jedes Blatt spielt nach der Hauptpartie im SELBEN Worker-Faden eine
-    # weitere (Rest-)Partie; der Not-Deckel (hoechstens MAX_CHUNK_TIMEOUT_SECS)
+    # weitere (Rest-)Partie; der Not-Deckel (`_chunk_timeout_secs`)
     # waechst darum mit (1 + k). Der Herzschlag tickt in den Ausspielungen weiter
     # (gemeinsamer Zugzaehler), der primaere Kill-Trigger bleibt unberuehrt.
     timeout_secs = _scale_timeout_for_followups(timeout_secs, knobs.leaf_sample_k, knobs.excursion_prob)

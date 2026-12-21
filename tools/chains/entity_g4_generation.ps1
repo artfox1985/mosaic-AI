@@ -13,10 +13,20 @@
 #   pwsh -NoProfile -File tools/chains/entity_g4_generation.ps1 -Seed 1 [-DryRun]
 # Beide Seeds nacheinander: pwsh -NoProfile -Command "& ./tools/chains/entity_g4_generation.ps1 -Seed 1,2" (mit -File kommt
 # die Liste als eine Zahl an).
+# Fortsetzen nach Abbruch (nur ein Seed): -ResumeClass <policy|dice|excursion> -ResumeGames <Rest> -ResumeSeed <Basis + naechster
+# Chunk-Index>; die Klasse laeuft mit diesen Werten weiter (Abweichung steht im Manifest), die folgenden Klassen normal.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int[]]$Seed,
+    [ValidateSet("", "policy", "dice", "excursion")][string]$ResumeClass = "",
+    [int]$ResumeGames = 0,
+    [int]$ResumeSeed = 0,
     [switch]$DryRun
 )
+$order = @("policy", "dice", "excursion")
+if ($ResumeClass) {
+    if ($Seed.Count -ne 1 -or $ResumeGames -le 0 -or $ResumeSeed -le 0) { Write-Host "ABBRUCH: -ResumeClass braucht genau einen Seed, -ResumeGames und -ResumeSeed"; exit 2 }
+    $order = $order[([array]::IndexOf($order, $ResumeClass))..2]
+}
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
@@ -31,7 +41,8 @@ foreach ($s in $Seed) {
     foreach ($f in @($recipe, "models/alphazero_g3-b31s$($s)_moments_leafeu.onnx", "models/g3-b31s$($s)_st.spec.json", "models/g3-b31s$($s)_st_onepass.spec.json")) {
         if (-not (Test-Path $f)) { $problems += "fehlt: $f" }
     }
-    foreach ($k in $versions.Keys) {
+    foreach ($k in $order) {
+        if ($k -eq $ResumeClass) { continue }
         $v = $versions[$k] -f $s
         $have = @(Get-ChildItem data -Filter "selfplay_$($v)_*.pkl" -ErrorAction SilentlyContinue)
         if ($have.Count -gt 0) { $problems += "Klasse $v hat schon $($have.Count) Dateien in data/ (fortsetzen statt neu starten)" }
@@ -45,9 +56,10 @@ if ($problems.Count -gt 0) {
 }
 foreach ($s in $Seed) {
     $status = "logs/g4_generation_s$s.status"
-    foreach ($k in @("policy", "dice", "excursion")) {
+    foreach ($k in $order) {
         $cls = "s$s-$k"
         $args = @("-X", "utf8", "-u", "self_play.py", "--recipe", $recipe, "--class", $cls)
+        if ($k -eq $ResumeClass) { $args += @("--games", "$ResumeGames", "--seed", "$ResumeSeed") }
         if ($DryRun) { Write-Host "[DryRun] python $($args -join ' ')"; continue }
         "laeuft $cls seit $(Get-Date -Format s)" | Set-Content $status
         Write-Host "=== $(Get-Date -Format s) Start $cls ==="

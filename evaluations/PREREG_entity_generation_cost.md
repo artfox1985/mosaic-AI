@@ -1,0 +1,365 @@
+<!-- STATUS: OFFEN | Frage: Wie kommt die Entity-Erzeugung (g5) von 8,3 s auf rund 4 s je Partie (10 Threads), ohne die Staerke von ST und S zu verlieren? | Beleg: g4-Probe-Chunk ST+S 8,275 s (n 50) gegen g3 3,48 s; Hebel 1 (Profil in vier Armen, zugleich F6) steht aus, Hebel 2-6 par.4-8 vorregistriert, nichts gebaut -->
+<!-- OFFEN: Zaehler Dubletten-Anteil und Grenzzustand-Wiederkehr nach der g4-Erzeugung bauen (Bau-Vorstufe, par.2); Profil-Lauf (Hebel 1) danach starten, freigegeben (par.12 Nr. 3); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: Ziel 4 s oder Staerke je Rechenstunde (par.12 Nr. 5); Notdeckel 450 s gegen Chunk 415 s in der g4-Erzeugung pruefen (par.12 Nr. 8); Vergleichskorpus 20.000 Partien nach der g4-Erzeugung erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 (ein Seed im Klassenmix) wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Vergleichs-Trainings im Warmstart, Kaltstart oder beides (par.14) -->
+# Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
+
+**Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
+Der Nutzer will zurueck auf rund 4 s. Diese Prereg registriert die Messung und die Hebel VOR dem Lauf. Sie aendert nichts an
+der laufenden g4-Erzeugung (festes Rezept, kein Eingriff).
+
+## par.1 Ausgangszahlen (REGEL 0: in dieser Sitzung geprueft, Pruefstelle dabei)
+
+n, Grundmenge, Einheit je Zahl. "GEBREMST" = Nebenlast nicht ausgeschlossen.
+
+| Zahl | n / Grundmenge / Einheit | Pruefstelle (gelesen 2026-12-21) | Vorbehalt |
+| --- | --- | --- | --- |
+| **8,275 s** je Partie, Wanduhr 413,7 s | 50 Partien, Policy-Probe-Chunk, 10 Threads, s je Partie = Wanduhr / Partien | `data/probe_g4_chunk/manifest_g3-b31s1-policy-probe_20261220_161242.json`, Feld `laufzeit` (Zeilen 490-498; `partien` 50, `zuege` 10.282) | `docs/measured_runtimes.md` Zeile 672 nennt den Lauf "HAUPTMASCHINE EXKLUSIV"; das ist dort Angabe, im Manifest steht dazu nichts (ungeprueft) |
+| **4,155 s** je Verlauf, Wanduhr 415,5 s | 100 Verlaeufe (50 Hauptpartien + 50 Ausfluege, Zeile 673 der Kostentabelle), Spec `g3-b31s1_st_onepass`, 10 Threads | `data/probe_g4_chunk_onepass/manifest_g3-b31s1-excursion-onepass-probe_20261220_164724.json` Zeilen 514-522 (`partien` 100, `zuege` 17.486) | "moeglicherweise GEBREMST" laut Kostentabelle; die Einheit ist Verlauf, NICHT Hauptpartie (je Hauptpartie samt Ausflug 8,31 s, derselbe Lauf) |
+| 3,48 s je Partie (g3-Erzeugung); E 3,24, Z 4,89, **S 4,36** s | g3 Erzeugung; E/Z/S je 100 Partien gleicher Seeds, 10 Threads, Thread-s je Partie aus Profil n 50 | `evaluations/PREREG_entity_g4_experiment_plan.md` par.4b ERGEBNIS (Tabelle um Zeile 225-233; "3,48" um Zeile 205) | Arme dort OHNE ST; Mehrpreis S minus E laut dort 13,0 Thread-s je Partie, 1,2 Prozent ausserhalb der Suche |
+| ST in der Arena t76/t77: Aufzaehlung plus Abschluss-Bewertung **5,7 / 6,5 s** von **13,4 / 12,4 s** je Partie | 400 Partien je Seed, 14 Threads, ST nur Seite B, ohne S | `evaluations/PREREG_entity_net_tiling.md` um Zeile 768-776 | GEBREMST (GPU-Training daneben); Arena, keine Erzeugungsform |
+| F6: "Mit Loeser ohne ST" gegen "ohne Loeser mit ST" nie in EINER Messung gegenuebergestellt | , | `PREREG_entity_net_tiling.md` um Zeile 2561 (F6) | Loeser 24,4 Prozent der Thread-Zeit (g3-b18s1, n 50, GEBREMST); ST Faktor 1,18 bis 1,52 aus drei verschiedenen Messungen |
+
+**Was die Zahlen zusammen zeigen (HERLEITUNG, ungeprueft als Aussage ueber die Ursache):** ST+S (8,28) liegt ueber der Summe
+der Einzelaufschlaege (E 3,24; S ohne ST 4,36, also +1,1; ST einpass 4,155 je Verlauf, also etwa +0,9 gegen E, falls Verlauf
+und Hauptpartie vergleichbar waeren). Die Summe E + 1,1 + 0,9 waere rund 5,3 s. Der Rest (rund 3 s) wuerde zur
+Verknuepfung passen: bei S bekommt JEDER Abschluss an einem Tiling-Blatt einen zweiten Netzaufruf
+(`eval_states_as_leaves`, `need_other_pass`-Zweig, `engine/src/net_mcts/tiling_leaf.rs` um Zeile 360-395). Die Rechnung
+mischt Einheiten (Verlauf / Hauptpartie) und Lastbedingungen und ist **kein Beleg**; sie begruendet nur, warum Hebel 1 die
+vier Arme in EINER Messung fahren muss.
+
+**Code-Orte (gelesen):**
+- `apply_tiling_leaf_enumeration` (`tiling_leaf.rs` um Zeile 240-300): zaehlt an jedem Grenzknoten R1-R4 mit
+  `enumerate_tiling_completions` alle Abschluesse auf und bewertet sie ueber `eval_states_as_leaves`. Ein Cache der
+  Aufzaehlung oder eine Deduplizierung der Endzustaende gibt es dort NICHT (grep nach dedup/doppelt/identisch: kein Treffer).
+- Netz-Zeilen je Grenzknoten = Zahl der Abschluesse (bei S doppelt); Zaehler `completions`, `arrivals`, `nodes`,
+  `fallback_budget`, `enum_us`, `eval_us` je Runde existieren (`TilingLeafRound`, `tiling_leaf.rs` um Zeile 63-91), ebenso die
+  Logzeile `[tiling_st]` (um Zeile 142-193).
+- Aufrufstelle `engine/src/net_mcts/node.rs:570`. Loeserfreie Eingaenge: `engine/src/features.rs:1575` und `:1831`, beide
+  hinter `if solver_inputs`; sie sparen weniger, als ST und S kosten (Aussage der Hauptsitzung, hier nicht nachgemessen).
+- Vorbild fuer einen Cache: `MOSAIC_TILING_CACHE` (`engine/src/tiling_solver.rs` um Zeile 486-560): thread-lokal, Schluessel
+  `tiling_key`, Standard AN seit 2026-08-05, damals bitgleich und -20,1 Prozent Wanduhr (Kommentar dort, 30 Partien).
+- Spec `models/g3-b31s1_st.spec.json`: `tiling_leaf_enumeration` 1, `tiling_leaf_round5` 1, `two_pass_symmetric` 1;
+  `g3-b31s1_st_onepass.spec.json` hat `two_pass_symmetric` nicht (der Einpass-Arm).
+
+**Zielgroesse (Nutzer 2026-12-21: "Ziel ist pro Hauptpartie"): rund 4 s Wanduhr je HAUPTPARTIE (ohne Ausflug), 10 Threads,
+Erzeugungsform.** Bezugswert ist damit 8,275 s (Policy-Chunk, Einheit Partie); die 4,155 s des Einpass-Ausflugs sind je Verlauf
+und KEIN Vergleichswert fuer das Ziel. Hebel 1 misst die Hauptpartie; der eine Arm mit Ausflug (par.2 Nr. 1) dient nur der
+Umrechnung auf die Erzeugungskosten samt Ausflug.
+
+## par.2 Hebel 1: Profil-Chunk in vier Armen (registrierte Messung VOR jedem Umbau; zugleich F6)
+
+**Arme** (gleiches Netz g3-b31s1, gleiche Seeds, Erzeugungsform `models/entity_g4_generation.recipe.json`, Klasse Policy):
+
+| Arm | Spec | ST | S |
+| --- | --- | --- | --- |
+| E | `g3-b31s1.spec.json` | aus | aus |
+| ST | `g3-b31s1_st_onepass.spec.json` | an | aus |
+| S | E plus `two_pass_symmetric` 1 (Spec-Variante, zu bauen oder per Env; vorher pruefen, ob die Spec ihn traegt) | aus | an |
+| ST+S | `g3-b31s1_st.spec.json` | an | an |
+
+**Werkzeug:** `tools/probes/selfplay_cost_profile.py` (gelesen: fuehrt Netz-Self-Play im selben Prozess aus,
+`MOSAIC_PROFILE_SELFPLAY=1`, Optionen `--model --spec --label --games --chunk --threads --sims --seed --native --env
+--dump-records`; Profilzaehler summieren Nanosekunden JE THREAD, Anteile beziehen sich auf `total_selfplay_ns`). Es druckt
+`[tiling_st]` nicht selbst; die Zaehler kommen aus `take_tiling_leaf_diag` bzw. der Logzeile (ob das Werkzeug sie schon
+ausgibt: beim Bau pruefen; sonst `tools/probes/tiling_st_cost_from_arena.py` als Vorbild, das sie aus den Arena-Logs liest).
+Spec je Arm per `--spec`, Rezept-Env wie im Kopf des Werkzeugs (`RECIPE_ENV`); es MUSS dem Erzeugungsrezept g4 entsprechen
+(`MOSAIC_ENTITY_NATIVE` wie in g4 gesetzt; prueft der Bau gegen das Manifest).
+
+**Messgroessen, je Arm (Grundmenge: die Partien des Arms; n je Arm 50 Partien Policy, Seeds gleich):**
+1. Wanduhr s je Partie (Wanduhr / Partien, 10 Threads); Einheit Hauptpartie, ohne Ausflug-Klasse. Zusaetzlich EIN Arm
+   (ST+S) mit Ausflug-Klasse, damit Partie und Verlauf aufeinander abbildbar sind.
+2. Thread-s je Partie aus dem Profil (`total_selfplay_ns` / Partien) und die Aufteilung in Features, Netz-Aufrufe,
+   Aufzaehlung (`enum_us`) und Abschluss-Bewertung (`eval_us`).
+3. `[tiling_st]`-Zaehler je Runde (Grundmenge: Grenzknoten bzw. Suchen mit Seite ST an): Ankunftsquote
+   (`arrivals` / `sims`), Abschluesse je Blatt (`completions` / `nodes`), Budget-Rueckfaelle (`fallback_budget`), Rueckfaelle
+   leer/Netz.
+4. **NEU, Bau-Vorstufe (Zaehler existieren nicht, grep 2026-12-21):**
+   a. **Dubletten-Anteil:** unter den Abschluessen EINES Blatts der Anteil Endzustaende, deren Bewertungseingabe (Features
+      des Endzustands, ersatzweise Hash des Endzustands ohne Verlaufsfelder) schon unter den Abschluessen desselben Blatts
+      vorkommt. Grundmenge: Abschluesse aller Blaetter R1-R4; Einheit Prozent der Abschluesse.
+   b. **Grenzzustand-Wiederkehr:** wie oft derselbe Tiling-Grenzzustand (Schluessel wie `tiling_key`, plus
+      Spielerseite und Runde) INNERHALB einer Suche erneut aufgezaehlt wird. Grundmenge: Aufzaehlungen (`nodes`) je Suche;
+      Einheit Wiederholungen je Suche und Anteil der Aufzaehlungen, die Wiederholung sind. Nur zaehlen, keine Wirkung.
+   Beide Zaehler hinter einem Env-Knopf (Vorbild `MOSAIC_TILING_CACHE_STATS`), aus = bitgleich (Zeile 1 des Knopfs, keine
+   Zaehlung) und nach dem Baustein-Prinzip in einem eigenen Rust-Modul (par.10).
+5. Differenzen zu E: Mehrpreis je Arm in s und in Prozent, und der VERKNUEPFUNGSTERM
+   `(ST+S) - E - (ST - E) - (S - E)` in s je Partie (Wanduhr) und in Thread-s.
+
+**Das ist die F6-Messung** (`PREREG_entity_net_tiling.md`, F6): sie stellt ST-Kosten und S-Kosten in EINER Messung
+gegenueber. Ein Loeser-Arm gehoert NICHT dazu (g3-b31s1 hat keine Loeser-Eingaenge, es gibt dafuer kein Netz in
+derselben Linie); F6 wird damit nur teilweise beantwortet (ST-Preis gegen S-Preis in der Erzeugungsform), die
+Loeser-Gegenuebersicht bleibt offen (HERLEITUNG; kein Netz der Linie mit Loeser-Eingaengen und ST ist hier geprueft).
+
+**Exklusivitaet (CLAUDE.md "Messungen laufen EXKLUSIV"):** Das Ergebnis ist eine Laufzeit-PLANUNGSGROESSE, also exklusiv,
+ohne GPU-Training und ohne Fremdlast; Fremdlast waehrend eines Arms macht den Arm GEBREMST und ungueltig als Verhaeltnis.
+Arme laufen nacheinander in EINER Kette mit Statusdatei und Fortschrittszaehler (`flush=True`), ohne Pipe.
+`laufzeit`-Block im Artefakt (`wanduhr_s`, `cpu_s`, `threads`, `s_je_partie`).
+
+**Kosten (HERLEITUNG, nicht gemessen):** aus `docs/measured_runtimes.md` Zeile 672/673: ein Chunk zu 50 Partien ST+S
+rund 415 s, Einpass-Chunk (100 Verlaeufe) 415,5 s. Vier Arme je 50 Partien: E rund 3,24 x 50 = 162 s, ST rund 4,2 x 50 =
+210 s, S rund 4,4 x 50 = 218 s, ST+S 8,28 x 50 = 414 s, Summe rund 1.000 s = **rund 17 Minuten reine Laufzeit**, dazu
+Profil-Aufschlag (Profil-Lauf in par.4b lief mit n 50; Aufschlag nicht gemessen, geschaetzt +20 bis 30 Prozent) und ein
+Arm mit Ausflug (rund 415 s). Rechnung **rund 30 bis 40 Minuten** insgesamt, exklusiv.
+
+## par.3 Reihenfolge und Voraussetzung
+
+- **Frueheste Ausfuehrung: NACH der g4-Erzeugung** (Seed 1 laeuft exklusiv; kein Eingriff). Bis dahin ist nur Lesen und
+  Schreiben dieser Datei erlaubt (und der Bau von Zaehlern, falls er keine Rechenlast neben der Erzeugung macht; Build ist
+  Nebenlast, siehe CLAUDE.md, also ebenfalls erst danach).
+- Bau-Vorstufe (par.2 Nr. 4) vor Hebel 1; Hebel 2 bis 5 erst NACH Hebel 1, weil dessen Zahlen ihre Reihenfolge und
+  Schwellen bestimmen (par.9).
+- Kein Hebel wird in die laufende g4-Linie eingebaut; Ziel ist g5. Die g4-Erzeugung bleibt mit festem Rezept (par.11d des
+  g4-Plans).
+
+## par.4 Hebel 2: gleiche Endzustaende nur einmal bewerten
+
+**Idee:** Unter den Abschluessen eines Blatts (`enumeration.completions`) dieselben Endzustaende (genauer: dieselben Netz-
+Eingaben) nur einmal durch `eval_states_as_leaves` schicken, die Bewertung auf die Dubletten kopieren.
+**Wirkung:** nur Laufzeit. **Muss bitgleich sein** (gleiche Ergebnisse, gleiche Suchbaeume, gleiche Zufallszahlen:
+Vorsicht, `eval_states_as_leaves` zieht `rng` in `node_from_net_outputs` je Kandidat; die Deduplizierung darf die Zahl und
+Reihenfolge der RNG-Zuege nicht aendern, sonst ist sie nicht bitgleich. HERLEITUNG aus dem Code `tiling_leaf.rs` um Zeile
+398, Pruefung beim Bau).
+**Abnahme:** Bitgleich-Vergleich per `tools/probes/selfplay_bitcheck.py` (gelesen: Record fuer Record, `game_id` ausgenommen,
+Grundmenge Records beider Laeufe), mit Knopf an gegen Knopf aus, gleiche Seeds, mindestens eine Partien-Menge wie der
+g4-Bitgleich (`f76c8bd9`); KEINE Arena. Dazu die Laufzeit gegen Arm ST+S aus Hebel 1.
+**Grenze:** Hat der Zaehler (par.2 Nr. 4a) einen Dubletten-Anteil unter 5 Prozent, faellt der Hebel (Setzung, par.9).
+**KORREKTUR 2026-12-21 (Code gelesen):** die Aufzaehlung dedupliziert bereits. `enumerate_rec` (`engine/src/tiling_enumeration.rs`
+um Zeile 160-200) fuehrt ein Zustands-Gedaechtnis ueber `CompletionKey` (Kopfkommentar dort Zeile 39-45: der Schluessel traegt
+"alles, was die Tiling-Zukunft und den Netzwert bestimmt"), die Abschluesse eines Blatts sind also schon verschiedene Zustaende.
+Erwartung fuer den Zaehler par.2 Nr. 4a deshalb: Dubletten-Anteil nahe 0, Hebel 2 faellt voraussichtlich (HERLEITUNG; der
+Zaehler bleibt als billiger Beleg). Die Aussage in par.1 "keine Deduplizierung" gilt nur fuer `tiling_leaf.rs` selbst.
+
+## par.5 Hebel 3: Cache der Aufzaehlung je Suche fuer wiederkehrende Grenzzustaende
+
+**Idee:** Ergebnis von `enumerate_tiling_completions` (und, soweit unabhaengig vom Blatt, die Abschlusszustaende) je Suche
+unter dem Grenzzustand-Schluessel (par.2 Nr. 4b) merken. Vorbild `MOSAIC_TILING_CACHE` (`tiling_solver.rs`), das damals
+bitgleich und -20,1 Prozent war. Je Suche leeren (Suchbaum-Lebensdauer), damit keine Verbindung zwischen Suchen entsteht.
+**Muss bitgleich sein.** Der Cache spart nur die Aufzaehlung (`enum_us`), nicht die Netzbewertung; er lohnt, wenn
+`enum_us` einen relevanten Anteil traegt (Messgroesse par.2 Nr. 2) UND die Wiederkehr (Nr. 4b) hoch ist. Wer Hebel 2 und 3
+kombiniert: erst jeden allein bitgleich, dann beide zusammen.
+**Abnahme:** Bitgleich wie Hebel 2.
+
+## par.6 Hebel 4: Abschluesse nur im Einpass bewerten, der Grenzknoten bleibt mit S
+
+**Idee:** `eval_states_as_leaves` mit `need_other_pass` false aufrufen; der Grenzknoten selbst behaelt S (zweiter Pass).
+Spart den zweiten Netzaufruf je Abschluss. **Aendert Werte** (die Abschluesse sehen keinen Gegner-Pass, die Wahl des besten
+Abschlusses kann abweichen), also NICHT bitgleich und nur ueber die Arena.
+**Abnahme:** gepaarte Arena gegen ST+S (volle Form, Bestandsspec), Referenz Seite A, Kandidat Seite B, 400 Sims,
+Blockgroesse 5, nach Messkonvention des Tiling-Vergleichs (`PREREG_entity_net_tiling.md` par.7a, Zeile 125 dort), je Seed.
+**Entscheidungsmetrik (vorab, ENTSCHIEDEN 2026-12-21):** gepaarte Differenz der Punkte je Partie (Kandidat minus Referenz, Block-SE,
+z-Wert), nicht die Siegquote allein. Der Hebel gilt als tragend, wenn die Differenz mit einseitigem z unter 1,64
+(Nichtunterlegenheit) NICHT unter die Grenze -0,5 Punkte je Partie faellt (Setzung; Streuung der g3-Arenen beachten: ein
+Seed bewegt die Metrik 4- bis 6-mal staerker als ein Knopf, CLAUDE.md "Infrastruktur bewerten"). Die Grenze -0,5 hat der Nutzer
+bestaetigt (Nutzer 2026-12-21: "Ja, wie vorgeschlagen"); Standard-Kennzahlen (die sechs, CLAUDE.md "Standard-Kennzahlen") im Bericht.
+
+## par.7 Hebel 5: Vorfilter top-k vor der Netz-Bewertung
+
+**Idee:** Von den Abschluessen eines Blatts nur die k besten nach einer billigen Rangfolge (z.B. Rohwert S0 der Heuristik oder
+Endstand des Abschlusses, `select_completion_by_final_score` existiert fuer Runde 5, `tiling_leaf.rs` um Zeile 420) bewerten.
+Aendert Werte; **k ist ein Knopf: kein Handwert**, k wird gemessen oder autotuned (Kosten-Staerke-Kurve ueber wenige
+Werte, z.B. k aus {4, 8, 16, alle}), nicht von Hand gesetzt (Nutzer-Anweisung: keine ungemessenen Handwerte). Die
+Rangfolge darf nur Information verwenden, die dem Spieler rechtmaessig zur Verfuegung steht (CLAUDE.md "Symmetrische
+Defekte", Eintrag in `docs/architecture_reference.md` "Wo der Code Information ABSICHTLICH vernichtet": Vorfilter ist eine
+solche Stelle, er verwirft Abschluesse; eintragen beim Bau).
+**Abnahme:** Arena Pflicht wie Hebel 4, dazu je k der Anteil, in dem der Vorfilter den spaeter bestbewerteten Abschluss
+verwirft (Grundmenge: Grenzknoten; Einheit Prozent, Kernkennzahl des Vorfilters).
+
+## par.8 Hebel 6: weniger Sims, nur als letzter Ausweg
+
+Sims je Knotenart stehen in der Spec (`node_kind_net_sims`: main 565, rotation 64, moon_order 96, stack_sub 200, slot_only
+400, aus `models/g3-b31s1_st.spec.json`). Eine Kuerzung kostet Suchtiefe und ist durch die Sims-Zahl-Vorab-Messungen des
+Generationswechsels (Skill `/mosaic-generation-turnover`) zu belegen. Nur nach Hebel 2 bis 5, wenn deren Summe das Ziel
+nicht erreicht; dann gepaarte Arena gegen ST+S, Metrik wie par.6.
+
+## par.9 Entscheidungsregeln (vorab festgelegt; Setzungen, vom Nutzer bestaetigt 2026-12-21: "Ja, wie vorgeschlagen")
+
+Bezug: Mehrpreis ST+S minus E aus Hebel 1, in Wanduhr s je Partie (Vorbild: W3-Schwelle `PREREG_entity_g4_experiment_plan.md`
+par.4b).
+
+- **Ziel:** Wanduhr (ST+S mit Hebeln) unter 4,5 s je Hauptpartie (ohne Ausflug, Nutzer 2026-12-21) (4 s plus 12,5 Prozent Toleranz; "rund 4 s" des Nutzers, Setzung).
+- **Lohnschwelle je Hebel:** ein Hebel wird gebaut, wenn seine erwartete Ersparnis (aus den Zaehlern: bei Hebel 2 der
+  Dubletten-Anteil mal der Anteil `eval_us`, bei Hebel 3 der Wiederkehr-Anteil mal der Anteil `enum_us`) mindestens
+  **15 Prozent des Mehrpreises** betraegt; unter 5 Prozent faellt er, dazwischen Nutzer-Entscheid.
+  Die Zahlen 15 und 5 Prozent sind Setzungen (die W3-Schwelle nannte 50/20 Prozent fuer eine Alles-oder-nichts-Frage; hier
+  ist es eine Summe mehrerer Hebel).
+- **Reihenfolge:** bitgleiche Hebel (2, 3) zuerst, weil ohne Arena und ohne Staerkerisiko; danach 4, dann 5, zuletzt 6.
+  Nach jedem Hebel Neumessung der Wanduhr (Profil-Chunk ST+S, n 50, exklusiv), bis das Ziel erreicht ist.
+- **Verknuepfungsterm (par.2 Nr. 5) gross** (HERLEITUNG: Term mindestens die Haelfte des Mehrpreises) heisst, dass der Preis
+  aus ST x S entsteht: dann stehen Hebel 4 und 5 vor 2 und 3 in der Reihenfolge, weil sie den zweiten Pass an den
+  Abschluessen treffen.
+- **Reicht die Summe der bitgleichen Hebel nicht** und Hebel 4 und 5 fallen in der Arena durch, geht die Frage zurueck an den
+  Nutzer: ST oder S fuer g5 abwaehlen, oder Ziel 4 s lockern; nicht stillschweigend Hebel 6.
+
+## par.10 Bauform (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm")
+
+- Hebel 2 bis 5 kommen in EIN eigenes Rust-Modul (Vorschlag `engine/src/net_mcts/tiling_leaf_cost.rs`), NICHT als Zweig in
+  `net_mcts.rs` oder `self_play.rs`. Der Aufruf in `tiling_leaf.rs` (`apply_tiling_leaf_enumeration`) bekommt je Hebel hoechstens
+  einen Funktionsaufruf; Richtwert ~15 Zeilen je Arm in der Ausfuehrungsdatei.
+- Knoepfe default AUS = bitgleich zum Bestand; Beleg: Bitgleich-Vergleich ohne Knopf gegen Bestand mit festem Seed
+  (SHA-256 oder `selfplay_bitcheck.py`, wie im g4-Plan).
+- Neue oeffentliche Engine-Signaturen: Aufrufer in `engine/examples/` und `engine/benches/` im selben Zug nachziehen
+  (`cargo test --release --no-run`, CLAUDE.md "Push scheitert am pre-push-Hook").
+- Nach dem Wheel-Neubau Anker-Invarianz (`/mosaic-anchor-invariance`).
+- Rueckbau gehoert zum Verdikt: ein verworfener Hebel verliert im selben Zug seinen Knopf und seine Tests.
+
+## par.11 Rueckwaerts-Prueffragen und Verweise
+
+- `PREREG_entity_net_tiling.md` F6 (Zeile um 2561) verweist auf diese Prereg (dort nur Verweis im Koerper, Kopf unveraendert).
+- Der Nutzer-Anspruch "ST und S Staerke nicht verlieren" ist fuer die bitgleichen Hebel (2, 3) trivial erfuellt (gleiche
+  Records), fuer 4 bis 6 nur ueber die Arena belegbar.
+
+## par.12 Offene Fragen an den Nutzer
+
+1. ERLEDIGT 2026-12-21 (Nutzer: "Ziel ist pro Hauptpartie"): das Ziel rund 4 s gilt je Hauptpartie, Wanduhr, 10 Threads (par.1).
+2. ERLEDIGT 2026-12-21 (Nutzer: "Ja, wie vorgeschlagen"): Entscheidungsschwellen par.9 (15/5 Prozent des Mehrpreises; Ziel unter 4,5 s) und die Arena-Grenze -0,5 Punkte je Partie
+   (par.6) bestaetigt.
+3. ERLEDIGT 2026-12-21 (Nutzer: "Ja, danach starten"): Freigabe, Hebel 1 (Profil, rund 30 bis 40 Minuten exklusiv) nach der g4-Erzeugung zu starten.
+4. Soll die Bau-Vorstufe (Zaehler Dubletten, Wiederkehr) schon bei der Kette fuer g4-Seed 2 mitlaufen duerfen? Nein vorschlagen,
+   weil jeder Build Nebenlast ist und das g4-Rezept fest bleibt.
+
+**Fragen, die der Auftrag nicht gestellt hat (Gegenlesung 2026-12-21, Nutzer: "schreib die offenen fragen und die fachmann
+meinung mit hinzu"):**
+
+5. Braucht die ERZEUGUNG ST und S, oder nur die Arena? Die Staerke ist in der Arena belegt (Arm S +5,66 je Partie,
+   `PREREG_entity_net_tiling.md` Kopf, par.4i-h-12). Ob Trainingsdaten aus ST+S-Suchen ein besseres Netz geben als
+   entsprechend mehr Partien ohne, ist nicht gemessen (kein Beleg gefunden, nicht gesucht ueber alle Preregs). Daran haengt,
+   ob "4 s je Hauptpartie" oder "Staerke je Rechenstunde" die richtige Zielgroesse ist. Nutzer-Entscheid offen.
+6. Macht das g4-Netz ST billiger oder ueberfluessig? Es lernt auf ST-Zielen; kommt sein Wert am Grenzknoten dem besten
+   Abschluss nahe, kauft ST in g5 weniger (HERLEITUNG). Messbar am g4-Netz: Zaehler `argmax_differs` und die Differenz
+   Grenzknoten-Wert gegen bester Abschluss (Grundmenge Grenzknoten, Einheit Wertpunkte), in Hebel 1 mitzufuehren, sobald ein
+   g4-Netz da ist.
+7. Was kostet der Ausflug? Das Ziel gilt je Hauptpartie, die Maschinenstunden haengen am Verlauf: 8,31 s je Hauptpartie samt
+   Ausflug schon im Einpass (par.1). Soll der Ausflug ein eigenes Kostenziel bekommen?
+8. Notdeckel: ein Chunk zu 50 braucht rund 415 s, der Deckel liegt bei 450 s (`docs/measured_runtimes.md` Zeile 672, dort
+   `selfplay_worker.py:47`; die Zeile im Worker selbst ist hier nicht gelesen). Das betrifft die LAUFENDE g4-Erzeugung;
+   Pruefung in deren Logs, kein Eingriff ins Rezept.
+9. Erzeuger fuer g5: Hebel 1 misst mit g3-b31s1; der g5-Erzeuger ist ein g4-Netz, dessen Partien anders verlaufen koennen.
+   Wiederholung des ST+S-Arms mit dem g4-Netz einplanen (n 50, rund 7 Minuten, HERLEITUNG aus par.2).
+
+## par.13 Nachtrag 2026-12-21: Fachmann-Sicht (Gegenlesung), Ergaenzungen zu Messung und Hebeln (Nutzer: "Eintragen")
+
+Alles hier ist VORSCHLAG und HERLEITUNG, soweit nicht mit Pruefstelle versehen; nichts ist gebaut oder gemessen.
+
+**Kurzfassung der Fachmann-Sicht:** erst ein Kostenmodell und eine Messgenauigkeit, dann Hebel (Nr. 1, 2); vorhandene Knoepfe
+vor Neubau (Nr. 3); die Hebel 2 bis 6 schneiden alle an derselben Stelle (Bewertung der Abschluesse), die groesseren Hebel
+liegen davor (ob ueberhaupt aufgezaehlt wird, Hebel 7 und 8) und darunter (Kosten je Netz-Zeile, Hebel 9 und 10) (Nr. 4);
+und eine Abnahme, die teurer ist als die Ersparnis, ist kein Fortschritt (Nr. 5). Die vorgelagerte Frage, ob die Erzeugung ST
+und S ueberhaupt braucht, steht in par.12 Nr. 5 und entscheidet ueber die Zielgroesse.
+
+1. **Hauptgroesse Netz-Zeilen statt Wanduhr.** Kostenmodell: Kosten je Partie = Netz-Zeilen x Kosten je Zeile + Features +
+   Aufzaehlung. Netz-Zeilen je Partie (Mover-Paesse, Gegner-Paesse, davon an Abschluessen; Grundmenge Partien des Arms, Einheit
+   Zeilen je Partie und je Zug) sind bei festem Seed deterministisch und unabhaengig von Nebenlast. Hebel 1 fuehrt sie als
+   HAUPTGROESSE, die Wanduhr als Gegenprobe. Ob das Profil die Zeilen schon zaehlt (`timed_net_eval(n, ..)` bekommt n
+   uebergeben, `tiling_leaf.rs` um Zeile 375): beim Bau pruefen, sonst in die Bau-Vorstufe.
+2. **Rauschen der Wanduhr.** Arm E laeuft zweimal (gleiche Seeds); die Differenz der beiden Laeufe ist die Messgenauigkeit,
+   gegen die die Schwellen aus par.9 gelesen werden. Liegt sie ueber 5 Prozent des Mehrpreises, entscheidet die Zeilenzahl,
+   nicht die Wanduhr (Setzung). Zusaetzlich jede Zeitgroesse auch JE ZUG, weil die Partien der Arme auseinanderlaufen
+   (par.1: 10.282 Zuege in 50 Partien gegen 17.486 in 100 Verlaeufen). Mehrkosten: rund 3 Minuten (3,24 s x 50).
+3. **Vorhandene Knoepfe vor Neubau.** `two_pass_max_depth` (Arm Z-d, `engine/src/net_mcts/search_config.rs` Zeile 277-285,
+   Wirkung in `single_pass_at` Zeile 664): zwei Paesse nur bis Blatt-Tiefe d, tiefer EIN Pass. `need_other_pass` am
+   Grenzknoten kommt aus genau dieser Abfrage (`node.rs:460`) und wird an die Abschluesse durchgereicht
+   (`apply_tiling_leaf_enumeration`). Ein Arm ST+S+Z-d waere damit eine Naeherung von Hebel 4 OHNE Bau, aber breiter: auch der
+   Grenzknoten selbst und alle anderen tiefen Blaetter verlieren den zweiten Pass. Ob Z-d schon gemessen wurde und mit
+   welchem d: nicht geprueft, VOR dem Festlegen des Arms in den Preregs suchen (`PREREG_entity_search_knobs.md` par.12b
+   laut Kommentar). d ist ein Knopf, kein Handwert. Arm S (par.2) braucht ebenfalls nur eine Spec-Datei, keinen Bau.
+4. **Weitere Hebel (aendern Werte, Arena wie par.6; Bau im Modul par.10):**
+   - **Hebel 7, Aufzaehlung erst beim zweiten Besuch:** heute zaehlt jeder NEU angelegte Grenzknoten sofort auf
+     (`node.rs:570`, in `make_node`). Der Zaehler `arrivals` minus `nodes` sagt, wie oft Grenzknoten wieder besucht werden;
+     sind die meisten Einmalbesuche, spart die verzoegerte Aufzaehlung den Grossteil. Vorab aus den Zaehlern von Hebel 1
+     abschaetzbar, ohne Bau.
+   - **Hebel 8, ST nur in vollen Suchen:** die Spec traegt `pcr_cheap_node_kinds` 1 (`models/g3-b31s1_st.spec.json`); was
+     der Knopf genau als "billig" fuehrt, ist hier nicht gelesen. Idee: ST nur dort, wo die Suche Trainingsziele liefert.
+   - **Hebel 9, beide Paesse in EINEM Netzaufruf** (Mover- und Gegner-Zeilen in einem Batch, `EVAL_BATCH_MAX_N` 128,
+     `engine/src/net.rs:204`): bitgleich moeglich, lohnt nur, wenn der Aufruf-Overhead zaehlt und nicht die Zeilenzahl.
+     Entscheidet das Profil (Kosten je Aufruf gegen Kosten je Zeile).
+   - **Hebel 10, Kosten je Zeile:** native Inferenz (`MOSAIC_ENTITY_NATIVE`), Batch-Groesse, Thread-Zahl. Wirkt auf alle
+     Arme, kostet keine Staerke; eigene Bitgleich- bzw. Paritaetspruefung.
+   Reihenfolge-Ergaenzung zu par.9: Hebel 9 und 10 gehoeren zu den bitgleichen (vor 4); Hebel 7 und 8 neben 4 und 5.
+   **VORBEFUND GEFUNDEN (2026-12-21, gelesen: `PREREG_entity_g3_experiment_plan.md` par.12b Stufe 2, Zeilen 868-975):** Z-d
+   mit d = 2 ist gemessen und hat VERLOREN. Gepaart gegen Z (zwei Paesse mit Optimismus-Bonus, g2-b90sN), Arm g2-b105sN,
+   Tags t52/t53: Margin **-1,95** Punkte je Partie gepoolt (Seed 1 -1,85, Seed 2 -2,05; z -3,06; KI 95 % [-3,20; -0,70]);
+   Grundmenge 200 Paare je Seed, 80 Bloecke a 5 Paare, @400, Netz g2-b87sN, ohne ST. Vorab-Regel dort: tragfaehig nur bei
+   KI-Untergrenze ueber -1 Punkt, also "Kostenweg NICHT tragfaehig". Kosten Z-d gegen Z 0,743 / 0,796 (n 600
+   Drafting-Suchen je Seed, s Wanduhr je Suche, 14 Threads, exklusiv, `two_pass_arm_cost.json`). Z-d verliert in R1-R3.
+   Der g4-Plan fuehrt es als "Z-d (Split nach Baumtiefe) hat VERLOREN" (Zeile 98 dort).
+   **Grenzen der Uebertragung:** gemessen gegen Z, nicht gegen S; ohne ST; nur d = 2; anderes Netz. Ob S plus Z-d mit
+   groesserem d oder nur an den Abschluessen (Hebel 4) dasselbe Vorzeichen hat, ist NICHT gemessen. **Folge:** der Arm
+   ST+S+Z-d wird in Hebel 1 NICHT als Staerke-Kandidat gefuehrt (Bilanz 0 von 1 fuer den Tiefen-Split); er darf als reiner
+   KOSTEN-Arm mitlaufen (was waere zu holen), und Hebel 4 traegt die Beweislast einer eigenen Arena. Aus derselben Messung:
+   E+ (Einpass mit 1,8-fachen Sims, gleiche Rechenzeit wie Z) +1,59 gegen Z (z 2,52), S +5,33 gegen Z (z 9,36); S gegen E+
+   ist nicht direkt gemessen.
+5. **Arena-Umfang fehlt.** par.6 nennt eine Grenze (-0,5 Punkte je Partie), aber keine Partienzahl. Vor jeder Arena aus der
+   Block-Streuung der g3-Arenen die noetige Blockzahl herleiten (Vorbild: 80 Bloecke gaben z 7 bis 10 bei Effekten von 5 bis
+   10 Punkten, `PREREG_entity_net_tiling.md` Kopf; daraus folgt, dass -0,5 deutlich mehr Bloecke braucht, nicht gerechnet).
+   ST-Arenen kosteten 12,4 bis 13,4 s je Partie (par.1, GEBREMST). Ist die Abnahme teurer als die Ersparnis ueber eine
+   g5-Erzeugung, geht der Hebel mit dieser Rechnung an den Nutzer.
+6. **Hebel 2:** siehe KORREKTUR in par.4; voraussichtlich gegenstandslos.
+7. **Arena-Umfang zu Nr. 5, Groessenordnung (HERLEITUNG aus par.12b Stufe 2 des g3-Plans, nicht fuer ST-Arenen gemessen):** dort gaben 80 Bloecke
+   (400 Paare) ein KI von rund +/-1,1 bis 1,25 Punkten, also Block-SE gepoolt rund 0,57 bis 0,64. Damit die einseitige
+   Untergrenze (z 1,64) bei wahrem Effekt 0 ueber -0,5 liegt, braucht es SE hoechstens rund 0,30, also rund das 3,5- bis
+   4,5-fache: **rund 280 bis 360 Bloecke = 1.400 bis 1.800 Paare**, und das nur fuer 50 Prozent Trennschaerfe. Bei 12,4 bis
+   13,4 s je Partie (GEBREMST, 14 Threads) sind 2.800 bis 3.600 Partien rund 10 bis 13 Stunden je Hebel. Die Grenze -0,5 ist
+   bestaetigt (par.6); ob dieser Preis je Hebel getragen wird, ist ein Nutzer-Entscheid.
+
+## par.14 Korpus-Vergleich je Klasse: braucht die ERZEUGUNG ST und S? (VORSCHLAG 2026-12-21, nichts festgelegt)
+
+Nutzer 2026-12-21: *"wir brauchen für weg c und ausflugsklasse denk ich auch einen teilkorpus"*. Zu par.12 Nr. 5.
+
+**Bestand g4 je Erzeuger-Seed** (gelesen: `models/entity_g4_generation.recipe.json`, Felder `spec` und `games`; Einheit
+Hauptpartien): Weg C (Klasse policy) 11.000 mit ST+S; Wuerfel (dice) 2.000 mit ST+S; Ausflug (excursion) 7.000 mit ST im
+EINPASS (Spec `g3-b31sN_st_onepass`). Die Klassen tragen also heute schon verschiedene Knoepfe; "ohne ST und S" heisst je
+Klasse etwas anderes:
+
+| Klasse | g4-Form | Vergleichsform | was der Vergleich prueft |
+| --- | --- | --- | --- |
+| Weg C | ST + S | E (ohne ST, Einpass) | ST und S zusammen; getrennt nur mit zwei weiteren Teilkorpora (nur ST, nur S) |
+| Ausflug | ST, Einpass | ohne ST, Einpass | nur ST (S ist dort schon aus) |
+| Wuerfel | ST + S | E | wie Weg C; kleinste Klasse, Nutzer hat sie nicht genannt: Entscheid offen, sonst bleibt sie in g4-Form |
+
+**Form des Vergleichs (HERLEITUNG, kein Beleg):** ein Fenster, in dem GENAU EINE Klasse durch ihren Teilkorpus in
+Vergleichsform ersetzt ist, die anderen bleiben; gleicher Erzeuger, gleiche Partienzahl je Klasse, gleiche Seeds der
+Erzeugung, dann je Fenster ein Training in 2 Seeds und gepaarte Arena gegen das Netz aus dem Fenster in g4-Form. Zwei
+Klassen heisst zwei Ersatz-Fenster (plus Bezug), nicht eines mit beidem; sonst ist nicht zuzuordnen, welche Klasse traegt.
+Die Arena spielt beide Netze in DERSELBEN Suchform (ST+S), damit nur der Korpus verglichen wird.
+
+**Umfang:** nicht festgelegt und kein Handwert. Ein Teilkorpus in Vergleichsform ist die billigere Seite (HERLEITUNG aus
+par.1: Weg C in E rund 3,24 s je Partie, 11.000 Partien rund 10 h; Ausflug ohne ST nicht gemessen, das Kostenprofil par.2
+braucht dafuer einen Ausflug-Arm ohne ST). Ob ein Bruchteil der Klasse reicht, haengt an der Dosisfrage (g4-Plan, Dosisstufe
+D26); ein Teilkorpus unter der Dosis, ab der die Klasse ueberhaupt wirkt, misst nichts.
+
+**Stellung (KORRIGIERT, Nutzer 2026-12-21: "für die g5 erzeugung muss das thema erledigt sein"):** der Vergleich laeuft IN der
+g4-Phase und sein Verdikt liegt VOR dem Start der g5-Erzeugung; er ist kein Ast des g5-Plans. Daraus folgt die Form:
+- **Erzeuger der Teilkorpora ist g3-b31sN**, derselbe wie in g4. Der laufende g4-Korpus IST damit der Bezug in g4-Form; zu
+  erzeugen sind nur die Teilkorpora in Vergleichsform, direkt nach der g4-Erzeugung (kein Eingriff in sie).
+- **Die Trainings sind Zellen des g4-Trainingsplans** (Plan T4, `PREREG_entity_g4_experiment_plan.md` par.5a, Planform
+  dort offen): Fenster mit ersetzter Klasse gegen Fenster in g4-Form, je 2 Seeds. Sie zaehlen gegen dessen Lauf-Budget.
+- **Reihenfolge:** g4-Erzeugung fertig, dann Kostenprofil (par.2, rund 40 bis 50 Minuten), dann die Teilkorpora, dann die
+  g4-Trainings samt dieser Zellen, Arena, Verdikt; erst danach das Rezept der g5-Erzeugung. Die Hebel aus par.4 bis 8 und
+  par.13 muessen bis dahin ebenfalls gebaut und abgenommen sein, sonst startet g5 mit dem g4-Preis.
+- **Zeitbedarf (HERLEITUNG):** Weg C in Vergleichsform rund 10 h je Erzeuger-Seed (par.1), Ausflug ohne ST ungemessen; dazu
+  je wertaendernden Hebel rund 10 bis 13 h Arena (par.13 Nr. 7). Das liegt alles zwischen g4-Erzeugung und g5-Start.
+
+**Umfang, Nutzer 2026-12-21:** *"ja, das klingt vernünftig. mit 20k spielen sollten wir schon einen effekt sehen."* Stellung
+und Reihenfolge oben sind damit bestaetigt. **Lesart der 20.000 (ANNAHME, nicht rueckgefragt):** ein voller Erzeuger-Seed in
+Vergleichsform im g4-Klassenmix, also Weg C 11.000 + Wuerfel 2.000 + Ausflug 7.000 = 20.000 Hauptpartien, Erzeuger g3-b31s1,
+gleiche Basis-Seeds wie die g4-Klassen. Damit ist auch die Klasse Wuerfel dabei, und die Ersatz-Fenster je Klasse lassen sich
+aus demselben Korpus schneiden. Die andere Lesart (20.000 je Klasse) waere rund das Doppelte bis Dreifache.
+**Kosten (HERLEITUNG, obere Schranke):** Weg C in E 11.000 x 3,24 s = rund 9,9 h; Wuerfel und Ausflug ohne ST sind nicht
+gemessen, als Schranke gelten ihre g4-Werte mit ST (par.1 und `docs/measured_runtimes.md` Zeile 672/673: 8,24 s je Partie
+bzw. 8,31 s je Hauptpartie samt Ausflug): hoechstens 4,6 h und 16,2 h. Zusammen **hoechstens rund 31 h auf einer Maschine**,
+erwartet deutlich weniger; die Arme des Kostenprofils (par.2) liefern die echten Werte vorher.
+
+**Kaltstart oder Warmstart fuer die Vergleichs-Trainings? (Nutzer 2026-12-21: *"die frage ist ob ein kaltstart nicht sogar
+aussagekräftiger ist. aber da bin ich mir unsicher"*; Nutzer-Entscheid offen, VORSCHLAG):**
+- **Warmstart ist die betriebliche Frage:** Plan T4 trainiert im Warmstart aus g3-b31 (gelesen: g4-Plan Zeile 282). So
+  entstehen die Netze der Linie, also zeigt nur der Warmstart, was der Korpus im echten Ablauf bringt.
+- **Warmstart verduennt und faerbt (HERLEITUNG):** beide Netze erben dieselben Gewichte, der Unterschied von 20.000 Partien
+  wirkt nur als Feinschliff; und die Startgewichte stammen aus einem Korpus OHNE ST und S in der Erzeugung (g3), sind also
+  nicht neutral gegenueber den beiden Formen. Derselbe Einwand steht als F7 in `PREREG_entity_net_tiling.md`
+  ("Information oder Warmstart-Erbe?").
+- **Kaltstart trennt sauberer, beantwortet aber eine andere Frage:** was lernt ein Netz NUR aus diesem Korpus. Risiko: beide
+  Netze bleiben schwach, und ein Unterschied bei schwachen Netzen muss sich nicht auf die Linie uebertragen.
+- **Vorschlag: beides, der Kaltstart kostet nur EINE zusaetzliche Zelle.** Der g4-Plan fuehrt schon einen Kaltstart mit 2
+  Schichten auf dem g4-Fenster als Vergleich zu T6 (gelesen: g4-Plan Zeile 290-291). Dieser Lauf ist zugleich der
+  Kaltstart-Bezug in g4-Form; dazu kommt ein Kaltstart auf dem Fenster mit ersetzter Klasse, 2 Seeds. Zeigen Warm- und
+  Kaltstart dasselbe Vorzeichen, ist der Befund belastbar; weichen sie ab, ist das Warmstart-Erbe sichtbar gemacht, und fuer
+  das g5-Rezept zaehlt der Warmstart (so wird trainiert).

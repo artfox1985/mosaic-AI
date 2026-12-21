@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Kandidaten par.3 und par.4, Planform-Vorschlag par.5a offen; Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Seed 2 auf der zweiten Maschine wartet auf Nutzer-Start (par.11d Nr. 9); Pflichtpruefungen Manifest-Diff je Klasse und Tor 0 nach der Erzeugung fahren (par.11d Nr. 9); Planform T4/S4 wartet auf Nutzer-Entscheid (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 ab Halbzeit der Erzeugung, wartet auf die Planform (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Seed 2 auf der zweiten Maschine wartet auf Nutzer-Start (par.11d Nr. 9); Pflichtpruefungen Manifest-Diff je Klasse und Tor 0 nach der Erzeugung fahren (par.11d Nr. 9); Planform T4/S4 wartet auf Nutzer-Entscheid (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 ab Halbzeit der Erzeugung, wartet auf die Planform (par.11d Nr. 10); loeserfreie Breite mit Zwischenstufen-Block nach der Erzeugung in Engine und Encoder ergaenzen, dann Cache-Bauer (par.7 Nr. 12); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -579,6 +579,30 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      Training stehen aus.
      **Form (Nutzer 2026-12-20: "Fester Eingang"):** fester Eingang ALLER g4-Netze, kein Faktor des Trainingsplans,
      kein eigener Kontrast; die Staerke-Frage bleibt bewusst ungemessen.
+     **KONFLIKT gefunden 2026-12-21, Entscheid Nutzer ("Engine-Fix nach Erzeugung"):** der Block ist mit
+     `MOSAIC_NO_SOLVER_INPUTS` 1 (loeserfrei, par.7 Nr. 10) im Code NICHT kombinierbar
+     (`engine/py/pending_stage_features.py:109`, Grund `features.rs` `solver_free_legacy_width` kennt keine Breite mit
+     dem Block; so schon in `PREREG_entity_input_sight_gaps.md` par.7b). Aufgefallen beim Start des mitlaufenden
+     Cache-Bauers (`tools/chains/entity_g4_cache_watch.ps1`, Abbruch beim ersten Schluessel, kein Block gebaut). Folge:
+     nach der g4-Erzeugung die loeserfreie Breite mit Block in Engine und Python-Encoder ergaenzen (Wheel-Neubau,
+     Anker-Drift gegen `hv1_wega`), danach den Cache-Bauer laufen lassen; vorher kein g4-Training und kein D26.
+ 13. **Chunk-Notdeckel ohne feste 450-s-Klammer (Nutzer 2026-12-21: *"stoppe die aktuelle erzeugung und bau den fix
+     ein. dann kann auch auf dem laptop mit dem fix gefahren werden"*).** Anlass: Seed 1 riss den Deckel bei
+     Chunk-Seed 20400032 (49 von 50 Partien gerettet, Terminal-Ausgabe 12:43); die Zweitmaschine braucht 537,1 s je
+     Policy-Chunk (50 Partien, 10 Threads, ihr Bitgleich-Lauf), dort wuerde fast jeder Chunk gekappt. Befund im Code:
+     `_chunk_timeout_secs` (`selfplay_worker.py`) rechnet Wellen mal `max(30, sims*3/10)` mal 5, fuer 50 Partien auf
+     10 Threads bei 565 Sims also 5 x 169 x 5 = 4.225 s, und klemmte das auf die feste Obergrenze 450 s
+     (2026-07-21, Heuristik-Zeit). Der Haenger-Schutz ist seit Task #71 der Herzschlag (180 s ohne Zug-Tick); die
+     Klammer beendete nur Chunks MIT Fortschritt, und die Wanduhr entschied, welche (bevorzugt lange) Partien ins
+     Korpus kommen. **Bau:** Klammer `MAX_CHUNK_TIMEOUT_SECS` entfernt, die Formel gilt ungeklemmt (Untergrenze
+     120 s bleibt), die Anhebung fuer Folgepartien (`_scale_timeout_for_followups`) bleibt; Test
+     `tools/tests/test_selfplay_followup_timeout.py`. Gespielte Partien aendern sich nur, wo der Deckel vorher griff.
+     **Folgen fuer die Erzeugung:** Seed 1 gestoppt am 2026-12-21 13:18 nach 1.890 Policy-Partien (gezaehlt ueber
+     `game_id` in den 189 Dateien; Chunk-Indizes c0 bis c37, c38 angebrochen und verworfen). Drei Chunks sind kurz,
+     also gekappt: c6 43, c32 49, c37 48 Partien; die fehlenden 10 rueckten ans Ende. Fortsetzung mit
+     `-ResumeClass policy -ResumeGames 9110 -ResumeSeed 20400038` (neuer Schalter in
+     `tools/chains/entity_g4_generation.ps1`), dann Wuerfel und Ausflug unveraendert; Seed 2 faehrt auf der
+     Zweitmaschine mit demselben Stand. Die Pflichtpruefung nach der Erzeugung zaehlt je Klasse gekappte Chunks und ersetzte Partien.
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 
@@ -1058,7 +1082,7 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    - **Kosten: 8,28 / 8,24 / 7,91 s je Partie** (Weg C / Wuerfel / Ausflug, 10 Threads), nicht 4,36 wie aus par.4b
      hergeleitet (dort ohne ST, Netz g2-b90 mit Loeser). 40.000 Partien also rund 325.000 s = rund 90 h auf einer
      Maschine bei 10 Threads (HERLEITUNG aus n 150 Partien).
-   - **Notdeckel:** ein Chunk zu 50 Partien braucht rund 415 s, der feste Deckel `MAX_CHUNK_TIMEOUT_SECS` ist 450 s
+   - **Notdeckel:** ein Chunk zu 50 Partien braucht rund 415 s, der feste Deckel `MAX_CHUNK_TIMEOUT_SECS` ist 450 s (seit 2026-12-21 entfernt, par.7 Nr. 13)
      (`selfplay_worker.py:47`). Der Ausflug-Chunk riss ihn (459 s), wurde beendet, die fertigen Partien gerettet und
      der Rest mit neuem Seed nachgefordert. In der Erzeugung traefe das viele Chunks (Seeds weichen dann von
      Basis + Chunk-Index ab, Rechenzeit geht verloren). VORSCHLAG: `chunk` 25 im Rezept (rund 210 s je Chunk), kein
