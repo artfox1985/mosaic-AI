@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 134 Knoepfe (68 aktiv, 61 diagnose, 5 tot, 0 geplant).
+Stand: 134 Knoepfe (67 aktiv, 61 diagnose, 6 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**102 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**101 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (61)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (60)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -73,7 +73,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_VOLLE_VERSORGUNG` (ENTSCHIEDEN, PREREG_placement_side.md par.10)
 - `MOSAIC_FROZEN_STATES_JSON` (ENTSCHIEDEN, PREREG_gpu_inference_path.md)
 - `MOSAIC_CACHE_FINAL_MARGIN` (ENTSCHIEDEN, PREREG_evaluator_pretests.md par.4; PREREG_v34_window.md par.3)
-- `MOSAIC_CACHE_ROOT_MARGIN_MOMENTS` (ENTSCHIEDEN, PREREG_entity_g3_experiment_plan.md par.3; PREREG_entity_g3_window.md par.6)
 - `MOSAIC_CACHE_MARGIN_DIST` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.4j)
 - `MOSAIC_MASK_DICE_TRIGGER` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.3a F2)
 - `MOSAIC_MASK_DICE_PHASE_VALUE` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5d)
@@ -227,7 +226,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_DATA_EXCLUDE` | unset (Regex) | aktiv | - | Fenster-Pinning: Dateien vor Cache-Key-Bildung und Training ausschliessen (corpus_dataset.py, MosaicDataset.__init__) | - |
 | `MOSAIC_MOON_TARGET_SOURCE` | label (Bestand) | aktiv | ENTSCHIEDEN | Zielquelle des moon-Kopfs beim Cache-Bau (PREREG_moon_stack_order.md par.12.1, Arm v29-b04): label = Bestandslabel moon_order_target (laut par.12.0 ein No-Op: der Rundenloeser liest die Fabriken nicht, das Label ist immer die kanonische Reihenfolge), played = Suchverteilung aus dem policy-Feld des Records (corpus_dataset.moon_target_from_policy: Basis mit der groessten Gesamtmasse, darin die Reihenfolge mit der groessten Einzelmasse). Gesetzt von train.py aus --moon-target-source; geht in BEIDE Cache-Schluessel ein (file_cache_key.py Block-Schluessel, corpus_dataset.window_cache_key Fenster-Schluessel), damit b03- und b04-Datensaetze nie kollidieren (Vorfall 2026-09-16, docs/pitfalls.md). Ungueltiger Wert -> Abbruch in file_cache_key.py | PREREG_moon_stack_order.md par.12.1 |
 | `MOSAIC_CACHE_FINAL_MARGIN` | aus (nur =1) | aktiv | ENTSCHIEDEN | E2-Arm (Margen-Schwellen am WDL-Logit): beim Cache-Bau das Zusatzfeld final_margin (scores_unclamped-Differenz aus Sicht des Ziehenden, Rueckfall scores, NaN bei unbekanntem Ausgang) schreiben; geht in BEIDE Cache-Schluessel ein (file_cache_key.py, Marker |finalmargin_v1 bzw. +finalmargin_v1), ohne Knopf bleiben alle Schluessel und Bloecke unveraendert. train.py --margin-thresholds verlangt ihn. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_evaluator_pretests.md par.4; PREREG_v34_window.md par.3 |
-| `MOSAIC_CACHE_ROOT_MARGIN_MOMENTS` | aus (nur =1) | aktiv | ENTSCHIEDEN | g3 Faktor C: beim Cache-Bau die Zusatzfelder root_margin_mean und root_margin_sq_mean (Momente der Margin-Verteilung an der Wurzel, NaN wenn der Record sie nicht traegt) schreiben; geht in BEIDE Cache-Schluessel ein (file_cache_key.py), ohne Knopf bleiben alle Schluessel und Bloecke unveraendert. train.py --margin-form-search-mu verlangt ihn. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_entity_g3_experiment_plan.md par.3; PREREG_entity_g3_window.md par.6 |
+| `MOSAIC_CACHE_ROOT_MARGIN_MOMENTS` | - | tot | - | entfallen 2026-12-21: Lesestelle (file_cache_key.py, Cache-Bau) im Rueckbau von Weight Decay und Form-Ziel entfernt (Verdikt PREREG_entity_g3_experiment_plan.md par.13a); ein gesetzter Wert wird still ignoriert. Rust schreibt die Record-Felder root_margin_mean/root_margin_sq_mean weiter | - |
 | `MOSAIC_CACHE_MARGIN_DIST` | aus (nur =1) | aktiv | ENTSCHIEDEN | Ast M (Margin-Verteilungs-Kopf, Stufe M0): beim Cache-Bau die Zusatzfelder margin_eff_final (effektive Endmargin aus den geklemmten scores, Gleichstand nach winner auf +-1, NaN bei unbekanntem Ausgang) und margin_now (Differenz der angezeigten Punktestaende im Record-Zustand) schreiben; geht in BEIDE Cache-Schluessel ein (file_cache_key.py, Marker |margindist_v1 bzw. +margindist_v1), ohne Knopf bleiben alle Schluessel und Bloecke unveraendert. train.py --value-head margin setzt und verlangt ihn. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_entity_search_generations.md par.4j |
 | `MOSAIC_MASK_DICE_TRIGGER` | aus (nur =1) | diagnose | ENTSCHIEDEN | Klasse W, Trainingsseite: beim Cache-Bau Policy-Gewicht 0 fuer Ausloeser-Records (dice_trigger = true, corpus_dataset.py asymmetric_policy_masked, Leser file_cache_key.py _mask_dice_trigger_key); Wertziele bleiben. Geht in BEIDE Cache-Schluessel ein. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_asymmetric_selfplay.md par.3a F2 |
 | `MOSAIC_TILING_CELL_POLICY` | aus (nur =1) | aktiv | OFFEN | Netz-Tiling S1/S2, Trainingsseite: beim Cache-Bau Policy-Ziel ueber die Zell-IDs 415..450 fuer Tiling-Records, pol_w = 1, Maske = legale Zell-IDs; chooser s0 (nur Platzierungsschritte) als One-hot, chooser s2 als volle completed-Q-Verteilung (corpus_dataset.py:417 tiling_cell_policy_distribution, Leser file_cache_key.py:214 _tiling_cell_policy_key). Geht in BEIDE Cache-Schluessel ein (Marker tilingcellpolicy_v1). Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_entity_net_tiling.md par.4i-b Punkt 3, par.4i |
