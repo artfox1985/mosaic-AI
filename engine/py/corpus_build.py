@@ -78,7 +78,7 @@ from trajectory_bootstrap import (
 
 def build_record_arrays(files, *, encoder, value_target_variant, moon_target_source,
                         policy_carrier_set, carrier_prefixes, block_mode, td_lambda,
-                        final_margin_active, margin_dist_active, root_margin_active,
+                        final_margin_active, margin_dist_active,
                         value_weights_active, mask_dice_trigger,
                         tiling_cell_policy, chip_policy=False):
     """Liest `files` und baut die Zielarrays; Rueckgabe `(arrays, traj_counts)`.
@@ -88,8 +88,8 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
     masks, moon_order_targets, policy_weights, points_forecast, rounds, root_q,
     root_q_mask, opp_points_forecast, opp_points_mask, values_wdl, wdl_outcome,
     ranking_action_ids, ranking_child_q, ranking_mask; dazu die Knopf-Felder
-    final_margin, margin_eff_final, margin_now, root_margin_mean,
-    root_margin_sq_mean, value_weights und planes (je None, wenn nicht aktiv).
+    final_margin, margin_eff_final, margin_now, value_weights und planes
+    (je None, wenn nicht aktiv).
     `masks` und `planes` sind hier noch UNGEPACKT (siehe `pack_storage_arrays`).
 
     `block_mode`: baut diese Instanz EINEN Datei-Block (`cache_path_override`),
@@ -174,9 +174,6 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
     # Ast M: M* (geklemmt, Gleichstand +-1, NaN = unbekannt) und m_now, nur mit Knopf.
     margin_eff_final_l = [] if margin_dist_active else None
     margin_now_l = [] if margin_dist_active else None
-    # g3 Faktor C: Momente der Suche an der Wurzel, NaN = Feld fehlt im Record.
-    root_margin_mean_l = [] if root_margin_active else None
-    root_margin_sq_mean_l = [] if root_margin_active else None
     # par.5d: Wertgewicht je Record (0 = Wuerfelphase), nur mit Knopf.
     value_weights_l = [] if value_weights_active else None
     # Task #11 Phase 2: Planes-Puffer NUR im 2D-Modus gesammelt (leere
@@ -542,17 +539,6 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                 if margin_eff_final_l is not None:
                     margin_eff_final_l.append(effective_margin_of_step(step))
                     margin_now_l.append(margin_now_of_step(step))
-                # g3 Faktor C: beide Felder nur ZUSAMMEN (die Suche schreibt sie als Paar,
-                # `set_root_margin_fields`); ein einzelnes gilt als fehlend.
-                if root_margin_mean_l is not None:
-                    _rm1 = step.get("root_margin_mean")
-                    _rm2 = step.get("root_margin_sq_mean")
-                    if _rm1 is None or _rm2 is None:
-                        root_margin_mean_l.append(float("nan"))
-                        root_margin_sq_mean_l.append(float("nan"))
-                    else:
-                        root_margin_mean_l.append(float(_rm1))
-                        root_margin_sq_mean_l.append(float(_rm2))
                 # par.5d: Wertgewicht in derselben Iteration wie die
                 # Wertziele darueber (Listen bleiben synchron).
                 if value_weights_l is not None:
@@ -791,7 +777,6 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                         wdl_outcome=wdl_outcome_l, ranking_ids=ranking_ids_l, ranking_q=ranking_q_l,
                         ranking_mask=ranking_mask_l, final_margin=final_margin_l,
                         margin_eff_final=margin_eff_final_l, margin_now=margin_now_l,
-                        root_margin_mean=root_margin_mean_l, root_margin_sq_mean=root_margin_sq_mean_l,
                         value_weights=value_weights_l), step["state"])
 
     # par.12a: Zusammenfassung der Bootstrap-Quellen je Bauaufruf (ueber
@@ -859,12 +844,6 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
     if margin_eff_final_l is not None:
         margin_eff_final_np = np.array(margin_eff_final_l, dtype=np.float32); del margin_eff_final_l
         margin_now_np = np.array(margin_now_l, dtype=np.float32); del margin_now_l
-    root_margin_mean_np = root_margin_sq_mean_np = None
-    if root_margin_mean_l is not None:
-        root_margin_mean_np = np.array(root_margin_mean_l, dtype=np.float64)
-        del root_margin_mean_l
-        root_margin_sq_mean_np = np.array(root_margin_sq_mean_l, dtype=np.float64)
-        del root_margin_sq_mean_l
     value_weights_np = None
     if value_weights_l is not None:
         value_weights_np = np.array(value_weights_l, dtype=np.float32); del value_weights_l
@@ -884,7 +863,6 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
         "ranking_mask": ranking_mask_np,
         "final_margin": final_margin_np,
         "margin_eff_final": margin_eff_final_np, "margin_now": margin_now_np,
-        "root_margin_mean": root_margin_mean_np, "root_margin_sq_mean": root_margin_sq_mean_np,
         "value_weights": value_weights_np, "planes": planes_np,
     }
     return arrays, traj_counts

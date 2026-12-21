@@ -887,12 +887,6 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _margin_dist_key
     if _margin_dist_key():
         cache_key_material += "+margindist_v1"
-    # g3 Faktor C: Zusatzfelder `root_margin_mean`/`root_margin_sq_mean` (Momente der Suche an
-    # der Wurzel). Steht auch im BLOCK-Schluessel (`file_cache_key._root_margin_moments_key`).
-    # Nur ANHAENGEN, wenn gesetzt.
-    from file_cache_key import _root_margin_moments_key
-    if _root_margin_moments_key():
-        cache_key_material += "+rootmarginmoments_v1"
     # E4-Arm (PREREG_v34_window.md par.3): Angebots-Bedarfs-Block, 48 Werte hinter
     # dem 888er-Basisvektor. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._supply_demand_key`), denn der Block traegt den Flachvektor.
@@ -1243,15 +1237,13 @@ class MosaicDataset(Dataset):
         # einen Wert bekommen (None = Tupel-Form von `__getitem__` unveraendert).
         init_field_slots(self)
         # Schalter EINMAL je Bau gelesen, dieselbe Quelle wie die Cache-Schluessel:
-        # E2 (Endmarge), Ast M (Margin-Verteilung), g3 Faktor C (Wurzel-Momente),
+        # E2 (Endmarge), Ast M (Margin-Verteilung),
         # Klasse W (Policy-Maske der asymmetrischen Records), S1 des Netz-Tilings
         # (Zell-Ziel auf S0-Platzierungsschritten), par.5d (Wertmaske Wuerfelphase).
         from file_cache_key import _final_margin_key
         final_margin_active = _final_margin_key()
         from file_cache_key import _margin_dist_key
         margin_dist_active = _margin_dist_key()
-        from file_cache_key import _root_margin_moments_key
-        root_margin_active = _root_margin_moments_key()
         from file_cache_key import _mask_dice_trigger_key
         from retired_arms import require_aggr_own_q_eps_unset
         require_aggr_own_q_eps_unset()
@@ -1310,7 +1302,6 @@ class MosaicDataset(Dataset):
             load_window_cache(self, cache_path_h5,
                               final_margin_active=final_margin_active,
                               margin_dist_active=margin_dist_active,
-                              root_margin_active=root_margin_active,
                               value_weights_active=value_weights_active)
             print(f"Datensatz geladen: {len(self.states)} Züge. "
                   f"(Features pro Zug: {self.states.shape[1]}) — {time.time()-t0:.1f}s")
@@ -1326,7 +1317,7 @@ class MosaicDataset(Dataset):
                 policy_carrier_set=_wk.policy_carrier_set, carrier_prefixes=_wk.carrier_prefixes,
                 block_mode=cache_path_override is not None, td_lambda=TD_LAMBDA,
                 final_margin_active=final_margin_active, margin_dist_active=margin_dist_active,
-                root_margin_active=root_margin_active, value_weights_active=value_weights_active,
+                value_weights_active=value_weights_active,
                 mask_dice_trigger=mask_dice_trigger,
                 tiling_cell_policy=tiling_cell_policy, chip_policy=chip_policy)
             self.bitpacked = pack_storage_arrays(arrays, _wk.cache_nopack)

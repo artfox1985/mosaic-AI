@@ -178,7 +178,7 @@ uebernimmt, darf (muss aber nicht) in den Hauptpfad wandern.
   Ausfuehrungsdatei bekommt nur: die Option, EINE Vorab-Pruefung aus dem Modul
   (`<arm>_config_error`) und EINEN Aufruf an der Einsatzstelle. Richtwert:
   hoechstens ~15 Zeilen je Arm in der Ausfuehrungsdatei. Vorbild:
-  `engine/py/search_margin_form.py`.
+  `engine/py/entity_row_info.py` (`entity_row_info_config_error`).
 - **Parser-Optionen lesen keine importierten Namen** (`tools/tests/source_parser.py`
   baut den Parser ohne Importe).
 - **Rueckbau gehoert zum Verdikt:** wer einen Arm per Prereg negativ oder

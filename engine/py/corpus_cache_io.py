@@ -68,12 +68,6 @@ def init_field_slots(ds):
     # unveraendert (Muster `final_margin`).
     ds.margin_eff_final = None
     ds.margin_now = None
-    # g3 Faktor C (`file_cache_key._root_margin_moments_key`): Momente der Margin-Verteilung
-    # der Suche an der Wurzel je Zustand [N] float64, NaN = Record ohne Feld. None = nicht
-    # aktiv. Gehen NICHT ins Batch-Tupel (Tupel-Form unveraendert); train.py liest sie ueber
-    # `search_margin_form.attach_search_form`.
-    ds.root_margin_mean = None
-    ds.root_margin_sq_mean = None
     # M1b (PREREG_entity_value_target.md par.4j): (lambda, p_root) je Zeile [N, 2],
     # gesetzt NUR durch `prepare_margin_side_mix`; None = Tupel-Form unveraendert.
     ds.margin_side_mix = None
@@ -242,7 +236,7 @@ def _read(hf, name):
 
 
 def _load_knob_fields(ds, hf, cache_path_h5, *, final_margin_active, margin_dist_active,
-                      root_margin_active, value_weights_active):
+                      value_weights_active):
     """Knopf-Felder: nur bei gesetztem Knopf gelesen. Fehlt das Feld trotz
     Knopf, ist der Schluessel falsch gebildet worden -- harter Abbruch statt
     eines stillen Laufs ohne das Feld."""
@@ -263,16 +257,6 @@ def _load_knob_fields(ds, hf, cache_path_h5, *, final_margin_active, margin_dist
                 f"Knopf gebaut. Bloecke und Monolith mit gesetztem Knopf neu bauen.")
         ds.margin_eff_final = torch.from_numpy(hf['margin_eff_final'][:])
         ds.margin_now = torch.from_numpy(hf['margin_now'][:])
-    # g3 Faktor C: gleiche Regel wie oben.
-    if root_margin_active:
-        if 'root_margin_mean' not in hf or 'root_margin_sq_mean' not in hf:
-            raise RuntimeError(
-                f"HDF5-Cache {cache_path_h5}: MOSAIC_CACHE_ROOT_MARGIN_MOMENTS=1, aber "
-                f"keine Felder 'root_margin_mean'/'root_margin_sq_mean' -- der Cache "
-                f"wurde ohne den Knopf gebaut. Bloecke und Monolith mit gesetztem "
-                f"Knopf neu bauen.")
-        ds.root_margin_mean = torch.from_numpy(hf['root_margin_mean'][:])
-        ds.root_margin_sq_mean = torch.from_numpy(hf['root_margin_sq_mean'][:])
     # par.5d: Wertmaske der Wuerfelphase, gleiche Regel wie oben.
     if value_weights_active:
         if 'value_weights' not in hf:
@@ -284,7 +268,7 @@ def _load_knob_fields(ds, hf, cache_path_h5, *, final_margin_active, margin_dist
 
 
 def load_window_cache(ds, cache_path_h5, *, final_margin_active, margin_dist_active,
-                      root_margin_active, value_weights_active):
+                      value_weights_active):
     """Liest den HDF5-Cache in die Tensor-Attribute von `ds` (states, policies,
     values, masks, ..., je nach Knopf die Zusatzfelder) und setzt
     `ds.bitpacked` sowie bei encoder "2d" `_planes_dataset_name`/`_planes_h5_path`
@@ -320,7 +304,6 @@ def load_window_cache(ds, cache_path_h5, *, final_margin_active, margin_dist_act
         _load_knob_fields(ds, hf, cache_path_h5,
                           final_margin_active=final_margin_active,
                           margin_dist_active=margin_dist_active,
-                          root_margin_active=root_margin_active,
                           value_weights_active=value_weights_active)
         if ds.encoder == "2d":
             # Bitpacking (RAM-Optimierung v21): Dataset-Name
@@ -366,7 +349,6 @@ _CORE_FIELDS = (
 _OPTIONAL_GROUPS = (
     ("final_margin",),
     ("margin_eff_final", "margin_now"),
-    ("root_margin_mean", "root_margin_sq_mean"),
     ("value_weights",),
 )
 

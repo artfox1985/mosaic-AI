@@ -14,8 +14,9 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "engine" / "py"))
 
-from retired_towers import (RETIRED_TOWERS_OPTIONS, TOWERS_MARKER_KEY,  # noqa: E402
-                            retired_towers_checkpoint_error, retired_towers_option_error)
+from retired_towers import (RETIRED_G3_PLAN_T_OPTIONS, RETIRED_TOWERS_OPTIONS,  # noqa: E402
+                            TOWERS_MARKER_KEY, retired_towers_checkpoint_error,
+                            retired_towers_option_error)
 from tools.recipe_config import load_recipe  # noqa: E402
 
 TOWERS_RECIPES = [f"entity_g2_b{n}" for n in (35, 42, 43, 44, 45, 46, 49, 51, 52, 65)]
@@ -48,6 +49,22 @@ class RetiredTowers(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             build_model_from_checkpoint({"model_state": state})
         self.assertIn("Tuerme-Checkpoint", str(ctx.exception))
+
+    def test_g3_plan_t_options_on_command_line_and_in_recipe(self):
+        # E7 (2026-12-21): Weight Decay und Form-Ziel aus der Suche, eigene Tabelle, eigener Hinweis.
+        for dest in RETIRED_G3_PLAN_T_OPTIONS:
+            flag = "--" + dest.replace("_", "-")
+            for argv in ([flag, "0.3"], [f"{flag}=0.3"]):
+                err = retired_towers_option_error(argv)
+                self.assertIn(dest, err or "")
+                self.assertIn("par.13a", err)
+                self.assertNotIn("Tuerme-Netz", err)
+            err = retired_towers_option_error(None, {"common": {}, "classes": {"p": {dest: 0.3}}})
+            self.assertIn(dest, err or "")
+        # beide Tabellen gleichzeitig: beide Hinweise
+        err = retired_towers_option_error(["--weight-decay", "1e-4", "--towers-phase", "1"])
+        self.assertIn("par.13a", err)
+        self.assertIn("Tuerme-Netz zurueckgebaut", err)
 
     def test_train_checks_options_before_the_parser_runs(self):
         text = (REPO / "train.py").read_text(encoding="utf-8")

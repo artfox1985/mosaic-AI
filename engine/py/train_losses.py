@@ -9,7 +9,7 @@ Optimierer, Summen fuehren) und importiert die Namen zurueck, damit `train.LossS
 
 Entstanden als Refactor ohne Verhaltensaenderung (wortgleiche Operationen in gleicher
 Reihenfolge, Trainingslauf bitgleich). Ein neuer Verlust-Arm kommt in ein EIGENES Modul
-nach dem Muster von `search_margin_form.py` und wird hier nur eingehaengt (CLAUDE.md,
+nach dem Muster von `margin_form_teacher.py` und wird hier nur eingehaengt (CLAUDE.md,
 "Ausfuehrungsdateien wachsen nicht mit jedem Arm"), nicht in die Epochenschleifen.
 """
 from __future__ import annotations
