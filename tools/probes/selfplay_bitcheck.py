@@ -26,6 +26,15 @@ from g2_probe_chunk_check import load_records  # noqa: E402
 from runtime_block import laufzeit_block  # noqa: E402
 
 IGNORE = {"game_id"}
+# Unterfelder mit dem Zeitstempel des Laufs (wie game_id): der Ausflug verweist auf die game_id seiner Hauptpartie.
+IGNORE_SUB = {"excursion_branch": {"main_game_id"}}
+
+
+def _strip(rec: dict, key: str):
+    v = rec.get(key)
+    if key in IGNORE_SUB and isinstance(v, dict):
+        return {k: w for k, w in v.items() if k not in IGNORE_SUB[key]}
+    return v
 G_RX = re.compile(r"_g+(\d+)\.pkl$")
 
 
@@ -50,7 +59,7 @@ def main(argv=None) -> int:
     first_diff, n_diff, fields = None, 0, {}
     for i, (x, y) in enumerate(zip(ra, rb)):
         keys = (set(x) | set(y)) - IGNORE
-        bad = sorted(k for k in keys if x.get(k) != y.get(k))
+        bad = sorted(k for k in keys if _strip(x, k) != _strip(y, k))
         if bad:
             n_diff += 1
             for k in bad:
@@ -59,7 +68,7 @@ def main(argv=None) -> int:
                 first_diff = {"index": i, "felder": bad}
     res = {"tool": "tools/probes/selfplay_bitcheck.py", "a": vars(a) | {"records": len(ra)}, "records_a": len(ra),
            "records_b": len(rb), "records_ungleich": n_diff, "felder_ungleich": fields, "erste_abweichung": first_diff,
-           "gleich": len(ra) == len(rb) and n_diff == 0, "ausgenommen": sorted(IGNORE),
+           "gleich": len(ra) == len(rb) and n_diff == 0, "ausgenommen": sorted(IGNORE) + [f"{k}.{u}" for k, v in IGNORE_SUB.items() for u in sorted(v)],
            "grundmenge": "alle Records beider Laeufe in Erzeugungsreihenfolge", "einheit": "Records",
            "laufzeit": laufzeit_block(t0, cpu_start=c0, threads=1, n_units=len(ra) + len(rb), unit="record")}
     Path(a.out).write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
