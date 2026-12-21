@@ -1237,6 +1237,10 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    Bitgleich-Arena GLEICH nur mit `MOSAIC_ENTITY_NATIVE` 0 (Angaben der Sitzung, hier nicht nachgeprueft). Der native
    Entity-Pfad der Erzeugung (`entity_infer.rs` geaendert) ist damit NICHT gedeckt: **vor dem Erzeugungsstart
    `tools/chains/entity_g4_wheel_bitcheck.ps1` auf diesem Wheel fahren** (Nutzer 2026-12-21: Start "noch nicht").
+   **Verteilung (Nutzer 2026-12-21, *"Ja, parallel"*):** Seed 1 auf der Hauptmaschine (`-Seed 1`), Seed 2 parallel
+   auf der zweiten Maschine nach `tools/chains/entity_g4_generation_s2_remote.md` (dasselbe Wheel kopiert, dort
+   zuerst der Bitgleich-Vergleich gegen die Probe-Chunks). Auf der Hauptmaschine laeuft der Vergleich vor `-Seed 1`
+   ebenfalls; vorher muss `data/probe_g4_bitcheck` (Lauf vom 2026-12-20) leer sein, sonst bricht die Kette ab.
 10. **Dosisstufe D26 waehrend der Erzeugung (registriert 2026-12-21 VOR Bau und Lauf; Nutzer: *"Ja, mitlaufen
    lassen"*).** Frage: fehlen dem g4-Training Daten? Anlass ist der Rueckblick in Nr. 8: g3 nahm gepoolt rund 9,5 %
    des Suchvorsprungs auf, rund 0,84-0,86 nats KL bleiben stehen; offen ist, ob Datenmenge, Kapazitaet oder Rezept die
