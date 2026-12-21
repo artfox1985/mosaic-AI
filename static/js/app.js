@@ -379,8 +379,8 @@ async function triggerAIMove() {
 // Nutzer-Entscheid nach Engine-Audit F1 (opp_points las den ownership-Head):
 // alle Blend-Messungen waren ungueltig, der Blend bleibt engine-weit auf
 // 0/inaktiv (Env-Defaults), bis er im v20-Zyklus mit korrektem Signal neu
-// kartiert ist. Der Engine-Knopf (set_aggression_params, POST /api/aggression)
-// existiert weiter -- er wird nur von nichts mehr aufgerufen.
+// kartiert ist. Der Engine-Knopf (set_aggression_params) existiert weiter, die
+// Server-Route POST /api/aggression ist seit 2026-12-21 entfernt (Rueckbau E6).
 
 // -- LEHRER-MODUS (Task #97) ---------------------------------------------------
 

@@ -168,6 +168,8 @@ importiert daraus); umbenennen.
   `test_tiling_module` (Knopf in `entity_g3_d3.recipe.json`, fünf
   `entity_d3_*`-Ketten), Ast W.
 
+**Schritt 10, Teil E6 (2026-12-21, Nutzer-Entscheid: "Nur die Route entfernen")**: `/api/aggression` (GET und POST) samt `_AGGRESSION_UNAVAILABLE_MSG` und Docstring-Zeilen aus `server.py` entfernt (5 Zeilen neu, 58 weg); Verweis in `static/js/app.js:380-386` nachgezogen. Bleiben: Rust-Bindungen `set_aggression_params`/`get_aggression_params` und die Knoepfe `MOSAIC_POINTS_UTILITY_W`/`MOSAIC_AGGR_LAMBDA`. Beleg: `py_compile server.py` ok, `test_server_edge_cases` und `test_spec_env` 21 Tests gruen; keine weitere Fundstelle von `/api/aggression` ausserhalb von archive, dist, Preregs und Test-Review-Dokumenten. Nicht gelaufen: ein Server-Start.
+
 **Schritt 11: Einmal-Sonden (E4).** `value_decision_skew` (301 Zeilen Werkzeug,
 120 Test), `search_decision_regret` (424/157), `value_tower_move_outcome`
 (336/97), `two_pass_mechanism_probe` (568/110; die Prereg
