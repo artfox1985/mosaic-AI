@@ -32,8 +32,12 @@ OFFEN = Aufgabe im Tab "Aktiv", ENTSCHIEDEN/UEBERHOLT = Tab "Abgeschlossen".
 Ein registriertes Verdikt ohne nachgezogenen Kopf laesst die Aufgabe im falschen
 Tab stehen. Kein Extra-Schritt: der pre-commit-Hook erzeugt die Seite selbst.
 Restaufgaben der offenen Prereg: Zeile 2 `<!-- OFFEN: Punkt; Punkt -->` (kein `|`);
-ein Punkt mit "Nutzer" zeigt "wartet auf Nutzer". Beim Registrieren eines Ergebnisses
-im selben Zug nachziehen, wie den Kopf.
+NUR Offenes, hoechstens 8 kurze Punkte; ein Punkt, der ausdruecklich wartet ("wartet auf
+Nutzer", "Nutzer-Entscheid offen"), zeigt "wartet auf Nutzer", ein datiertes Zitat
+("Nutzer 2026-12-20") nicht. Beim Registrieren eines Ergebnisses im selben Zug
+nachziehen, wie den Kopf: der erledigte Punkt fliegt aus der Zeile, sein Ergebnis steht
+im Koerper. ENTSCHIEDEN heisst `<!-- OFFEN: keine -->`. Der pre-commit-Hook prueft das
+(`tools/check_conventions.py` Regel 9).
 Optional, fuer den Tessa-Vergleich im Dashboard: Zeile 2 der Prereg
 `<!-- DASHBOARD: teile=tiling,spalten -->` (sonst Stichwort im Kopf; Namen:
 `PART_KEYWORDS` in `tools/generate_dashboard.py`).

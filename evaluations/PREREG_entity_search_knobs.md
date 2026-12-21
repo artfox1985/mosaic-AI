@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W festgelegt (par.4b: Schwelle aus Schattenlauf W0, W2 gleiche Wanduhr), W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Aeste W und S nicht gemessen; M4 geparkt -->
+<!-- OFFEN: Ast W laeuft in g4 mit, Ergebnis steht aus (PREREG_entity_g4_experiment_plan.md par.7 Nr. 6); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise

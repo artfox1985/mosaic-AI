@@ -1045,6 +1045,53 @@ def warn_live_specs_match_known_fields(staged_only: bool, staged_files: set[str]
         print("\n".join(message_lines), file=sys.stderr)
 
 
+# ---------------------------------------------------------------------------
+# Regel 9: OFFEN-Zeile der Preregs sauber (Nutzer 2026-12-21)
+# ---------------------------------------------------------------------------
+# Anlass: die OFFEN-Zeile (Zeile 2) des g4-Plans war zu einer Chronik aus
+# Entscheiden und Messstaenden angewachsen; das Dashboard zeigte sie als offene
+# Aufgaben. Die Zeile traegt NUR Offenes, Erledigtes steht im Dateikoerper.
+# Die Pruefung selbst steht in tools/prereg_todo_line.py (dieselbe, mit der das
+# Dashboard "OFFEN-Zeile unsauber" anzeigt).
+#
+# ZUSCHNITT: geprueft werden nur Preregs, die der Commit beruehrt (gestagt;
+# beim pfadgebundenen Commit ohne Index die gegen HEAD geaenderten). Eine
+# unsaubere Zeile einer FREMDEN Prereg blockt also keinen Commit; wer eine
+# Prereg anfasst, bringt ihre Zeile in Ordnung.
+
+
+def _preregs_touched(staged_only: bool, staged_files: set[str]) -> list[Path]:
+    if staged_only:
+        names = staged_files
+    else:
+        out = subprocess.run(["git", "diff", "--name-only", "HEAD", "--", "evaluations"], cwd=REPO_ROOT,
+                             capture_output=True, text=True, encoding="utf-8")
+        names = set(out.stdout.split())
+    return sorted(REPO_ROOT / n for n in names
+                  if re.fullmatch(r"evaluations/PREREG_\w+\.md", n) and n != "evaluations/PREREG_INDEX.md"
+                  and (REPO_ROOT / n).exists())
+
+
+def check_prereg_todo_lines(staged_only: bool, staged_files: set[str]) -> list[str]:
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    import generate_prereg_index as gpi
+    import prereg_todo_line as ptl
+    violations = []
+    for path in _preregs_touched(staged_only, staged_files):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        parsed = gpi.parse_status_header(text)
+        if parsed is None:
+            continue
+        top = "\n".join(text.split("\n", 4)[1:4])
+        problems = ptl.lint_todo_items(parsed[0], ptl.parse_todo_items(top))
+        if problems:
+            violations.append(f"[Regel 9 -- OFFEN-Zeile] {path.relative_to(REPO_ROOT).as_posix()}:\n  - "
+                              + "\n  - ".join(problems)
+                              + "\n  Ausweg: Erledigtes in den Dateikoerper, Zeile 2 nur mit offenen Punkten "
+                              "(tools/prereg_todo_line.py).")
+    return violations
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Konventions-Linter (A5) -- siehe docs/DESIGN_conventions_as_checks.md"
@@ -1085,6 +1132,7 @@ def main() -> int:
     violations += check_knob_docs_current(staged_mode, staged_files)
     violations += check_identifiers_english(staged_mode, staged_files)
     violations += check_claude_md_skill_refs(staged_mode, staged_files)
+    violations += check_prereg_todo_lines(staged_mode, staged_files)
     warn_silent_test_skips(staged_mode, staged_files)  # Regel 5: nur Warnung, kein Exit-1
     warn_live_specs_match_known_fields(staged_mode, staged_files)  # Regel 8: nur Warnung
 

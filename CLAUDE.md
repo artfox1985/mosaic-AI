@@ -481,10 +481,18 @@ der Handgriff, und er ist KEIN Extra-Schritt:
   `ENTSCHIEDEN`/`UEBERHOLT`) bzw. die Kette schreibt `fertig`. Die Aufgabe wandert
   in den Tab "Abgeschlossen".
 - **Restaufgaben und Nutzer-Entscheide einer offenen Prereg** stehen in Zeile 2
-  als `<!-- OFFEN: Punkt; Punkt -->` (Semikolon-getrennt, kein `|`); ein Punkt mit
-  "Nutzer" erzeugt im Dashboard das Kennzeichen "wartet auf Nutzer". Wer ein
+  als `<!-- OFFEN: Punkt; Punkt -->` (Semikolon-getrennt, kein `|`); ein Punkt, der
+  ausdruecklich wartet ("wartet auf Nutzer", "Nutzer-Entscheid offen", "Nutzer-Freigabe"),
+  erzeugt im Dashboard das Kennzeichen "wartet auf Nutzer" -- ein Zitat mit Datum
+  ("Nutzer 2026-12-20") ist ein gefallener Entscheid und zaehlt nicht. Wer ein
   Ergebnis registriert, zieht die Zeile im selben Zug nach (wie den Kopf). Ohne
   die Zeile wertet der Generator nur Stichwörter im Kopf aus ("wartet auf Nutzer ?").
+- **Die OFFEN-Zeile traegt NUR Offenes** (Nutzer 2026-12-21): hoechstens 8 kurze
+  Punkte, Erledigtes, Entschiedenes und Messstaende stehen im Dateikoerper; ein
+  ENTSCHIEDENER Kopf hat die Zeile `<!-- OFFEN: keine -->`. Der pre-commit-Hook
+  prueft das an jeder beruehrten Prereg (`tools/check_conventions.py` Regel 9,
+  Pruefung in `tools/prereg_todo_line.py`), das Dashboard zeigt Verstoesse als
+  "OFFEN-Zeile unsauber".
 - **Zuordnung zu Teilen des Tessa-Vergleichs** (Runde, Tiling, Spalten, ...):
   Stichwort im Prereg-Kopf, oder optional Zeile 2 der Prereg
   `<!-- DASHBOARD: teile=tiling,spalten -->` (Namen: `PART_KEYWORDS` in

@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06; gleichzeitige Brett-Aufrufe, getrennte Prozesse und zwei Bloecke gleichzeitig sind alle langsamer als nacheinander (1,16- bis 1,50-mal; exklusiv 1,35-mal bei 2,6-facher CPU-Zeit, par.2, par.6), Nebenlast als Ursache ausgeraeumt; Buendeln der Blattanfragen ueber Partien GESCHLOSSEN (Nutzer 2026-12-08, par.7); Ursachensuche ab g3 oder spaeter (par.1), bis dahin laufen native Arenen `sequential`. -->
-<!-- OFFEN: Ursachensuche ab g3 oder spaeter (par.1); native Arenen laufen bis dahin sequential -->
+<!-- OFFEN: Ursachensuche als Wiedervorlage bei der g5-Planung (par.1) -->
 # Gleichzeitige Brett-Aufrufe der Paar-Arena: warum stoeren sie sich?
 
 ## par.1 Auftrag und Zeitpunkt

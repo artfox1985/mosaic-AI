@@ -44,6 +44,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import generate_prereg_index as gpi  # noqa: E402
 import dashboard_referee_edge as dre  # noqa: E402
+import prereg_todo_line as ptl  # noqa: E402
 
 OUT_PATH = REPO_ROOT / "docs" / "dashboard.html"
 CHAINS_DIR = REPO_ROOT / "tools" / "chains"
@@ -51,6 +52,7 @@ LOGS_DIR = REPO_ROOT / "logs"
 ARTIFACT_DIR = REPO_ROOT / "evaluations" / "artifacts"
 
 FRESH_DAYS = 1  # Kette ohne Statusdatei zaehlt nur als "bereit", wenn juenger (Tage) und mit Prereg
+DONE_MAX_ROWS = 30  # Tab "Abgeschlossen": nur die juengsten fertigen Laeufe (die Chronik steht in archive/history.md)
 TRUNC_QUESTION = 170
 TRUNC_EVIDENCE = 150
 
@@ -75,10 +77,10 @@ PART_KEYWORDS = {
 }
 TEAM_TAG_RE = re.compile(r"<!--\s*DASHBOARD:\s*teile\s*=\s*([\w,\s]+?)\s*-->")
 # Zeile 2 oder 3 einer Prereg: Restaufgaben, durch Semikolon getrennt (kein "|" und kein "-->")
-TODO_RE = re.compile(r"<!--\s*OFFEN:\s*(.*?)\s*-->", re.DOTALL)
+TODO_RE = ptl.TODO_RE
 # Weg 1: Stichwort im Kopf (nur wenn keine OFFEN-Zeile da ist); "Nutzer-Entscheid <Datum>" ist schon entschieden
 USER_WAIT_RE = re.compile(r"beim Nutzer|Nutzer-Entscheid(?!\s*\d{4})|Nutzer-Wort")
-USER_ITEM_RE = re.compile(r"Nutzer")
+# Ein OFFEN-Punkt wartet auf den Nutzer nur, wenn er es sagt (tools/prereg_todo_line.py, USER_WAIT_ITEM_RE).
 
 
 # --------------------------------------------------------------------------
@@ -95,6 +97,7 @@ class Prereg:
     parts: set = field(default_factory=set)
     todos: list = field(default_factory=list)
     user_wait: str = ""   # "" | "explizit" (OFFEN-Zeile) | "Stichwort" (Kopf)
+    todo_problems: list = field(default_factory=list)  # Befunde der Hygiene-Pruefung (prereg_todo_line)
 
 
 @dataclass
@@ -105,6 +108,7 @@ class StatusFile:
     when: str
     wall_s: float | None
     raw: str
+    mtime: float = 0.0   # Aenderungszeit der Statusdatei (verwaiste Status altern damit)
 
 
 @dataclass
@@ -133,10 +137,11 @@ def load_preregs(eval_dir: Path | None = None) -> dict[str, Prereg]:
         pr = Prereg(key, p.name, status, question, evidence)
         top = "\n".join(text.split("\n", 4)[1:4])  # Zeilen 2 bis 4, die Zeile 1 traegt den Kopf
         pr.parts = detect_parts(key + " " + question + " " + evidence, top)
-        m = TODO_RE.search(top)
-        if m:
-            pr.todos = [t.strip() for t in m.group(1).split(";") if t.strip()]
-            if any(USER_ITEM_RE.search(t) for t in pr.todos):
+        items = ptl.parse_todo_items(top)
+        if items is not None:
+            pr.todos = [t for t in items if not ptl.is_none_item(t)]
+            pr.todo_problems = ptl.lint_todo_items(status, items)
+            if status == "OFFEN" and any(ptl.item_waits_for_user(t) for t in pr.todos):
                 pr.user_wait = "explizit"
         elif status == "OFFEN" and USER_WAIT_RE.search(question + " " + evidence):
             pr.user_wait = "Stichwort"
@@ -171,7 +176,9 @@ def load_statuses(logs_dir: Path | None = None) -> list[StatusFile]:
     out = []
     for p in sorted(logs_dir.glob("*.status")):
         try:
-            out.append(parse_status(p.stem, p.read_text(encoding="utf-8", errors="replace")))
+            st = parse_status(p.stem, p.read_text(encoding="utf-8", errors="replace"))
+            st.mtime = p.stat().st_mtime
+            out.append(st)
         except OSError:
             continue
     return out
@@ -274,8 +281,12 @@ def build_tasks(chains: list[Chain], orphans: list[StatusFile], now: dt.datetime
                         else "bereit, noch keine Statusdatei")
                 tasks.append(Task(ch, ch.title, ch.prereg, ch.machine, True, [], note))
     for st in orphans:
-        tasks.append(Task(None, st.name, None, "Hauptmaschine", st.state != "fertig", [st],
-                          "Statusdatei ohne Kette"))
+        # Ohne Kette schreibt niemand mehr in die Statusdatei: unveraendert seit mehr als FRESH_DAYS heisst
+        # verwaist (Kette geloescht oder Lauf verlassen), nicht aktiv. Sie wandert nach "Abgeschlossen".
+        stale = st.mtime and (now.timestamp() - st.mtime) / 86400 > FRESH_DAYS
+        active = st.state != "fertig" and not stale
+        note = "Statusdatei ohne Kette" + (", verwaist" if stale and st.state != "fertig" else "")
+        tasks.append(Task(None, st.name, None, "Hauptmaschine", active, [st], note))
     return tasks
 
 
@@ -532,7 +543,11 @@ def user_badge(p: Prereg) -> str:
 def todo_list(p: Prereg) -> str:
     if not p.todos:
         return ""
-    return "<ul class=\"todo\">" + "".join(f"<li>{esc(trunc(t, 200))}</li>" for t in p.todos) + "</ul>"
+    warn = ""
+    if p.todo_problems:
+        warn = (f' <span class="b err" title="{esc(" | ".join(p.todo_problems))}">OFFEN-Zeile unsauber '
+                f'({len(p.todo_problems)})</span>')
+    return warn + "<ul class=\"todo\">" + "".join(f"<li>{esc(trunc(t, 200))}</li>" for t in p.todos) + "</ul>"
 
 
 def render_active(preregs, tasks) -> str:
@@ -571,8 +586,9 @@ def render_active(preregs, tasks) -> str:
 
 
 def render_done(preregs, tasks) -> str:
-    done_tasks = sorted((t for t in tasks if not t.active), key=lambda t: t.newest, reverse=True)
-    out = ['<h2>Fertige Laeufe</h2>']
+    done_all = sorted((t for t in tasks if not t.active), key=lambda t: t.newest, reverse=True)
+    done_tasks = done_all[:DONE_MAX_ROWS]
+    out = [f'<h2>Fertige Laeufe (die letzten {len(done_tasks)} von {len(done_all)})</h2>']
     if done_tasks:
         rows = []
         for t in done_tasks:
