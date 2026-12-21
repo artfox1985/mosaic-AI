@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S gilt fuer ALLE g4-Partien und die Arena-Specs (Nutzer 2026-12-20, par.4c NACHTRAG; am g3-b30 +5,66, z 8,9), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeuger g3-b31 (Formel 2) mit ST, H2 und S, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: S fuer die g4-Partien ausser der Ausflug-Klasse, die spielt Einpass (Nutzer 2026-12-20, par.11d Nr. 6), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 50, Ausflugsklasse Chunk 40 mit mitwachsendem Not-Deckel (Nutzer, par.11d Nr. 6 und 9); neues Wheel bitgleich (par.11d Nr. 9); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- OFFEN: S fuer die g4-Partien ausser der Ausflug-Klasse, die spielt Einpass (Nutzer 2026-12-20, par.11d Nr. 6), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 50, Ausflugsklasse Chunk 40 mit mitwachsendem Not-Deckel (Nutzer, par.11d Nr. 6 und 9); neues Wheel bitgleich (par.11d Nr. 9); Dosisstufe D26 waehrend der Erzeugung registriert, wartet auf Planform und Halbzeit (par.11d Nr. 10); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1177,8 +1177,8 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    9.820.780 Zeilen in 1.727.650.329 Byte Datensaetzen (h5py `get_storage_size`), rund 176 Byte je Zustand; das
    g4-Fenster ist gleich gross (52.000 Partien), rund 1,7 GB (HERLEITUNG). Wheel: Kontrakt `a1741081e1b02a96`, Engine
    1.1.0, im Lauf-Manifest des Probe-Chunks. Golden-Probe des Erzeugers entfaellt (g3-b31 wird nicht eingefroren,
-   Nutzer 2026-12-20). Dosispruefung (Skill Schritt 1b) ist fuer g4 NICHT vorbereitet; die g2-Dosiskurve ist auf
-   Nutzer-Anweisung geschlossen (`PREREG_entity_g2_dose_curve.md`). Erzeugungskette `tools/chains/entity_g4_generation.ps1`
+   Nutzer 2026-12-20). Dosispruefung (Skill Schritt 1b): eine Stufe, registriert in Nr. 10 (Nutzer 2026-12-21); die
+   g2-Dosiskurve bleibt geschlossen (`PREREG_entity_g2_dose_curve.md`). Erzeugungskette `tools/chains/entity_g4_generation.ps1`
    (Trockenlauf gruen, beide Seeds).
    Altbestand-Liste `data/window_entity_g4_legacy.txt` (Nutzer 2026-12-20 *"Ja, wie vorgeschlagen"*), gebaut mit
    `tools/build_window_entity_g4.py --legacy-out`: 1.200 Dateien = 12.000 Partien, je Klasse die ersten N Dateien des
@@ -1227,3 +1227,39 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    ist uebertragbar, die Schwelle gehoert mit Herleitung in die Fenster-Prereg).
    **Cache-Inventar nach den Loeschungen (2026-12-20):** `tools/cache_inventory.py --orphans` meldet 0 Waisen (6.200
    Bloecke, 2,43 GB, zu 1.490 Korpusdateien in `data/`).
+   **Fensterbauer korrigiert (2026-12-21):** `generator_classes` in `tools/build_window_entity_g4.py` ueberspringt
+   jetzt auch die Klassen `bitcheck-*` (vorher nur `probe-*`). Mit ihnen haette der Endbau zwei Klassen ohne Dateien in
+   `data/` als unvollstaendig gemeldet, und die Val-Ziehung fuer Seed 1 haette ihre Dateien mit in den Rahmen
+   genommen. Geprueft: die Val-Auswahl nach der Korrektur ist gleich der Auswahl mit dem Rezept vor den bitcheck-Klassen
+   (`8e0437e4`), 100 Dateien, 6 Erzeugerklassen, 40.000 Partien.
+10. **Dosisstufe D26 waehrend der Erzeugung (registriert 2026-12-21 VOR Bau und Lauf; Nutzer: *"Ja, mitlaufen
+   lassen"*).** Frage: fehlen dem g4-Training Daten? Anlass ist der Rueckblick in Nr. 8: g3 nahm gepoolt rund 9,5 %
+   des Suchvorsprungs auf, rund 0,84-0,86 nats KL bleiben stehen; offen ist, ob Datenmenge, Kapazitaet oder Rezept die
+   Grenze ist. Die Stufe trennt nur "Datenmenge" vom Rest.
+   - **Zuschnitt (halbiert, gleiche Mischung):** je Erzeugerklasse die Dateien der ersten Haelfte (g10 bis g<games/2>,
+     derselbe Rahmen wie die Val-Ziehung), je Altbestand-Klasse die erste Haelfte ihrer Dateien in
+     `data/window_entity_g4_legacy.txt`; zusammen 20.000 + 6.000 = 26.000 Partien (Einheit wie `--games`: Trajektorien
+     in den Ausflugklassen). Ohne die 100 Val-Dateien (1.000 Partien, alle in den ersten Haelften) trainiert D26 auf
+     25.000, das volle Fenster auf 51.000 Partien (Verhaeltnis 2,04). Die Abweichung von der Chat-Skizze ("14.000 neue
+     plus ganzer Altbestand") ist Absicht: so aendert sich nur die Menge, nicht das Verhaeltnis Erzeuger zu Altbestand.
+     Liste und Cache baut ein neuer Schalter des Fensterbauers, sobald die ersten Haelften vollstaendig sind.
+   - **Bezugsarm und Rezept:** D26 faehrt das Rezept und das Startgewicht des Bezugsarms der Planform par.5a (der Arm
+     ohne Faktor-Stufen) mit denselben 2 Seeds. Ist par.5a beim Halbzeitstand nicht entschieden, wartet D26; ein
+     Training auf einem noch offenen Rezept waere kein Dosisvergleich.
+   - **Schritte gleich, nicht Epochen gleich** (Lehre aus `PREREG_entity_g2_dose_curve.md` par.7b, Wert-Stufen):
+     D26 bekommt die doppelte Epochenzahl des Bezugsarms und das doppelte `lr_t_max`, also dieselbe Zahl an
+     Gradientenschritten und dieselbe LR-Kurve je Schritt. Die Epochen-Checkpoints liefern den Vergleich bei gleichen
+     Epochen nebenbei.
+   - **Messung:** auf dem g4-Val (`data/window_entity_g4_val.txt`) und dem festen g3-Val (`data/window_entity_g3_val.txt`)
+     je Arm Policy-Verlust minus Entropie der Ziele (Ueberschuss in nats je Policy-Zustand) und Brier des Werts gegen
+     den Ausgang (je Endzustand), am val-besten Checkpoint nach der Auswahlregel des Bezugsarms.
+   - **Leseregel (vor dem Lauf):** Rauschmass ist der Abstand der beiden Seeds des Bezugsarms. Liegt das volle Fenster
+     auf BEIDEN Val-Saetzen um mehr als dieses Mass vor D26, ist der Kopf datenhungrig (mehr Partien in g5 lohnen); ist
+     der Abstand im Rauschen, liegt die Grenze bei Kapazitaet oder Rezept, und mehr Partien helfen nicht; vorn nur auf
+     einem Val-Satz heisst Verschiebung, nicht Datenmangel (Regel der zwei Val-Saetze, g2 par.7b Nr. 4). Policy und
+     Wert werden getrennt gelesen. Keine Elo-Frage, keine Arena.
+   - **Kosten:** keine zusaetzlichen Partien, keine CPU-Last neben der Erzeugung ausser dem Cache-Bau (zaehlt als
+     Nebenlast und laeuft, wenn die Bauform der Erzeugung das nach "Messungen laufen EXKLUSIV" zulaesst; sonst nach dem
+     Ende der Erzeugung, dann ist D26 nur noch ein Arm neben dem Bezugsarm). Trainingsdauer je Seed: aus
+     `docs/measured_runtimes.md` beim Start einzusetzen, nicht geschaetzt. Namen: `g4-bXXsN` beim Start nach
+     `docs/generation_naming.md`.

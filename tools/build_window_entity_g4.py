@@ -83,7 +83,7 @@ def generator_classes() -> tuple[dict, int]:
     per_file = int(r["common"]["per_file"])
     games = {}
     for key, c in r["classes"].items():
-        if key.startswith("probe-"):
+        if key.startswith(("probe-", "bitcheck-")):  # Mess-Klassen, schreiben nicht ins Fenster
             continue
         games[c["version"]] = int(c["games"])
     return games, per_file
