@@ -24569,6 +24569,11 @@ par.11d Nr. 1-9.
   - 77 Ketten-Skripte g2/g3 (`.ps1` und `*_remote.md`, `git rm`); behalten wie beim Wechsel g2 -> g3: Berichte,
     env.json, `entity_g2_progress_arena.ps1`, `entity_g2_lambda_sweep_arena.ps1`.
   (Nutzer zu Caches, Modellen und Ketten: *"Ja, alle drei"*.)
+  - Nachtrag 2026-12-21 (Nutzer: *"Ja, alle 26 löschen"*): 26 Dateien (2,12 GB), der g3-Monolith
+    `.cache_g3_52k_chip1_nosolver_ff2.h5` (1,74 GB; g3-b31 fertig trainiert), 23 Val- und Sonden-Caches
+    `.cache_<hash>.h5` fertiger g2-/g3-Sonden und 2 Beidateien `.cache_g3_dagger_r1f_s{1,2}_nosolver.h5.filerows.json`
+    ohne ihre `.h5`. Behalten: alle 6.200 Datei-Bloecke (g4-Altbestand und g3-Val), `.cache_4ab07eebaeb0.h5`
+    (Diag-1), `.cache_790d2be5c17e.h5` (ohne zuordenbaren Verwender) und `.cache_tmp_fw.h5` (fremd). Danach 0 Waisen.
 - **Worktrees:** sechs erledigte Worktrees unter `.claude/worktrees/` und ihre gemergten Branches entfernt
   (Nebensitzung, Freigabe des Nutzers je Pfad); lokal bleiben `main` und `parked/param-head-warmstart`.
 - **Offen beim Wechsel:** Start der Erzeugung (Nutzer), Planform-Vorschlag par.5a, Netz-Audit (Skill-Schritt 8)
