@@ -32,7 +32,7 @@ Runden mit der Rundenverteilung der Gruppe gewichtet (``diff_round``). Zweite Fa
 Stellungen hinter einer Abweichung einseitiger sein koennen und einseitige Stellungen leichter
 vorherzusagen sind. CI: Datei-Bootstrap ueber alle Dateien gemeinsam.
 
-Datenweg wie tools/probes/tiling_module_fidelity.py (Rezept-Umgebung der Klasse, Val-Cache
+Datenweg wie tools/probes/probe_val_data.py (Rezept-Umgebung der Klasse, Val-Cache
 .cache_e2ee562e0f4b; der Weg setzt die 920er-Breite voraus, darum ein Netz mit Loeser-Eingaengen wie
 g3-b18sN). Record <-> Zeile ueber checkpoint_val_eval.file_row_ranges; je Datei wird die Runde jedes
 Records gegen die Cache-Zeile geprueft (Abbruch bei Abweichung).
@@ -233,8 +233,8 @@ def main(argv=None) -> int:
 
     t0, c0 = time.monotonic(), time.process_time()
     os.chdir(ROOT)
-    import tiling_module_fidelity as tmf
-    rec = tmf.apply_recipe_env(args.recipe_class)  # VOR config/neural_net
+    import probe_val_data as pvd
+    rec = pvd.apply_recipe_env(args.recipe_class)  # VOR config/neural_net
     import glob
     import torch
     import torch.nn.functional as F
@@ -252,7 +252,7 @@ def main(argv=None) -> int:
     print(f"== deviation_novelty ({PREREG}), Netz {args.version}, Klasse {args.recipe_class}, "
           f"Geraet {dev.type}, torch-Threads {torch.get_num_threads()}", flush=True)
 
-    # Val-Datensatz wie tmf.val_dataset, aber mit der Dateiliste in der Hand
+    # Val-Datensatz wie pvd.val_dataset, aber mit der Dateiliste in der Hand
     wanted = read_list(args.val_list)
     have = {os.path.basename(f): f for f in glob.glob(str(Path(DATA_DIR) / "*.pkl"))}
     missing = [n for n in wanted if n not in have]
@@ -272,7 +272,7 @@ def main(argv=None) -> int:
     ranges = ranges[::max(1, args.every)]
     print(f"   Val-Cache {cache.name}: {len(ds):,} Zeilen; Dateien {len(ranges)} von {len(files)}", flush=True)
 
-    model, _ = build_model_from_checkpoint(tmf.load_ckpt(args.version))
+    model, _ = build_model_from_checkpoint(pvd.load_ckpt(args.version))
     model.eval().to(dev)
     names = model.output_names()
     has_vp = "value_p" in names

@@ -1016,10 +1016,11 @@ pub(crate) fn native_outputs_for(
 /// Erkannt werden das Einzelnetz (Initializer `conv.pos`, `EntityNet::load`) und
 /// seit 2026-12-04 das Akteur/Kritiker-ONNX aus tools/export_actor_critic_onnx.py
 /// (`actor.conv.pos` UND `critic.conv.pos`, `EntityNet::load_actor_critic`: Policy
-/// vom Akteur, alles andere vom Kritiker) und das Gesamtnetz
-/// mit Tiling-Modul aus export_onnx.py (Arm D3, `EntityNet::load_tiling_module`). Ein ONNX des
-/// entfernten Tuerme-Netzes (`towers.conv.pos`) bricht mit `TOWERS_REMOVED_MSG` ab (E3, 2026-12-20).
-/// Die Selbstpruefung gegen tract laeuft fuer alle drei gleich (policy, value samt value_p,
+/// vom Akteur, alles andere vom Kritiker). Ein ONNX des entfernten Tuerme-Netzes
+/// (`towers.conv.pos`) bricht mit `TOWERS_REMOVED_MSG` ab (E3, 2026-12-20), eines des entfernten
+/// Gesamtnetzes mit Tiling-Modul (`base.conv.pos` und `tiling_module.out.weight`) mit
+/// `TILING_MODULE_REMOVED_MSG` (E7, 2026-12-21).
+/// Die Selbstpruefung gegen tract laeuft fuer beide gleich (policy, value samt value_p,
 /// points, opp_points). Kein Entity-Netz -> `None` (tract bleibt). Entity-Netz, aber Laden
 /// oder Selbstpruefung scheitert -> Fehler: ein eingeschalteter Schalter, der still
 /// auf tract zurueckfiele, wuerde jede Messung mit ihm verfaelschen.
@@ -1046,10 +1047,9 @@ fn build_entity_native(
     } else if EntityNet::onnx_is_removed_towers(path) {
         // Kein stiller Rueckfall auf tract: ein eingeschalteter Schalter mit entferntem Netz meldet sich.
         Err(crate::entity_infer::TOWERS_REMOVED_MSG.to_string())
-    } else if EntityNet::onnx_is_tiling_module(path) {
-        // Arm D3: Gesamtnetz Tiling-Modul + Basisnetz (`base.conv.pos`, `tiling_module.out.weight`);
-        // `flat` ist der Engine-Eingang ohne Loeser-Werte.
-        EntityNet::load_tiling_module(path, c, flat)
+    } else if EntityNet::onnx_is_removed_tiling_module(path) {
+        // Wie bei den Tuermen: kein stiller Rueckfall auf tract.
+        Err(crate::entity_infer::TILING_MODULE_REMOVED_MSG.to_string())
     } else {
         return Ok(None);
     };

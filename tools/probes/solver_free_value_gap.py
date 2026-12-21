@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Netz-Tiling (evaluations/PREREG_entity_net_tiling.md par.4i-h-5): Abstand eines loeserfreien Netzes zum
-Netz mit echten Loeser-Werten, mit denselben Kennzahlen wie die Treue-Sonde des D3-Moduls.
+Netz mit echten Loeser-Werten, mit denselben Kennzahlen wie die fruehere Treue-Sonde des D3-Moduls (zurueckgebaut, E7).
 
 Frage (Nutzer 2026-12-17, nach dem Arena-Zwischenstand D3 gegen Loeser): ist der Wertfehler des Moduls
 (g3-b24sN_t1rb gegen g3-b18sN: Wert-RMS 0,16) so gross wie der Abstand eines Netzes, das die 92 Werte nie hatte
-(g3-b20sN gegen g3-b18sN)? Gleiche Stichprobe wie `tiling_module_fidelity.py` Teil A (Val-Liste, Seed, n),
+(g3-b20sN gegen g3-b18sN)? Gleiche Stichprobe wie Teil A der frueheren Treue-Sonde (zurueckgebaut, E7; Hilfen jetzt in
+`probe_val_data.py`; Val-Liste, Seed, n),
 gleiche Kennzahlen (`head_comparison`/`finish_head_sums`): Anteil gleicher Top-1-Zuege auf Zeilen mit
 `pol_w` > 0, Policy-KL, Wertabstand (Mittel |Delta| und RMS der Ausgabe `value`) auf allen Zeilen.
 Grundmenge: Zeilen der Stichprobe; Einheit: Zeile.
@@ -26,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "probes"))
-import tiling_module_fidelity as tmf  # noqa: E402
+import probe_val_data as pvd  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -41,7 +42,7 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
-    rec = tmf.apply_recipe_env("b16")
+    rec = pvd.apply_recipe_env("b16")
     sys.path.insert(0, str(ROOT / "engine" / "py"))
     sys.path.insert(0, str(ROOT))
     import numpy as np
@@ -51,8 +52,8 @@ def main(argv=None) -> int:
 
     t0, c0 = time.monotonic(), time.process_time()
     dev = torch.device(args.device)
-    base, _ = neural_net.build_model_from_checkpoint(tmf.load_ckpt(args.base))
-    free, _ = neural_net.build_model_from_checkpoint(tmf.load_ckpt(args.free))
+    base, _ = neural_net.build_model_from_checkpoint(pvd.load_ckpt(args.base))
+    free, _ = neural_net.build_model_from_checkpoint(pvd.load_ckpt(args.free))
     base.eval().to(dev)
     free.eval().to(dev)
     full_w, free_w = int(base.input_size), int(free.input_size)
@@ -61,17 +62,17 @@ def main(argv=None) -> int:
     free_idx = torch.tensor(tm.free_indices(full_w), dtype=torch.long, device=dev)
     print(f"   {args.free} ({free_w}) gegen {args.base} ({full_w})", flush=True)
 
-    ds = tmf.val_dataset(args.val_list, rec)
+    ds = pvd.val_dataset(args.val_list, rec)
     rng = np.random.default_rng(args.seed)
     rows = np.sort(rng.choice(len(ds), size=min(args.n, len(ds)), replace=False)).tolist()
     print(f"   Val-Satz {len(ds):,} Zeilen, Stichprobe {len(rows):,}", flush=True)
 
     sums, done = None, 0
-    for planes, states, masks, pol_w, _outcome, _rnds in tmf.batches(ds, rows, args.batch, dev):
+    for planes, states, masks, pol_w, _outcome, _rnds in pvd.batches(ds, rows, args.batch, dev):
         with torch.no_grad():
             ref = dict(zip(base.output_names(), base(planes, states)))
             got = dict(zip(free.output_names(), free(planes, states.index_select(1, free_idx))))
-            sums = tmf.add_sums(sums, tmf.head_comparison(ref, got, masks, pol_w))
+            sums = pvd.add_sums(sums, pvd.head_comparison(ref, got, masks, pol_w))
         done += int(states.shape[0])
         print(f"   Val {done:,}/{len(rows):,}", flush=True)
 
@@ -80,7 +81,7 @@ def main(argv=None) -> int:
         "kopf": "Abstand loeserfreies Netz gegen Netz mit echten Loeser-Werten (par.4i-h-5)",
         "loeserfrei": args.free, "referenz": args.base, "val_liste": args.val_list,
         "n_stichprobe": len(rows), "seed": args.seed,
-        "loeserfrei_gegen_referenz": tmf.finish_head_sums(sums),
+        "loeserfrei_gegen_referenz": pvd.finish_head_sums(sums),
         "laufzeit": {"wanduhr_s": round(wall_s, 1), "cpu_s": round(time.process_time() - c0, 1),
                      "threads": torch.get_num_threads(), "device": args.device,
                      "s_je_zustand": round(wall_s / max(len(rows), 1), 4)},

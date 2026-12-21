@@ -2802,9 +2802,9 @@ fn tiling_candidates_json(
     Ok(serde_json::Value::Array(out).to_string())
 }
 
-/// Endzustaende aller Tiling-Abschluesse von `pi` als Zustands-JSON (Arm D3,
-/// `PREREG_entity_net_tiling.md` par.4i-h-5; Sonde `tools/probes/tiling_module_fidelity.py`
-/// Abschnitt E). Form und Felder: `tiling_enumeration::completion_states_json` (Besitzer hat
+/// Endzustaende aller Tiling-Abschluesse von `pi` als Zustands-JSON (Leser: Sonde
+/// `tools/probes/round5_tiling_choice_regret.py`; Ursprung Arm D3, `PREREG_entity_net_tiling.md`
+/// par.4i-h-5). Form und Felder: `tiling_enumeration::completion_states_json` (Besitzer hat
 /// gelegt, `EndTiling` steht aus, `current_player` = `pi`; Zustand wie das `state`-Feld der
 /// Korpus-Records), dazu `first_step`, `points` und die Budget-Flags. Erwartet Phase Tiling;
 /// `max_items` kuerzt die Liste gleichmaessig (`None` = alle). Fester Seed 0 fuer den Zustands-

@@ -252,8 +252,9 @@ pub fn select_completion_by_final_score(completions: &[TilingOutcome], pi: usize
 }
 
 /// Endzustaende aller Abschluesse von `pi` als Zustands-JSON (Binding
-/// `lib.rs::tiling_completion_states_json`, Arm D3 `PREREG_entity_net_tiling.md`
-/// par.4i-h-5; Leser: Sonde `tools/probes/tiling_module_fidelity.py` Abschnitt E).
+/// `lib.rs::tiling_completion_states_json`; Leser: Sonde
+/// `tools/probes/round5_tiling_choice_regret.py`; Ursprung Arm D3, `PREREG_entity_net_tiling.md`
+/// par.4i-h-5).
 ///
 /// FORM = die, die S0 dem Netz zeigt: `value_select_win_prob` bekommt
 /// `completion.final_state` (Besitzer hat gelegt, `EndTiling` steht aus, der Gegner ist

@@ -92,7 +92,6 @@ class ConfigErrorTests(unittest.TestCase):
         self.assertIsNone(f(False, "2d"))
         self.assertIsNone(f(True, "entity"))
         self.assertIn("--encoder entity", f(True, "2d"))
-        self.assertIn("tiling", f(True, "entity", tiling_module_stage=1))
 
 
 class NetTests(unittest.TestCase):

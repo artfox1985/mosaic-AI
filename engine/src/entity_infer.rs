@@ -47,23 +47,14 @@
 //! Pruefung auch in `from_weights_ex`), nie still als Einzelnetz gelesen. Die parametrischen
 //! Kopfformen weiter unten gehoeren dem Einzelnetz und bleiben.
 //!
-//! ## Gesamtnetz mit Tiling-Modul (Arm D3, par.4i-h-5, 2026-12-16)
+//! ## Gesamtnetz mit Tiling-Modul (Arm D3): entfernt (E7, 2026-12-21)
 //!
-//! `engine/py/tiling_module.py::CombinedTilingNet` (Export `export_onnx.py`, Eingang `state` in der
-//! loeserfreien Breite, z.B. 828): Initializer `base.*` (Basisnetz, Breite +92), `tiling_module.body.{0,2,..}.*`
-//! und `tiling_module.out.*` (ReLU-MLP), bei Zusatzkanaelen `extra_proj.weight/.bias` (der Export legt einen
-//! Null-Bias an, damit torch ein Gemm mit benannten Initializern schreibt). Erkennung
-//! `EntityNet::onnx_is_tiling_module` (`base.conv.pos` UND `tiling_module.out.weight`), Laden
-//! `EntityNet::load_tiling_module`. `forward`: Modul auf dem Engine-Eingang, dessen 92 Werte an
-//! `features::SOLVER_INPUT_INDICES` in den Basisnetz-Vektor (die EINZIGE Indexliste in Rust), die uebrigen
-//! Werte in Reihenfolge an die anderen Stellen, danach der unveraenderte Bestandspfad (Eingangsumrechnung,
-//! Margin-Kopf, Rundenbloecke lesen den zusammengesetzten Vektor wie bei einem Netz mit Loeser-Eingaengen).
-//! Zusatzkanaele: im Graphen `BN(flat_branch.0(x) + extra_proj(e))`; mit eingefalteter BN sind das k weitere
-//! Eingangsspalten von `flat0` mit Gewicht `s * E` und Bias-Zuschlag `s * eb` (`linear_gemm_bn_ext`), die
-//! Zusatzwerte stehen HINTER dem Basisvektor und werden nicht umgerechnet. Ohne Modul (`tiling = None`)
-//! aendert sich nichts (Bestand bitgleich). INT32/INT64-Initializer (Gather-Indizes der Einsetzung) werden beim
-//! Lesen uebersprungen; die Einsetzstellen kommen aus `features.rs`, die Selbstpruefung gegen tract beim Laden
-//! (`net.rs::build_entity_native`) faengt eine Abweichung der Indexliste.
+//! Das Gesamtnetz (Tiling-Modul vor dem Basisnetz, Initializer `base.*`, `tiling_module.*`,
+//! `extra_proj.*`) ist zurueckgebaut (Verdikt `PREREG_entity_net_tiling.md` par.4i-h-5: ersetzt den
+//! Loeser nicht). Ein ONNX mit `tiling_module.out.weight` und `base.conv.pos` wird beim Laden mit
+//! klarer Meldung abgelehnt (`TILING_MODULE_REMOVED_MSG`; Erkennung
+//! `EntityNet::onnx_is_removed_tiling_module`, Pruefung auch in `from_weights`), nie still als
+//! Einzelnetz gelesen.
 //!
 //! ## Rechenweg (je Stichprobe; Batch = Zeilen nebeneinander)
 //!
@@ -157,6 +148,9 @@ pub const ROUND_BLOCK_PARAM_META_KEY: &str = "mosaic.round_block_param";
 /// Meldung beim Laden eines ONNX des entfernten Tuerme-Netzes (Nutzer-Entscheid E3, 2026-12-20).
 pub const TOWERS_REMOVED_MSG: &str = "Tuerme-Netz entfernt (E3, 2026-12-20): ONNX mit Initializer-Praefix \
 `towers.` bzw. `value_fusion.*` wird nicht mehr geladen; Einzelnetz neu trainieren/exportieren";
+/// Meldung beim Laden eines ONNX des entfernten Gesamtnetzes mit Tiling-Modul (Nutzer-Entscheid E7, 2026-12-21).
+pub const TILING_MODULE_REMOVED_MSG: &str = "Tiling-Modul D3 zurueckgebaut (E7, 2026-12-21); \
+Rueckholen aus der Git-Historie, PREREG_entity_net_tiling.md par.4i-h-5";
 
 /// Aktivierung direkt im Linear-Kernel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -782,127 +776,10 @@ pub struct EntityNet {
     /// Gegnerkoepfe sind Platzhalter (im ONNX weggeschnitten), `forward` ist verboten,
     /// gerechnet wird nur `policy_forward`.
     policy_only: bool,
-    /// Arm D3: Tiling-Modul vor dem Basisnetz (Gesamtnetz, `load_tiling_module`). `Some` ->
-    /// `forward` rechnet erst das Modul auf dem loeserfreien Flachvektor und setzt dessen 92 Werte
-    /// an die Loeser-Stellen; `flat_in` ist dann die Breite des BASISNETZES (mit Loeser-Werten),
-    /// nicht die des Engine-Eingangs. Sonst `None` und alles wie zuvor.
-    tiling: Option<TilingModuleNet>,
     /// Schritt B (par.4i-h-8): Reihen-Info auf dem Zell-Token. `true` -> `channels` zaehlt die Eingabe-Kanaele
     /// der Planes (ohne die 16), `embed` hat `channels + 16` Eingaenge, `forward` haengt die Kanaele an
     /// (`entity_row_info.rs`).
     row_info: bool,
-}
-
-/// Tiling-Modul des Gesamtnetzes (Arm D3), `engine/py/tiling_module.py::TilingModule`: ReLU-MLP
-/// ohne BatchNorm, loeserfreier Flachvektor -> 92 (+ k) Werte. Die 92 Werte gehen an
-/// `features::SOLVER_INPUT_INDICES` des Basisnetz-Eingangs; die k Zusatzwerte laufen ueber
-/// `extra_proj` additiv auf die Ausgabe von `flat_branch.0` VOR der BatchNorm. Weil die BN beim
-/// Laden eingefaltet ist, steht die Addition im nativen Pfad als k zusaetzliche Eingangsspalten von
-/// `flat0` (Gewicht `s_c * E[c][j]` mit `s = gamma / sqrt(var + eps)`, Bias `+ s_c * b_c`): dieselbe
-/// Summe `s * (W x + b + E e - mean) + beta`.
-#[derive(Clone, Debug)]
-struct TilingModuleNet {
-    /// Breite des Engine-Eingangs (Flach-Breite OHNE Loeser-Werte).
-    in_width: usize,
-    /// Verborgene Schichten, je mit ReLU.
-    body: Vec<Linear>,
-    /// Ausgabeschicht (ohne Aktivierung): 92 + `extra` Werte.
-    out: Linear,
-    /// Zahl der Zusatzkanaele k.
-    extra: usize,
-    /// Stellen des Basisnetz-Vektors, die KEINE Loeser-Werte sind, aufsteigend (`in_width` Stueck);
-    /// die j-te davon bekommt den j-ten Wert des Engine-Eingangs.
-    free_positions: Vec<usize>,
-}
-
-/// Breite des Basisnetz-Vektors (mit Loeser-Werten) zu einem Modul mit Eingangsbreite `module_in`
-/// bei Engine-Eingang `flat_in`. Fehler, wenn beide nicht zusammenpassen oder die Loeser-Stellen
-/// nicht in den Vektor passen.
-fn tiling_model_width(module_in: usize, flat_in: usize) -> Result<usize, String> {
-    if module_in != flat_in {
-        return Err(format!("Modul-Eingang {module_in} statt Engine-Eingang {flat_in}"));
-    }
-    let full = flat_in + crate::features::SOLVER_INPUT_VALUES;
-    let last = crate::features::SOLVER_INPUT_INDICES[crate::features::SOLVER_INPUT_VALUES - 1];
-    if full <= last {
-        return Err(format!("Basisbreite {full} zu schmal fuer die Loeser-Stellen (bis Index {last})"));
-    }
-    Ok(full)
-}
-
-impl TilingModuleNet {
-    /// Liest `tiling_module.body.{0,2,..}` und `tiling_module.out` (torch: `Sequential` aus
-    /// `Linear, ReLU`-Paaren, daher gerade Indizes). `flat_in` = Engine-Eingang.
-    fn from_weights(w: &OnnxWeights, flat_in: usize) -> Result<TilingModuleNet, String> {
-        let mut body: Vec<Linear> = Vec::new();
-        loop {
-            let name = format!("{TILING_MODULE_PREFIX}body.{}", 2 * body.len());
-            if !w.named.contains_key(&format!("{name}.weight")) {
-                break;
-            }
-            body.push(w.linear_gemm(&name)?);
-        }
-        let out = w.linear_gemm(&format!("{TILING_MODULE_PREFIX}out"))?;
-        let mut prev = flat_in;
-        for (i, l) in body.iter().enumerate() {
-            if l.k != prev {
-                return Err(format!("{TILING_MODULE_PREFIX}body.{}: Eingang {} statt {prev}", 2 * i, l.k));
-            }
-            prev = l.n_out;
-        }
-        if out.k != prev {
-            return Err(format!("{TILING_MODULE_PREFIX}out: Eingang {} statt {prev}", out.k));
-        }
-        if out.n_out < crate::features::SOLVER_INPUT_VALUES {
-            return Err(format!(
-                "{TILING_MODULE_PREFIX}out: {} Ausgaenge, mindestens {} (Loeser-Werte)",
-                out.n_out,
-                crate::features::SOLVER_INPUT_VALUES
-            ));
-        }
-        let extra = out.n_out - crate::features::SOLVER_INPUT_VALUES;
-        let full = tiling_model_width(flat_in, flat_in)?;
-        let free_positions: Vec<usize> =
-            (0..full).filter(|i| !crate::features::SOLVER_INPUT_INDICES.contains(i)).collect();
-        debug_assert_eq!(free_positions.len(), flat_in);
-        Ok(TilingModuleNet { in_width: flat_in, body, out, extra, free_positions })
-    }
-
-    /// Zeilen [n][full + extra]: das Modul auf den Engine-Zeilen `flats` (je >= `in_width` Werte),
-    /// dessen 92 Werte an den Loeser-Stellen eingesetzt, die uebrigen Werte in Reihenfolge an den
-    /// anderen Stellen, hinten die k Zusatzwerte. Der Rest des Netzes liest diese Zeilen wie die
-    /// eines Netzes mit Loeser-Eingaengen (Eingangsumrechnung, Margin-Kopf, Rundenbloecke).
-    fn assemble_rows(&self, flats: &[&[f32]], full: usize) -> Vec<f32> {
-        let n = flats.len();
-        let iw = self.in_width;
-        let mut cur = vec![0.0f32; n * iw];
-        for (s, f) in flats.iter().enumerate() {
-            assert!(f.len() >= iw, "Tiling-Modul: Flachzeile {} statt {iw} Werte", f.len());
-            cur[s * iw..(s + 1) * iw].copy_from_slice(&f[..iw]);
-        }
-        for l in &self.body {
-            let mut nxt = vec![0.0f32; n * l.n_out];
-            l.forward(&cur, n, &mut nxt, Act::Relu);
-            cur = nxt;
-        }
-        let on = self.out.n_out;
-        let mut y = vec![0.0f32; n * on];
-        self.out.forward(&cur, n, &mut y, Act::None);
-        let stride = full + self.extra;
-        let mut rows = vec![0.0f32; n * stride];
-        for (s, f) in flats.iter().enumerate() {
-            let row = &mut rows[s * stride..(s + 1) * stride];
-            for (j, &i) in self.free_positions.iter().enumerate() {
-                row[i] = f[j];
-            }
-            let ys = &y[s * on..(s + 1) * on];
-            for (j, &i) in crate::features::SOLVER_INPUT_INDICES.iter().enumerate() {
-                row[i] = ys[j];
-            }
-            row[full..].copy_from_slice(&ys[crate::features::SOLVER_INPUT_VALUES..]);
-        }
-        rows
-    }
 }
 
 /// Arbeitspuffer eines Block-Durchlaufs ueber `rows` Tokens (`EntityNet::block_forward`).
@@ -946,12 +823,10 @@ const ACTOR_PREFIX: &str = "actor.";
 const CRITIC_PREFIX: &str = "critic.";
 /// Initializer-Praefix des entfernten Zwei-Tuerme-ONNX (nur noch zur Erkennung und Ablehnung).
 const TOWERS_PREFIX: &str = "towers.";
-/// Arm D3 (par.4i-h-5, `tools/export_onnx.py`/`engine/py/tiling_module.py`): Gesamtnetz =
-/// `CombinedTilingNet` mit den Attributen `base` (Basisnetz), `tiling_module` (MLP) und, bei
-/// Zusatzkanaelen, `extra_proj`. Initializer-Namen sind die Parameterpfade.
+/// Initializer-Namen des entfernten Gesamtnetzes mit Tiling-Modul (Arm D3, `CombinedTilingNet`:
+/// Attribute `base` und `tiling_module`; nur noch zur Erkennung und Ablehnung).
 const TILING_BASE_PREFIX: &str = "base.";
 const TILING_MODULE_PREFIX: &str = "tiling_module.";
-const TILING_EXTRA_PREFIX: &str = "extra_proj";
 
 impl Head2 {
     /// Leerer Kopf (0 -> 0) als Platzhalter fuer `HeadSet::PolicyOnly`; wird nie gerechnet.
@@ -983,9 +858,6 @@ fn tensor_to_f32(t: &tract_onnx::pb::TensorProto) -> Result<Vec<f32>, String> {
 
 /// ONNX TensorProto.DataType BOOL.
 const ONNX_BOOL: i32 = 9;
-/// ONNX TensorProto.DataType INT32 / INT64.
-const ONNX_INT32: i32 = 6;
-const ONNX_INT64: i32 = 7;
 
 /// Bool-Initializer (nur skalare Bedingungen, z.B. der gefaltete Vergleich
 /// `margin_leaf_mode == 0` des Margin-Kopfs).
@@ -1065,9 +937,7 @@ impl OnnxWeights {
         OnnxWeights::from_proto_with_scope(proto, path, &node_scope(prefix))
     }
 
-    /// Rumpf von `from_proto` mit ausdruecklichem Knoten-Scope (`""` = kein Filter). Das
-    /// Gesamtnetz mit Tiling-Modul traegt nur ein Netz und liest ohne Filter, obwohl seine
-    /// Initializer einen Praefix haben (`load_tiling_module`).
+    /// Rumpf von `from_proto` mit ausdruecklichem Knoten-Scope (`""` = kein Filter).
     fn from_proto_with_scope(
         proto: &tract_onnx::pb::ModelProto,
         path: &str,
@@ -1082,13 +952,6 @@ impl OnnxWeights {
         for t in &graph.initializer {
             if t.data_type == ONNX_BOOL {
                 bools.insert(t.name.clone(), tensor_to_bool(t));
-                continue;
-            }
-            // D3: der Gesamtnetz-Export traegt Indexlisten (INT32/INT64, `Gather` der Einsetzung) als
-            // Initializer; sie sind keine Gewichte. Die Einsetzstellen kommen aus
-            // `features::SOLVER_INPUT_INDICES`, nicht aus dem ONNX (die Selbstpruefung gegen tract
-            // beim Laden faengt eine Abweichung).
-            if t.data_type == ONNX_INT32 || t.data_type == ONNX_INT64 {
                 continue;
             }
             let dims: Vec<usize> = t.dims.iter().map(|&d| d as usize).collect();
@@ -1271,54 +1134,20 @@ impl OnnxWeights {
 
     /// Gemm gefolgt von BatchNorm (eval), BN in Gewicht und Bias eingefaltet.
     fn linear_gemm_bn(&self, prefix: &str, bn: &str) -> Result<Linear, String> {
-        self.linear_gemm_bn_ext(prefix, bn, None)
-    }
-
-    /// Wie `linear_gemm_bn`; mit `extra = Some(name)` kommen die Spalten der Zusatzkanaele hinten
-    /// an (D3): `<name>.weight` [out][k_extra] (Gemm, transB=1) und optional `<name>.bias`, im
-    /// Graphen VOR der BN addiert, also hier mit demselben Faktor `s` eingefaltet wie `W` und `b`.
-    /// Ohne `extra` dieselbe Arithmetik wie zuvor (Bestand bitgleich).
-    fn linear_gemm_bn_ext(&self, prefix: &str, bn: &str, extra: Option<&str>) -> Result<Linear, String> {
         let (n_out, k, mut w, mut b) = self.gemm(prefix)?;
         let g = self.vec(&format!("{bn}.weight"), n_out)?;
         let beta = self.vec(&format!("{bn}.bias"), n_out)?;
         let mean = self.vec(&format!("{bn}.running_mean"), n_out)?;
         let var = self.vec(&format!("{bn}.running_var"), n_out)?;
         let eps = *self.bn_eps.get(bn).ok_or_else(|| format!("BatchNormalization {bn} nicht im Graphen"))?;
-        let mut scale = vec![0.0f32; n_out];
         for o in 0..n_out {
             let s = g[o] / (var[o] + eps).sqrt();
-            scale[o] = s;
             for i in 0..k {
                 w[o * k + i] *= s;
             }
             b[o] = (b[o] - mean[o]) * s + beta[o];
         }
-        let Some(ename) = extra else {
-            return Ok(Linear::from_out_in(&w, n_out, k, &b));
-        };
-        let ew = self.named.get(&format!("{ename}.weight")).ok_or_else(|| format!("{ename}.weight fehlt"))?;
-        if ew.dims.len() != 2 || ew.dims[0] != n_out {
-            return Err(format!("{ename}.weight: Form {:?} statt [{n_out}, k]", ew.dims));
-        }
-        let ke = ew.dims[1];
-        let kt = k + ke;
-        let mut wt = vec![0.0f32; n_out * kt];
-        for o in 0..n_out {
-            wt[o * kt..o * kt + k].copy_from_slice(&w[o * k..(o + 1) * k]);
-            for j in 0..ke {
-                wt[o * kt + k + j] = scale[o] * ew.data[o * ke + j];
-            }
-        }
-        if let Some(eb) = self.named.get(&format!("{ename}.bias")) {
-            if eb.data.len() != n_out {
-                return Err(format!("{ename}.bias: {} Werte statt {n_out}", eb.data.len()));
-            }
-            for o in 0..n_out {
-                b[o] += scale[o] * eb.data[o];
-            }
-        }
-        Ok(Linear::from_out_in(&wt, n_out, kt, &b))
+        Ok(Linear::from_out_in(&w, n_out, k, &b))
     }
 
     /// Token-Linearschicht (MatMul, Gewicht [in][out] ueber die Rolle aufgeloest).
@@ -1662,9 +1491,11 @@ impl EntityNet {
         }
     }
 
-    /// `true`, wenn das ONNX ein Gesamtnetz mit Tiling-Modul ist (Arm D3, `CombinedTilingNet`):
-    /// Initializer `base.conv.pos` UND `tiling_module.out.weight`. Liest nur die Namen.
-    pub fn onnx_is_tiling_module(path: &str) -> bool {
+    /// `true`, wenn das ONNX ein Gesamtnetz des entfernten Tiling-Moduls ist (Arm D3,
+    /// `CombinedTilingNet`): Initializer `base.conv.pos` UND `tiling_module.out.weight`. Liest nur
+    /// die Namen. Der Aufrufer (`net.rs::build_entity_native`) meldet dann `TILING_MODULE_REMOVED_MSG`,
+    /// statt still auf tract zurueckzufallen.
+    pub fn onnx_is_removed_tiling_module(path: &str) -> bool {
         match tract_onnx::onnx().proto_model_for_path(path) {
             Ok(p) => p
                 .graph
@@ -1676,18 +1507,6 @@ impl EntityNet {
                 .unwrap_or(false),
             Err(_) => false,
         }
-    }
-
-    /// Laedt ein Gesamtnetz mit Tiling-Modul (`onnx_is_tiling_module`). `flat_in` ist der
-    /// Engine-Eingang (Flach-Breite OHNE Loeser-Werte, z.B. 828); das Basisnetz hat `flat_in + 92`.
-    /// Gewichte des Basisnetzes unter `base.*`, des Moduls unter `tiling_module.*`, der Zusatzkanaele
-    /// unter `extra_proj.*`; Graph-Fakten ohne Knoten-Filter (ein Netz im Graphen).
-    pub fn load_tiling_module(path: &str, channels: usize, flat_in: usize) -> Result<EntityNet, String> {
-        let proto = read_onnx_proto(path)?;
-        let w = OnnxWeights::from_proto_with_scope(&proto, path, "")?;
-        let tiling = TilingModuleNet::from_weights(&w, flat_in).map_err(|e| format!("Tiling-Modul: {e}"))?;
-        EntityNet::from_weights_ex(&w, TILING_BASE_PREFIX, channels, flat_in, HeadSet::All, Some(tiling))
-            .map_err(|e| format!("Gesamtnetz: {e}"))
     }
 
     /// Laedt das Netz aus der ONNX-Datei. `channels`/`flat_in` sind die
@@ -1753,28 +1572,17 @@ impl EntityNet {
     /// Baut das Netz aus gelesenen Gewichten. `prefix` ist der Initializer-Praefix
     /// (`""` = Einzelnetz, Bestand), `heads_set` die zu ladenden Koepfe.
     fn from_weights(w: &OnnxWeights, prefix: &str, channels: usize, flat_in: usize, heads_set: HeadSet) -> Result<EntityNet, String> {
-        EntityNet::from_weights_ex(w, prefix, channels, flat_in, heads_set, None)
-    }
-
-    /// Rumpf von `from_weights`. `tiling = Some` (nur `HeadSet::All`): Gesamtnetz mit Tiling-Modul;
-    /// `flat_in` ist dann der Engine-Eingang, die Breite des Basisnetzes ist `flat_in + 92`.
-    fn from_weights_ex(
-        w: &OnnxWeights,
-        prefix: &str,
-        channels: usize,
-        flat_in: usize,
-        heads_set: HeadSet,
-        tiling: Option<TilingModuleNet>,
-    ) -> Result<EntityNet, String> {
         let p = |name: &str| format!("{prefix}{name}");
-        if tiling.is_some() && heads_set != HeadSet::All {
-            return Err("Tiling-Modul nur beim Einzelnetz (HeadSet::All) vorgesehen".into());
-        }
         // E3: Tuerme-Netz entfernt; ein ONNX mit `towers.*` bzw. `value_fusion.*` bekommt eine klare
         // Meldung statt eines Gewichtsnamen-Fehlers (oder, bei `value_fusion.*`, eines stillen Wertes
         // aus dem Policy-Turm).
         if w.named.keys().any(|k| k.starts_with(TOWERS_PREFIX)) || w.named.contains_key(&p("value_fusion.0.weight")) {
             return Err(TOWERS_REMOVED_MSG.into());
+        }
+        // E7: Gesamtnetz mit Tiling-Modul entfernt; ein ONNX mit `tiling_module.*` bekommt eine klare
+        // Meldung statt eines Gewichtsnamen-Fehlers.
+        if w.named.contains_key(&format!("{TILING_MODULE_PREFIX}out.weight")) {
+            return Err(TILING_MODULE_REMOVED_MSG.into());
         }
         let moon_prefix = p("moon_order_head.");
         if w.named.keys().any(|k| k.starts_with(moon_prefix.as_str())) {
@@ -1806,8 +1614,8 @@ impl EntityNet {
                 ));
             }
         };
-        if row_info && (heads_set != HeadSet::All || tiling.is_some() || !prefix.is_empty()) {
-            return Err("Reihen-Info (mosaic.entity_row_info) nur beim Einzelnetz ohne Tiling-Modul vorgesehen".into());
+        if row_info && (heads_set != HeadSet::All || !prefix.is_empty()) {
+            return Err("Reihen-Info (mosaic.entity_row_info) nur beim Einzelnetz vorgesehen".into());
         }
         let embed_in = channels + if row_info { crate::entity_row_info::ROW_INFO_CHANNELS } else { 0 };
         let embed = w.linear_matmul(&p("conv.embed"), embed_in, d)?;
@@ -1822,19 +1630,9 @@ impl EntityNet {
         for bi in 0..n_blocks {
             blocks.push(w.block(&p(format!("conv.blocks.{bi}").as_str()), d)?);
         }
-        // D3: mit Modul liest das Basisnetz `flat_in + 92` Werte (+ k Zusatzspalten, BN-gefaltet).
-        let extra_k = tiling.as_ref().map_or(0, |t| t.extra);
-        let model_flat = match &tiling {
-            None => flat_in,
-            Some(t) => tiling_model_width(t.in_width, flat_in)?,
-        };
-        let flat0 = w.linear_gemm_bn_ext(
-            &p("flat_branch.0"),
-            &p("flat_branch.1"),
-            if extra_k > 0 { Some(TILING_EXTRA_PREFIX) } else { None },
-        )?;
-        if flat0.k != model_flat + extra_k {
-            return Err(format!("{}: Eingang {} statt {}", p("flat_branch.0"), flat0.k, model_flat + extra_k));
+        let flat0 = w.linear_gemm_bn(&p("flat_branch.0"), &p("flat_branch.1"))?;
+        if flat0.k != flat_in {
+            return Err(format!("{}: Eingang {} statt {}", p("flat_branch.0"), flat0.k, flat_in));
         }
         let fusion0 = w.linear_gemm_bn(&p("fusion.0"), &p("fusion.1"))?;
         if fusion0.k != TOKENS * d + flat0.n_out {
@@ -1890,7 +1688,7 @@ impl EntityNet {
             heads,
             dk,
             scale,
-            flat_in: model_flat,
+            flat_in,
             embed,
             pos: pos.data.clone(),
             blocks,
@@ -1908,7 +1706,6 @@ impl EntityNet {
             input_scaling: w.input_scaling,
             policy_net: None,
             policy_only: heads_set == HeadSet::PolicyOnly,
-            tiling,
             row_info,
         })
     }
@@ -1989,17 +1786,6 @@ impl EntityNet {
                 a.policy.len()
             ),
         };
-        // D3: nur beim Gesamtnetz mit Tiling-Modul ein Rahmen (Bestand unveraendert).
-        let base = match &self.tiling {
-            None => base,
-            Some(t) => format!(
-                "Tiling[{base}] modul={}->{} schichten={} zusatz={}",
-                t.in_width,
-                t.in_width + crate::features::SOLVER_INPUT_VALUES,
-                t.body.len() + 1,
-                t.extra
-            ),
-        };
         // g2-b13: nur bei umskalierten Eingaengen ein Zusatz (Bestand unveraendert).
         let base = if self.input_scaling.is_rescaled() {
             format!("{base} eingang={}", self.input_scaling.as_str())
@@ -2034,24 +1820,7 @@ impl EntityNet {
     /// Akteur/Kritiker (`policy_net` gesetzt): Rumpf und alle Wertkoepfe aus diesem
     /// (Kritiker-)Netz, `policy` aus dem Akteur (`policy_forward`, eigener Rumpf auf
     /// denselben Eingaben).
-    ///
-    /// Gesamtnetz mit Tiling-Modul (D3): `flats[i]` ist der Engine-Eingang (ohne Loeser-Werte);
-    /// das Modul setzt die 92 Werte ein, danach laeuft der Bestandspfad auf dem Basisnetz-Vektor.
     pub fn forward(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<EntityOutput> {
-        match &self.tiling {
-            None => self.forward_rows(planes, flats),
-            Some(t) => {
-                assert_eq!(planes.len(), flats.len());
-                let rows = t.assemble_rows(flats, self.flat_in);
-                let stride = self.flat_in + t.extra;
-                let refs: Vec<&[f32]> = rows.chunks_exact(stride).collect();
-                self.forward_rows(planes, &refs)
-            }
-        }
-    }
-
-    /// Bestandspfad von `forward` auf Zeilen in der Breite des Basisnetzes (`flat0.k`).
-    fn forward_rows(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<EntityOutput> {
         assert!(!self.policy_only, "forward auf einem reinen Policy-Netz (Akteur ohne Wertkoepfe)");
         let n = planes.len();
         assert_eq!(n, flats.len());
@@ -2224,9 +1993,7 @@ impl EntityNet {
         let fin = TOKENS * d + fh;
         let z = &mut scratch.z;
         layer_norm(&x, rows, d, &self.norm_g, &self.norm_b, z);
-        // `fk` = Eingangsbreite von `flat0`: ohne Tiling-Modul gleich `flat_in`; mit Zusatzkanaelen
-        // (D3) stehen die k Zusatzwerte HINTER den `flat_in` Werten und werden nicht umgerechnet.
-        let fk = self.flat0.k;
+        let fk = self.flat_in;
         let mut flat_in = vec![0.0f32; n * fk];
         for (s, f) in flats.iter().enumerate() {
             let row = &mut flat_in[s * fk..(s + 1) * fk];
@@ -2744,7 +2511,6 @@ mod tests {
             input_scaling: crate::input_rescale::InputScaling::Legacy,
             policy_net: None,
             policy_only: false,
-            tiling: None,
             row_info: false,
         }
     }
@@ -3187,6 +2953,18 @@ mod tests {
         }
     }
 
+    /// E7: ein ONNX des entfernten Gesamtnetzes mit Tiling-Modul (`tiling_module.out.weight`) wird mit
+    /// der klaren Meldung abgelehnt, nicht mit einem Gewichtsnamen-Fehler (`base.*` statt `conv.pos`);
+    /// die Datei-Erkennung sagt bei einem nicht lesbaren Pfad `false` (kein Absturz).
+    #[test]
+    fn removed_tiling_module_onnx_is_rejected_with_clear_message() {
+        let mut w = weights_for_form_test(&[], None, None);
+        w.named.insert("tiling_module.out.weight".to_string(), RawTensor { dims: vec![1], data: vec![0.0] });
+        let e = EntityNet::from_weights(&w, "", 79, 828, HeadSet::All).err().expect("Fehler erwartet");
+        assert!(e.contains("Tiling-Modul D3 zurueckgebaut (E7, 2026-12-21)"), "{e}");
+        assert!(!EntityNet::onnx_is_removed_tiling_module("gibt_es_nicht.onnx"));
+    }
+
     /// Erkennung der Kopfform: Bestand (WDL, tanh, freier Margin-Kopf, auch K = 2/3) bleibt
     /// `Free`; Kennung massgeblich und gegen den Graphen geprueft; ohne Kennung parametrisch
     /// nur bei `margin_logits` und Parameterzahl != K.
@@ -3334,268 +3112,5 @@ mod tests {
                 }
             }
         }
-    }
-
-    // ── Tiling-Modul (Arm D3, par.4i-h-5) ───────────────────────────────────
-
-    const D3_FREE: usize = 828;
-    const D3_FULL: usize = 920;
-
-    /// Modul aus gegebenen Schichten (`in_out`-Layout), ohne ONNX.
-    fn d3_module(body: Vec<Linear>, out: Linear, extra: usize) -> TilingModuleNet {
-        let full = tiling_model_width(D3_FREE, D3_FREE).expect("Breite");
-        let free_positions: Vec<usize> =
-            (0..full).filter(|i| !crate::features::SOLVER_INPUT_INDICES.contains(i)).collect();
-        TilingModuleNet { in_width: D3_FREE, body, out, extra, free_positions }
-    }
-
-    /// Einheits-Auswahl: Ausgang j (< 92) = Eingang j, Rest 0; Bias `bias` (Laenge `n_out`).
-    fn d3_pick_first(k: usize, n_out: usize, bias: &[f32]) -> Linear {
-        let mut w = vec![0.0f32; k * n_out];
-        for j in 0..crate::features::SOLVER_INPUT_VALUES.min(n_out) {
-            w[j * n_out + j] = 1.0;
-        }
-        Linear::from_in_out(&w, k, n_out, bias)
-    }
-
-    /// Engine-Zeile (828, positiv) und der Basisnetz-Vektor (920), dessen Loeser-Stellen dieselben
-    /// Werte tragen, die ein Modul "nimm die ersten 92 Eingaenge" liefert.
-    fn d3_rows(seed: u64, n: usize) -> (Vec<Vec<f32>>, Vec<Vec<f32>>, Vec<Vec<f32>>) {
-        let mut s = seed;
-        let planes: Vec<Vec<f32>> = (0..n).map(|_| rand_vec(&mut s, 3 * TOKENS, 0.5, 0.5)).collect();
-        let free: Vec<Vec<f32>> = (0..n).map(|_| rand_vec(&mut s, D3_FREE, 0.45, 0.55)).collect();
-        let full: Vec<Vec<f32>> = free
-            .iter()
-            .map(|x| {
-                let mut r = vec![0.0f32; D3_FULL];
-                let mut next = 0;
-                for i in 0..D3_FULL {
-                    if !crate::features::SOLVER_INPUT_INDICES.contains(&i) {
-                        r[i] = x[next];
-                        next += 1;
-                    }
-                }
-                for (j, &i) in crate::features::SOLVER_INPUT_INDICES.iter().enumerate() {
-                    r[i] = x[j];
-                }
-                r
-            })
-            .collect();
-        (planes, free, full)
-    }
-
-    fn d3_close(a: &[EntityOutput], b: &[EntityOutput], tol: f32) {
-        assert_eq!(a.len(), b.len());
-        for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
-            assert_eq!(x.policy.len(), y.policy.len());
-            for (u, v) in x.policy.iter().zip(y.policy.iter()) {
-                assert!((u - v).abs() <= tol, "Zeile {i} policy {u} gegen {v}");
-            }
-            assert!((x.value - y.value).abs() <= tol, "Zeile {i} value {} gegen {}", x.value, y.value);
-            assert!((x.points - y.points).abs() <= tol, "Zeile {i} points");
-            assert!((x.opp_points.unwrap() - y.opp_points.unwrap()).abs() <= tol, "Zeile {i} opp_points");
-        }
-    }
-
-    fn d3_max_gap(a: &[EntityOutput], b: &[EntityOutput]) -> f32 {
-        a.iter()
-            .zip(b.iter())
-            .flat_map(|(x, y)| x.policy.iter().zip(y.policy.iter()).map(|(u, v)| (u - v).abs()))
-            .fold(0.0f32, f32::max)
-    }
-
-    /// Liefert das Modul genau die Werte, die im 920er-Vektor an den Loeser-Stellen stehen, ist das
-    /// Gesamtnetz gleich dem Basisnetz auf diesem Vektor (Tiling-Pfad = Bestandspfad), mit einer
-    /// verborgenen Schicht und mit nur der Ausgabeschicht (layers = 1).
-    #[test]
-    fn tiling_module_giving_the_real_solver_values_equals_base_net() {
-        let base = synthetic_entity_net_with_flat(0xd300_0001, D3_FULL);
-        let (planes, free, full) = d3_rows(0xd300_0002, 4);
-        let pl: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
-        let fr: Vec<&[f32]> = free.iter().map(|v| v.as_slice()).collect();
-        let fu: Vec<&[f32]> = full.iter().map(|v| v.as_slice()).collect();
-        let want = base.forward(&pl, &fu);
-        let zero = vec![0.0f32; 92];
-        // (a) eine verborgene Schicht 828 -> 92 (ReLU, Eingaenge positiv), dann Einheit 92 -> 92.
-        let mut net = base.clone();
-        net.tiling = Some(d3_module(vec![d3_pick_first(D3_FREE, 92, &zero)], d3_pick_first(92, 92, &zero), 0));
-        d3_close(&net.forward(&pl, &fr), &want, 1e-6);
-        // (b) layers = 1: nur die Ausgabeschicht liest den Engine-Eingang.
-        let mut net1 = base.clone();
-        net1.tiling = Some(d3_module(Vec::new(), d3_pick_first(D3_FREE, 92, &zero), 0));
-        d3_close(&net1.forward(&pl, &fr), &want, 1e-6);
-        // Gegenprobe: ein Modul, das etwas anderes liefert, aendert die Ausgabe (der Test sieht etwas).
-        let mut wrong = base.clone();
-        wrong.tiling = Some(d3_module(Vec::new(), d3_pick_first(D3_FREE, 92, &vec![0.5f32; 92]), 0));
-        assert!(d3_max_gap(&wrong.forward(&pl, &fr), &want) > 1e-4, "Gegenprobe zeigt keinen Unterschied");
-        // Ohne Modul: `forward` ist der Bestandspfad (gleiche Zeilen -> gleiche Ausgabe wie vor D3).
-        let again = base.forward(&pl, &fu);
-        d3_close(&again, &want, 0.0);
-    }
-
-    /// Zusatzkanaele: die k Zusatzwerte gehen als Zusatzspalten durch `flat0` (BN eingefaltet) und
-    /// wirken wie ein Zusatz-Bias des Basisnetzes `e^T W_extra`.
-    #[test]
-    fn tiling_extra_channels_equal_a_bias_shift_of_the_base_flat_layer() {
-        let k = 3usize;
-        let fh = 6usize;
-        let mut base = synthetic_entity_net_with_flat(0xd300_0011, D3_FULL);
-        let mut s = 0xd300_0012u64;
-        let w_full = rand_vec(&mut s, (D3_FULL + k) * fh, 0.3, 0.0);
-        let b = rand_vec(&mut s, fh, 0.1, 0.0);
-        let e = [0.5f32, -1.0, 2.0];
-        // Basisnetz mit Zusatzspalten (flat0.k = 920 + k)
-        let mut with_extra = base.clone();
-        with_extra.flat0 = Linear::from_in_out(&w_full, D3_FULL + k, fh, &b);
-        let mut bias2 = b.clone();
-        for o in 0..fh {
-            for t in 0..k {
-                bias2[o] += e[t] * w_full[(D3_FULL + t) * fh + o];
-            }
-        }
-        // Referenz: gewoehnliches Basisnetz mit verschobenem Bias auf dem 920er-Vektor.
-        base.flat0 = Linear::from_in_out(&w_full[..D3_FULL * fh], D3_FULL, fh, &bias2);
-        let mut bias_ext = vec![0.0f32; 92 + k];
-        bias_ext[92..].copy_from_slice(&e);
-        with_extra.tiling = Some(d3_module(Vec::new(), d3_pick_first(D3_FREE, 92 + k, &bias_ext), k));
-        let (planes, free, full) = d3_rows(0xd300_0013, 3);
-        let pl: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
-        let fr: Vec<&[f32]> = free.iter().map(|v| v.as_slice()).collect();
-        let fu: Vec<&[f32]> = full.iter().map(|v| v.as_slice()).collect();
-        let want = base.forward(&pl, &fu);
-        let got = with_extra.forward(&pl, &fr);
-        d3_close(&got, &want, 1e-5);
-        // Die Zusatzwerte wirken wirklich (ohne sie weicht die Ausgabe ab).
-        let mut no_e = with_extra.clone();
-        no_e.tiling = Some(d3_module(Vec::new(), d3_pick_first(D3_FREE, 92 + k, &vec![0.0f32; 92 + k]), k));
-        assert!(d3_max_gap(&no_e.forward(&pl, &fr), &want) > 1e-5, "Zusatzkanaele ohne Wirkung");
-    }
-
-    /// Einsetzung: Loeser-Stellen = Modulwerte, uebrige Stellen = Eingang in Reihenfolge, hinten die
-    /// Zusatzwerte; die Indexliste ist die einzige in Rust (`features::SOLVER_INPUT_INDICES`).
-    #[test]
-    fn tiling_assembly_places_values_and_extras() {
-        let idx = crate::features::SOLVER_INPUT_INDICES;
-        assert_eq!(idx.len(), 92);
-        assert_eq!((idx[0], idx[1], idx[2], idx[91]), (89, 141, 794, 883));
-        assert!(idx.windows(2).all(|w| w[0] < w[1]), "aufsteigend");
-        let m = d3_module(Vec::new(), d3_pick_first(D3_FREE, 94, &{
-            let mut b = vec![0.0f32; 94];
-            b[92] = 7.0;
-            b[93] = 8.0;
-            b
-        }), 2);
-        assert_eq!(m.free_positions.len(), D3_FREE);
-        assert!(m.free_positions.windows(2).all(|w| w[0] < w[1]));
-        assert!(m.free_positions.iter().all(|i| !idx.contains(i)));
-        let x: Vec<f32> = (0..D3_FREE).map(|i| 1.0 + i as f32).collect();
-        let rows = m.assemble_rows(&[x.as_slice()], D3_FULL);
-        assert_eq!(rows.len(), D3_FULL + 2);
-        for (j, &i) in idx.iter().enumerate() {
-            assert_eq!(rows[i], x[j], "Loeser-Stelle {i}");
-        }
-        for (j, &i) in m.free_positions.iter().enumerate() {
-            assert_eq!(rows[i], x[j], "freie Stelle {i}");
-        }
-        assert_eq!(&rows[D3_FULL..], &[7.0, 8.0]);
-    }
-
-    fn raw(dims: &[usize], seed: &mut u64, scale: f32, offset: f32) -> RawTensor {
-        RawTensor { dims: dims.to_vec(), data: rand_vec(seed, dims.iter().product(), scale, offset) }
-    }
-
-    fn empty_weights(named: HashMap<String, RawTensor>, bn_eps: HashMap<String, f32>) -> OnnxWeights {
-        OnnxWeights {
-            named,
-            in_out: HashMap::new(),
-            bn_eps,
-            attn_scale: None,
-            margin_graph: MarginGraph::default(),
-            input_scaling: crate::input_rescale::InputScaling::Legacy,
-            value_head_param: None,
-            round_block_param: None,
-            row_info: None,
-        }
-    }
-
-    /// Die BN-Faltung der Zusatzspalten: `s * (W x + b + E e + eb - mean) + beta` mit
-    /// `s = gamma / sqrt(var + eps)`, gegen die ungefaltete Rechnung; ohne Zusatz bitgleich zu
-    /// `linear_gemm_bn`.
-    #[test]
-    fn extra_columns_fold_into_the_batch_norm_like_the_graph_hook() {
-        let (n_out, k, ke) = (5usize, 7usize, 3usize);
-        let mut s = 0xd300_0021u64;
-        let mut named: HashMap<String, RawTensor> = HashMap::new();
-        named.insert("f.0.weight".into(), raw(&[n_out, k], &mut s, 0.4, 0.0));
-        named.insert("f.0.bias".into(), raw(&[n_out], &mut s, 0.2, 0.0));
-        named.insert("f.1.weight".into(), raw(&[n_out], &mut s, 0.3, 1.0));
-        named.insert("f.1.bias".into(), raw(&[n_out], &mut s, 0.3, 0.0));
-        named.insert("f.1.running_mean".into(), raw(&[n_out], &mut s, 0.3, 0.1));
-        named.insert("f.1.running_var".into(), raw(&[n_out], &mut s, 0.2, 0.7));
-        named.insert("ex.weight".into(), raw(&[n_out, ke], &mut s, 0.5, 0.0));
-        named.insert("ex.bias".into(), raw(&[n_out], &mut s, 0.5, 0.0));
-        let mut eps = HashMap::new();
-        eps.insert("f.1".to_string(), 1e-5f32);
-        let w = empty_weights(named, eps);
-        let plain = w.linear_gemm_bn("f.0", "f.1").expect("plain");
-        let ext0 = w.linear_gemm_bn_ext("f.0", "f.1", None).expect("ext none");
-        assert_eq!((plain.k, plain.packed.clone(), plain.bias.clone()), (ext0.k, ext0.packed, ext0.bias));
-        let ext = w.linear_gemm_bn_ext("f.0", "f.1", Some("ex")).expect("ext");
-        assert_eq!((ext.k, ext.n_out), (k + ke, n_out));
-        let x = rand_vec(&mut s, k + ke, 1.0, 0.0);
-        let mut got = vec![0.0f32; n_out];
-        ext.forward(&x, 1, &mut got, Act::None);
-        fn tv<'a>(w: &'a OnnxWeights, n: &str) -> &'a [f32] {
-            &w.named[n].data
-        }
-        let t = |n: &str| tv(&w, n);
-        for o in 0..n_out {
-            let mut z = t("f.0.bias")[o] + t("ex.bias")[o];
-            for i in 0..k {
-                z += t("f.0.weight")[o * k + i] * x[i];
-            }
-            for j in 0..ke {
-                z += t("ex.weight")[o * ke + j] * x[k + j];
-            }
-            let want = t("f.1.weight")[o] * (z - t("f.1.running_mean")[o]) / (t("f.1.running_var")[o] + 1e-5).sqrt()
-                + t("f.1.bias")[o];
-            assert!((got[o] - want).abs() < 1e-4, "Ausgang {o}: gefaltet {} gegen Graph {want}", got[o]);
-        }
-        // falsche Form der Zusatzgewichte: laut
-        let mut bad = w;
-        bad.named.insert("ex.weight".into(), RawTensor { dims: vec![n_out + 1, ke], data: vec![0.0; (n_out + 1) * ke] });
-        assert!(bad.linear_gemm_bn_ext("f.0", "f.1", Some("ex")).is_err());
-    }
-
-    /// Das Modul aus Initializern: Namen `tiling_module.body.{0,2}` / `.out`, Breitenpruefung,
-    /// Zahl der Zusatzkanaele aus der Ausgangsbreite.
-    #[test]
-    fn tiling_module_reads_its_initializers_and_checks_widths() {
-        let mut s = 0xd300_0031u64;
-        let mut named: HashMap<String, RawTensor> = HashMap::new();
-        let mut put = |name: &str, out: usize, inp: usize, s: &mut u64| {
-            named.insert(format!("tiling_module.{name}.weight"), raw(&[out, inp], s, 0.1, 0.0));
-            named.insert(format!("tiling_module.{name}.bias"), raw(&[out], s, 0.1, 0.0));
-        };
-        put("body.0", 16, D3_FREE, &mut s);
-        put("body.2", 16, 16, &mut s);
-        put("out", 92 + 4, 16, &mut s);
-        let w = empty_weights(named, HashMap::new());
-        let m = TilingModuleNet::from_weights(&w, D3_FREE).expect("lesen");
-        assert_eq!((m.body.len(), m.extra, m.in_width), (2, 4, D3_FREE));
-        // Breitentest: anderer Engine-Eingang -> Fehler, nicht stilles Abschneiden
-        assert!(TilingModuleNet::from_weights(&w, D3_FREE - 1).is_err());
-        // Ausgabe schmaler als 92 -> Fehler
-        let mut w2 = empty_weights(HashMap::new(), HashMap::new());
-        w2.named.insert("tiling_module.out.weight".into(), raw(&[91, D3_FREE], &mut s, 0.1, 0.0));
-        w2.named.insert("tiling_module.out.bias".into(), raw(&[91], &mut s, 0.1, 0.0));
-        assert!(TilingModuleNet::from_weights(&w2, D3_FREE).is_err());
-        // Ganze Kette: Gesamtnetz-Zeilenbreite = 920 + k
-        let rows = m.assemble_rows(&[vec![0.5f32; D3_FREE].as_slice()], D3_FULL);
-        assert_eq!(rows.len(), D3_FULL + 4);
-        // Breitenpruefung von `tiling_model_width` (frueher eigener Test).
-        assert_eq!(tiling_model_width(828, 828), Ok(920));
-        assert!(tiling_model_width(827, 828).is_err(), "Modul und Engine-Eingang uneins");
-        assert!(tiling_model_width(10, 10).is_err(), "Vektor zu schmal fuer die Loeser-Stellen");
     }
 }

@@ -122,14 +122,12 @@ class RowInfoLayer(nn.Module):
         return _tokens(x_flat, x_planes, self.cols, self.row_of_cell)
 
 
-def entity_row_info_config_error(entity_row_info, model_encoder, tiling_module_stage=None) -> str | None:
+def entity_row_info_config_error(entity_row_info, model_encoder) -> str | None:
     """Vorab-Pruefung fuer train.py (VOR dem Datenaufbau). `None` = in Ordnung."""
     if not entity_row_info:
         return None
     if model_encoder != "entity":
         return "--entity-row-info gilt nur mit --encoder entity (Reihen-Info auf dem Zell-Token)."
-    if tiling_module_stage is not None:
-        return "--entity-row-info ist mit --tiling-module-stage nicht vorgesehen."
     return None
 
 

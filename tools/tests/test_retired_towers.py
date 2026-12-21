@@ -14,7 +14,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "engine" / "py"))
 
-from retired_towers import (RETIRED_G3_PLAN_T_OPTIONS, RETIRED_TOWERS_OPTIONS,  # noqa: E402
+from retired_towers import (D3_MODULE_PREFIX, RETIRED_D3_OPTIONS,  # noqa: E402
+                            RETIRED_G3_PLAN_T_OPTIONS, RETIRED_TOWERS_OPTIONS,
                             TOWERS_MARKER_KEY, retired_towers_checkpoint_error,
                             retired_towers_option_error)
 from tools.recipe_config import load_recipe  # noqa: E402
@@ -65,6 +66,43 @@ class RetiredTowers(unittest.TestCase):
         err = retired_towers_option_error(["--weight-decay", "1e-4", "--towers-phase", "1"])
         self.assertIn("par.13a", err)
         self.assertIn("Tuerme-Netz zurueckgebaut", err)
+
+    def test_d3_options_on_command_line_and_in_recipe(self):
+        # E7 (2026-12-21): Tiling-Modul D3, dritte Tabelle, eigener Hinweis.
+        self.assertEqual(RETIRED_D3_OPTIONS, ("tiling_module_stage", "tiling_module_spec"))
+        for dest in RETIRED_D3_OPTIONS:
+            flag = "--" + dest.replace("_", "-")
+            for argv in ([flag, "1"], [f"{flag}=1"]):
+                err = retired_towers_option_error(argv)
+                self.assertIn(dest, err or "")
+                self.assertIn("par.4i-h-5", err)
+                self.assertNotIn("Tuerme-Netz", err)
+                self.assertNotIn("par.13a", err)
+            err = retired_towers_option_error(None, {"common": {}, "classes": {"p": {dest: 1}}})
+            self.assertIn(dest, err or "")
+        # D3 neben einer Tuerme-Option: beide Hinweise
+        err = retired_towers_option_error(["--tiling-module-stage", "1", "--towers-phase", "1"])
+        self.assertIn("par.4i-h-5", err)
+        self.assertIn("Tuerme-Netz zurueckgebaut", err)
+
+    def test_d3_combined_checkpoint_is_refused(self):
+        import torch
+        from neural_net import build_model_from_checkpoint
+        state = {"conv.embed.weight": 0, D3_MODULE_PREFIX + "out.weight": torch.ones(1)}
+        err = retired_towers_checkpoint_error(state)
+        self.assertIn("D3-Gesamtnetz-Checkpoint", err or "")
+        self.assertIn("par.4i-h-5", err)
+        # Praefix muss am Anfang stehen: ein Schluessel, der nur "tiling_module" enthaelt, ist kein D3-Netz
+        self.assertIsNone(retired_towers_checkpoint_error({"x.tiling_module.out.weight": 0}))
+        with self.assertRaises(ValueError) as ctx:
+            build_model_from_checkpoint({"model_state": state})
+        self.assertIn("D3-Gesamtnetz-Checkpoint", str(ctx.exception))
+
+    def test_train_and_export_use_the_checkpoint_guard(self):
+        self.assertIn("retired_towers_checkpoint_error(_load_ckpt_state)",
+                      (REPO / "train.py").read_text(encoding="utf-8"))
+        self.assertIn("retired_towers_checkpoint_error(state)",
+                      (REPO / "export_onnx.py").read_text(encoding="utf-8"))
 
     def test_train_checks_options_before_the_parser_runs(self):
         text = (REPO / "train.py").read_text(encoding="utf-8")

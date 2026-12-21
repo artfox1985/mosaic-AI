@@ -27,7 +27,6 @@ Margin-Kopf die Ausgaenge `value_m1` = E[x] und `value_m2` = E[x^2] hinten an (N
 alphazero_<version>_moments[_leaf<mode>].onnx). Ohne den Schalter bleibt der Export bitgleich.
 """
 import sys
-import types
 import argparse
 from pathlib import Path
 
@@ -41,7 +40,7 @@ from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         policy_width_from_state, value_head_param_kwargs_from_state)
 from entity_row_info import ROW_INFO_META_KEY, ROW_INFO_META_VALUE  # noqa: E402
 import feature_formula as ff  # noqa: E402  (Formel 2, par.4i-h-11)
-from tiling_module import split_combined_state  # noqa: E402
+from retired_towers import retired_towers_checkpoint_error  # noqa: E402  (E3/E7: zurueckgebaute Bauformen)
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
 
@@ -119,9 +118,11 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     # K7: Gewichte stillgelegter Koepfe (ownership, endgame) fallen mit Hinweis
     # weg, BEVOR `load_state_checked` sie als "faellt weg" zum Abbruch zaehlt.
     state = drop_retired_head_keys(ckpt["model_state"], f"{version}")
-    # D3 (par.4i-h-5): Gesamtnetz = Basisnetz + Tiling-Modul; das Basisnetz wird wie bisher gebaut, das Modul
-    # danach davorgesetzt (Engine-Eingang `state` ist dann die loeserfreie Breite).
-    state, tiling_state = split_combined_state(state)
+    # E7 (2026-12-21): ein D3-Gesamtnetz (Schluessel `tiling_module.*`) ist nicht mehr exportierbar;
+    # PartialLoadError, damit der Auto-Export in train.py ihn als "uebersprungen" faengt.
+    _d3_err = retired_towers_checkpoint_error(state)
+    if _d3_err is not None:
+        raise PartialLoadError(f"Export {version}: {_d3_err}")
     in_size = state["flat_branch.0.weight"].shape[1]
     hs = state["flat_branch.0.weight"].shape[0]
     if in_size != INPUT_SIZE:
@@ -158,8 +159,6 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
         model.eval()
         version = _apply_margin_moments(model, version, margin_moments)
         version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
-        if tiling_state:
-            model, in_size = _wrap_tiling_module(model, tiling_state)
         return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                                 in_size, hs, opset)
     planes_channels = state["conv.0.weight"].shape[1]
@@ -182,35 +181,6 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
     return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                             in_size, hs, opset)
-
-
-def _wrap_tiling_module(model, tiling_state: dict):
-    """D3: setzt das Tiling-Modul vor das geladene Basisnetz; gibt (Gesamtnetz, Engine-Breite) zurueck."""
-    from tiling_module import CombinedTilingNet, is_cell_state, module_from_state
-    if is_cell_state(tiling_state):
-        # Zellform: ein reiner Python-Versuch, der native Pfad (entity_infer.rs) kennt sie nicht
-        raise ValueError("Tiling-Modul je Feld (cells=1) ist nicht exportierbar: nur Python-Sonden")
-    net = CombinedTilingNet(module_from_state(tiling_state), model, stage=2)
-    net.load_state_dict(tiling_state, strict=False)
-    net.eval()
-    if net.uses_trunk:
-        # trunk=1 ist ein reiner Python-Versuch: der native Pfad (entity_infer.rs) kennt den Rumpf-Eingang nicht
-        raise ValueError("Tiling-Modul mit Rumpf-Eingang (trunk=1) ist nicht exportierbar: nur Python-Sonden")
-    # torch.onnx benennt die Initializer nach `model.state_dict()`. `CombinedTilingNet.state_dict` gibt die
-    # Basisschluessel OHNE Praefix zurueck (Checkpoint-Form); die Engine erkennt das Gesamtnetz aber an
-    # `base.conv.pos` (`entity_infer.rs` TILING_BASE_PREFIX). Fuer den Export gilt die Modul-Fassung mit Praefixen.
-    net.state_dict = types.MethodType(torch.nn.Module.state_dict, net)
-    if net.extra_proj is not None:
-        # Stabile Namen fuer den nativen Pfad (`entity_infer.rs`, `load_tiling_module`): ein `Linear` OHNE
-        # Bias exportiert torch als MatMul mit anonymem Gewicht, MIT Bias als Gemm mit den benannten
-        # Initializern `extra_proj.weight` / `extra_proj.bias`. Der Bias ist null, die Rechnung bleibt gleich.
-        old = net.extra_proj
-        lin = torch.nn.Linear(old.in_features, old.out_features, bias=True)
-        with torch.no_grad():
-            lin.weight.copy_(old.weight)
-            lin.bias.zero_()
-        net.extra_proj = lin
-    return net, net.free_width
 
 
 def _apply_margin_leaf_mode(model, version: str, margin_leaf_mode: str | None) -> str:

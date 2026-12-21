@@ -178,7 +178,6 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
                     FLAT_ROUND_SCALE)
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
-from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 import feature_formula as ff  # Formel 2 (par.4i-h-11), Logik im Baustein
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
@@ -485,7 +484,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         opp_loss = opp_points_loss_fn(pred_opp_points, targets_opp_points, s_opp_mask, rw2, device)
         loss = compose_loss(loss_setup, p_loss, v_loss, points_loss, opp_loss, v_loss_r, v_w_r,
                             rb_loss)
-        loss = apply_stage_loss(loss, model, planes, states, masks, pol_w, _heads, epoch)  # D3, sonst unveraendert
         loss.backward()
         optimizer.step()
         if after_step is not None:
@@ -821,7 +819,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
           file_list=None,
-          tiling_module_stage=None, tiling_module_spec=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
           margin_target="rest", margin_leaf_mode="p", margin_value_subsample_q=1.0,
@@ -982,9 +979,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_form_teacher_scope)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
-    _tiling_err = tiling_config_error(tiling_module_stage, tiling_module_spec, load_version, model_encoder, NO_SOLVER_INPUTS)
-    if _tiling_err is not None:
-        sys.exit(f"❌ {_tiling_err}")
     from chip_policy_target import chip_policy_config_error  # S3 (par.4i-h-7), Knopf MOSAIC_CHIP_POLICY
     _chip_err = chip_policy_config_error(NUM_ACTIONS)
     if _chip_err is not None:
@@ -1049,7 +1043,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         bool(opp_points_head), loss_weighting)
     if _rw_err is not None:
         sys.exit(f"❌ {_rw_err}")
-    _ri_err = entity_row_info_config_error(entity_row_info, model_encoder, tiling_module_stage)
+    _ri_err = entity_row_info_config_error(entity_row_info, model_encoder)
     if _ri_err is not None:
         sys.exit(f"❌ {_ri_err}")
     _ff_err = ff.feature_formula_config_error()
@@ -1331,8 +1325,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # sonst schweigt das Manifest ueber den gefahrenen Arm.
         "moon_loss_weight": moon_loss_weight,
         "moon_target_source": moon_target_source,
-        **({"tiling_module_stage": tiling_module_stage, "tiling_module_spec": tiling_module_spec}
-           if tiling_module_stage is not None else {}),
         "extra_data_dir": extra_data_dir,
         # Schlachtplan A0 Schritt 2c: WELCHE vorab gebaute Cache-Datei benutzt
         # wurde. Der VALIDIERTE Schluessel kommt weiter unten nach
@@ -1903,8 +1895,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   Warmstart-Abdeckung (g3-b09): ausser dem neuen Kopf nicht aus --load: "
                   f"{', '.join(_uncovered_p) if _uncovered_p else 'keine'}", flush=True)
 
-    if tiling_module_stage is not None:  # D3: Tiling-Modul vor das geladene Basisnetz (engine/py/tiling_module.py)
-        model = build_for_stage(model, tiling_module_stage, tiling_module_spec, _load_ckpt_state)
     model.to(device)
     # 4. Training Parameter
     # par.4k (`--loss-weighting`): die s je Kopf (und je Runde) sind ebenfalls kein
@@ -3435,11 +3425,6 @@ if __name__ == "__main__":
                              "Gegenstueck zu build_cache_incremental --file-list; gedacht "
                              "fuer rotierende Fenster, die sich nicht als Regex schreiben "
                              "lassen.")
-    parser.add_argument("--tiling-module-stage", dest="tiling_module_stage", type=int, default=None,
-                        help="D3 (tiling_module.py, par.4i-h-5): 1 = Modul anlernen (Basisnetz aus --load eingefroren), "
-                             "2 = Gesamtnetz aus Stufe 1 weitertrainieren. Ungesetzt = Bestand.")
-    parser.add_argument("--tiling-module-spec", dest="tiling_module_spec", default=None,
-                        help="D3: hidden=512,layers=3,extra=0,w_effect=1.0,w_mse=0.1,anchor=1.0|0.5|0.25|0.1,frozen_base=0")
     parser.add_argument("--moon-target-source", choices=["label", "played"], default="label",
                         help="Quelle des Moon-Order-Trainingsziels (PREREG_moon_stack_order.md "
                              "par.12.1, Arm v29-b04). 'label' = Bestand: das Record-Feld "
@@ -3735,7 +3720,6 @@ if __name__ == "__main__":
           head_warmstart=not args.no_head_warmstart, extra_data_dir=args.extra_data_dir,
           cache_file=args.cache_file,
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
-          tiling_module_stage=args.tiling_module_stage, tiling_module_spec=args.tiling_module_spec,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
           recipe_info=_recipe_info,
