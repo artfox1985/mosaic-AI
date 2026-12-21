@@ -18,7 +18,7 @@ eingetragen wie bisher -- dieses Skript hier aendert sich dadurch nicht,
 nur die Herkunft der eingetragenen Zahlen. `tools/arena.py::run_net_vs_net` bleibt
 fuer schnelle, nicht-gating-relevante Sanity-Checks nuetzlich.
 
-Kader (Nutzer-Entscheidung, siehe MEMORY.md "Plan, delegate to Sonnet agents"):
+Kader (Nutzer-Entscheidung, siehe docs/promotion_checklist.md, Schritt "Elo-Kader"):
   - Heuristik@150 Sims (nominal; Heuristik-Pfad nutzt dynamic_sims -> real Ø~330)   -- fester Elo-Anker, auf 1000 verankert (ANCHOR unten)
   - aktueller Netz-Champion@400 Sims   (derzeit v10_best)
   - vorheriger Netz-Champion@400 Sims  (sobald ein Nachfolger gated hat)

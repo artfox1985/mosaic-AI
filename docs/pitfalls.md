@@ -104,7 +104,22 @@ macht. Wer eine Falle ergaenzt, nennt Datum und Schaden.
   Werkzeug mit Emoji-Ausgabe schreibt, macht das gleich mit -- sonst
   faellt es genau dann aus, wenn es unbeaufsichtigt laufen soll.
   Verwandt, aber NICHT dasselbe: `subprocess text=True` dekodiert
-  EINGEHENDE Ausgabe als cp1252 (eigener Eintrag/Memory).
+  EINGEHENDE Ausgabe als cp1252 (naechster Eintrag).
+- **`subprocess.run(text=True)` ohne `encoding=` dekodiert unter Windows
+  cp1252** (2026-08-11), unabhaengig von `PYTHONIOENCODING` (das steuert nur
+  Pythons EIGENES stdio). In diesem UTF-8-Repo immer `encoding="utf-8"` (bei
+  Diagnose-/stderr-Pfaden zusaetzlich `errors="replace"`); Hausmuster:
+  `tools/check_conventions.py` (Z.114/123, in dieser Sitzung gelesen). Zwei
+  Ausfallarten: (1) lauter Crash bei in cp1252 undefinierten Bytes (0x81, 0x8D,
+  0x8F, 0x90, 0x9D) im Reader-Thread; `subprocess.run` selbst wirft nicht,
+  `.stdout` bleibt `None`, der sichtbare Fehler (`TypeError: data must be str,
+  not NoneType`) zeigt nicht auf die Ursache; (2) stille Verfaelschung zu
+  Mojibake (ein Halbgeviertstrich plus "ue" wird zu Zeichensalat), Umlaute sind
+  also kein Fruehwarnsystem. Besonders kritisch, wo `proc.stderr[-2000:]` in
+  eine Fehlermeldung geht (`paired_arena_*`-Orchestratoren). Unkritisch nur bei
+  beweisbar reiner ASCII-Ausgabe (`git rev-parse HEAD`). Beide Ausfallarten und
+  die Byte-Liste stammen aus der Memory-Notiz vom 2026-08-11, nicht neu
+  nachgestellt (ungeprueft).
 - **Der Replayer raet die Chip-Auswahl -- und raet sich Partien kaputt**
   (2026-08-29, an `static/log/game_20260823_085652_seed546483.log`; Schaden:
   eine Mensch-Referenzpartie galt als unreplaybar, die Orakel-Messung lief
@@ -387,6 +402,80 @@ Zusatz; `tools/analyze_game_log.py` traegt dafuer zwei datierte Toleranzen
   nichts Falsches mehr -- kostet aber die Fortschrittsanzeige im Harness. Den
   Stand liest man dann an den Artefakten ab.
 
+- **Dateien, die ein laufender Lauf nachlaedt, nie waehrend des Laufs aendern**
+  (2026-09-03, zweimal; 2026-09-10). Ein Messlauf ist kein Snapshot seiner
+  Eingaben: Spec-JSONs (`models/*.spec.json`), Modellpfade, Dateilisten,
+  Traeger-Manifeste und das laufende Bash-Skript selbst gehoeren waehrend des
+  Laufs zum Lauf. Eine Arena (`paired_arena_env_ab`) las die Spec je 5er-Block
+  neu mit dem INSTALLIERTEN Wheel; ein neues Pflichtfeld brach sie mit
+  "unbekanntes Feld" ab (35 Partien und eine Arena-Richtung verloren; Zahl aus
+  der Memory-Notiz, nicht nachgezaehlt). Bash liest Skripte inkrementell nach
+  Datei-Offset; ein Edit am laufenden `night_v27_freeze.sh` erzeugte einen
+  Syntaxfehler am Skriptende. Handgriff: vor jedem Patch an Spec/Liste/Manifest
+  pruefen, ob ein Hintergrundlauf sie liest; wenn ja, neue Datei unter neuem
+  Namen anlegen und die alte bis zum Ende unangetastet lassen (auch bei
+  Kettenskripten: Kopie, nicht das Original). Spec-Pflichtfelder sind besonders
+  tueckisch (alte Datei fuer neues Wheel UND neue Datei fuer altes Wheel
+  ungueltig). Beleg-Chronik: `archive/history.md` (nicht neu geprueft).
+- **`$TMPDIR` ist im Bash-Tool LEER** (2026-09-16 gefunden). `$TMPDIR/x.py`
+  wird zu `/x.py`, in Git Bash die Git-Installationswurzel, also ausserhalb des
+  Projekts, still. 18 Streudateien aus 8 Sitzungen lagen dort (Zaehlung aus der
+  Memory-Notiz, ungeprueft). Scratchpad-Pfad ausgeschrieben angeben oder TMPDIR
+  im Befehl setzen. (`$TMP`/`$TEMP` ungeprueft.)
+- **cargo "os error 32" in `engine/target` (OneDrive-Sperre), 2026-09-12:**
+  `cargo test --release` scheiterte beim Schreiblauf der Paritaets-Fixture mit
+  "failed to remove ...rcgu.o ... (os error 32)"; der sofort folgende zweite
+  Aufruf lief gruen (Ursache vermutlich OneDrive-Sync, ungeprueft). Ein
+  Ketten-Skript mit Abbruch-Tor wertete das als roten Bau und stoppte die Nacht
+  (30 min verloren, Memory-Angabe; der Vorfall steht auch in
+  `measured_runtimes.md`). **Regel:** bei os error 32 den cargo-Aufruf einmal
+  wiederholen, den Code nicht suchen; cargo-Schritte in Ketten vertragen
+  `cargo ... || cargo ...`.
+- **Dateien verschwinden aus dem OneDrive-Arbeitsbaum, ohne Papierkorb
+  (2026-07-29):** 42 getrackte Dateien unter `evaluations/` (u.a.
+  `frozen_v1_oracle_labels.json`, alle `paired_gating_result_*.json`) plus zwei
+  ungetrackte `.h5`-Caches waren mitten in einer Sitzung weg, rund 30 Minuten
+  nachdem sie noch gelesen wurden; OneDrive lief mit hoher CPU (n=42+2 Dateien,
+  ein Vorfall; Zahlen aus der Memory-Notiz, ungeprueft). Ein fehlender Pfad ist
+  darum kein Beleg, dass nie etwas geschrieben wurde: erst
+  `git status --short | grep '^ D'` und `git diff --cached --diff-filter=D`
+  ansehen. **Wiederherstellen NUR je Datei** (`git checkout -- <datei>` fuer
+  jede ` D`-Zeile), nie `git checkout -- evaluations/`: der
+  Verzeichnis-Checkout verwarf am selben Tag uncommittete, legitime Aenderungen
+  an `elo_history.csv` und `arena_trends.csv` (Vorfall: `archive/history.md`
+  um Z.6370). Messungs-CSVs nach dem Schreiben zeitnah committen. Ungetrackte
+  Artefakte (`models/`, `data/`) nach einem Verdacht gesondert pruefen; sie
+  schuetzt nur das restic-Backup (`backup_restore.md`). Die
+  ReparsePoint-Pruefung vor `git worktree remove` ist unter Files-On-Demand
+  verfaelscht: auf nicht leeres `Target` filtern.
+- **FLOP-Rechnungen ueberschaetzen tract-Wanduhr-Gewinne** (2026-08-02). Zwei
+  Umbau-Ideen fuer die 2D-Inferenz (Netz `v19_2d_best` gegen `v18_best`, 400
+  Sims) wurden vor dem Bau als Minuten-Prototyp gemessen; alle Zahlen aus der
+  Memory-Notiz, in dieser Sitzung nicht nachgemessen (der dort genannte Commit
+  ist im Repo nicht auffindbar). (a) `eval_batch(N)` plus `BATCH_ROOT_EXPANSION`:
+  bitgleich korrekt, Kostenverhaeltnis 1,01, weil nur rund 16 von rund 600
+  Netz-Aufrufen je Zug (Gumbel-Top-M-Erstexpansion) buendelbar sind;
+  Tiefenbesuche haengen kausal am Vorgaenger. Schalter bleibt aus. (b)
+  Statik-Kanal-Faltung (Kanaele 32-75 je Partie konstant, Conv1 linear
+  zerlegbar): Prototyp Faktor 0,726 statt gerechnet 0,645, Ende-zu-Ende 1,8x auf
+  rund 1,58x (rund 14 % Self-Play-Durchsatz) bei 3-5 Tagen Umbau; NICHT gebaut.
+  **Regel:** FLOP-/Theorie-Rechnungen ueberschaetzen tract-Gewinne systematisch
+  (im2col-Packing, Cache); vor jedem Umbau Prototyp messen (n: 2 Prototypen,
+  Grundmenge Netz-Aufrufe je Zug, Einheit Wanduhrfaktor).
+- **Ein Knopf, der die EINGABEN aendert, gehoert in BEIDE Cache-Schluessel**
+  (2026-09-14, v29). `file_cache_key.per_file_cache_key` (Block je Korpusdatei)
+  UND `corpus_dataset.window_cache_key` (Fenster; daraus Trainings-Monolith UND
+  Validierungs-Cache). `MOSAIC_SPECIAL_PLANES_OFF` stand nur im Block-Schluessel:
+  b02 (an) und b03 (aus) trafen denselben Fenster-Schluessel, der Val-Cache wurde
+  STILL wiederverwendet. b03 trainierte MIT den Kanaelen 77/78 und validierte
+  OHNE sie (Planes im Cache exakt 0,0000); sein Brier lag 0,0018 schlechter und
+  wurde als Armunterschied gelesen (n=1 Lauf, Einheit Brier der Val-Menge;
+  Zahlen aus `PREREG_v29_window.md`, nicht neu gelesen). Kein Absturz, kein roter
+  Test. Regel: eine Komponente im Fenster-Schluessel nur ANHAENGEN, wenn der
+  Knopf aktiv ist (Muster "+carriers:"), dann bleibt der Default-Schluessel
+  bitgleich (gegen `git show HEAD:...` rechnen). Gegenprobe fuer Bestand:
+  Kanaele direkt im .h5 nachmessen (`planes_packed`), nicht aus Zeitstempeln
+  schliessen. Verwandt: der naechste Eintrag (env-gekoppelt statt Parameter).
 - **Ein Cache-Knopf als Parameter mit Sachwert-Default: der Default IST der
   Schluessel eines fremden Datensatzes** (2026-09-16, 1,15 GB ueberschrieben).
 
@@ -661,6 +750,26 @@ eine Kette, die nach `_brierbest.onnx` sucht und sonst das finale Netz nimmt, ha
 `python tools/brier_best_checkpoint.py <name> --ext onnx` (liest `epoch_history` aus dem Trainings-Manifest,
 dieselbe Regel wie train.py, Exit 2 wenn die Datei fehlt).
 
+## Wartescripte: kein geratener Dateiname, immer Deckel, Artefakte statt Prozesse zaehlen (2026-09-14)
+
+Die Kette `night_v29_tor1_b01.sh` (seit dem Generationswechsel v29 -> v30 aus dem Baum
+entfernt, Commit `c617e5f9`) wartete auf `models/alphazero_v29-b01_brierbest.onnx`, die nie
+entsteht (Ursache im Abschnitt oben); kein Fehler, keine Ausgabe, von Arbeit nicht zu
+unterscheiden. Der Name stand auch im registrierten Befehl (`PREREG_v29_window.md`, par.6
+Punkt 7, Beleg: dort der Absatz "`alphazero_v29-b01_brierbest` EXISTIERT NICHT"): ein Name in
+einer Prereg ist eine Annahme ueber die Zukunft.
+
+- Vor dem Gating `ls models/alphazero_<arm>*.onnx` lesen; Wahl `_brierbest` vor finalem Modell.
+  `_best` ist der val_combined-beste, NICHT der value-optimale (anderer Spieler).
+- Jedes Wartescript bekommt Deckel/Abbruchbedingung und meldet, worauf es wartete.
+- Prozessfilter `Get-CimInstance Win32_Process | Where-Object CommandLine -match '<muster>'`
+  trifft den EIGENEN PowerShell-Aufruf mit; ein Monitor meldete so dauerhaft "Blockbau
+  laeuft". Immer `-and $_.Name -notmatch 'pwsh|powershell'` anhaengen (die `[p]attern`-Maskierung
+  hilft nur gegen grep). Zweite Bauform desselben Filterproblems (Wrapper-bash als Nutzlast):
+  Eintrag "Eine Kette, die per Heredoc geschrieben UND im selben Befehl gestartet wird" oben.
+- Robuster: erwartete Ergebnisdateien ZAEHLEN; ein Monitor, der Artefakte zaehlt, trifft sich
+  nicht selbst.
+
 ## Ein Knopf an der ZUGWAHL der Erzeugung braucht einen Arm, der der Erzeugungs-Spieler selbst ist (2026-10-04)
 
 **Fund:** der tau-Zweig der Self-Play-Zugwahl (`argmax_index`, self_play.rs:559, gebaut 2026-08-07 fuer
@@ -767,6 +876,40 @@ beim Lesen ab: neu bauen, nicht h5py raten.
 
 **Handgriff:** ein Testlauf, der ohne Traceback mit Exit 127 endet, ist ein nativer
 Absturz. Erst `-X faulthandler`, dann raten.
+
+## Ein neues Record-Feld muss VOR der Erzeugung im Wheel sein (2026-09-13)
+
+Ein Encoder-Merkmal, das aus einem NEUEN Record-Feld liest, ist nur so gut wie der Korpus. Das
+Feld muss im installierten Wheel stecken, BEVOR die Erzeugung startet; ein Wheel-Wechsel
+waehrend der Erzeugung ist ausgeschlossen. Vorfall: P.12 (`PREREG_stack_top_feature.md`
+par.17): `dome_pool_view.blocks[].designs` wurde bei laufender v29-Erzeugung nachgetragen; im
+Sicht-Arm v29-b03 stehen 18 der 39 Werte des Abschnitts 16 konstant auf 0 (gelesen in
+`PREREG_stack_top_feature.md`, Absatz "BEFUND, zeitkritisch"; Grundmenge: Werte des
+Abschnitts 16, Einheit Encoder-Spalten), Wirkung erst ab v30. Die Prereg hatte die Falle fuer
+`tiled_max_row` vorhergesehen, fuer P.12 nicht.
+
+Handgriffe:
+
+1. Vor jedem Encoder-Bau je Merkmal die QUELLE im Korpus nachzaehlen (einen Record oeffnen,
+   Feld suchen), nicht in der Prereg nachlesen.
+2. Record-Felder buendeln und frueh ins selbe Wheel, additiv, "Feld fehlt = Merkmal aus".
+3. Ein neues Record-Feld bricht IMMER die Netz-Paritaets-Fixture (`net_parity_champion.txt`
+   hasht FNV-1a ueber die Record-JSONs, nicht ueber die Netz-Eingaben; `net.rs::build_inputs`
+   kuerzt den Flachblock auf Modellbreite; Praezedenz im Kopf von
+   `engine/tests/fixtures/feature_contract_v1.txt`, Eintrag 2026-09-11, aus der Memory-Notiz,
+   nicht neu gelesen). Das Tor "Fixture unveraendert" ist auf die EINGABEN gemuenzt und am
+   Beleg zu entscheiden.
+4. Gegenprobe: eine reine Encoder-Aenderung (Normierung) laesst den Hash unveraendert
+   (`3c02ed8c7c55c603` vor und nach der P.11-Korrektur, gelesen in
+   `PREREG_stack_top_feature.md`, Absatz "DRITTER Beleg").
+
+Verwandt: `working_rules.md`, "Knopf-A/B nur, wenn das Netz gelernt haben KANN, worauf der Knopf
+wirkt" (dieselbe Struktur, dort als KNOPF statt als Record-Feld).
+
+**Abnahme auf dem Pfad, fuer den der Umbau gebaut wurde** (2026-08-25, Variante `v2huelle`,
+`PREREG_bootstrap_horizon.md` par.9g): eine Abnahme laeuft auf der Self-Play-Aufzeichnung, nicht
+auf dem bequemsten Pfad (Arena); sonst bleibt der Verbraucher ungeprueft (der Lehrer kam in der
+Erzeugung nie an, volle Spalten in beiden Armen identisch).
 
 ## Herkunft der CLAUDE.md-Regeln (ausgelagert aus CLAUDE.md am 2026-12-13)
 

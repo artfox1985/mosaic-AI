@@ -47,7 +47,7 @@ Regeln dazu:
    Spaeter genuegt `git pull` im Klon (Remote `origin` zeigt dann auf die Freigabe). UNGEPRUEFT mit dieser
    Freigabe: meldet git "dubious ownership", einmalig
    `git config --global --add safe.directory '%(prefix)///HAUPTMASCHINE/mosaic-AI'` setzen. Faellt die Freigabe
-   aus, geht weiterhin der Klon von GitHub (dann muss die Hauptmaschine vorher gepusht haben).
+   aus, geht weiterhin der Klon von GitHub.
 
    Die Datei `player_profiles.json` ist git-crypt-verschluesselt; ohne Schluessel steht dort Chiffretext.
    Fuer die Erzeugung egal, die Datei dort NIE bearbeiten oder committen.

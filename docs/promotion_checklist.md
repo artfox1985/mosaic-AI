@@ -71,6 +71,19 @@ Gedaechtnis:
 4. Elo-Kante **Champion-2** (der Vorvorgaenger, @400) -- der Punkt, der bei
    v20 UND v21 zunaechst fehlte; ohne ihn ruht die Elo-Schaetzung auf zu
    wenigen Kanten (v21 nach dem Gating: CI +-90 Punkte).
+
+   **Elo-Kader (Nutzer-Entscheid 2026-07-21, praezisiert 2026-09-14):** das Register
+   `evaluations/elo_history.csv` traegt die LEITER, nicht das Messprotokoll: den Anker
+   (`Heuristik_hv1_anchor_seg2`, nominal Heuristik@150 Sims, Heuristik-Pfad real
+   dyn~330; `tools/elo_tracker.py` Kopfkommentar, in dieser Sitzung gelesen), den
+   amtierenden Champion@400, seinen Vorgaenger@400, dazu einen KANDIDATEN, solange er
+   gemessen wird. Nicht jede gemessene Kante kommt ins Register (Nutzer: "nein, wir
+   werfen nicht jeden arm in die leiter"); Tor-Ergebnisse gehoeren in die Prereg und ins
+   Arena-Artefakt. Wer einen Arm ohne Rolle eintraegt, macht die Leiter breiter statt
+   belastbarer. Beispiel: v29-b01 und v29-b02 gingen durch Tor 1 und stehen nicht in der
+   Leiter, v29-b03 als Kandidat schon (Memory-Stand 2026-09-14, nicht gegen die CSV
+   gegengelesen). Die frueher genannte Fassung "Heuristik@200" ist ueberholt; massgeblich
+   ist, was im Code steht.
 5. Pflicht-Diagnostiken am Sieger (Platt, Alt-Set-Brier, R4 mit R4b) +
    Eintrag in die #29-Buchfuehrung.
 
@@ -129,6 +142,9 @@ Gedaechtnis:
    Frozen-Set weiter als TRENDMETRIK protokollieren, den ANZEIGE-Fit aber
    auf zeitgemaessen Zustaenden rechnen (Kandidat: `data/holdout/` oder
    frische Partien der neuen Aera).
+   (Nutzer-Entscheid 2026-08-28: `frozen_eval_set.pkl` und
+   `frozen_v1_oracle_labels.json` bleiben bewusst UNGETRACKT; Schutz ist der
+   Backup-Ordner `MOSAIC_BACKUP_DIR`. Git-Tracking nicht erneut vorschlagen.)
 
    5c. **sigma/Prior-Balance messen** (seit 2026-08-09, aus Task G):
    `tools/gumbel_scale_calibration.py --model <neu> --sims 400

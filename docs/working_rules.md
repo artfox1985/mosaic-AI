@@ -31,6 +31,14 @@ Vorfalls-Herkunft steht in `pitfalls.md`.
   Strafleistenauslastung, Punkte je Wertungsplatte, eigene Punkte, Margin.
   Wortlaut und Werkzeugliste: `CLAUDE.md`, Abschnitt "Standard-Kennzahlen
   jedes Messberichts".
+- **Arenen JE RUNDE R1-R5 lesen, nicht nur als Partie-Mittel** (Nutzer
+  2026-12-04: *"wir sollten viel mehr auf die runden schauen als alles zu
+  mitteln und uns dann zu wundern"*). Bei jedem Arena-Bericht
+  `tools/probes/arena_round_breakdown.py <paired_*.json> --out ...` mitlaufen
+  lassen (Log-Parser, braucht `--log-games`) und die Rundentabelle (Margin
+  kumuliert, Rundensaldo, Posten) VOR dem Partie-Mittel zeigen. Ergaenzt die
+  sechs Kennzahlen, ersetzt sie nicht. Auch Offline-Auswertungen (Kopf, Policy)
+  je Runde statt nur gesamt.
 - **Laufzeit ins Artefakt**, nicht nur nach STATUS: `laufzeit`-Block mit
   `wanduhr_s`, `cpu_s`, `threads`, `s_je_partie`. Siehe `CLAUDE.md`,
   Abschnitt "Laufzeiten messen, nicht schaetzen"; Planungsgroessen in
@@ -56,6 +64,27 @@ Vorfalls-Herkunft steht in `pitfalls.md`.
 - **Prozessweite Knoepfe: KEIN Spiegelmatch.** Wer einen prozessglobalen Knopf
   misst, faehrt je Arm einen EIGENEN Prozess. Ein Spiegelmatch im selben
   Prozess gibt beiden Seiten dieselbe Knopfstellung und misst nichts.
+- **Knopf-A/B nur, wenn das Netz gelernt haben KANN, worauf der Knopf wirkt**
+  (Nutzer 2026-09-14, "henne ei problem"). Wirkt ein Knopf ueber die
+  Netz-EINGABE und war er bei der Erzeugung des Trainingskorpus AUS, kennt das
+  Netz die Groesse nicht; ein Nullbefund heisst dann "unbeantwortet", nicht
+  "traegt nicht". Vorab in der Prereg so registrieren. NICHT betroffen: reine
+  Suchknoepfe (Rundenschaetzer am Blattwert, Tiling im Blatt) und die ABLATION
+  eines Knopfs, der bei der Erzeugung AN war (z. B. `moon_order_variants`,
+  Spezialfeld-Ablation). Pruefzeile vor jedem Knopf-A/B: war der Knopf bei der
+  Erzeugung des Trainingskorpus aktiv? Die Spec steht im Ketten-Skript der
+  Generation. Beispiel: `PREREG_dome_return_order.md` par.10/par.11
+  (`dome_return_order` Modus 1, v29-Korpus ohne gewaehlte Reihenfolge).
+  Verwandt: `pitfalls.md`, "Ein neues Record-Feld muss VOR der Erzeugung im
+  Wheel sein".
+- **Trainings-A/B: nie mit der Auswahlmetrik richten.** `val_combined` ist
+  zugleich das Kriterium, nach dem der beste Checkpoint gewaehlt wird; ein
+  kleineres LR verzoegert das Early-Stopping und gibt dem Arm mehr Ziehungen
+  auf demselben Val-Split (Minimum sinkt, ohne dass das Netz besser ist). Bei
+  ungleichem Epochenbudget oder Stopp-Verhalten entscheidet eine
+  Held-out-Metrik, die NICHT das Auswahlkriterium ist, vorab genannt (Herkunft:
+  Seed-Sweep 2026-07-28, lr1e-5-Arm; Zahlen dazu ungeprueft, n nicht mehr
+  nachvollziehbar, daher nicht uebernommen).
 - **Aus "Eingriff X in Richtung Y verliert" folgt NICHT "Y ist falsch"** --
   nur, dass X in diesem Zustand verliert. Es fehlt die Kontrollgruppe: ein
   Agent, der Y KANN. (Herkunft: STATUS-Strukturbefunde, Stand 2026-08-30.)
@@ -153,9 +182,26 @@ Lauf auf der ruhigen Maschine wiederholen und auf Partiegleichheit pruefen.
   5c sigma/Prior-Balance-Waechter (Kennzahl > 3 oeffnet die c_visit-Familie
   per Regel). **Nachschub bei Gating-Fehlschlag**: Langform im Archiv, hier
   nur der Merkposten, dass beides existiert und gilt.
-- **Nie auf plattenblindes Normalspiel eichen.** Kalibrierung und Zielraten
-  nicht gegen die Verteilung heutiger Netze, wenn genau deren Verhalten das
-  Ziel ist.
+- **Nie auf plattenblindes Normalspiel eichen.** Kalibrierung, Skalenkonstanten
+  und Zielraten nicht gegen die Verteilung heutiger Netze, wenn genau deren
+  Verhalten das Ziel ist (Nutzer 2026-08-17, wiederholt 2026-08-23/24).
+  Trennlinie: **NIVEAUS aus Self-Play** (Abschlussraten, Vollendungsquoten,
+  Grundraten, Zielprofile) sind als Referenz wertlos, wenn dem Erzeuger die
+  gesuchte Faehigkeit fehlt; **DIFFERENZEN aus gepaarten A/B-Laeufen** bleiben
+  gueltig, weil dasselbe Netz auf beiden Seiten steht. Bei jeder Zahl zuerst
+  fragen, welche Rolle sie spielt, auch bei Nebensaetzen. Vor einer neuen
+  Skalenkonstante nachsehen, wie die benachbarte kalibriert wurde (als Referenz
+  gesetzt, nicht aus Spieldaten abgeleitet). Ist eine Groesse am Modell selbst
+  messbar, wird sie gemessen, nicht aus Grundraten gefaltet. Fuer lange Reihen
+  ist die analytische Versorgungsrechnung die einzige zulaessige Referenz,
+  solange kein Agent existiert, der sie kann. Brauchbare
+  Groessenordnungs-Referenz: Mensch-gegen-Netz-Partien in `static/log/game_*.log`
+  (klein, einseitig, keine Verteilungsschaetzung). Verfrueht, nicht gestorben:
+  sobald ein Champion die Wertungsplatten beruecksichtigt, wird die Kalibrierung
+  auf Normalspiel wieder legitim; der Ausschlag der k1-Grundrate ist das Signal.
+  Vorfaelle: Konjunktions-Kopf-Platt-Korrektur, Margen-Skala `std(D)`,
+  Reihen-Durchsatztabelle in `domain_knowledge.md` §1 (gemessen auf einem Netz,
+  das lange Reihen nicht vollendet).
 - **Ein Wheel liegt IM Artefakt, das es ausfuehrt** (`frozen_heuristics/<name>/`
   oder `frozen_champions/<name>/`), kein Sammelordner. Nutzer-Entscheid
   2026-08-26, Herleitung: STATUS, Abschnitt "C2".
@@ -220,6 +266,17 @@ Lauf auf der ruhigen Maschine wiederholen und auf Partiegleichheit pruefen.
   stoppen. Stand 2026-10-07 23:53: gebaut, 18 Tests in
   `tools/tests/test_paired_gating_resume.py` gruen (Suite 531); der erste
   echte Einsatz (Fortsetzung eines abgebrochenen Gatings) steht aus.
+- **Haengt oder stirbt ein Self-Play, nie die fertigen Dateien loeschen**
+  (Nutzer-Korrektur, 2x `rm` auf bereits fertige Chunks). Jede 10-Partien-Datei
+  wird erst bei Fertigstellung geschrieben, ist also gueltig. Nach
+  Ursachenbehebung nur den fehlenden Rest nachziehen (Gesamtziel minus fertige
+  Partien); das Verfahren, das den Rest Feld fuer Feld identisch erzeugt,
+  steht in `generation_loop.md`, Abschnitt "Abgebrochenes Self-Play exakt
+  fortsetzen (Chunk-Seed)". **Ausnahme:** wurde der Suchalgorithmus (MCTS,
+  Widening, Blattbewertung) waehrend des Stillstands geaendert, mischt ein
+  Fortsetzen zwei Suchversionen in ein Fenster; dann Neustart der Runde
+  vorschlagen und die Abwaegung (Konsistenz gegen gesparte Rechenzeit) dem
+  Nutzer vorlegen.
 
 - **Jede Kette setzt `MOSAIC_FEATURES_FROM_RUST=1` ausdruecklich im Kopfblock**
   (Nutzer-Entscheid 2026-09-17, `PREREG_rust_data_layer.md` par.9a/par.9b). Der
@@ -279,8 +336,9 @@ genau die Sorte Detail, die eine Uebergabe unbemerkt weitertraegt.
 
 - **Loeschen nur mit expliziter, pfadgenauer Rueckfrage.** Eine Frage ist
   keine Anweisung.
-- **Push nie ohne ausdrueckliche Anweisung.** Stand wird als "n Commits
-  voraus" gemeldet.
+- **Push nie ohne ausdrueckliche Anweisung.** Der Push-Stand wird nirgends
+  gemeldet, auch nicht im Chat, nur auf Nachfrage (`CLAUDE.md`, Abschnitt
+  "Push- und Commit-Stand gehoeren nicht in Dokumente").
 - **Parallele Sitzungen: Spurdisziplin.** Fremde Straenge und Preregs nicht
   abarbeiten; `git add` pfadgenau statt verzeichnisweit (am 2026-08-25 sind
   drei fremde Dateien in einen Commit gerutscht). Staffelstab-Regel fuer
@@ -324,6 +382,12 @@ gemessen).
   Spieler, gemessen am direkten Duell; der benannte Hebel ist der
   Plattenblick (rund 10 Punkte je Partie bleiben liegen). Bei jeder
   Priorisierung gilt die Frage: was traegt das dazu bei?
+  Daraus folgt (Nutzer 2026-08-17): ein Plattenzuwachs, der Siege kostet, ist
+  kein Erfolg; ein Zuwachs bei den Zaehl-Kriterien k3/k4 zaehlt nicht, gefragt
+  sind die konjunktiven k1/k2/k5; eine Staerkeaussage verlangt das direkte
+  Duell, der Vergleich ueber den Heuristik-Anker sagt es nicht vorher (w0_best:
+  indirekt vorne, direkt 43:57, `PREREG_corpus_distillation.md` par.10.3). Der
+  Gegner-Stoeren-Ast ist seit 2026-12-02 durch den Margin-Kopf erledigt.
 - **Registrierpflicht vor jedem Bau.** Was auf der Parkliste steht, wird vor
   dem Bau vorregistriert, nicht danach.
 - **Zahlen gehoeren in die Registrierung, nicht ins Werkzeug.** Korpus- und
@@ -339,8 +403,10 @@ gemessen).
   Wiederholungslauf des Strafleisten-Tors war byte-identisch), alles mit
   Netz-Zufall nicht ohne Weiteres. Zurueckdrehen: `.gitignore`-Zeile entfernen
   und `git add -f evaluations/artifacts`.
-- **Der Ahead-Stand wird im CHAT gemeldet, NICHT im Dashboard gefuehrt** -- dort
-  verrottet er sofort (Nutzer 2026-08-28).
+- **Push- und Commit-Stand stehen in keinem Dokument und keinem Dashboard**
+  (Nutzer 2026-08-28, verschaerft 2026-12-02): ein "n Commits voraus" verrottet
+  sofort. Der Push-Stand wird auch im Chat nicht gemeldet; Wortlaut in
+  `CLAUDE.md`, Abschnitt "Push- und Commit-Stand gehoeren nicht in Dokumente".
 - **Rezeptdatei statt langer Flag-Listen** (Nutzer 2026-09-26: *"Das kannst generell einfuehren
   fuer Funktionen mit vielen flags"*). Werkzeuge mit vielen Flags und Umgebungsvariablen
   (`self_play.py`, `train.py`, `tools/paired_gating.py`, die Cache-/Fensterwerkzeuge) nehmen

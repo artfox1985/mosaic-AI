@@ -175,6 +175,37 @@ Und die Platten sind kein getrennter Topf: eine geschlossene Spalte bringt
 **21 Platzierungspunkte plus 7 Plattenpunkte**. Ein Term, der auf
 Spaltenabschluss zieht, kassiert beide Währungen.
 
+**Plattenpunkte je Kriterium, gemessen 2026-08-11** (Champion `v21_2d_brierbest` @400 Sims
+gegen Heuristik @150, 57 gepaarte Seeds, Werkzeug `tools/plate_points_from_arena.py`; alle
+Zahlen aus der Memory-Notiz uebernommen, in dieser Sitzung NICHT gegen das Artefakt geprueft
+(ungeprueft); Grundmenge: Partien, in denen die Platte aktiv war, Spalte "aktiv in" = Anzahl
+dieser Partien; ob je Seite oder je Seed gezaehlt wurde, ist offen):
+
+| Platte | Punkte je Partie | aktiv in (Partien) |
+| --- | ---: | ---: |
+| Aeussere Felder | +9,45 | 20 |
+| Mehrfarbige Felder | +5,40 | 20 |
+| Eckplatten | +3,14 | 22 |
+| Horizontale Reihen | +0,78 | 23 |
+| Vertikale Reihen | +0,70 | 20 |
+| Diagonale Reihen | +0,43 | 23 |
+| Farbenreiche Reihen | +0,35 | 23 |
+| Spezialfelder | -11,70 | 20 |
+
+Folgen (Herleitung aus der Tabelle, nicht eigens geprueft): (1) der Mittelwert "~3
+Plattenpunkte" ist eine Summe aus grossen Plus- und einem grossen Minusposten und fuehrte zu
+falschen Prioritaeten; Plattenhebel immer je Kriterium bewerten. (2) Spezialfelder sind der
+groesste Einzelposten (-11,70 = 3,9 offene Spezialkuppeln a -3, flach und reihenunabhaengig,
+nicht zu verwechseln mit dem reihenabhaengigen Kuppelbonus 1..6). (3) Vertikale Reihen 0,70
+gegen Nutzer-Zielwert 14 bzw. 21: das Netz schliesst rund ein Zehntel einer Spalte; die
+Injektions-Fassungen vom selben Tag bewegten es nicht (0,70 -> 1,05 -> 0,70). (4)
+Horizontale Reihen sind strukturell, kein Verhaltensdefizit: Rasterreihe r wird nur von
+Musterreihe r gespeist (`engine/src/round_end.rs:20-21`, in dieser Sitzung gelesen:
+`dome_row = row_idx / 2`, `space_row = row_idx % 2`), hoechstens eine Fliese je Runde, ohne
+Spezialfeld nicht schliessbar. (5) Ein Term, der die Summe hebt, kann das ueber mehrfarbige
+Felder tun (Zaehlkriterium), ohne eine Spalte zu schliessen: der Strafleisten-Gegenterm
+brachte +1,37 Plattenpunkte, alles aus mehrfarbigen Feldern, vertikale Reihen unveraendert.
+
 ---
 
 ### Die vier Ausschlusspaare, namentlich
@@ -243,6 +274,24 @@ Netzen, die die Wertungsplatten nicht beruecksichtigen. Das ist der IST-Zustand
 plattenblinden Spiels, **keine Koennensgrenze** -- der `hv2`-Lehrer erreicht
 0,73-0,798 volle Spalten je Partie gegen die 0,086-0,10 des Champions. Zur
 Einordnung siehe „Nie auf plattenblindes Spiel eichen" in `working_rules.md`.
+
+### Konjunktions-Kopf sagt Eintreten, nicht Erreichbarkeit (Nutzer-Einsicht 2026-08-18)
+
+Der Konjunktions-Kopf lernt P(Kriterium | Stellung UND weiterspielende Politik), weil sein
+Ziel das Endbrett der TATSAECHLICH gespielten Partie ist (laut Memory-Notiz
+`_final_ownership_by_game`; der Bezeichner ist im aktuellen Python-Baum nicht auffindbar,
+ungeprueft): ein Ausgangs-Praediktor unter der Verhaltenspolitik, keine Erreichbarkeitsgroesse.
+Folge: keine Kalibrierung ist uebertragbar. Belege auf `data/holdout`, `b19_best` (UNGEPRUEFT,
+aus der Memory-Notiz vom 2026-08-18 uebernommen, weder gegen ein Artefakt noch gegen die
+Preregs nachgelesen, n und Grundmenge dort nicht mehr nachvollziehbar): vier
+Kalibrierungsvarianten gewinnen im Fit 0,2-0,5 %, im Transfer auf den `heur`-Arm 0; bei
+k1/k2 wird jede schlechter (-6 bis -21 %); der k5-Arm liefert mehr volle Spalten als der
+k1-Arm (8,53 % gegen 6,98 %) bei gleicher Geometrie. Das erklaert die Selbstbestaetigung des
+Plattenproblems (das Netz baut keine Platten, der Kopf lernt, dass Platten nicht eintreten,
+der Wertterm wertet sie ab). Hebel waere ein ZIEL, das Erreichbarkeit misst
+(`PREREG_reachability_target.md`), nicht ein besserer Fit. Die Kalibrierungslinie ist
+geschlossen (`DOSSIER_ownership_head.md`, `PREREG_conjunction_terms.md`); nicht neu
+vorschlagen ohne neues Ziel.
 
 ## 4. Versorgung — die harten Zahlen
 
@@ -512,6 +561,11 @@ Was daraus folgt:
 
 - In Runde 1 und 2 ist der Ausgang fast vollstaendig offen; erst in Runde 4 steht rund die
   Haelfte fest, und selbst in Runde 5 bleibt ein Fuenftel.
+- **Runde 1 ist kein Hebel (Nutzer 2026-12-02, `PREREG_entity_search_generations.md`
+  par.6b, dort Zeile ~489 gegengelesen):** R1 entscheidet weder Sieg noch Margin. Ein
+  schwacher R1-Wert im Wertkopf wird berichtet, aber nicht als Ziel eigener Arme
+  vorgeschlagen; Regeln "R1 nicht schlechter" bleiben als Schutz, "R1 besser" ist kein
+  Erfolgskriterium.
 - Die Zahl ist eine OBERGRENZE fuer die echte Unsicherheit des Spiels: sie misst, was
   DIESES Netz nicht erklaert. Ein besseres Netz laege tiefer; wie weit, ist nicht gemessen.
 - Grundmenge ist Self-Play eines Netzes gegen sich selbst. Fuer ungleich starke Gegner

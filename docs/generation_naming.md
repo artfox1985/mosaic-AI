@@ -134,13 +134,29 @@ Dieser Absatz stand bis zum 2026-09-01 auf dem Stand vom 2026-08-30.
 ## Reservierte Namen fuer v26 (Generationswechsel 2026-09-09)
 
 Die Erzeugung schreibt drei Klassen, benannt nach ihrem GENERATOR `v25-b01`
-(`feedback_selfplay_naming_convention`): `selfplay_v25-b01-policy_*`,
+(Regel am Dateikopf: Dateinamen folgen dem Erzeuger): `selfplay_v25-b01-policy_*`,
 `selfplay_v25-b01-value-tempc_*`, `selfplay_v25-b01-value-excursion_*`. Die Befehle stehen
 woertlich in `PREREG_v26_window.md` par.7, die Seeds sind 20260911 / 20260912 / 20260913.
 
 **Trainingsarme: `v26-b01` aufwaerts.** Weil die Spec bis v27 eingefroren ist
 (`PREREG_v25_window.md` par.18), unterscheiden sich die Arme nur im Trainingsrezept, nicht
 in Knoepfen -- ein Knopf-Suffix ist in v26 also nicht zu erwarten.
+
+## Gemessene Identitaet bekommt eine eigene Nummer (Nutzer-Anweisung 2026-09-07)
+
+Ein Champion ist Modell PLUS Spec. Wer an einem von beiden etwas aendert (auch nur ein
+Spec-Feld bei bytegleichen Gewichten), erzeugt einen ANDEREN Spieler und gibt ihm eine eigene
+`vN-bXX`-Nummer (Entity-Linie: `gN-bXX`). Die bestehende Entitaet bleibt unangetastet. Die neue
+ist selbsttragend: eigene Modelldatei (bytegleiche Kopie, Hash geprueft) und eigene Spec; KEINE
+eigene `.pth`, wenn nicht trainiert wurde. Pruefung vor jeder Spec-Aenderung an einem gemessenen
+Artefakt: steht der Name schon als Beleg irgendwo (Elo-Knoten, Prereg, Arena-Artefakt)? Dann
+neue Nummer, alte Datei zurueck auf den Messzustand, Verweise in den Erzeugungsbefehlen
+nachziehen.
+
+Anlass: Huellenform 2 und K5 wurden direkt in `models/v24-b06_brierbest.spec.json` geschrieben;
+der Name hing an einem Elo-Knoten und an jedem Messartefakt, der veraenderte Spieler gewann rund
+54 Prozent gegen den gemessenen (Quelle: Nutzer-Bericht 2026-09-07, nicht neu nachgemessen,
+ungeprueft). Aufgeloest als `v24-b07` (Tabelle oben, "Champion der Generation: `v24-b07`").
 
 ## Champion-Namen bleiben reine `vN-bXX` (Nutzer-Anweisung 2026-09-06, 20:40)
 
@@ -271,7 +287,7 @@ acht Nullzeilen plus Bias -- und auf 888 gepolstertem Flach-Eingang, ohne einen
 Trainingsschritt. Werkzeug `tools/pad_policy_head_export.py`, Abnahme
 `tools/night_v30_wheel_acceptance.sh`. Eigene Nummer, weil ein Champion Modell PLUS Spec ist
 und eine gemessene Entitaet nie nachtraeglich geaendert wird
-(`feedback_measured_identity_gets_own_bxx`). Vorgesehen als GENERATOR der v30-Erzeugung; die
+(Abschnitt "Gemessene Identitaet bekommt eine eigene Nummer"). Vorgesehen als GENERATOR der v30-Erzeugung; die
 Tore sind das Kostentor gegen 12,0 s je Partie und das A/B gepolstert gegen ungepolstert,
 Marge 5 Prozentpunkte.)
 
@@ -320,6 +336,12 @@ Nutzer, woertlich: *"Es wird jedes trainierte/gespeicherte Modell mit dem suffix
 * **Auch ein Nachtraining ist ein eigenes Modell** und bekommt eine eigene Nummer (A1 auf `g1-b55` =
   `g1-b57`). Ein Export (z.B. `_leafeu.onnx`) ist kein neues Modell, er traegt den Namen seines
   Checkpoints. `_epN`, `_best`, `_brierbest` sind Checkpoint-Auswahlen wie bisher.
+  Vor jedem `--name` die naechste freie Nummer aus der Armtabelle der Fenster-Prereg ziehen und
+  den Arm dort im selben Zug eintragen; eine Prereg-Zeile "ohne eigene Nummer" hebt die
+  Namensregel nicht auf (Vorschlag aus Memory-Bericht 1, Prereg-Praxis nicht gegengelesen).
+* **Anzeigename des Champions:** `g3-b18s2_leafeu` heisst in der GUI **Sumsi** (Nutzer
+  2026-12-18, `PREREG_entity_g4_experiment_plan.md` Absatz 8, `display_name` im Manifest
+  `models/frozen_champions/g3-b18s2/manifest.json`); Tessa bleibt der Anzeigename von `v35-b16`.
 * **Die Spec heisst nach dem Modell** (`models/gN-bXX.spec.json`), wie `models/v35-b16*.spec.json`.
 * **Umbenennung am 2026-12-02** fuer den ganzen Bestand, nummeriert nach dem Zeitstempel des
   Trainings-Manifests (A1-Saves ohne Manifest nach Dateizeit), Werkzeug

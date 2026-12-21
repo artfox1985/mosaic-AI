@@ -279,6 +279,30 @@ Vorab festgelegt, damit es nicht im Einzelfall verhandelt wird.
 * **Beide reissen:** Generation verworfen, Ursachenanalyse vor dem naechsten
   Erzeugungslauf.
 
+## Abgebrochenes Self-Play exakt fortsetzen (Chunk-Seed)
+
+Die Regel "fertige Dateien nie loeschen, nur den Rest nachziehen" (samt Ausnahme
+bei geaenderter Suche) steht in `working_rules.md`, Abschnitt "Training und
+Korpus"; hier das Verfahren.
+
+Der Seed eines Chunks ist `base_seed + chunk_idx` (`self_play.py:374`, in dieser
+Sitzung gelesen); der Rust-Worker sieht nur diesen Seed. Ein neuer Lauf mit
+`--games <Gesamt minus fertige Partien> --seed <base_seed + Zahl fertiger Chunks>`
+und sonst identischen Argumenten erzeugt die fehlenden Chunks Feld fuer Feld
+identisch (belegt 2026-09-04 an zwei Partien des toten Chunks 5 gegen Chunk 0 des
+Tail-Laufs, `evaluations/night_run_20260902.md`; Beleg dort nicht neu gelesen).
+Voraussetzungen: `--chunk` == `--per-file` (Datei = Chunk), Suche und Wheel
+unveraendert, und der Abbruch lag NICHT hinter einem Retry: ein Retry erhoeht
+`chunk_idx` und verschiebt den Seed (`self_play.py:418`, `:439`); ob das
+Verfahren dann noch gilt, ist ungeprueft.
+
+Handgriff: fertige Dateien am g-Suffix zaehlen (nicht aus der Rate hochrechnen);
+Reste `.progress_*_cN.jsonl` und `.heartbeat_*_cN.json` des toten Chunks liegen
+lassen (sie belegen die Gleichheit); das zweite Manifest der Klasse (`games`,
+`seed` weichen ab) als erwartete Abweichung in der Prereg registrieren. Anlass:
+ein Neustart der Claude-Code-Sitzung beendet alle Hintergrundaufgaben
+(2026-09-04); lange Laeufe gehoeren in Terminal-Tabs bzw. Ketten-Skripte.
+
 ## Generatorwahl unter Armen (Luecke, gefunden 2026-09-01)
 
 "Generator = bester Stand von N-1" reicht, solange eine Generation EINEN
