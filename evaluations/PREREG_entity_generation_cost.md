@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie kommt die Entity-Erzeugung (g5) von 8,3 s auf rund 4 s je Partie (10 Threads), ohne die Staerke von ST und S zu verlieren? | Beleg: g4-Probe-Chunk ST+S 8,275 s (n 50) gegen g3 3,48 s; Hebel 1 (Profil in vier Armen, zugleich F6) steht aus, Hebel 2-6 par.4-8 vorregistriert, nichts gebaut -->
-<!-- OFFEN: Zaehler Dubletten-Anteil und Grenzzustand-Wiederkehr nach der g4-Erzeugung bauen (Bau-Vorstufe, par.2); Profil-Lauf (Hebel 1) danach starten, freigegeben (par.12 Nr. 3); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: Ziel 4 s oder Staerke je Rechenstunde (par.12 Nr. 5); Vergleichskorpus 20.000 Partien nach der g4-Erzeugung erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 (ein Seed im Klassenmix) wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Vergleichs-Trainings im Warmstart, Kaltstart oder beides (par.14) -->
+<!-- STATUS: OFFEN | Frage: Wie kommt die Entity-Erzeugung (g5) von 7,6 s auf rund 4 s je Partie (10 Threads), ohne die Staerke von ST und S zu verlieren? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 faellt, Hebel 3 hoechstens rund 12 Prozent, Hebel 4 rund 5 Prozent; nur Hebel 5 traegt -->
+<!-- OFFEN: enum_us im Self-Play-Pfad auslesen, dann Hebel 3 entscheiden (par.2b Nr. 4-5); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: Ziel 4 s oder Staerke je Rechenstunde (par.12 Nr. 5); Vergleichskorpus 20.000 Partien erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Vergleichs-Trainings Warmstart, Kaltstart oder beides (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -118,6 +118,55 @@ Arm mit Ausflug (rund 415 s). Rechnung **rund 30 bis 40 Minuten** insgesamt, exk
   (`data/manifest_g3-b31s1-excursion_20261222_112303.json`, Feld `laufzeit`).
 - **Voraussetzung:** das installierte Wheel ist per `tools/chains/entity_g4_wheel_bitcheck.ps1`-Form (beide Klassen, 50
   Partien, gegen die Probe-Chunks) bitgleich zur g4-Erzeugung; sonst kein Start.
+
+## par.2b ERGEBNIS Hebel 1 (Profil-Lauf 2026-12-22, exklusiv)
+
+Lauf `tools/chains/entity_generation_cost_profile.ps1` 20:33-21:01, Bauform par.2a, Wheel mit Zaehler-Knopf (Bitgleich beider
+g4-Klassen gegen die Probe-Chunks GLEICH, 10.282/10.282 und 17.486/17.486 Records; Anker-Drift `hv1_wega` gruen). Grundmenge je
+Arm: 50 Partien Policy-Form, Seed 20400000, 10 Threads, Hauptmaschine; Profil an (Profil-Aufschlag nicht getrennt). Artefakte
+`evaluations/artifacts/selfplay_cost_profile_g4cost_{E,ST,S,STS,STS_dupstats}.json`.
+
+| Arm | Wanduhr s je Partie | Thread-s je Partie | Netz-Zeilen je Partie | us je Netz-Zeile | Netz Thread-s | Suche eigen | Merkmalsbau |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| E | 3,747 | 35,61 | 98.800 | 271 | 26,79 | 3,25 | 1,95 |
+| ST | 7,398 | 68,97 | 147.098 | 325 | 47,76 | 11,10 | 6,75 |
+| S | 4,244 | 39,45 | 97.745 | 299 | 29,24 | 3,90 | 2,56 |
+| ST+S | 7,577 | 70,74 | 136.646 | 352 | 48,10 | 12,30 | 7,09 |
+
+1. **Mehrpreis gegen E (Wanduhr, s je Hauptpartie):** ST+S +3,83 s (+102 Prozent), ST allein +3,65 s (+97 Prozent), S allein
+   +0,50 s (+13 Prozent). **Verknuepfungsterm** `(ST+S) - E - (ST - E) - (S - E)` = **-0,32 s** Wanduhr, -2,07 Thread-s: klein
+   und negativ. Der Preis entsteht aus ST, nicht aus ST x S (par.9: die Reihenfolge-Regel "Term gross" greift NICHT).
+   S kostet oben auf ST nur 0,18 s (7,577 - 7,398). Je Arm EIN Lauf zu 50 Partien; eine Streuung je Arm ist nicht gemessen,
+   die Differenzen unter rund 0,3 s sind darum nur Groessenordnung (Markierung: kein Konfidenzintervall).
+2. **Woraus der ST-Preis besteht (Thread-s je Partie, ST minus E, zusammen +33,4):** Netz +20,97 (Zeilen +49 Prozent, Kosten je
+   Zeile +20 Prozent bei groesseren Stapeln, 2,78 gegen 1,95 Zeilen je Aufruf), Suche eigen +7,85 (darin die Aufzaehlung),
+   Merkmalsbau +4,80. Loeser und Rundenuebergang unveraendert.
+3. **Zaehler par.2 Nr. 4 (fuenfter Lauf ST+S, Knopf an; Records 10.282 und Punkte 66,59 / Margin 17,02 gleich dem Zeitarm):**
+   a. Dubletten: 0 von 1.146.216 Abschluessen. Der Zaehler nutzt denselben `CompletionKey`, auf dem die Aufzaehlung schon
+      dedupliziert; 0 ist darum per Bau und nur Plausibilitaet, kein unabhaengiges Mass gleicher Netz-Eingaben (par.4 KORREKTUR).
+   b. Wiederkehr: 7.223 Suchen, 29.531 Aufzaehlungen R1-R4, davon 13.669 Wiederholung = **46,3 Prozent** (je Runde 43-52
+      Prozent), 1,89 Wiederholungen je Suche. Schluessel (`tiling_key`, Seite, Runde), 64-bit gehasht.
+   c. Aufschlag des Knopfs: 10,83 gegen 7,58 s je Partie; auch die Netz-Kosten je Aufruf stiegen um 38 Prozent, die der
+      Zaehler nicht beruehrt. Ursache nicht getrennt (Fremdlast im letzten Arm nicht ausgeschlossen); fuer die Zaehlwerte egal.
+4. **Was par.2 Nr. 2/3 NICHT liefert:** `enum_us`, `eval_us` und die `[tiling_st]`-Zaehler. Grund im Code: der Self-Play-Pfad
+   liest die Zaehler je Partie aus und verwirft sie (`engine/src/self_play/game_loop.rs` um Zeile 1035, Logzeile nur im
+   Arena-Pfad, `if !recording`). Die Kette hat das nicht vorab geprueft (par.2 verlangte die Pruefung beim Bau).
+5. **Lohnschwellen par.9 (Bezug Mehrpreis 3,83 s bzw. 35,1 Thread-s):**
+   - Hebel 2: **faellt** (Dubletten per Bau 0, par.4 KORREKTUR).
+   - Hebel 3: Obergrenze, weil `enum_us` fehlt: Wiederkehr 46,3 Prozent mal "Suche eigen"-Zuwachs 9,05 Thread-s (ST+S minus E,
+     enthaelt die Aufzaehlung) = hoechstens 4,2 Thread-s = **hoechstens rund 12 Prozent** des Mehrpreises (HERLEITUNG). Liegt
+     damit unter der Bauschwelle 15 Prozent; ob unter 5 Prozent (faellt) oder dazwischen (Nutzer-Entscheid), entscheidet erst
+     ein gemessenes `enum_us`.
+   - Hebel 4 (zweiter Pass an den Abschluessen): S kostet oben auf ST 0,18 s = rund 5 Prozent des Mehrpreises; mehr kann
+     Hebel 4 nicht sparen (HERLEITUNG aus Nr. 1, eine Messung je Arm). An der Grenze zum Fallen; eine Arena dafuer lohnt nicht.
+   - Damit traegt nur noch **Hebel 5** (weniger Abschluesse bewerten) den Preis an seiner Quelle: die Netz-Zeilen der
+     Abschluesse (Nr. 2). Ziel 4,5 s verlangt -3,08 s von 7,58 s, also rund 80 Prozent des Mehrpreises; die bitgleichen Hebel
+     reichen nach Nr. 5 NICHT (par.9 letzter Punkt: Frage geht an den Nutzer, sobald Hebel 5 gemessen oder gefallen ist).
+   - Nicht vorregistriert, nur als Vorschlag: bei 46 Prozent Wiederkehr koennte ein Cache auch der NETZ-Bewertung der
+     Abschluesse je Suche mehr sparen als Hebel 3 (Obergrenze 46 Prozent von 21 Netz-Thread-s). Voraussetzung ungeprueft:
+     `tiling_key` muesste alles tragen, was die Netz-Eingaben der Abschluesse bestimmt; das ist NICHT gelesen.
+6. **Bezug zum Kopf:** ST+S hier 7,58 s je Partie gegen 8,275 s des g4-Probe-Chunks (gleiche Spec, Erzeugungsform ueber
+   `self_play.py`); Werkzeug und Lastlage unterscheiden sich, der Kopf nennt fortan den Profilwert.
 
 ## par.3 Reihenfolge und Voraussetzung
 
