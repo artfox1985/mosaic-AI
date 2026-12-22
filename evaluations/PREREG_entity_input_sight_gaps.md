@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219, loeserfrei 1127 (par.7c, par.7d). -->
-<!-- OFFEN: Cache-Bau und Training bei Breite 1219 bzw. loeserfrei 1127, dabei native Inferenz pruefen (par.7b, par.7d); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
+<!-- OFFEN: Cache-Bau und Training bei Breite 1219 bzw. loeserfrei 1127, (par.7b, par.7d); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -314,8 +314,24 @@ am 2026-12-22 fertig, danach gebaut.
   Zweig ist neu). Grenze: der Rust-Teil der Aenderung ist hier nicht gegen die alte Engine verglichen (das alte Wheel ist
   ersetzt); fuer ihn gilt der Rust-Test, dass jede Bestandsbreite `None` bleibt
   (`solver_free_widths_are_disjoint_from_legacy_widths`).
-- **Nicht geprueft:** native Inferenz (`MOSAIC_ENTITY_NATIVE` 1) und Reihen-Info an der Breite 1127 mit einem echten
-  Modell; Cache-Bau und Training bei 1127.
+- **Native Inferenz bei 1127 (2026-12-22, gepruefte Messung):** Entity-Netz mit zufaelligen Gewichten (d_model 16, 1
+  Block, Margin-Kopf, Reihen-Info `v1`), Eingang 1127, n = 200 Zustaende aus Records von
+  `selfplay_g3-b31s1-excursion_20261222_1759_g70*.pkl` (8 Dateien, hoechstens 40 je Datei; Grundmenge Records, Einheit
+  absolute Abweichung je Ausgabewert), Flachvektor aus dem Python-Encoder (loeserfrei, Block, Chip-Gedaechtnis,
+  Buchung; 49 Zeilen mit Block ungleich 0, 152 mit Buchung ungleich 0). Nativ gegen PyTorch, Toleranz 1e-3 VOR der
+  Messung: groesste Abweichung 2,8e-6 (policy), value 4,8e-7, value_p 2,4e-7, value_eu 1,8e-7, tract gegen PyTorch
+  3,6e-7; BESTANDEN, dreimal wiederholt, gleiche Zahlen. Gleiches Skript bei 888, 1219, 796, 798 bestanden. Ohne
+  Margin-Kopf und ohne Reihen-Info bei 1095 ebenfalls. Das Skript lag im Scratchpad, nicht im Repo. Unter Last einer
+  anderen Sitzung gemessen (Wanduhr nicht erfasst).
+  **Vorfall:** der erste Lauf bei 1127 riss die Selbstpruefung (Abweichung 2,0, auch bei 1095 ohne Reihen-Info und
+  nur mit Margin-Kopf). Ursache nicht belegt, Herleitung: nach dem ersten Wheel-Tausch war noch der Stand ohne die neuen
+  Breiten wirksam (die native Seite haette 1127 dann als Bestandsbreite gelesen, Gegner-Punktestand an 140 statt 139);
+  nach dem zweiten Bau und Tausch verschwand der Fehler. Folge: die Anker-Pruefungen sind auf dem zweiten Wheel
+  wiederholt, beide GRUEN (1.756 und 1.763 Schritte). Beigefuegt: `net.rs` meldet bei gerissener Selbstpruefung die
+  erste abweichende Stelle (`first_diff_rows`), und der Test `margin_now_and_flat_readers_by_model_width` deckt die
+  sechs Block-Breiten ab (`cargo test --release`: 577 bestanden, 0 fehlgeschlagen, 9 ignoriert).
+- **Nicht geprueft:** Cache-Bau und Training bei 1127; ein Modell, das mit dieser Breite trainiert wurde (hier nur
+  Zufallsgewichte).
 
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
 

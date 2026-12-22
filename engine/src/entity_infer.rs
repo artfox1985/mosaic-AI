@@ -2374,6 +2374,17 @@ mod tests {
             // Bestandsbreite: unveraendert die Stelle 140.
             assert_eq!(margin_now_from_flat(&flat, 888), 17.0 - 99.0);
         }
+        // Teil 1b: loeserfrei mit Zwischenstufen-Block (1187/1235 minus 92, g4): Gegner an 139, Buchung hinten.
+        for (w, booked) in [(1095usize, false), (1143, false), (1097, true), (1145, true), (1125, false), (1127, true)] {
+            let mut flat = vec![0.0f32; w];
+            flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+            flat[MARGIN_FLAT_OPP_SCORE_INDEX - 1] = 0.29;
+            flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.99; // Bestandsstelle: darf nicht gelesen werden
+            flat[w - 2] = -0.06;
+            flat[w - 1] = -0.02;
+            let want = if booked { -16.0 } else { -12.0 };
+            assert_eq!(margin_now_from_flat(&flat, w), want, "Breite {w}");
+        }
         // Teil 2: Flachleser runden wie torch.
         {
             let mut flat = vec![0.0f32; 200];

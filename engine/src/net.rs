@@ -1077,6 +1077,7 @@ fn build_entity_native(
     let want = eval_batch_ex_tract_with(model_batch, layout, core, opp_head_index, None, &refs)?;
     let got = native_rows_for(&nat, layout, &refs)?;
     let mut worst = max_abs_diff_rows(&want, &got);
+    let first_diff = first_diff_rows(&want, &got, ENTITY_NATIVE_SELFCHECK_TOL);
     // Ast M, A1 (M2): mit Rundenbloecken zusaetzlich zwei Bloecke zu vier Eingaben, deren
     // Rundenwert (Flachindex 0, `round_number / 6`) jede Runde 1..5 abdeckt -- die
     // Zufallseingaben oben treffen nicht sicher jeden Block. Ohne Bloecke unveraendert.
@@ -1100,8 +1101,9 @@ fn build_entity_native(
     if !(worst <= ENTITY_NATIVE_SELFCHECK_TOL) {
         return Err(TractError::msg(format!(
             "MOSAIC_ENTITY_NATIVE=1: Selbstpruefung gegen tract gescheitert (max. Abweichung {worst} > \
-             {ENTITY_NATIVE_SELFCHECK_TOL}), {}",
-            nat.describe()
+             {ENTITY_NATIVE_SELFCHECK_TOL}), {}; erste Stelle: {}",
+            nat.describe(),
+            first_diff.unwrap_or_else(|| "nur in den Zusatzbloecken (Rundenbloecke)".to_string())
         )));
     }
     announce_native_path(&nat.describe(), worst);
@@ -1138,6 +1140,25 @@ fn announce_native_path(describe: &str, worst: f32) {
 /// in die Tausende) gehen RELATIV ein, `|p - q| / max(1, |p|)`; absolut waere
 /// die f32-Rundung allein schon ueber der Toleranz der Selbstpruefung. Zeilen
 /// ohne Momente (jedes Bestandsnetz, hoechstens zwei Werte) rechnen unveraendert.
+/// Erste Stelle, an der zwei Zeilenlisten ueber `tol` auseinanderliegen, fuer die Meldung der
+/// Lade-Selbstpruefung: "Zeile r, Kopf s (0 policy, 1 value, 2 points, 3 opp_points), Stelle j: a gegen b".
+pub(crate) fn first_diff_rows(a: &[ExRow], b: &[ExRow], tol: f32) -> Option<String> {
+    for (r, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+        for (slot, (u, v)) in [(&x.0, &y.0), (&x.1, &y.1), (&x.3, &y.3), (&x.4, &y.4)].into_iter().enumerate() {
+            for (j, (p, q)) in u.iter().zip(v.iter()).enumerate() {
+                let mut d = (p - q).abs();
+                if slot == 1 && j >= 2 {
+                    d /= p.abs().max(1.0);
+                }
+                if d.is_nan() || d > tol {
+                    return Some(format!("Zeile {r}, Kopf {slot}, Stelle {j}: tract {p} gegen nativ {q}"));
+                }
+            }
+        }
+    }
+    None
+}
+
 pub(crate) fn max_abs_diff_rows(a: &[ExRow], b: &[ExRow]) -> f32 {
     let mut worst = 0.0f32;
     if a.len() != b.len() {
