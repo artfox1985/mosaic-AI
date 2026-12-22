@@ -6,14 +6,18 @@
 #
 # Umgebung = fester Eingang ALLER g4-Netze: Rezept von g3-b31s1 (Manifest
 # models/manifest_train_g3-b31s1_p_20261220_031329.json, Block "MOSAIC_*") plus Zwischenstufen-Block
-# MOSAIC_PENDING_STAGE_FEATURES 1 (g4-Plan par.7 Nr. 12, Breite 1219). Ein Arm der Planform par.5a, der
+# MOSAIC_PENDING_STAGE_FEATURES 1 (g4-Plan par.7 Nr. 12, Breite 1127 = loeserfrei mit Block, Chip-Gedaechtnis
+# und Buchung, `PREREG_entity_input_sight_gaps.md` par.7d). Ein Arm der Planform par.5a, der
 # weitere Cache-Felder schaltet, braucht eigene Bloecke.
 #
 # Status: logs/g4_cache_watch.status
 param(
     [int]$Workers = 2,
     [int]$WaitSeconds = 300,
-    [int]$IdleStop = 36
+    [int]$IdleStop = 36,
+    # Nicht leer: KEIN Watch, nur genau diese Dateien bauen (`build_cache_incremental.py --file-list`). Noetig, sobald die
+    # Erzeugung fertig ist: der Watch ueber ALLE .pkl in data/ bricht an Alt-Korpora ohne `hidden_bonus_chip_kinds` ab.
+    [string]$FileList = ""
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
@@ -35,8 +39,13 @@ $env:MOSAIC_MASK_DICE_PHASE_VALUE = "1"
 $env:MOSAIC_MOON_TARGET_SOURCE = "label"
 
 Write-ChainStatus "laeuft watch (Workers $Workers, Wartezeit $WaitSeconds s, Abbruch nach $IdleStop leeren Durchgaengen) seit"
-python -X utf8 -u tools/build_cache_incremental.py --data-dir data --encoder 2d --value-target-variant nortv `
-    --workers $Workers --watch --wartezeit $WaitSeconds --leerlauf-abbruch $IdleStop
+if ($FileList -ne "") {
+    python -X utf8 -u tools/build_cache_incremental.py --data-dir data --encoder 2d --value-target-variant nortv `
+        --workers $Workers --file-list $FileList
+} else {
+    python -X utf8 -u tools/build_cache_incremental.py --data-dir data --encoder 2d --value-target-variant nortv `
+        --workers $Workers --watch --wartezeit $WaitSeconds --leerlauf-abbruch $IdleStop
+}
 if ($LASTEXITCODE -ne 0) {
     Write-ChainStatus "FEHLER Exit $LASTEXITCODE"
     exit $LASTEXITCODE
