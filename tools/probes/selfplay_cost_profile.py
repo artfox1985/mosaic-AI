@@ -132,6 +132,8 @@ def main() -> None:
     mr.selfplay_profile_reset()
     if hasattr(mr, "tiling_dup_stats_reset"):
         mr.tiling_dup_stats_reset()
+    if hasattr(mr, "tiling_leaf_totals_reset"):
+        mr.tiling_leaf_totals_reset()
     t_wall = time.time()
     t_cpu = time.process_time()
     games = 0
@@ -193,6 +195,8 @@ def main() -> None:
         "profil_roh": prof,
         "tiling_dup_stats": (json.loads(mr.tiling_dup_stats_json())
                              if hasattr(mr, "tiling_dup_stats_json") else None),
+        "tiling_leaf_totals": (json.loads(mr.tiling_leaf_totals_json())
+                               if hasattr(mr, "tiling_leaf_totals_json") else None),
         "posten": breakdown(prof),
         # Je Netz (profiling.rs NetCallStats, summiert ueber alle Chunks je Pfad).
         "je_netz": per_net_summary(prof.get("per_net") or [], games, 1),
@@ -202,6 +206,15 @@ def main() -> None:
     path = ROOT / args.out_dir / f"selfplay_cost_profile_{args.label}.json"
     path.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Fertig: {games} Partien, {wall:.0f} s, {wall / max(1, games):.2f} s je Partie -> {path}", flush=True)
+    for side in ("p0", "p1"):
+        tl = (out["tiling_leaf_totals"] or {}).get(side)
+        if not tl or not tl["games_configured"]:
+            continue
+        rs = [tl[f"r{i}"] for i in range(1, 5)]
+        tot = {k: sum(r[k] for r in rs) for k in ("enum_us", "eval_us", "nodes", "completions", "arrivals", "sims")}
+        print(f"  ST {side} (Runde 1-4, {tl['games_configured']} Partien): enum {tot['enum_us'] / 1e3:.0f} ms, "
+              f"eval {tot['eval_us'] / 1e3:.0f} ms, nodes {tot['nodes']}, completions {tot['completions']}, "
+              f"arrivals {tot['arrivals']}, sims {tot['sims']}", flush=True)
     for k, v in out["je_netz"].items():
         print(f"  {k}: {v['aufrufe_je_partie']:.0f} Aufrufe/Partie, {v['us_je_aufruf']:.0f} us/Aufruf, "
               f"{v['zeilen_je_aufruf']:.2f} Zeilen/Aufruf, {v['netzzeit_s_je_partie']:.2f} s Netz/Partie",

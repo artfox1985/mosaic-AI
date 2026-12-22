@@ -67,6 +67,7 @@ pub mod supply_demand;
 mod perspective_invariance;
 pub mod tie_mirror;
 pub mod tiling_dup_stats;
+pub mod tiling_leaf_totals;
 pub mod tiling_enumeration;
 pub mod tiling_search;
 pub mod tiling_solver;
@@ -646,6 +647,19 @@ fn tiling_dup_stats_json() -> String {
 #[pyfunction]
 fn tiling_dup_stats_reset() {
     crate::tiling_dup_stats::reset();
+}
+
+/// Summen der ST-Zaehler (`TilingLeafDiag`) ueber alle Self-Play-Partien als JSON, je Seite
+/// und Runde (`tiling_leaf_totals.rs`); zaehlt nur bei `MOSAIC_PROFILE_SELFPLAY=1`.
+#[pyfunction]
+fn tiling_leaf_totals_json() -> String {
+    crate::tiling_leaf_totals::snapshot_json()
+}
+
+/// Setzt die Summen von `tiling_leaf_totals_json` zurueck.
+#[pyfunction]
+fn tiling_leaf_totals_reset() {
+    crate::tiling_leaf_totals::reset();
 }
 
 /// Liest den aktuellen Self-Play-Zeitprofil-Snapshot (Task #32) als JSON:
@@ -3294,6 +3308,8 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(selfplay_profile_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_dup_stats_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_dup_stats_reset, m)?)?;
+    m.add_function(wrap_pyfunction!(tiling_leaf_totals_json, m)?)?;
+    m.add_function(wrap_pyfunction!(tiling_leaf_totals_reset, m)?)?;
     m.add_function(wrap_pyfunction!(entity_infer_compare_json, m)?)?;
     m.add_function(wrap_pyfunction!(entity_native_eval_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_choice_state_json, m)?)?;

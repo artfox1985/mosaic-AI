@@ -1033,6 +1033,8 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
     // Drafting-SUCHE, nicht dem Spielzug; sie werden hier ausgelesen und
     // zurueckgesetzt, auch im Aufzeichnungsmodus.
     let tiling_st_diag = crate::net_mcts::take_tiling_leaf_diag();
+    // Kostenprofil: Summen ueber alle Partien (nur bei MOSAIC_PROFILE_SELFPLAY=1).
+    crate::tiling_leaf_totals::accumulate(&tiling_st_diag);
     if !recording {
         if let Some(line) = crate::net_mcts::format_tiling_leaf_line(&tiling_st_diag) {
             game.state.log_event(line);

@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu einem Trainings-Kontrast, verschoben nach g4 oder spaeter (par.10.6). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm vorregistrieren, Neuziehen unter 3 legalen Aktionen (par.10.7); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert) -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm: Bauform-Entscheide in PREREG_deviation_diversity_rebuild.md par.7 (par.10.7); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1128,8 +1128,9 @@ auch daraus lernt (siege und niederlagen). dann lass es mal so stehen mit ausflu
 für vielfalt."* Damit:
 - **Ausflug = Diskrepanz-Arm**, Bauform wie heute (`excursion_kl_weight` 1, `PREREG_targeted_branching.md`).
 - **Weg C = Vielfalt-Arm, umgebaut.** K7 (Abweichen nach Diskrepanz) entfaellt fuer Weg C. Die Bauform des Umbaus
-  wird vorregistriert; feste Vorgabe daraus: an Stellen unter 3 legalen Aktionen neu ziehen (par.7b der
-  Kartierung: rund 25 % der heutigen Stellen sind Zweierwahlen, fast immer die Mondwahl).
+  ist vorregistriert in `PREREG_deviation_diversity_rebuild.md` (2026-12-22); feste Vorgabe daraus: an Stellen unter
+  3 legalen Aktionen neu ziehen (par.7b der Kartierung: rund 25 % der heutigen Stellen sind Zweierwahlen, fast immer
+  die Mondwahl).
 - **Kosten sind zugelassen.** Vielfalt darf Punkte in der Partie kosten; der Nutzen soll ueber das Lernen aus dem
   Ausgang solcher Partien kommen. Gemessen wird er nicht in der Arena allein, sondern an fremden Stellungen
   (par.10.8).

@@ -149,6 +149,10 @@ mod tests {
     use crate::state::{setup_new_game, Phase};
     use rand::rngs::StdRng;
     use rand::SeedableRng;
+    use std::sync::Mutex;
+
+    /// Die Zaehler sind global; Tests, die `reset()` rufen, laufen darum nacheinander.
+    static GLOBAL_COUNTERS: Mutex<()> = Mutex::new(());
 
     #[test]
     fn duplicates_counted_within_one_set() {
@@ -159,6 +163,7 @@ mod tests {
 
     #[test]
     fn off_counts_nothing_and_on_scopes_repeats_per_search() {
+        let _guard = GLOBAL_COUNTERS.lock().unwrap_or_else(|e| e.into_inner());
         let mut rng = StdRng::seed_from_u64(7);
         let mut state = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
         state.phase = Phase::Tiling;
@@ -189,6 +194,7 @@ mod tests {
 
     #[test]
     fn enumeration_completions_have_no_duplicates_by_construction() {
+        let _guard = GLOBAL_COUNTERS.lock().unwrap_or_else(|e| e.into_inner());
         let mut rng = StdRng::seed_from_u64(11);
         let mut state = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
         state.phase = Phase::Tiling;

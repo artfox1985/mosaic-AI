@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie kommt die Entity-Erzeugung (g5) von 7,6 s auf rund 4 s je Partie (10 Threads), ohne die Staerke von ST und S zu verlieren? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 faellt, Hebel 3 hoechstens rund 12 Prozent, Hebel 4 rund 5 Prozent; nur Hebel 5 traegt -->
-<!-- OFFEN: enum_us im Self-Play-Pfad auslesen, dann Hebel 3 entscheiden (par.2b Nr. 4-5); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: Ziel 4 s oder Staerke je Rechenstunde (par.12 Nr. 5); Vergleichskorpus 20.000 Partien erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Vergleichs-Trainings Warmstart, Kaltstart oder beides (par.14) -->
+<!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST (par.2c) vor Hebel 5 -->
+<!-- OFFEN: Arena ST gegen ohne ST (t112/t113) fahren (par.2c); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Vergleichskorpus 20.000 Partien erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Korpus-Vergleich bei gleicher Partienzahl oder gleicher Rechenzeit (par.9a) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -167,6 +167,42 @@ Arm: 50 Partien Policy-Form, Seed 20400000, 10 Threads, Hauptmaschine; Profil an
      `tiling_key` muesste alles tragen, was die Netz-Eingaben der Abschluesse bestimmt; das ist NICHT gelesen.
 6. **Bezug zum Kopf:** ST+S hier 7,58 s je Partie gegen 8,275 s des g4-Probe-Chunks (gleiche Spec, Erzeugungsform ueber
    `self_play.py`); Werkzeug und Lastlage unterscheiden sich, der Kopf nennt fortan den Profilwert.
+7. **NACHTRAG 2026-12-22 (Zaehler-Auslese im Self-Play gebaut, `engine/src/tiling_leaf_totals.rs`, sammelt nur bei
+   `MOSAIC_PROFILE_SELFPLAY` 1; Bitgleich policy 10.282/10.282 Records GLEICH; Arme ST und ST+S neu, je 50 Partien, Records
+   und Punkte gleich den Zeitarmen oben).** Aufzaehlung (`enum_us`) je Partie, beide Seiten zusammen, Thread-s: ST-Arm R1-R4
+   1,82, R5 (H2) 2,12; Abschluss-Bewertung (`eval_us`) R1-R4 14,2. Abschluesse R1-R4 rund 11.750 je Seite und Partie,
+   Ankunftsquote 15,8 Prozent der Sims, Budget-Rueckfaelle 351 / 172 in 50 Partien. **Hebel 3** (Wiederkehr mal
+   `enum_us`): R1-R4 0,463 x 1,82 = 0,84, mit R5 (Wiederkehr dort 39 Prozent) 0,84 + 0,83 = 1,67 Thread-s = **rund 2 bis 5
+   Prozent** des Mehrpreises (35,1 Thread-s): **faellt** nach par.9 (unter 5 Prozent; mit R5 an der Grenze, Rueckstellung
+   bis par.2c). Der ST-Preis sitzt in der Netz-Bewertung der Abschluesse (`eval_us` 14,2 von 33,4 Thread-s Mehrpreis ST).
+   Wanduhr: ST 7,49 s (vorher 7,40), ST+S 9,43 s (vorher 7,58); der zweite ST+S-Lauf ist wie der Zaehler-Lauf langsamer, die
+   Ursache ist nicht getrennt (beide Male der letzte Arm der Folge); Wanduhren dieser beiden Laeufe nicht als Planungsgroesse.
+   Artefakte `selfplay_cost_profile_g4cost_{ST,STS}_leaftotals.json`, `g4_wheel_bitcheck_leaftotals_policy.json`.
+
+## par.2c Arena: traegt ST im Spiel seinen Preis? (registriert 2026-12-22 VOR Bau und Lauf)
+
+Anlass (Nutzer 2026-12-22 zu par.2b: *"ist die frage ob st soviel mehr bringt. insbesondere für die erzeugung."*, auf den
+Vorschlag einer gepaarten Arena: *"dafür brauchst keine eigene prereg"*). Messlage vorher (`PREREG_entity_net_tiling.md`):
+ST gegen ohne ST nur ungepaart (g3-b14 +0,46, SE 1,03, par.4i-f; g3-b20 rund +2,5, SE rund 1,0, Herleitung), H2 (ST in
+Runde 5) +0,52 (z 2,93, par.4i-h-5); eine gepaarte Arena desselben Netzes mit und ohne ST ist nicht beauftragt worden
+(dort Zeile 747). S dagegen: +5,66 je Partie (Kopf dort) bei +0,50 s Preis (par.2b).
+
+- **Aufbau:** dasselbe Netz auf beiden Seiten, g3-b31sN (N = 1, 2; Momente-ONNX `alphazero_g3-b31sN_moments_leafeu.onnx`,
+  wie die g4-Erzeugung). Seite A = Arm S (Spec `g3-b31sN_s.spec.json`: Basis-Spec plus `two_pass_symmetric` 1, fuer N = 2
+  neu, Basis-Specs s1/s2 inhaltsgleich, geprueft), Seite B = Arm ST+S (`g3-b31sN_st.spec.json`, mit H2). Beide Seiten
+  `single_pass_other_val` 0. 200 Paare @400, Block 5, nativ, sequential, `--log-games`, sechs Kennzahlen plus Runden und
+  Chips; Aufbau wie die S-Arena t108/t109 (Kette `entity_g3_b30_s_arena.ps1` aus `9427b460^`, neu als
+  `tools/chains/entity_g3_b31_st_arena.ps1`). Tags t112 (Seed 1) / t113 (Seed 2), gegreppt frei; Arena-Seeds 20261433/34.
+- **Messgroesse:** Margin B minus A je Partie, gepoolt 80 Bloecke ueber beide Seeds, Block-SE, z. Dazu Netto je Runde und
+  die `[tiling_st]`-Zaehler der Seite B (liefern auch `enum_us` im Arena-Pfad, par.2b Nr. 4).
+- **Leseregel (ENTSCHIEDEN, Nutzer 2026-12-22: *"Ja, wie vorgeschlagen"*):** z >= 2: ST traegt im Spiel; dann entscheidet der
+  Korpus-Vergleich par.14 bei gleicher Rechenzeit, ob ST in der Erzeugung bleibt, und Hebel 3/5 bleiben im Spiel.
+  z < 2: kein Spielnachweis fuer ST; ST wird fuer die g5-Erzeugung Kandidat zum Weglassen (Preis 3,34 s je Partie, 7,58
+  gegen 4,24 s, par.2b), Hebel 3 bis 5 werden dann gegenstandslos; endgueltig ueber par.14, weil ST an der Tiling-Grenze
+  bessere Lernziele liefern kann, ohne die Spielstaerke zu heben (HERLEITUNG). z <= -2: ST schadet im Spiel.
+- **Kosten (HERLEITUNG):** t108 11,26 s je Partie (4.502 s fuer 400 Partien, 14 Threads, S auf einer Seite); mit ST auf
+  einer Seite aehnlich, rund 1,3 h je Seed, rund 2,5 h fuer beide, exklusiv auf der Hauptmaschine oder ein Seed auf der
+  Zweitmaschine nach Seed 2. Laufzeit ins Artefakt.
 
 ## par.3 Reihenfolge und Voraussetzung
 
@@ -290,7 +326,7 @@ meinung mit hinzu"):**
 5. Braucht die ERZEUGUNG ST und S, oder nur die Arena? Die Staerke ist in der Arena belegt (Arm S +5,66 je Partie,
    `PREREG_entity_net_tiling.md` Kopf, par.4i-h-12). Ob Trainingsdaten aus ST+S-Suchen ein besseres Netz geben als
    entsprechend mehr Partien ohne, ist nicht gemessen (kein Beleg gefunden, nicht gesucht ueber alle Preregs). Daran haengt,
-   ob "4 s je Hauptpartie" oder "Staerke je Rechenstunde" die richtige Zielgroesse ist. Nutzer-Entscheid offen.
+   ob "4 s je Hauptpartie" oder "Staerke je Rechenstunde" die richtige Zielgroesse ist. **ENTSCHIEDEN (Nutzer 2026-12-22: *"stärke je rechenstunde"*):** Zielgroesse ist die Staerke je Rechenstunde, Folgen in par.9a.
 6. Macht das g4-Netz ST billiger oder ueberfluessig? Es lernt auf ST-Zielen; kommt sein Wert am Grenzknoten dem besten
    Abschluss nahe, kauft ST in g5 weniger (HERLEITUNG). Messbar am g4-Netz: Zaehler `argmax_differs` und die Differenz
    Grenzknoten-Wert gegen bester Abschluss (Grundmenge Grenzknoten, Einheit Wertpunkte), in Hebel 1 mitzufuehren, sobald ein
@@ -325,7 +361,7 @@ und S ueberhaupt braucht, steht in par.12 Nr. 5 und entscheidet ueber die Zielgr
    Aufzaehlung. Netz-Zeilen je Partie (Mover-Paesse, Gegner-Paesse, davon an Abschluessen; Grundmenge Partien des Arms, Einheit
    Zeilen je Partie und je Zug) sind bei festem Seed deterministisch und unabhaengig von Nebenlast. Hebel 1 fuehrt sie als
    HAUPTGROESSE, die Wanduhr als Gegenprobe. Ob das Profil die Zeilen schon zaehlt (`timed_net_eval(n, ..)` bekommt n
-   uebergeben, `tiling_leaf.rs` um Zeile 375): beim Bau pruefen, sonst in die Bau-Vorstufe.
+   uebergeben, `tiling_leaf.rs` um Zeile 375): beim Bau pruefen, sonst in die Bau-Vorstufe. **ERLEDIGT 2026-12-22:** das Profil zaehlt sie, par.2b fuehrt "Netz-Zeilen je Partie" je Arm.
 2. **Rauschen der Wanduhr.** Arm E laeuft zweimal (gleiche Seeds); die Differenz der beiden Laeufe ist die Messgenauigkeit,
    gegen die die Schwellen aus par.9 gelesen werden. Liegt sie ueber 5 Prozent des Mehrpreises, entscheidet die Zeilenzahl,
    nicht die Wanduhr (Setzung). Zusaetzlich jede Zeitgroesse auch JE ZUG, weil die Partien der Arme auseinanderlaufen
@@ -341,9 +377,9 @@ und S ueberhaupt braucht, steht in par.12 Nr. 5 und entscheidet ueber die Zielgr
    - **Hebel 7, Aufzaehlung erst beim zweiten Besuch:** heute zaehlt jeder NEU angelegte Grenzknoten sofort auf
      (`node.rs:570`, in `make_node`). Der Zaehler `arrivals` minus `nodes` sagt, wie oft Grenzknoten wieder besucht werden;
      sind die meisten Einmalbesuche, spart die verzoegerte Aufzaehlung den Grossteil. Vorab aus den Zaehlern von Hebel 1
-     abschaetzbar, ohne Bau.
+     abschaetzbar, ohne Bau. **Stand 2026-12-22:** diese Vorab-Schaetzung fehlt, weil der Self-Play-Pfad die `[tiling_st]`-Zaehler verwirft (par.2b Nr. 4); sie haengt am selben Auslesen wie `enum_us`.
    - **Hebel 8, ST nur in vollen Suchen:** die Spec traegt `pcr_cheap_node_kinds` 1 (`models/g3-b31s1_st.spec.json`); was
-     der Knopf genau als "billig" fuehrt, ist hier nicht gelesen. Idee: ST nur dort, wo die Suche Trainingsziele liefert.
+     der Knopf genau als "billig" fuehrt, ist hier nicht gelesen. Idee: ST nur dort, wo die Suche Trainingsziele liefert. **GELESEN 2026-12-22, Hebel 8 ist in der g4-Form GEGENSTANDSLOS:** der Knopf wirkt nur auf PCR-Billigzuege des Self-Play-Agenten (`engine/src/net_mcts/sim_budget.rs`, `pcr_cheap_base_sims`: Billig-Budget ersetzt nur `main`, Teilknoten und Runde 5 behalten ihre Spec-Werte). Billigzuege gibt es nur mit `pcr_full_prob` gesetzt (`engine/src/self_play/net_game.rs:87`, `None` = aus); das g4-Rezept setzt das Feld nicht (`models/entity_g4_generation.recipe.json`, kein Treffer auf "pcr"; Beschreibung: "alle mit voller Suche und Policy-Ziel"). Jede Suche der g4-Erzeugung ist also eine volle Suche mit Trainingsziel, es gibt nichts auszunehmen. Hebel 8 lebt nur wieder auf, falls PCR in die Erzeugung zurueckkommt.
    - **Hebel 9, beide Paesse in EINEM Netzaufruf** (Mover- und Gegner-Zeilen in einem Batch, `EVAL_BATCH_MAX_N` 128,
      `engine/src/net.rs:204`): bitgleich moeglich, lohnt nur, wenn der Aufruf-Overhead zaehlt und nicht die Zeilenzahl.
      Entscheidet das Profil (Kosten je Aufruf gegen Kosten je Zeile).
@@ -439,6 +475,7 @@ aussagekräftiger ist. aber da bin ich mir unsicher"*; Nutzer-Entscheid offen, V
   Kaltstart-Bezug in g4-Form; dazu kommt ein Kaltstart auf dem Fenster mit ersetzter Klasse, 2 Seeds. Zeigen Warm- und
   Kaltstart dasselbe Vorzeichen, ist der Befund belastbar; weichen sie ab, ist das Warmstart-Erbe sichtbar gemacht, und fuer
   das g5-Rezept zaehlt der Warmstart (so wird trainiert).
+- **ENTSCHIEDEN (Nutzer 2026-12-22: *"warm und kaltstart"*):** die Vergleichs-Trainings laufen in BEIDEN Formen. Offen bleibt nur, ob der Kaltstart je ersetzter Klasse eine eigene Zelle bekommt oder nur fuer ein Fenster laeuft (haengt an der Lesart der 20.000 Partien).
 
 ## par.15 Hebel 10 vorab: Thread-Skalierung und Heap-Verdacht (registriert 2026-12-22 VOR dem Lauf; Nutzer: *"Ja, nach Seed 1"*)
 
@@ -510,3 +547,19 @@ hoechstens die 4 Prozent Wartezeit). 12 Threads bringen gegen 10 nichts (5,76 ge
 Partien (Chunk-Ende bei 50 Partien auf 16 Threads, Prozessstart und Netzladen je Chunk) oder an den Kernarten des Laptops;
 das klaert nur dieselbe Kette dort (`-ThreadArms 1,8,16`), nach dem Ende von Seed 2. Die sechs Standard-Kennzahlen entfallen:
 alle Arme spielen dieselben Partien, die Messung betrifft nur die Rechenzeit.
+
+## par.9a Zielgroesse geaendert: Staerke je Rechenstunde (Nutzer 2026-12-22: *"stärke je rechenstunde"*)
+
+Entscheid zu par.12 Nr. 5. Was sich dadurch aendert (AUSLEGUNG, vom Nutzer nicht im Einzelnen bestaetigt):
+
+- **"Unter 4,5 s je Hauptpartie" (par.9) ist kein Tor mehr**, nur noch Orientierung. Ein Hebel, der das Ziel verfehlt, aber
+  Rechenzeit ohne Staerkeverlust spart, bleibt sinnvoll; ST und S werden nicht abgewaehlt, nur weil 4,5 s nicht erreicht
+  werden.
+- **Die tragende Messung ist der Korpus-Vergleich par.14**: Staerke des trainierten Netzes (gepaarte Arena) gegen die
+  Rechenstunden der Erzeugung, g4-Form gegen Vergleichsform. Die Kostenseite steht aus par.2b: ST+S 7,58 s gegen E 3,75 s je
+  Hauptpartie, also rund doppelt so viele E-Partien je Rechenstunde (Policy-Klasse, n 50 je Arm, 10 Threads).
+- **Lohnschwellen und Reihenfolge der Hebel (par.9) gelten weiter**: jede gesparte Sekunde hebt die Staerke je Rechenstunde,
+  solange die Arena-Grenze par.6 haelt.
+- **NICHT festgelegt:** die Vergleichsregel selbst. par.14 vergleicht bei gleicher PARTIENZAHL; "je Rechenstunde" verlangt
+  streng den Vergleich bei gleicher RECHENZEIT (die Vergleichsform bekaeme rund doppelt so viele Partien). Welche der beiden
+  Lesarten gilt, entscheidet mit der Lesart der 20.000 Partien (par.14).
