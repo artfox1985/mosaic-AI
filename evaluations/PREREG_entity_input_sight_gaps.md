@@ -341,8 +341,10 @@ am 2026-12-22 fertig, danach gebaut.
   data/window_entity_g4_seed1.txt --merge-out data/.cache_window_entity_g4_seed1.h5`, Umgebung wie die Kette, 2 Worker,
   Exit 0. Ergebnis: 2.004 Dateien, 0 neu gebaut, 21 Felder je 3.881.215 Zeilen (Zeile = Trainingsstellung), Fenster-
   Schluessel `e53b97f79904`, Zusammenfuegen 806,9 s Wanduhr (Selbstangabe des Laufs; ob Nebenlast lief, nicht
-  geprueft, die Zeit gilt nicht als exklusiv gemessen). Inhalt NICHT gegengelesen (Breite 1127 im Feld `states`
-  ungeprueft).
+  geprueft, die Zeit gilt nicht als exklusiv gemessen). Stichprobe am fertigen Cache (nur Formen und Attribute
+  gelesen): `states` (3.881.215 x 1127, float16), `planes_packed` 419 Spalten, `policies` 451 Spalten, `margin_now`
+  ein Wert je Zeile; Umgebungs-Fingerabdruck nennt NO_SOLVER_INPUTS, PENDING_STAGE_FEATURES, CHIP_MEMORY_FEATURES und
+  MARGIN_NOW_BOOKED, `mosaic_files_n` 2.004. NICHT geprueft: Zeilenwerte (Block ungleich 0, keine NaN) und das Training.
 - **Nicht geprueft:** Training bei 1127; ein Modell, das mit dieser Breite trainiert wurde (hier nur Zufallsgewichte).
 
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
