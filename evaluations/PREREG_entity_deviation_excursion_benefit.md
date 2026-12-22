@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu einem Trainings-Kontrast, verschoben nach g4 oder spaeter (par.10.6). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm vorregistrieren, Neuziehen unter 3 legalen Aktionen (par.10.7); Robustheits-Messung auf fremden Stellungen (par.10.8), Leseregel wartet auf Nutzer-Freigabe -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm vorregistrieren, Neuziehen unter 3 legalen Aktionen (par.10.7); Robustheits-Messung auf fremden Stellungen bauen, Leseregel bestaetigt, offene Baufragen und Referenz-Sims vorher klaeren (par.10.8) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1134,7 +1134,7 @@ für vielfalt."* Damit:
   Ausgang solcher Partien kommen. Gemessen wird er nicht in der Arena allein, sondern an fremden Stellungen
   (par.10.8).
 
-### par.10.8 Robustheit auf fremden Stellungen: Messung ohne Arena (2026-12-22, ENTWURF, nicht bestaetigt, nichts gebaut)
+### par.10.8 Robustheit auf fremden Stellungen: Messung ohne Arena (2026-12-22, Leseregel bestaetigt, nichts gebaut)
 
 **Frage.** Bewertet ein Netz, das mit Vielfalt trainiert ist (Arm W+), Stellungen besser, die es im eigenen
 Selbstspiel nicht sieht, als dasselbe Training ohne (W-)? Und waechst sein Fehler langsamer, je fremder die
@@ -1179,7 +1179,8 @@ legalen Aktion, je Stufe gleich viele Stellungen aus festen Dateien):
 **Kontrast.** W+ gegen W- gepaart an DENSELBEN Stellungen, je Seed-Paar; CI Datei-Bootstrap (Datei der Herkunft),
 beide Seeds zusammen. Die Arme sind die des Trainings-Kontrasts aus par.10.6 (W+ mit, W- ohne Vielfalt).
 
-**Leseregel (ENTWURF, vor dem Start vorzulegen).**
+**Leseregel (Vorschlag des Koordinators, vom Nutzer bestaetigt 2026-12-22: "Leseregel so freigeben").** Die
+Schwellen sind Setzungen, keine gemessenen Werte; gelesen wird die CI.
 - Robustheit gezeigt: Fremdheitsaufschlag des Wertfehlers bei W+ kleiner als bei W- mit CI ganz unter 0, in
   mindestens zwei der vier fremden Stufen (F1 bis F3, P5), und die Zugwahl-Uebereinstimmung in denselben Stufen
   nicht schlechter (CI schliesst 0 ein oder liegt darueber).
