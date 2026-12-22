@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu einem Trainings-Kontrast, verschoben nach g4 oder spaeter (par.10.6). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm vorregistrieren, Neuziehen unter 3 legalen Aktionen (par.10.7); Robustheits-Messung auf fremden Stellungen bauen, Leseregel bestaetigt, offene Baufragen und Referenz-Sims vorher klaeren (par.10.8) -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm vorregistrieren, Neuziehen unter 3 legalen Aktionen (par.10.7); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1148,24 +1148,24 @@ wachsender Fremdheit und misst dort Fehler, nicht Siege.
 | --- | --- | --- | --- |
 | F0 | g4-Korpus Seed 1, zurueckgehaltene Hauptpartien ohne Abweichung (`selfplay_g3-b31s1-excursion`, Hauptpartien) | 704 | Referenz: eigene Verteilung |
 | F1 | Vorgeneration g2-b90 (`selfplay_g2-b90s1-*`, `s2-*`) | 900 | aehnlicher Spieler, anderer Stand |
-| F2 | fruehe Generation g1-b58 (`selfplay_g1-b58-*`) | 440 | schwaecherer Spieler derselben Linie |
-| F3 | Tessa v35-b16 (`selfplay_v35-b16-policy-s400-k12`) | 150 | andere Netzlinie (2D), anderer Stil |
-| P1, P3, P5 | Stellungen aus F0 nach 1, 3 oder 5 zufaelligen legalen Zuegen beider Seiten (festes Seed) | aus F0 | kuenstlich und dosiert fremd, ohne Gegnerwahl |
+| F2 | fruehe Generation g1-b58 (`selfplay_g1-b58-g3-*`, nur diese tragen exakte Felder, Baufrage Nr. 2) | 400 | schwaecherer Spieler derselben Linie |
+| F3 | Tessa v35-b16 (`selfplay_v35-b16-policy-s400-k12`, ueber die Bruecke, Baufrage Nr. 3) | 150 | andere Netzlinie (2D), anderer Stil |
 
-F1 bis F3 sind echte fremde Spieler, aber ihre Fremdheit ist nicht dosiert. P1 bis P5 sind dosiert, aber
-kuenstlich. Beide Achsen zusammen machen den Befund belastbar: tragen W+ und W- auf beiden dieselbe Ordnung, haengt
-sie nicht an einer Quelle.
+Die zuerst vorgesehenen P-Stufen (Stellungen aus F0 nach 1, 3 oder 5 Zufallszuegen) ENTFALLEN (Nutzer 2026-12-22,
+"Ja, herausnehmen", Grund Baufrage Nr. 5: sie liegen nahe an der Trainingsverteilung von W+ und messen eher
+Wiedererkennen als Robustheit). F1 bis F3 sind echte fremde Spieler; ihre Fremdheit ist nicht dosiert, die Stufen
+ordnen sie nur grob.
 
 **Ziel je Stellung (der heikle Teil).** Der Partieausgang taugt bei fremden Partien nur bedingt als Ziel: er haengt
 am Spieler, der die Partie zu Ende spielte (Tessa, g1-b58), nicht an der Stellung. Darum zwei Ziele:
 1. **Referenzwert (fuehrend):** Wert und Suchverteilung einer festen, starken Referenzsuche, die KEINER der beiden
    Arme ist (Vorschlag: Erzeuger g3-b31 mit dem Mehrfachen der Rezept-Sims, Zahl vor dem Lauf festlegen). Er misst,
    ob ein Netz die Stellung so sieht wie eine gruendliche Suche.
-2. **Partieausgang (Nebengroesse):** Brier gegen `wdl_outcome`, nur in F0 und den P-Stufen voll gueltig (dort
-   spielt in beiden Armen derselbe Erzeuger zu Ende); in F1 bis F3 berichtet, nicht entscheidend.
+2. **Partieausgang (Nebengroesse):** Brier gegen `wdl_outcome`, nur in F0 voll gueltig (dort spielt derselbe
+   Erzeuger zu Ende); in F1 bis F3 berichtet, nicht entscheidend.
 Gegenprobe fuer das Referenzziel, wo moeglich: an Stellungen der Runde 5 der exakte Loeserwert
-(`r5_net_solver`), damit ein systematischer Fehler der Referenzsuche nicht als Robustheit durchgeht. Ob das in
-dieser Form aufrufbar ist, ist UNGEPRUEFT.
+(`r5_net_solver`), damit ein systematischer Fehler der Referenzsuche nicht als Robustheit durchgeht. Geprueft:
+nur eingeschraenkt erreichbar, als Bericht (Baufrage Nr. 4).
 
 **Messgroessen je Arm und Stufe** (Einheit: Wert je Stellung, Grundmenge Drafting-Stellungen mit mehr als einer
 legalen Aktion, je Stufe gleich viele Stellungen aus festen Dateien):
@@ -1180,30 +1180,69 @@ legalen Aktion, je Stufe gleich viele Stellungen aus festen Dateien):
 beide Seeds zusammen. Die Arme sind die des Trainings-Kontrasts aus par.10.6 (W+ mit, W- ohne Vielfalt).
 
 **Leseregel (Vorschlag des Koordinators, vom Nutzer bestaetigt 2026-12-22: "Leseregel so freigeben").** Die
-Schwellen sind Setzungen, keine gemessenen Werte; gelesen wird die CI.
+Schwellen sind Setzungen, keine gemessenen Werte; gelesen wird die CI. Geaendert 2026-12-22 (Nutzer "Ja,
+herausnehmen"): P5 faellt aus der Entscheidung, die Schwellen gelten fuer die drei Stufen F1 bis F3.
 - Robustheit gezeigt: Fremdheitsaufschlag des Wertfehlers bei W+ kleiner als bei W- mit CI ganz unter 0, in
-  mindestens zwei der vier fremden Stufen (F1 bis F3, P5), und die Zugwahl-Uebereinstimmung in denselben Stufen
+  mindestens zwei der drei fremden Stufen (F1 bis F3), und die Zugwahl-Uebereinstimmung in denselben Stufen
   nicht schlechter (CI schliesst 0 ein oder liegt darueber).
 - Robustheit gezeigt, aber Preis zu hoch: wie oben, aber F0 bei W+ schlechter mit CI ganz ueber 0 UND die Arena W+
   gegen W- mit CI ganz unter 0. Bericht an den Nutzer, kein automatischer Ausgang (Nutzer: Vielfalt darf kosten).
-- Kein Nachweis: Aufschlag-Differenz schliesst 0 in mindestens drei der vier Stufen ein.
+- Kein Nachweis: Aufschlag-Differenz schliesst 0 in mindestens zwei der drei Stufen ein.
+- (Zusatz des Koordinators, vom Nutzer bestaetigt 2026-12-22: "Zusatz bestätigen") F3 gilt nur mit abgezogenem
+  Brueckenfehler (Baufrage Nr. 3); ist der Brueckenfehler auf F0 selbst signifikant
+  von 0 verschieden und groesser als der Aufschlag in F3, wird F3 nur berichtet und die Entscheidung faellt auf F1
+  und F2 (dann beide noetig).
 - Die Arena W+ gegen W- bleibt Kostenmessung, nicht Nutzenmessung.
 
 **Was die Messung nicht sagt (HERLEITUNG).**
 - Eine kleinere Abweichung von der Referenz ist nur dann Robustheit, wenn die Referenz recht hat; die
   Loeser-Gegenprobe deckt nur Runde 5.
-- P-Stufen nach Zufallszuegen sind eher schlechter als fremd gespielte Stellungen: sie pruefen "Stellungen nach
-  Fehlern", F1 bis F3 pruefen "Stellungen nach anderem Stil".
+- F1 bis F3 pruefen "Stellungen nach anderem Stil", nicht "Stellungen nach groben Fehlern"; die zweite Art ist mit
+  dem Wegfall der P-Stufen nicht abgedeckt.
 - Das Ergebnis gilt fuer diese Fremdheitsleiter, nicht fuer jeden denkbaren Gegner.
 
-**Kosten (HERLEITUNG, nicht gemessen).** Der teure Teil ist die Referenzsuche: einmal je Stellung, fuer beide
-Arme gemeinsam. Bei 7 Stufen zu je etwa 5.000 Stellungen sind das etwa 35.000 Suchen mit vielen Sims; Laufzeit vor
-dem Lauf an 200 Stellungen messen (`docs/measured_runtimes.md`). Inferenz der Arme ist dagegen billig (die
-Kartierung brauchte 30 s fuer 18.473 Entscheide, `PREREG_search_prior_divergence_map.md` par.5a).
+**Kosten:** siehe Baufrage Nr. 6 (rund 10.000 Referenzsuchen, etwa 70 min, HERLEITUNG; vor dem Lauf an 200
+Stellungen messen, `docs/measured_runtimes.md`).
 
-**Bau (nichts gebaut).** Bausteine vorhanden: Datenweg und Fehlermasse aus `tools/probes/deviation_novelty.py`
-(Diag-1, Brier und Kreuzentropie je Gruppe), KL und Prior aus `tools/probes/net_search_divergence.py`, Index und
-Filter aus `tools/probes/search_prior_divergence_map.py`. Neu waeren die Referenzsuche auf gespeicherten
-Zustaenden, der Zufallszug-Generator fuer die P-Stufen und die Paarung je Stellung. UNGEPRUEFT: ob die Engine eine
-Suche auf einem gespeicherten Zustand mit Rezept-Spec von Python aus anbietet, und ob die Tessa-Records (2D-Linie)
-sich in den Entity-Encoder ueberfuehren lassen.
+**Bau (nichts gebaut).** Bausteine und Engine-Einstiege: siehe "Baufragen geklaert". Neu zu schreiben ist nur die
+Sonde selbst: Stellungsauswahl je Stufe, Zustand je Quelle (exakt oder ueber die Bruecke), Referenzsuche, Arme ueber
+`net_heads_states_json_batch` und eine Arena-Suche je Arm fuer die Zugwahl, Paarung je Stellung und Auswertung.
+
+**Baufragen geklaert (2026-12-22, im Code und an je einer Datei je Quelle geprueft).**
+1. **Referenzsuche auf gespeicherten Zustaenden: vorhanden.** `net_search_root_report_states_json_batch`
+   (`engine/src/lib.rs:1618-1635`) ist die Arena-Suche auf gespeicherten Drafting-Zustaenden, Netz und Spec einmal
+   geladen, je Zustand eigener Seed; Gleichheit mit der Arena belegt der Test `root_report_chosen_equals_arena_choice`.
+   Sie verlangt die exakten Felder (`json_to_state_exact`). Vorbild fuer genau diesen Gebrauch ist
+   `tools/probes/single_pass_target_quality_probe.py` (Referenz mit 16-fachen Sims, Zustand aus `state` plus
+   `state_exact_fields` plus `log_exact: []`, dort `union_state_json`). Prior und Wert der Arme ohne Suche liefert
+   `net_heads_states_json_batch` (`lib.rs:2875`) direkt aus dem Zustand, also ohne Trainings-Cache; die Arme
+   brauchen dafuer einen ONNX-Export.
+2. **Exakte Felder je Quelle** (je erste Datei, Drafting-Records mit `state_exact_fields`): g3-b31s1 1.279 von
+   1.279, g2-b90s1 1.549 von 1.549, `g1-b58-g3-policy` 1.579 von 1.579, aber `g1-b58-policy` 0 von 1.598 und Tessa
+   `v35-b16-policy-s400-k12` 0 von 1.531. F2 nimmt darum `selfplay_g1-b58-g3-*` (400 Dateien) statt aller g1-b58.
+3. **Tessa ohne exakte Felder: ueber eine Bruecke moeglich.** `state_json_to_exact_json` (`lib.rs:2739-2758`)
+   rekonstruiert den Zustand mit `json_to_state` und determinisiert dabei die verdeckte Information per Seed; laut
+   Code-Kommentar "dieselbe Klasse wie `determinize_root_hidden_info` der Suche, kein Orakelwissen". UNGEPRUEFT:
+   ob die Bruecke Wissen verliert, das der Spieler rechtmaessig hat (z.B. bekannte Bloecke im Kuppelstapel). Darum
+   Pflicht-Gegenprobe: F0 einmal exakt und einmal ueber die Bruecke; der Unterschied ist der Brueckenfehler und
+   wird von F3 abgezogen bzw. neben F3 berichtet. Den Entity-Encoder braucht es fuer Tessa nicht eigens, die Merkmale
+   rechnet die Engine aus dem Zustand.
+4. **Loeser-Gegenprobe: nur eingeschraenkt.** `round5::exact_round5_outcome` ist von Python aus nur ueber die
+   Diagnose des Bootstrap-Horizonts erreichbar (`lib.rs:3146-3198`, Zustand in der Tiling-Phase, Uebergang 4 nach 5),
+   nicht fuer Drafting-Stellungen der Runde 5. Die Gegenprobe der Referenz faellt damit auf Rundenende-4-Zustaende;
+   als Pflicht taugt sie nicht, als Bericht ja.
+5. **P-Stufen (Zufallszuege): teuer und VERZERRT.** Es gibt keinen Python-Einstieg "Aktion aus `valid_actions`
+   anwenden": `PyGame` kennt nur typisierte Zuege (`apply_stone` mit ganzer Mondreihenfolge, `apply_dome`, ...;
+   `engine/src/py.rs:440-600`), die Teilentscheide der Records (`choose_moon_top`, `choose_dome_slot`, ...) bilden
+   sich darauf nicht eins zu eins ab. Schwerer wiegt (HERLEITUNG): Weg C IST eine zufaellige Abweichung. Stellungen
+   nach Zufallszuegen liegen deshalb nahe an der Trainingsverteilung von W+ und bevorzugen W+ per Konstruktion; sie
+   messen dann nicht Robustheit, sondern Wiedererkennen. ENTSCHIEDEN (Nutzer 2026-12-22, "Ja, herausnehmen"):
+   P-Stufen entfallen, die Entscheidung tragen F1 bis F3, Schwelle "in mindestens zwei der drei" (Leseregel oben
+   nachgezogen).
+6. **Kosten (HERLEITUNG aus einer Messung).** Die Vorbild-Sonde brauchte 0,886 s Wanduhr je Stellung fuer zwei
+   Referenzen mit 16-fachen Sims plus zwei Arme mit einfachen Sims, alle Kerne, g2-b90-Netz
+   (`evaluations/artifacts/single_pass_target_quality_main.json`, `laufzeit`). Unter der Annahme, dass die Zeit mit
+   den Sims waechst, kostet eine 16-fache Referenz rund 0,42 s je Stellung. 4 Stufen (F0 bis F3) zu je 2.000
+   Stellungen plus 2.000 Brueckenstellungen aus F0 ergeben rund 10.000 Suchen, etwa 70 min; die Arme ueber
+   `net_heads_states_json_batch` fallen daneben nicht ins Gewicht. Ob das g3-Netz gleich schnell ist, ist
+   UNGEPRUEFT; vor dem Lauf an 200 Stellungen messen.
