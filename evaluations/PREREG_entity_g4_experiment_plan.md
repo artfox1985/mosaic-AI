@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Kandidaten par.3 und par.4, Planform-Vorschlag par.5a offen; Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Seed 2 auf der zweiten Maschine wartet auf Nutzer-Start (par.11d Nr. 9); Pflichtpruefungen Manifest-Diff je Klasse und Tor 0 nach der Erzeugung fahren (par.11d Nr. 9); Planform T4/S4 wartet auf Nutzer-Entscheid (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 ab Halbzeit der Erzeugung, wartet auf die Planform (par.11d Nr. 10); loeserfreie Breite mit Zwischenstufen-Block nach der Erzeugung in Engine und Encoder ergaenzen, dann Cache-Bauer (par.7 Nr. 12); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Seed 2 auf der zweiten Maschine wartet auf Nutzer-Start (par.11d Nr. 9); Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Planform T4/S4 wartet auf Nutzer-Entscheid (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 ab Halbzeit der Erzeugung, wartet auf die Planform (par.11d Nr. 10); loeserfreie Breite mit Zwischenstufen-Block nach der Erzeugung in Engine und Encoder ergaenzen, dann Cache-Bauer (par.7 Nr. 12); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1253,6 +1253,19 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    `_check_completion`). Eine Siegquoten-Schwelle registriere ich nicht: das Werkzeug rechnet keine Siegquote je
    Seite, und eine gesetzte Schwelle ohne Messung waere ein Handwert (`docs/generation_loop.md` "Tor 0": die Form
    ist uebertragbar, die Schwelle gehoert mit Herleitung in die Fenster-Prereg).
+   **ERGEBNIS Pflichtpruefungen Seed 1 (2026-12-22, Erzeugung fertig 17:59): GRUEN.** (a) Manifest-Diff je Klasse gegen
+   den Probe-Chunk (policy und dice gegen `data/probe_g4_chunk`, Ausflug gegen `data/probe_g4_chunk_onepass`), Felder
+   `cli_args`, `mosaic_env`, `spec_file`, `engine_config`: abweichend nur Version, Seed, Partienzahl, Ausgabeordner, Chunk
+   (Ausflug 40) und `git_commit` (zwischen den Klassen nur Doku-Commits, `0f108072` docs). (c) Vollstaendigkeit, Grundmenge
+   alle Dateien der Klasse in `data/`, Einheit Trajektorien: policy 11.000 Hauptpartien in 1.100 Dateien, dice 2.000 in 200,
+   Ausflug 7.040 Trajektorien (3.520 Haupt- plus 3.520 Ausflugspartien) in 704; unvollstaendige Partien 0 in allen drei
+   Klassen. Gekappte Chunks nur im ersten policy-Lauf (`..._092626`): c6 43, c32 49, c37 48 Partien, zusammen 10 Partien,
+   von der Schleife nachgespielt; c182 der Fortsetzung hat 10 Partien (Rest, 9.110 = 182 x 50 + 10). Tor 0
+   (`tools/corpus_sanity_check.py`, Artefakte `evaluations/artifacts/corpus_sanity_g4_s1_{policy,dice-v2-r1,excursion}.json`):
+   eigene Punkte 64,45 / 61,67 / 63,09 je Seite, Strafleiste 5,54 / 5,77 / 5,32 Steine, volle Spalten 1,17 / 1,10 / 1,14,
+   volle Reihen 0,215 / 0,205 / 0,214 je Seite (policy / dice / Ausflug). Vermerk: waehrend der Erzeugung lief eine
+   restic-Bereinigung einer anderen Sitzung (Commit `0f108072`); Nebenlast verfaelscht Self-Play-Partien nach CLAUDE.md
+   "nicht gemessen", die Vollstaendigkeit ist davon unberuehrt.
    **Cache-Inventar nach den Loeschungen (2026-12-20):** `tools/cache_inventory.py --orphans` meldet 0 Waisen (6.200
    Bloecke, 2,43 GB, zu 1.490 Korpusdateien in `data/`).
    **Fensterbauer korrigiert (2026-12-21):** `generator_classes` in `tools/build_window_entity_g4.py` ueberspringt
