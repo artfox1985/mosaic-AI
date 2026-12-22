@@ -803,7 +803,6 @@ def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None, base_epo
     if block_lr is not None:
         st["lr"] = float(block_lr)
     st["value_weight"] = cli.get("value_weight")
-    st["moon_target_source"] = cli.get("moon_target_source")
     st["train_seed"] = cli.get("seed")
     return st
 
@@ -1160,8 +1159,7 @@ def main() -> int:
         raise SystemExit(f"ABBRUCH: {len(overlap)} Dateien in Trainings- UND Val-Liste")
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=train_files,
                                       value_target_variant=st["value_target_variant"], encoder="2d",
-                                      conjunction_head=False, cache_file=st["cache_file"],
-                                      moon_target_source=st["moon_target_source"])
+                                      cache_file=st["cache_file"])
     if getattr(ds, "margin_eff_final", None) is None:
         raise SystemExit("ABBRUCH: Trainings-Datensatz ohne margin_eff_final")
     root_q_frac = ds.prepare_margin_side_mix(st["value_target_lambda_by_round"])
@@ -1307,17 +1305,14 @@ def main() -> int:
     # Bauform checkpoint_val_eval.py)
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), val_files,
                                          value_target_variant=st["value_target_variant"],
-                                         encoder="2d", conjunction_head=False,
-                                         moon_target_source=st["moon_target_source"])
+                                         encoder="2d")
     if len(wk.files) != len(val_files):
         raise SystemExit("ABBRUCH: MOSAIC_DATA_EXCLUDE nimmt Val-Dateien heraus")
     val_cache = Path(DATA_DIR) / f".cache_{wk.key}.h5"
     if not val_cache.exists():
         raise SystemExit(f"ABBRUCH: Val-Cache {rel(val_cache)} fehlt (Umgebung/Rezept weichen ab?)")
     dsv = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
-                                       value_target_variant=st["value_target_variant"], encoder="2d",
-                                       conjunction_head=False,
-                                       moon_target_source=st["moon_target_source"])
+                                       value_target_variant=st["value_target_variant"], encoder="2d")
     if getattr(dsv, "margin_eff_final", None) is None:
         raise SystemExit("ABBRUCH: Val-Datensatz ohne margin_eff_final")
     ranges, align_report = file_row_ranges(

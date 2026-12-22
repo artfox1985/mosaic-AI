@@ -156,9 +156,9 @@ def loader_wdl_outcome(step) -> float:
     return -1.0
 
 
-def loader_policy_weight(step, ignore_ptv: bool, asym_masked=None, file_policy_carrier: bool = True) -> float:
-    """Nachbildung von corpus_dataset.py:1998-2128 (pol_w). `asym_masked(step) -> bool` steht fuer
-    `asymmetric_policy_masked(step, mask_dice_trigger)` (corpus_dataset.py:381-405)."""
+def loader_policy_weight(step, ignore_ptv: bool, file_policy_carrier: bool = True) -> float:
+    """Nachbildung von corpus_dataset.py:1998-2128 (pol_w). Die W-Maske (`MOSAIC_MASK_DICE_TRIGGER`)
+    ist am 2026-12-21 zurueckgebaut und hier nicht mehr nachgebildet."""
     phase = step["state"].get("phase")
     is_start = any(pe["action"].get("is_start") for pe in step["policy"])
     start_by_search = bool(step.get("start_by_search")) and step.get("policy_target_valid") is not False
@@ -172,8 +172,6 @@ def loader_policy_weight(step, ignore_ptv: bool, asym_masked=None, file_policy_c
     if step.get("fallback_random_action") is True:
         w = 0.0
     if step.get("policy_from_revealed_fronts") is True:
-        w = 0.0
-    if asym_masked is not None and asym_masked(step):
         w = 0.0
     return w
 
@@ -430,15 +428,10 @@ def main() -> int:
     from config import NUM_ACTIONS
     import corpus_dataset as cd
     from margin_booked_features import pending_settlement_deductions, margin_booked_values
-    from file_cache_key import _mask_dice_trigger_key
     from retired_arms import require_aggr_own_q_eps_unset
 
     ignore_ptv = bool(nn_mod._IGNORE_PTV)
     require_aggr_own_q_eps_unset()
-    mask_dice_trigger = _mask_dice_trigger_key()
-
-    def asym(step):
-        return cd.asymmetric_policy_masked(step, mask_dice_trigger)
 
     def m_now_with(step, booked: bool) -> float:
         old = os.environ.get("MOSAIC_MARGIN_NOW_BOOKED")
@@ -625,7 +618,7 @@ def main() -> int:
 
             # Z3: Policy-Ziel
             entries = step.get("policy") or []
-            pol_w = loader_policy_weight(step, ignore_ptv, asym)
+            pol_w = loader_policy_weight(step, ignore_ptv)
             kind = node_kind_of(step)
             pc = per_class[cls]
             pc["records"] += 1
@@ -726,7 +719,7 @@ def main() -> int:
     cache_report = None
     if args.cache_file:
         cache_report = compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, NUM_ACTIONS,
-                                     POLICY_TARGET_SHARPEN_EXPONENT, ignore_ptv, asym, m_now_with,
+                                     POLICY_TARGET_SHARPEN_EXPONENT, ignore_ptv, m_now_with,
                                      booked_in_training)
 
     # ---- Kennzahlen -------------------------------------------------------------------------------------
@@ -775,7 +768,6 @@ def main() -> int:
                        "partien": sample_meta},
         "umgebung": {"train_recipe": None if args.no_train_env else args.train_recipe, "env": train_env,
                      "ignore_policy_target_valid": ignore_ptv, "buchung_im_training": booked_in_training,
-                     "mask_dice_trigger": mask_dice_trigger,
                      "policy_target_sharpen": POLICY_TARGET_SHARPEN_EXPONENT, "num_actions": NUM_ACTIONS},
         "toleranzen": {"policy_summe": POLICY_SUM_TOL, "illegale_masse": ILLEGAL_MASS_TOL,
                        "cache_policy_abs": CACHE_POLICY_TOL},
@@ -825,7 +817,7 @@ def main() -> int:
 
 
 def compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, num_actions, sharpen,
-                  ignore_ptv, asym, m_now_with, booked_in_training) -> dict:
+                  ignore_ptv, m_now_with, booked_in_training) -> dict:
     """Vergleicht die Stichproben-Records mit den Zeilen eines gebauten Caches. Zeilenfolge: die Dateien von
     `--cache-order-list` hintereinander, je Datei alle Records in Dateireihenfolge (corpus_dataset.py:1597-1640,
     ein Record = eine Zeile). Der Versatz einer Datei braucht die Record-Zahl aller Dateien davor; die werden
@@ -873,7 +865,7 @@ def compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, nu
                 if step.get("game_id") != gid:
                     continue
                 rep["zeilen_verglichen"] += 1
-                w = loader_policy_weight(step, ignore_ptv, asym)
+                w = loader_policy_weight(step, ignore_ptv)
                 if float(polw[j]) != w:
                     dev.add("C.policy_weights", "policy_weights", b, gid, j, w, float(polw[j]), step)
                 if float(wdl[j]) != loader_wdl_outcome(step):

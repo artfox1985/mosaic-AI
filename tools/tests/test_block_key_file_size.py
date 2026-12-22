@@ -17,7 +17,7 @@ for sub in ("engine/py", "tools", ""):
 
 import file_cache_key  # noqa: E402
 
-KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False, bootstrap_native=True)
+KW = dict(value_target_variant="nortv", encoder="2d", bootstrap_native=True)
 
 
 class FileSizeInBlockKey(unittest.TestCase):
@@ -28,7 +28,7 @@ class FileSizeInBlockKey(unittest.TestCase):
 
     def test_block_path_reads_size_from_disk(self):
         from build_cache_incremental import _block_path
-        kwargs = {"value_target_variant": "nortv", "encoder": "2d", "conjunction_head": False}
+        kwargs = {"value_target_variant": "nortv", "encoder": "2d"}
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "selfplay_x_0001.pkl")
             with open(f, "wb") as fh:

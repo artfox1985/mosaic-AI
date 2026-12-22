@@ -1431,9 +1431,7 @@ def main() -> int:
     if missing:
         raise SystemExit(f"ABBRUCH: {len(missing)} Val-Dateien fehlen in data/, z.B. {missing[:3]}")
     val_files = sorted(have[n] for n in wanted)
-    ds_kwargs = dict(value_target_variant=recipe["value_target_variant"], encoder=data_encoder,
-                     conjunction_head=bool(recipe.get("conjunction_head", False)),
-                     moon_target_source=recipe["moon_target_source"])
+    ds_kwargs = dict(value_target_variant=recipe["value_target_variant"], encoder=data_encoder)
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), val_files, **ds_kwargs)
     cache_path = DATA_DIR / f".cache_{wk.key}.h5"
     if not cache_path.exists():

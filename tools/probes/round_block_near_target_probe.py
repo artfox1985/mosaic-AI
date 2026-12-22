@@ -416,8 +416,7 @@ def main() -> int:
     t_ds = time.monotonic()
     ds = corpus_dataset.MosaicDataset(str(cache_dir), files=files,
                                       value_target_variant=cli.get("value_target_variant", "default"),
-                                      encoder="2d", conjunction_head=False,
-                                      moon_target_source=cli.get("moon_target_source"))
+                                      encoder="2d")
     ds_seconds = round(time.monotonic() - t_ds, 1)
     if getattr(ds, "margin_eff_final", None) is None:
         raise SystemExit("Datensatz ohne margin_eff_final (MOSAIC_CACHE_MARGIN_DIST)")

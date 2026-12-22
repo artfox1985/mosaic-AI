@@ -49,7 +49,7 @@ FILES = [
 # `PREREG_dome_return_order.md` par.12.6-12.10 (884 -> 888); 41b98a5d3890 -> 90587c810fbd
 # mit NUM_ACTIONS 414 -> 415 (`PREREG_entity_search_generations.md` par.10.3, K2); 90587c810fbd ->
 # 6004e388a335 am 2026-12-03: Dateiliste als Dateinamen statt voller Pfade (Nutzer-Entscheid, zweite
-# Maschine; docs/pitfalls.md, Bestand umgepraegt mit tools/migrate_cache_key_to_names.py);
+# Maschine; docs/pitfalls.md, Bestand umgepraegt mit einem Einmal-Werkzeug, 2026-12-21 entfernt);
 # 6004e388a335 -> 484772bf96fb am 2026-12-07: NUM_ACTIONS 415 -> 451 (S1 des Netz-Tilings,
 # `PREREG_entity_net_tiling.md` par.4i-b), kein 415er-Monolith ist danach mehr adressierbar.
 #

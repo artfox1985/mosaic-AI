@@ -51,8 +51,7 @@ def main():
 
     t0 = time.time()
     ds = corpus_dataset.MosaicDataset(a.data_dir, files=dateien, encoder=a.encoder,
-                                  value_target_variant=a.value_target_variant,
-                                  conjunction_head=False)
+                                  value_target_variant=a.value_target_variant)
     wand = time.time() - t0
     print(f"⏱️  seriell fertig: {wand:.1f}s, {len(ds)} Zustaende")
     print(f"   Cache: {ds.cache_path_h5}")

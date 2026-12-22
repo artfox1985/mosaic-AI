@@ -25,7 +25,7 @@ WAS DIESER TEST FESTNAGELT:
 
 NACHTRAG 2026-12-03: die Normalisierung auf Dateinamen ist gebaut (Nutzer-Entscheid,
 zweite Maschine). Die drei Formen ergeben jetzt EINEN Schluessel; Bestands-Caches
-werden mit tools/migrate_cache_key_to_names.py umgepraegt statt neu gebaut.
+wurden mit einem Einmal-Werkzeug umgepraegt statt neu gebaut (Werkzeug 2026-12-21 entfernt).
 """
 import os
 import shutil
@@ -42,7 +42,7 @@ from tools.build_cache_parallel import window_key_for_entries  # noqa: E402
 
 # Dieselben Knoepfe in jedem Aufruf -- verglichen wird die PFADFORM, nichts
 # sonst. Werte wie im v29-Rezept, damit der Test nicht auf Defaults ruht.
-KNOBS = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
+KNOBS = dict(value_target_variant="nortv", encoder="2d")
 
 BASENAMES = ["selfplay_a.pkl", "selfplay_b.pkl", "selfplay_c.pkl"]
 
@@ -51,7 +51,7 @@ BASENAMES = ["selfplay_a.pkl", "selfplay_b.pkl", "selfplay_c.pkl"]
 # herausfiltern und damit ALLE Formen auf die leere Liste einebnen -- der Test
 # wuerde gruen, ohne etwas geprueft zu haben.
 NEUTRALIZED_ENV = ("MOSAIC_DATA_EXCLUDE", "MOSAIC_CARRIER_MANIFEST",
-                   "MOSAIC_SPECIAL_PLANES_OFF", "MOSAIC_MOON_TARGET_SOURCE")
+                   "MOSAIC_SPECIAL_PLANES_OFF")
 
 
 class _Env:
@@ -137,7 +137,7 @@ class CacheKeyPathFormTest(unittest.TestCase):
         `window_cache_key` nur die DATEINAMEN der Liste: dieselben Dateien ergeben in allen drei
         Schreibweisen denselben Schluessel, und damit auch auf einer zweiten Maschine mit anderem
         Ordner. Vorher dokumentierte dieser Test drei verschiedene Schluessel (die Falle selbst);
-        die Bestands-Caches wurden mit tools/migrate_cache_key_to_names.py umgepraegt.
+        die Bestands-Caches wurden mit einem Einmal-Werkzeug umgepraegt (2026-12-21 entfernt).
 
         Dasselbe gilt fuer die Helferfunktion des Zusammenfuegers, egal in welcher
         Eingabeform und aus welchem Arbeitsverzeichnis: frueher loeste `os.path.abspath`

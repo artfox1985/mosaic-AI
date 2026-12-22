@@ -147,8 +147,7 @@ def main() -> int:
     val_files = _files_in_data(args.val_list, DATA_DIR)
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), val_files,
                                          value_target_variant=st["value_target_variant"],
-                                         encoder="2d", conjunction_head=False,
-                                         moon_target_source=st["moon_target_source"])
+                                         encoder="2d")
     if len(wk.files) != len(val_files):
         raise SystemExit("ABBRUCH: MOSAIC_DATA_EXCLUDE nimmt Val-Dateien heraus")
     val_cache = Path(DATA_DIR) / f".cache_{wk.key}.h5"
@@ -156,9 +155,7 @@ def main() -> int:
         raise SystemExit(f"ABBRUCH: Val-Cache {rel(val_cache)} fehlt (kein Neubau)")
     print(f"   Val-Cache {rel(val_cache)}, {len(val_files)} Dateien; lade ...", flush=True)
     dsv = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
-                                       value_target_variant=st["value_target_variant"], encoder="2d",
-                                       conjunction_head=False,
-                                       moon_target_source=st["moon_target_source"])
+                                       value_target_variant=st["value_target_variant"], encoder="2d")
     if getattr(dsv, "margin_eff_final", None) is None:
         raise SystemExit("ABBRUCH: Val-Datensatz ohne margin_eff_final")
     print(f"   {len(dsv):,} Zeilen geladen ({time.monotonic() - t0:.0f} s)", flush=True)

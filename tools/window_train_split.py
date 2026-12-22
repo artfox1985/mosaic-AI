@@ -92,7 +92,7 @@ def main():
 
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), train_files,
                                          value_target_variant=a.value_target_variant,
-                                         encoder=a.encoder, conjunction_head=False)
+                                         encoder=a.encoder)
     with open(a.train_list_out, "w", encoding="utf-8") as fh:
         fh.write("# Trainingsanteil von " + a.file_list + " (val_frac " + str(a.val_frac)
                  + ", val_pool " + repr(a.val_pool) + ", Split-Seed " + str(SPLIT_SEED) + ")\n")

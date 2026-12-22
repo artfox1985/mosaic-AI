@@ -35,10 +35,6 @@ from trajectory_bootstrap import (confidence_bootstrap_value, format_margin_coun
                                   format_trajectory_counts, margin_bootstrap_value,
                                   mixed_bootstrap_value, trajectory_bootstrap_values,
                                   trajectory_confidence_values, trajectory_lambda_values)
-# reach_target: nur noch fuer das Material des Fenster-Schluessels
-# (`window_cache_key`, Zweig `conjunction_head`), der seit K7 unveraendert bleibt.
-from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,
-                          reach_target_k1_active, reach_buffer_mode)
 from config import (NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS)
 
@@ -307,48 +303,6 @@ class WindowCacheKey(NamedTuple):
     material: str                   # das Schluesselmaterial selbst (Diagnose)
 
 
-def moon_target_from_policy(step):
-    """Die von der SUCHE bevorzugte Mondstapel-Reihenfolge aus `policy`.
-
-    `PREREG_moon_stack_order.md` par.12.1, Arm v29-b04 (`--moon-target-source
-    played`). Ersetzt das Feld `moon_order_target`, das laut par.12.0 ein No-Op
-    ist: sein Bewerter (`solve_round_final_score`) liest die Fabriken nicht, das
-    Label ist IMMER die kanonische Reihenfolge, und der Kopf hat mit Gewicht 1,0
-    auf eine Konstante trainiert.
-
-    DIE QUELLE: bei aktivem Fan-out (`moon_order_variants = 1`, der Stand der
-    v29-Erzeugung) faechert die Suche die Permutationen als eigene Kandidaten
-    auf. Jeder `policy`-Eintrag traegt deshalb seine `moon_order` MIT
-    Besuchswahrscheinlichkeit -- der Korpus enthaelt die Verteilung bereits, es
-    braucht KEINE neue Erzeugung.
-
-    ZUR BENENNUNG: "played" ist der in par.12.1 registrierte Name, gemeint ist
-    aber genau die SUCHVERTEILUNG. Der Korpus haelt nicht fest, welche Aktion
-    gesampelt wurde, sondern wie oft die Suche jede besucht hat. Fuer ein
-    Trainingsziel ist das die bessere Groesse; der Name ist nur ungenau.
-
-    Rueckgabe: Liste der Farbnamen in gewaehlter Reihenfolge, oder None.
-    """
-    groups = {}
-    for pe in step.get("policy") or []:
-        a = pe.get("action") or {}
-        if a.get("type") != "stone":
-            continue
-        seq = a.get("moon_order")
-        if not seq:
-            continue
-        base = (a.get("color"), a.get("factory_index"), a.get("row"))
-        groups.setdefault(base, []).append((float(pe.get("prob", 0.0)), list(seq)))
-    if not groups:
-        return None
-    # Die gespielte BASIS ist die mit der groessten Gesamtmasse; innerhalb davon
-    # die Reihenfolge mit der groessten Einzelmasse. Gleichstand faellt auf die
-    # erste Nennung zurueck -- das ist die Reihenfolge, die `unique_moon_orders`
-    # zuerst erzeugt, also die kanonische (net_mcts.rs `unique_moon_orders`).
-    best_base = max(groups.items(), key=lambda kv: sum(p for p, _ in kv[1]))[1]
-    return max(best_base, key=lambda ps: ps[0])[1]
-
-
 def restrict_mask_to_dice_place_ids(mask, step, policy_ids):
     """Klasse W, Platzwahl-Record (`PREREG_asymmetric_selfplay.md` par.3c).
 
@@ -470,23 +424,6 @@ def tiling_cell_policy_distribution(step):
     return probs, sorted(legal)
 
 
-def asymmetric_policy_masked(step, mask_dice_trigger) -> bool:
-    """Klasse W (`PREREG_asymmetric_selfplay.md` par.3/par.3a): nimmt die
-    Bauschleife diesem Record das Policy-Ziel weg?
-
-    * W-Maske (`mask_dice_trigger`, Knopf `MOSAIC_MASK_DICE_TRIGGER`): Ausloeser-
-      Record (`dice_trigger: true`) -- der Zug der Suche wurde vom Wuerfel
-      ersetzt (F2 behaelt ihn im Bestand).
-
-    Wertziele bleiben (Nutzer, Prereg par.2/par.3). Ohne Knopf `False` fuer
-    JEDEN Record -- Datensatz byte-identisch. Die S-Maske (Stoerer,
-    `MOSAIC_AGGR_OWN_Q_EPS`) ist zurueckgebaut.
-    """
-    if mask_dice_trigger and step.get("dice_trigger") is True:
-        return True
-    return False
-
-
 def dice_phase_value_weight(step) -> float:
     """Klasse W, Eroeffnungs-Wuerfel (`PREREG_asymmetric_selfplay.md` par.5d):
     Wertgewicht eines Records unter `MOSAIC_MASK_DICE_PHASE_VALUE=1`.
@@ -570,8 +507,8 @@ def margin_now_of_step(step) -> float:
 
 
 def window_cache_key(data_dir="data", files=None, *, value_target_variant="default",
-                     encoder="flat", conjunction_head=False,
-                     moon_target_source=None, _legacy_full_paths=None) -> WindowCacheKey:
+                     encoder="flat",
+                     _legacy_full_paths=None) -> WindowCacheKey:
     """Der FENSTER-Cache-Schluessel: welcher Datensatz-Cache zu dieser
     Dateiliste und dieser Konfiguration gehoert.
 
@@ -603,27 +540,6 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     # String im Key wuerden "nortv"/"nortv_r1" stillschweigend den
     # "default"-Cache derselben Dateiliste wiederverwenden.
     files = sorted(files) if files is not None else sorted(glob.glob(os.path.join(data_dir, "*.pkl")))
-    # `moon_target_source = None` heisst NICHT "label", sondern "frag die
-    # Umgebung" -- dieselbe Quelle, die `MosaicDataset` benutzt
-    # (`_moon_target_source_key()` liest MOSAIC_MOON_TARGET_SOURCE).
-    #
-    # WARUM DAS SO SEIN MUSS (Vorfall 2026-09-16): der Knopf war als Parameter
-    # mit Default "label" gebaut, und von den sieben Aufrufern dieser Funktion
-    # reichten ihn FUENF nicht durch -- darunter `window_train_split.py` und
-    # `build_cache_incremental.py`. Ergebnis: der Arm v29-b04 bekam den
-    # Fenster-Schluessel des Arms v29-b03 und hat dessen Monolithen
-    # ueberschrieben, lautlos. Ein Default ist hier kein bequemer Vorgabewert,
-    # sondern der Schluessel eines ANDEREN Datensatzes.
-    #
-    # Die anderen Datenknoepfe dieser Funktion (MOSAIC_CARRIER_MANIFEST,
-    # MOSAIC_SPECIAL_PLANES_OFF, MOSAIC_DATA_EXCLUDE) kommen seit jeher aus der
-    # Umgebung und haben genau dieses Problem deshalb nie gehabt. Ein Knopf,
-    # den jeder Aufrufer einzeln durchreichen muss, ist eine Bringschuld an
-    # sieben Stellen; ein Knopf aus der Umgebung ist eine Holschuld an einer.
-    if moon_target_source is None:
-        from file_cache_key import _moon_target_source_key
-        moon_target_source = _moon_target_source_key()
-
     # MOSAIC_DATA_EXCLUDE (2026-08-07, Fenster-Pinning): Regex, der
     # Dateien VOR Key-Bildung und Training ausschliesst. Noetig, weil
     # data/ waehrend laufender Generierungen WAECHST (Vorfall: der
@@ -696,8 +612,8 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     # derselbe Monolith bekam dort unter C:\... einen anderen Namen als hier unter D:\...). Reihenfolge bleibt
     # die der Liste (sortiert nach vollem Pfad), damit zwei Ordner mit anderer Sortierfolge (extra_data_dir)
     # NICHT denselben Schluessel treffen: die Zeilenfolge im Cache haengt an dieser Reihenfolge. Die Block-
-    # Schluessel (`file_cache_key.per_file_cache_key`) waren schon immer dateinamenbasiert. Alt-Caches:
-    # `tools/migrate_cache_key_to_names.py` (prueft den alten Schluessel, praegt den neuen auf, benennt um).
+    # Schluessel (`file_cache_key.per_file_cache_key`) waren schon immer dateinamenbasiert. Alt-Caches
+    # wurden mit einem Einmal-Werkzeug umgepraegt (2026-12-21 aus dem Baum entfernt, Git-Historie).
     key_files = list(files) if _legacy_full_paths else [os.path.basename(f) for f in files]
     cache_key_material = (
         str(key_files) + str(INPUT_SIZE) + str(NUM_ACTIONS) + str(VALUE_SCHEMA_VERSION)
@@ -733,17 +649,9 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     # Schluessel, kein einziger Bestandscache wird entwertet.
     if _special_planes_off_key():
         cache_key_material += "+specialoff_v1"
-    # `moon_target_source` (2026-09-16, PREREG_moon_stack_order.md par.12.1, Arm
-    # v29-b04): bei "played" kommt das Ziel des moon-Kopfs aus der
-    # Suchverteilung statt aus dem No-Op-Label -- das sind ANDERE Werte in
-    # `moon_order_targets`, also ein anderer Datensatz. Ohne diesen Marker
-    # bekaemen b03 und b04 denselben Monolith-NAMEN bei verschiedenem Inhalt;
-    # genau der Fehler, der 2026-09-14 b02s Monolithen gekostet hat.
-    #
-    # Nur ANHAENGEN, wenn er vom Default abweicht -- der Bestand behaelt seinen
-    # Schluessel, kein vorhandener Cache wird entwertet.
-    if moon_target_source != "label":
-        cache_key_material += f"+moontarget_{moon_target_source}_v1"
+    # `moon_target_source=played` (Arm v29-b04, PREREG_moon_stack_order.md par.12.1) ist am
+    # 2026-12-21 zurueckgebaut: der Marker `+moontarget_played_v1` entfaellt, `label` hatte nie
+    # einen Marker -- der Schluessel des Bestands ist unveraendert.
     # PREREG_start_dome_choice.md par.9c (2026-09-12): die Aenderung der
     # `pol_w`-Regel (Start-Records mit `start_by_search: true` bekommen
     # Gewicht 1) bekommt BEWUSST KEINE eigene Key-Komponente -- und das ist
@@ -782,26 +690,10 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
         # INPUT_SIZE, aber nicht NUM_PLANES_CHANNELS). Ohne den Bump
         # traefe ein 79er-Lauf den 77er-Bestandscache.
         cache_key_material += "+enc2d_v2"
-    # Konjunktions-Erweiterung (2026-08-10): die 25 Zusatzlabels je Spieler
-    # haengen HINTEN an den `ownership`-Vektor. Eigener Suffix, NUR wenn
-    # aktiv -- Muster "+enc2d_v1". Bewusst KEIN VALUE_SCHEMA_VERSION-Bump:
-    # die Konjunktionen sind ein optionales Zusatzfeld, ein Bump wuerde den
-    # vorhandenen v21-Cache ohne Not entwerten. Der Suffix verhindert
-    # zugleich das stille Wiederverwenden eines Alt-Caches, dessen
-    # `ownership`-Dataset nur OWNERSHIP_TARGETS breit ist (das Ziel waere
-    # dann vollstaendig maskiert und der Kopf lernte nichts -- ohne
-    # Fehlermeldung).
-    if conjunction_head:
-        cache_key_material += "+conj_v2"
-        if reach_target_k1_active():
-            # Eigener Cache, sonst wuerden alte Realisierungs-Labels still
-            # weiterverwendet (Muster wie "+enc2d_v1").
-            cache_key_material += f"+reachk1_r{REACH_K1_MIN_ROUND}_v1"
-            if reach_buffer_mode():
-                # Arm P (par.12): eigener Zusatz-Key, sonst wuerden
-                # boolesche Runde-1-2-Labels aus einem Alt-Cache (reine
-                # k1-Variante) still weiterverwendet.
-                cache_key_material += f"+reachbuf_cap{REACH_BUF_CAP}_v1"
+    # Konjunktions-Erweiterung (Marker `+conj_v2`, `+reachk1_r*_v1`, `+reachbuf_cap*_v1`):
+    # der Kopf war seit K7 (2026-11-30) nicht mehr einschaltbar, der Parameter
+    # `conjunction_head` ist am 2026-12-21 zurueckgebaut. Bei False haengten die
+    # Zweige nie etwas an, der Schluessel bleibt also byte-gleich.
     # Bitpacking (RAM-Optimierung v21, PREREG_v21_window.md "RAM-
     # Voraussetzung"): planes/masks werden ab jetzt STANDARDMAESSIG
     # bitgepackt gespeichert (siehe `_pack_bits`-Kommentar oben) --
@@ -853,7 +745,7 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     # ist genau der Fehler vom 2026-09-14 (b03 trainierte mit, validierte ohne
     # die Spezialfeld-Kanaele; `feedback_feature_knob_belongs_in_both_cache_keys`).
     #
-    # UNBEDINGT angehaengt, anders als "+specialoff_v1"/"+moontarget_*" oben: die
+    # UNBEDINGT angehaengt, anders als "+specialoff_v1" oben: die
     # Version markiert eine Formel-Aenderung, die JEDEN Cache betrifft, der
     # gespeicherte `cell_reachable_mask`-/`col_f_max`-Werte aus Records von vor
     # dem 2026-09-12 traegt. Gewollte Folge: alle vorhandenen Monolithen sind
@@ -912,16 +804,11 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _margin_booked_key
     if _margin_booked_key():
         cache_key_material += "+marginbooked_v1"
-    # Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Maske der
-    # asymmetrischen Records (`asymmetric_policy_masked`). Stehen auch im
-    # BLOCK-Schluessel (`file_cache_key._mask_dice_trigger_key`), denn der Block
-    # traegt `policy_weights`. Nur ANHAENGEN, wenn gesetzt -- der Bestand behaelt
-    # seinen Schluessel. Die S-Maske (MOSAIC_AGGR_OWN_Q_EPS) ist zurueckgebaut.
-    from file_cache_key import _mask_dice_trigger_key
+    # Klasse W: die S-Maske (MOSAIC_AGGR_OWN_Q_EPS) ist zurueckgebaut, ein gesetzter
+    # Knopf bricht hart ab; die W-Maske (MOSAIC_MASK_DICE_TRIGGER) ist am 2026-12-21
+    # zurueckgebaut (retired_towers.retired_env_error).
     from retired_arms import require_aggr_own_q_eps_unset
     require_aggr_own_q_eps_unset()
-    if _mask_dice_trigger_key():
-        cache_key_material += "+maskdicetrigger_v1"
     # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b Punkt 3): Policy-Ziel
     # (Zell-ID, Maske, pol_w) auf den S0-Platzierungsschritten und den S2-Records
     # (par.4i, volle Zell-Verteilung) der Tiling-Records. Steht
@@ -1002,8 +889,8 @@ def mosaic_env_fingerprint() -> str:
     harmlose Unterschiede auffallen -- deshalb ist das Ergebnis eine WARNUNG
     mit Diff und kein Abbruch (`verify_cache_file` entscheidet).
 
-    Werte werden mitgenommen, nicht nur Namen: `MOSAIC_MOON_TARGET_SOURCE=played`
-    und `=label` sind verschiedene Datensaetze.
+    Werte werden mitgenommen, nicht nur Namen: dieselbe Variable mit anderem Wert kann
+    einen anderen Datensatz bedeuten.
     """
     import os
     paare = sorted((k, v) for k, v in os.environ.items() if k.startswith("MOSAIC_"))
@@ -1120,7 +1007,7 @@ def verify_cache_file(path: str, wk: WindowCacheKey, *, label: str = "--cache-fi
             f"--train-file-limit oder ein per MOSAIC_DATA_EXCLUDE eingeschraenktes "
             f"Fenster. Dann ist der Cache eine OBERMENGE und darf nicht benutzt werden.\n"
             f"   Weitere Ursachen: anderer --encoder, andere --value-target-variant, "
-            f"--conjunction-head, anderes Traeger-Manifest, MOSAIC_CACHE_NOPACK/"
+            f"anderes Traeger-Manifest, MOSAIC_CACHE_NOPACK/"
             f"MOSAIC_CACHE_F32/MOSAIC_IGNORE_POLICY_TARGET_VALID.\n"
             f"   Ebenfalls moeglich, und im Baum belegt: der DATEINAME luegt. Der "
             f"Fenster-Schluessel haengt an der PFADFORM der Dateiliste (docs/pitfalls.md, "
@@ -1162,8 +1049,7 @@ def verify_cache_file(path: str, wk: WindowCacheKey, *, label: str = "--cache-fi
 
 class MosaicDataset(Dataset):
     def __init__(self, data_dir="data", files=None, value_target_variant="default", encoder="flat",
-                 conjunction_head=False, cache_path_override=None, cache_file=None,
-                 moon_target_source=None):
+                 cache_path_override=None, cache_file=None):
         """`files`: optionale explizite Dateiliste (z.B. ein Train- oder
         Val-Split desselben `data_dir`) -- ohne Angabe werden wie bisher ALLE
         `*.pkl` im Ordner geladen. Der Cache-Key haengt von der tatsaechlich
@@ -1226,28 +1112,20 @@ class MosaicDataset(Dataset):
         self.encoder = encoder
         # K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): der
         # Ownership-Kopf samt Konjunktions-Erweiterung ist entfernt, also auch
-        # sein Ziel. `conjunction_head` bleibt als Parameter nur, weil er im
-        # Material des Fenster-Schluessels steht (unveraendert, siehe
-        # `window_cache_key`); einschalten laesst er sich nicht mehr.
-        if conjunction_head:
-            raise ValueError("conjunction_head=True: der Konjunktions-/Ownership-Kopf ist seit "
-                             "K7 (2026-11-30) entfernt, sein Ziel wird nicht mehr gebaut.")
-        self.conjunction_head = False
+        # sein Ziel; der Parameter `conjunction_head` ist am 2026-12-21 gefolgt.
         # Felder, die nur bei aktivem Knopf oder durch eine spaetere Methode
         # einen Wert bekommen (None = Tupel-Form von `__getitem__` unveraendert).
         init_field_slots(self)
         # Schalter EINMAL je Bau gelesen, dieselbe Quelle wie die Cache-Schluessel:
         # E2 (Endmarge), Ast M (Margin-Verteilung),
-        # Klasse W (Policy-Maske der asymmetrischen Records), S1 des Netz-Tilings
+        # S1 des Netz-Tilings
         # (Zell-Ziel auf S0-Platzierungsschritten), par.5d (Wertmaske Wuerfelphase).
         from file_cache_key import _final_margin_key
         final_margin_active = _final_margin_key()
         from file_cache_key import _margin_dist_key
         margin_dist_active = _margin_dist_key()
-        from file_cache_key import _mask_dice_trigger_key
         from retired_arms import require_aggr_own_q_eps_unset
         require_aggr_own_q_eps_unset()
-        mask_dice_trigger = _mask_dice_trigger_key()
         from file_cache_key import _tiling_cell_policy_key
         tiling_cell_policy = _tiling_cell_policy_key()
         from file_cache_key import _chip_policy_key
@@ -1269,14 +1147,8 @@ class MosaicDataset(Dataset):
         # denselben Schluessel dem zusammengefuegten Cache auf. Verhalten
         # unveraendert: dieselbe Verkettung, dieselbe Reihenfolge, derselbe
         # md5-Anschnitt.
-        # Default aus der Umgebung: der BLOCK-Bau (build_cache_incremental) ruft
-        # MosaicDataset ohne dieses Argument, sieht den Schalter also nur so.
-        if moon_target_source is None:
-            from file_cache_key import _moon_target_source_key
-            moon_target_source = _moon_target_source_key()
         _wk = window_cache_key(data_dir, files, value_target_variant=value_target_variant,
-                               encoder=encoder, conjunction_head=conjunction_head,
-                               moon_target_source=moon_target_source)
+                               encoder=encoder)
         files = _wk.files
         # g2-b49/g2-b62: voller Fenster-Schluessel nach aussen sichtbar, fuer die gespeicherte
         # Lehrer-Tabelle (margin_form_teacher.attach_teacher_form). Reine Zuweisung; der
@@ -1313,12 +1185,10 @@ class MosaicDataset(Dataset):
             # Aufrufzeit aus diesem Modul gelesen (ein Patch darauf wirkt).
             arrays, self.trajectory_bootstrap_counts = build_record_arrays(
                 files, encoder=self.encoder, value_target_variant=value_target_variant,
-                moon_target_source=moon_target_source,
                 policy_carrier_set=_wk.policy_carrier_set, carrier_prefixes=_wk.carrier_prefixes,
                 block_mode=cache_path_override is not None, td_lambda=TD_LAMBDA,
                 final_margin_active=final_margin_active, margin_dist_active=margin_dist_active,
                 value_weights_active=value_weights_active,
-                mask_dice_trigger=mask_dice_trigger,
                 tiling_cell_policy=tiling_cell_policy, chip_policy=chip_policy)
             self.bitpacked = pack_storage_arrays(arrays, _wk.cache_nopack)
 

@@ -484,8 +484,7 @@ def main(argv=None) -> int:
     # 3. Val-Cache wie checkpoint_val_eval (gleicher Schluessel, gleiche Zeilen)
     wk = corpus_dataset.window_cache_key(
         str(DATA_DIR), val_files, value_target_variant=recipe["value_target_variant"],
-        encoder=data_encoder, conjunction_head=bool(recipe.get("conjunction_head", False)),
-        moon_target_source=recipe["moon_target_source"])
+        encoder=data_encoder)
     if len(wk.files) != len(val_files):
         raise SystemExit("ABBRUCH: MOSAIC_DATA_EXCLUDE nimmt Dateien der Liste heraus.")
     cache_path = DATA_DIR / f".cache_{wk.key}.h5"
@@ -495,9 +494,7 @@ def main(argv=None) -> int:
     t_data0 = time.monotonic()
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                       value_target_variant=recipe["value_target_variant"],
-                                      encoder=data_encoder,
-                                      conjunction_head=bool(recipe.get("conjunction_head", False)),
-                                      moon_target_source=recipe["moon_target_source"])
+                                      encoder=data_encoder)
     ranges, align_report = cve.file_row_ranges(val_files, ds, {**recipe, "encoder": data_encoder},
                                                DATA_DIR)
     print(f"   Val-Cache {_rel(cache_path)}: {len(ds):,} Zeilen, "

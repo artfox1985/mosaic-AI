@@ -41,10 +41,6 @@ from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTH
 from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
 from retired_towers import retired_towers_checkpoint_error  # E3 (2026-12-20): Tuerme-Netz zurueckgebaut
 from feature_formula import check_python_twin_allowed, formula_kwargs  # Formel 2 (par.4i-h-11)
-# Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
-# Material des Block-Schluessels, seit K7 unveraendert.
-from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
-                          reach_target_k1_active, reach_buffer_mode)
 from config import (INPUT_SIZE, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES, NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_OPP_SCORE_INDEX_LEGACY,
                     FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K,
@@ -1001,7 +997,7 @@ def state_to_planes_python(data) -> torch.Tensor:
     # Kanal 76: Erreichbarkeit je Zelle fuer den ziehenden Spieler,
     # spiegelbildlich zu features.rs. GELESEN aus `cell_reachable_mask`
     # (Bit r*6+c), nicht gerechnet -- die Formel steht einmal in
-    # column_build::cell_is_completable und wird in serialize_player
+    # completability::cell_is_completable und wird in serialize_player
     # ausgewertet. Fehlt das Feld (alte Schnappschuesse), bleibt die Ebene 0.
     _mask = int(players[curr_pi].get("cell_reachable_mask", 0))
     _reach = torch.zeros(1, 6, 6)

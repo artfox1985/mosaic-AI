@@ -280,16 +280,13 @@ def main() -> int:
     val_files = sorted(have[n] for n in wanted)
     wk = corpus_dataset.window_cache_key(
         str(DATA_DIR), val_files, value_target_variant=recipe["value_target_variant"],
-        encoder=data_encoder, conjunction_head=bool(recipe.get("conjunction_head", False)),
-        moon_target_source=recipe["moon_target_source"])
+        encoder=data_encoder)
     cache_path = DATA_DIR / f".cache_{wk.key}.h5"
     if not cache_path.exists():
         raise SystemExit(f"ABBRUCH: Val-Cache {cache_path.name} fehlt (Umgebung weicht ab?); kein Neubau")
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                       value_target_variant=recipe["value_target_variant"],
-                                      encoder=data_encoder,
-                                      conjunction_head=bool(recipe.get("conjunction_head", False)),
-                                      moon_target_source=recipe["moon_target_source"])
+                                      encoder=data_encoder)
     all_rounds = ds.rounds.numpy().astype(int).reshape(-1)
     rows, counts = sample_rows(all_rounds, args.rows_per_round, args.seed)
     print(f"Val: {len(val_files)} Dateien, {len(ds):,} Zeilen, gezogen {rows.size:,} ({counts}), "

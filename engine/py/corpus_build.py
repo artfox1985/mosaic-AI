@@ -40,12 +40,10 @@ from corpus_dataset import (
     _pack_bits,
     _pack_planes,
     _ranking_topk_pairs,
-    asymmetric_policy_masked,
     dice_phase_value_weight,
     effective_margin_of_step,
     final_margin_of_step,
     margin_now_of_step,
-    moon_target_from_policy,
     restrict_mask_to_dice_place_ids,
     tiling_cell_policy_distribution,
 )
@@ -76,10 +74,10 @@ from trajectory_bootstrap import (
 )
 
 
-def build_record_arrays(files, *, encoder, value_target_variant, moon_target_source,
+def build_record_arrays(files, *, encoder, value_target_variant,
                         policy_carrier_set, carrier_prefixes, block_mode, td_lambda,
                         final_margin_active, margin_dist_active,
-                        value_weights_active, mask_dice_trigger,
+                        value_weights_active,
                         tiling_cell_policy, chip_policy=False):
     """Liest `files` und baut die Zielarrays; Rueckgabe `(arrays, traj_counts)`.
 
@@ -603,12 +601,7 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                 masks_l.append(mask)
 
                 moon_target = np.full(5, -1.0, dtype=np.float32)
-                # par.12.1 Arm b04: bei `played` kommt die Reihenfolge aus
-                # der Suchverteilung statt aus dem No-Op-Label (par.12.0).
-                if moon_target_source == "played":
-                    moon_order = moon_target_from_policy(step)
-                else:
-                    moon_order = step.get("moon_order_target", None)
+                moon_order = step.get("moon_order_target", None)
                 if moon_order:
                     for rank, color_name in enumerate(moon_order):
                         c_idx = _CIDX.get(color_name, -1)
@@ -752,11 +745,6 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                 # byte-identisch; korrigierte Dateien tragen einen
                 # eigenen Namen und damit eigene Schluessel.
                 if step.get("policy_from_revealed_fronts") is True:
-                    pol_w = 0.0
-                # Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a):
-                # optionale `dice_trigger`-Maske, hinter dem Knopf in BEIDEN
-                # Cache-Schluesseln. Ohne Knopf wirkungslos.
-                if asymmetric_policy_masked(step, mask_dice_trigger):
                     pol_w = 0.0
                 polw_l.append(np.float32(pol_w))
                 # Schema 19 (RANKING_CACHE_FIELDS): finale Maske erst

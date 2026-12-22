@@ -82,7 +82,7 @@ def env_with(**env):
 
 def window_key():
     return corpus_dataset.window_cache_key("data", FILES, value_target_variant="nortv",
-                                           encoder="2d", conjunction_head=False)
+                                           encoder="2d")
 
 
 def block_material_and_key():
@@ -98,7 +98,7 @@ def block_material_and_key():
     # per_file_cache_key importiert hashlib lokal und ruft hashlib.md5 einmal.
     with mock.patch.object(hashlib, "md5", spy):
         key = file_cache_key.per_file_cache_key(BLOCK_BASENAME, file_size=1234, value_target_variant="nortv", encoder="2d",
-                                                conjunction_head=False, bootstrap_native=True)
+                                                bootstrap_native=True)
     return seen["material"], key
 
 

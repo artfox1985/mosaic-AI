@@ -7,8 +7,7 @@ Gegen den ECHTEN Parser von train.py (per `ast` aus dem Quelltext,
 
 * das Rezept setzt die Werte (am Beispiel des v33-Arm-Rezepts aus
   tools/night_v33_b03_b04.sh, `train_arm`);
-* `MOSAIC_MOON_TARGET_SOURCE` im env bricht ab (train.py setzt die Variable selbst aus
-  --moon-target-source);
+* train.py reserviert keine env-Variable mehr (`RECIPE_RESERVED_ENV` leer);
 * das Trainings-Manifest traegt den `recipe`-Block;
 * das Rezept-env greift VOR `import torch` und vor dem ersten Projekt-Import;
 * Code-Review #23: der Ueberschreib-Waechter steht vor dem Datenaufbau und
@@ -29,8 +28,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from source_parser import module_literal, parser_from_main_block  # noqa: E402
-from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noqa: E402
-                                 apply_to_parser)
+from tools.recipe_config import apply_to_parser  # noqa: E402
 
 TRAIN = REPO / "train.py"
 
@@ -91,19 +89,11 @@ class RecipeSetsValues(unittest.TestCase):
 
 class RecipeRejects(unittest.TestCase):
 
-    def test_moon_target_source_env_is_reserved(self):
-        reserved_map = module_literal(TRAIN, "RECIPE_RESERVED_ENV")
-        self.assertEqual(reserved_map, {"MOSAIC_MOON_TARGET_SOURCE": "moon_target_source"})
-        bad = json.loads(json.dumps(ARM_RECIPE))
-        bad["env"]["MOSAIC_MOON_TARGET_SOURCE"] = "played"
-        with tempfile.TemporaryDirectory() as d:
-            path = write_recipe(Path(d), bad)
-            env = {}
-            with self.assertRaises(RecipeError):
-                apply_recipe_env_from_argv(["--recipe", str(path), "--class", "b03"], tool="train",
-                                           reserved={k: v for k, v in reserved_map.items()},
-                                           environ=env)
-        self.assertEqual(env, {})
+    def test_no_env_is_reserved_since_moon_target_source_was_removed(self):
+        # `--moon-target-source` (und damit die Reservierung von MOSAIC_MOON_TARGET_SOURCE) ist am
+        # 2026-12-21 zurueckgebaut; ein gesetzter Wert `played` im Rezept-env bricht stattdessen in
+        # train.py ueber `retired_towers.retired_env_error` ab (tools/tests/test_retired_towers.py).
+        self.assertEqual(module_literal(TRAIN, "RECIPE_RESERVED_ENV"), {})
 
 
 class ManifestCarriesRecipe(unittest.TestCase):

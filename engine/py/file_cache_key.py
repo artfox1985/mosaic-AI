@@ -15,31 +15,6 @@ sehen wie die Bauschleife. Nebenbei vermeidet es den Ringschluss --
 """
 
 
-def _moon_target_source_key() -> str:
-    """Liest `MOSAIC_MOON_TARGET_SOURCE` fuer den BLOCK-Schluessel.
-
-    `PREREG_moon_stack_order.md` par.12.1, Arm v29-b04. Der Schalter entscheidet,
-    woher das Ziel des `moon`-Kopfs kommt: "label" (Bestand, das No-Op-Feld
-    `moon_order_target`) oder "played" (die von der Suche bevorzugte Reihenfolge
-    aus der policy-Verteilung).
-
-    WARUM AUCH HIER und nicht nur im Fenster-Schluessel: die BLOECKE tragen
-    `moon_order_targets` bereits (`corpus_dataset.py` speichert das Dataset je
-    Datei). Kennt der Block-Schluessel den Schalter nicht, benutzt ein
-    b04-Lauf die Bloecke von b03 -- mit den LABEL-Zielen, also genau dem
-    No-Op, das der Arm abschaffen soll. Derselbe Fehler wie 2026-09-14 bei
-    `MOSAIC_SPECIAL_PLANES_OFF`, nur umgekehrt: dort fehlte der Fenster-, hier
-    fehlte beinahe der Block-Schluessel
-    (`feedback_feature_knob_belongs_in_both_cache_keys`).
-
-    Ungueltige Werte gelten als Bestand -- ein Tippfehler darf keinen stillen
-    dritten Datensatz erzeugen.
-    """
-    import os
-    v = (os.environ.get("MOSAIC_MOON_TARGET_SOURCE") or "label").strip().lower()
-    return v if v in ("label", "played") else "label"
-
-
 def _features_from_rust_key() -> bool:
     """Liest `MOSAIC_FEATURES_FROM_RUST` fuer BEIDE Cache-Schluessel.
 
@@ -181,18 +156,6 @@ def _margin_booked_key() -> bool:
     """
     from margin_booked_features import margin_booked_key
     return margin_booked_key()
-
-
-def _mask_dice_trigger_key() -> bool:
-    """Liest `MOSAIC_MASK_DICE_TRIGGER` fuer BEIDE Cache-Schluessel (Klasse W).
-
-    `PREREG_asymmetric_selfplay.md` par.3a F2 (Bauplan 7 (b)): der Ausloeser-Record
-    (`dice_trigger: true`) behaelt im Bestand sein Policy-Ziel; der Knopf nimmt es
-    optional weg. Aendert `policy_weights` im Block, also beide Schluessel. Exakt
-    "1", nichts sonst; nur dann ein Marker.
-    """
-    import os
-    return os.environ.get("MOSAIC_MASK_DICE_TRIGGER") == "1"
 
 
 def _tiling_cell_policy_key() -> bool:
@@ -547,7 +510,7 @@ def _bootstrap_trajectory_lambda_key() -> str | None:
 
 
 def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: str, encoder: str,
-                       conjunction_head: bool, bootstrap_native: bool) -> str:
+                       bootstrap_native: bool) -> str:
     """Schluessel EINER Korpusdatei (PREREG_cache_build_time.md par.6, Hebel 4).
 
     **`file_size` (Code-Review 2026-09-26 #23b, eingebaut beim Wechsel g2 -> g3 am
@@ -600,7 +563,7 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
 
     Alles Uebrige ist per Datei wirksam und steht darum hier: Schema- und
     Aktionszahlen, Sharpen-Exponent, TD_LAMBDA, Value-Ziel-Variante, Encoder,
-    Konjunktions-/Reachability-Ziele, Bitpacking, ignore_ptv, f32,
+    Bitpacking, ignore_ptv, f32,
     Arm-K-Bootstrap-Kohaerenz.
     """
     # LOKALE Importe wie in `MosaicDataset.__init__` (dort Zeile "from config
@@ -622,10 +585,6 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     VALUE_SCHEMA_VERSION = _nn.VALUE_SCHEMA_VERSION
     POLICY_TARGET_SHARPEN_EXPONENT = _nn.POLICY_TARGET_SHARPEN_EXPONENT
     TD_LAMBDA = _nn.TD_LAMBDA
-    REACH_K1_MIN_ROUND = _nn.REACH_K1_MIN_ROUND
-    REACH_BUF_CAP = _nn.REACH_BUF_CAP
-    reach_target_k1_active = _nn.reach_target_k1_active
-    reach_buffer_mode = _nn.reach_buffer_mode
     _IGNORE_PTV = _nn._IGNORE_PTV
     import corpus_dataset as _cd
     _cache_f32_active = _cd._cache_f32_active
@@ -659,12 +618,8 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
         # ist nur "2d" und bleibt bei 77 wie bei 79 gleich. Ein 79er-Lauf
         # haette damit die 77er-Bloecke des Bestands wiederverwendet.
         material += f"|planes{_nn.NUM_PLANES_CHANNELS}_bin{_nn.NUM_BINARY_PLANES_CHANNELS}"
-    if conjunction_head:
-        material += "|conj_v2"
-        if reach_target_k1_active():
-            material += f"|reachk1_r{REACH_K1_MIN_ROUND}_v1"
-            if reach_buffer_mode():
-                material += f"|reachbuf_cap{REACH_BUF_CAP}_v1"
+    # Konjunktions-/Reachability-Marker (`|conj_v2` usw.) entfallen 2026-12-21: sie
+    # standen nur unter `conjunction_head=True`, bei False blieb das Material gleich.
     material += "|nopack_v1" if os.environ.get("MOSAIC_CACHE_NOPACK") == "1" else "|bitpack_v1"
     if _IGNORE_PTV:
         material += "|ignore_ptv_v1"
@@ -677,11 +632,8 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     _bs_coherence = _cd._bootstrap_coherence_mode()
     if _bs_coherence != "off":
         material += "|bscoh_" + _bs_coherence + "_v1"
-    # par.12.1 Arm b04: nur ANHAENGEN, wenn vom Bestand abweichend -- sonst
-    # waeren alle vorhandenen Bloecke entwertet.
-    _mts = _moon_target_source_key()
-    if _mts != "label":
-        material += f"|moontarget_{_mts}_v1"
+    # `moon_target_source=played` (par.12.1 Arm b04) ist am 2026-12-21 zurueckgebaut: der Marker
+    # `|moontarget_played_v1` entfaellt, `label` hatte nie einen Marker (Bestands-Hash unveraendert).
     # Merkmals-FORMEL und Merkmals-QUELLE (2026-09-17, Nutzer-Entscheid Weg (1)
     # aus PREREG_rust_data_layer.md par.9a). UNBEDINGT angehaengt, anders als die
     # Arm-Schalter oben -- und das ist der gewollte Preis: alle vorhandenen
@@ -724,14 +676,11 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # vorhandenen Blocks bleibt.
     if _margin_booked_key():
         material += "|marginbooked_v1"
-    # Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Maske der
-    # asymmetrischen Records. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes
-    # vorhandenen Blocks bleibt. Die S-Maske (MOSAIC_AGGR_OWN_Q_EPS) ist
-    # zurueckgebaut; eine gesetzte Variable bricht ab.
+    # Klasse W: die S-Maske (MOSAIC_AGGR_OWN_Q_EPS) ist zurueckgebaut; eine
+    # gesetzte Variable bricht ab. Die W-Maske (MOSAIC_MASK_DICE_TRIGGER) ist am
+    # 2026-12-21 zurueckgebaut (retired_towers.retired_env_error).
     from retired_arms import require_aggr_own_q_eps_unset
     require_aggr_own_q_eps_unset()
-    if _mask_dice_trigger_key():
-        material += "|maskdicetrigger_v1"
     # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b): Policy-Ziel auf den
     # S0-Platzierungsschritten (policies, masks, policy_weights im Block). Nur
     # ANGEHAENGT, wenn gesetzt.

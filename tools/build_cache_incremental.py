@@ -116,7 +116,7 @@ def _block_path(data_dir, basename, kwargs):
     key = neural_net.per_file_cache_key(
         basename, file_size=os.path.getsize(os.path.join(data_dir, basename)),
         value_target_variant=kwargs["value_target_variant"],
-        encoder=kwargs["encoder"], conjunction_head=kwargs["conjunction_head"],
+        encoder=kwargs["encoder"],
         # Traegerstatus steht seit 2026-08-31 NICHT mehr im Schluessel: der Block
         # ist traegeragnostisch, die Maske kommt beim Zusammenfuegen
         # (merge(..., mask_parts=...)), siehe file_cache_key.per_file_cache_key.
@@ -265,6 +265,11 @@ def _pass(data_dir, file_list, kwargs, carrier_set, carrier_prefixes, workers, t
 
 
 def main():
+    # E7 Schritt 10 (2026-12-21): zurueckgebaute Umgebungsknoepfe brechen ab, statt still zu wirken.
+    from retired_towers import retired_env_error
+    _retired_env = retired_env_error()
+    if _retired_env is not None:
+        raise SystemExit(f"ABBRUCH: {_retired_env}")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data-dir", default="data")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
@@ -294,8 +299,7 @@ def main():
                          "(feste Teilmenge gegen mitwachsende/gestutzte Menge)")
     explicit = _load_file_list(a.file_list) if a.file_list else None
 
-    kwargs = dict(encoder=a.encoder, value_target_variant=a.value_target_variant,
-                  conjunction_head=False)
+    kwargs = dict(encoder=a.encoder, value_target_variant=a.value_target_variant)
     carrier_set, carrier_prefixes, manifest_path = _load_manifest(a.data_dir)
     print(f"Traeger-Manifest: {manifest_path if carrier_set is not None else 'KEINS (jede Datei traegt)'}",
           flush=True)
@@ -388,7 +392,7 @@ def main():
         # tools/tests/test_cache_key_path_form.py.
         window_key = window_key_for_entries(
             a.data_dir, all_entries, value_target_variant=a.value_target_variant,
-            encoder=a.encoder, conjunction_head=False)
+            encoder=a.encoder)
         t1 = time.time()
         fields = merge(parts, a.merge_out, window_key=window_key,
                       mask_parts=mask_parts)
@@ -400,7 +404,6 @@ def main():
         "prereg": "PREREG_cache_build_time.md par.6 (Hebel 4)",
         "data_dir": a.data_dir, "dateien": len(all_entries), "neu_gebaut": built_total,
         "encoder": a.encoder, "value_target_variant": a.value_target_variant,
-        "conjunction_head": False,  # K7: Kopf entfernt; Feld bleibt, Schluessel-Material unveraendert
         "traeger_manifest": manifest_path if carrier_set is not None else None,
         "watch": a.watch, "merge_out": a.merge_out,
         "file_list": a.file_list,

@@ -260,15 +260,12 @@ def main(argv=None) -> int:
         raise SystemExit(f"ABBRUCH: {len(missing)} Val-Dateien fehlen in data/, z.B. {missing[:3]}")
     files = [have[n] for n in wanted]
     vt = rec["common"].get("value_target_variant", "default")
-    wk = corpus_dataset.window_cache_key(str(DATA_DIR), files, value_target_variant=vt, encoder="2d",
-                                         conjunction_head=False)
+    wk = corpus_dataset.window_cache_key(str(DATA_DIR), files, value_target_variant=vt, encoder="2d")
     cache = Path(DATA_DIR) / f".cache_{wk.key}.h5"
     if not cache.exists():
         raise SystemExit(f"ABBRUCH: Val-Cache {cache.name} fehlt (Umgebung/Rezept weichen ab?)")
-    ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=files, value_target_variant=vt, encoder="2d",
-                                      conjunction_head=False)
-    ranges, align = file_row_ranges(files, ds, {"value_target_variant": vt, "encoder": "2d",
-                                                "conjunction_head": False}, DATA_DIR)
+    ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=files, value_target_variant=vt, encoder="2d")
+    ranges, align = file_row_ranges(files, ds, {"value_target_variant": vt, "encoder": "2d"}, DATA_DIR)
     ranges = ranges[::max(1, args.every)]
     print(f"   Val-Cache {cache.name}: {len(ds):,} Zeilen; Dateien {len(ranges)} von {len(files)}", flush=True)
 

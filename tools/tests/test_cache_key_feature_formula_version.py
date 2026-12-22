@@ -38,14 +38,13 @@ import corpus_dataset  # noqa: E402
 from file_cache_key import per_file_cache_key  # noqa: E402
 
 FILES = ["selfplay_featfmt_a.pkl", "selfplay_featfmt_b.pkl"]
-WINDOW_KW = dict(value_target_variant="nortv", encoder="2d",
-                 conjunction_head=False)
+WINDOW_KW = dict(value_target_variant="nortv", encoder="2d")
 BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d",
-                conjunction_head=False, bootstrap_native=True)
+                bootstrap_native=True)
 
 # Knoepfe, die beide Schluessel sonst mitfaerben -- fuer den Test ausgeraeumt,
 # damit die Aussage nur an der Formelversion bzw. der Merkmalsquelle haengt.
-NEUTRAL = ("MOSAIC_CARRIER_MANIFEST", "MOSAIC_MOON_TARGET_SOURCE",
+NEUTRAL = ("MOSAIC_CARRIER_MANIFEST",
            "MOSAIC_SPECIAL_PLANES_OFF", "MOSAIC_DATA_EXCLUDE",
            "MOSAIC_FEATURES_FROM_RUST")
 

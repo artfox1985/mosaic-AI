@@ -15,9 +15,9 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "engine" / "py"))
 
 from retired_towers import (D3_MODULE_PREFIX, RETIRED_D3_OPTIONS,  # noqa: E402
-                            RETIRED_G3_PLAN_T_OPTIONS, RETIRED_TOWERS_OPTIONS,
-                            TOWERS_MARKER_KEY, retired_towers_checkpoint_error,
-                            retired_towers_option_error)
+                            RETIRED_G3_PLAN_T_OPTIONS, RETIRED_STEP10_OPTIONS,
+                            RETIRED_TOWERS_OPTIONS, TOWERS_MARKER_KEY, retired_env_error,
+                            retired_towers_checkpoint_error, retired_towers_option_error)
 from tools.recipe_config import load_recipe  # noqa: E402
 
 TOWERS_RECIPES = [f"entity_g2_b{n}" for n in (35, 42, 43, 44, 45, 46, 49, 51, 52, 65)]
@@ -97,6 +97,40 @@ class RetiredTowers(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             build_model_from_checkpoint({"model_state": state})
         self.assertIn("D3-Gesamtnetz-Checkpoint", str(ctx.exception))
+
+    def test_step10_options_on_command_line_and_in_recipe(self):
+        # Schritt 10, Rest (2026-12-21): conjunction_head und moon_target_source, vierte Tabelle.
+        self.assertEqual(RETIRED_STEP10_OPTIONS, ("conjunction_head", "moon_target_source"))
+        for dest in RETIRED_STEP10_OPTIONS:
+            flag = "--" + dest.replace("_", "-")
+            for argv in ([flag, "played"], [f"{flag}=played"]):
+                err = retired_towers_option_error(argv)
+                self.assertIn(dest, err or "")
+                self.assertIn("Schritt 10", err)
+                self.assertNotIn("Tuerme-Netz", err)
+            err = retired_towers_option_error(None, {"common": {}, "classes": {"p": {dest: "label"}}})
+            self.assertIn(dest, err or "", "auch der Default-Wert im Rezept bricht ab (Schluessel entfernt)")
+
+    def test_retired_env_knobs_abort_when_set(self):
+        # Ungesetzt, leer und `label` sind der Bestand und bleiben erlaubt.
+        for env in ({}, {"MOSAIC_MOON_TARGET_SOURCE": ""}, {"MOSAIC_MOON_TARGET_SOURCE": "label"},
+                    {"MOSAIC_MOON_TARGET_SOURCE": " Label "}, {"MOSAIC_MASK_DICE_TRIGGER": "0"},
+                    {"MOSAIC_MASK_DICE_TRIGGER": ""}):
+            self.assertIsNone(retired_env_error(env), env)
+        for value in ("played", "unsinn"):
+            err = retired_env_error({"MOSAIC_MOON_TARGET_SOURCE": value})
+            self.assertIn("MOSAIC_MOON_TARGET_SOURCE", err or "", value)
+            self.assertNotIn("MOSAIC_MASK_DICE_TRIGGER", err)
+        err = retired_env_error({"MOSAIC_MASK_DICE_TRIGGER": "1"})
+        self.assertIn("MOSAIC_MASK_DICE_TRIGGER", err or "")
+        err = retired_env_error({"MOSAIC_MASK_DICE_TRIGGER": "1", "MOSAIC_MOON_TARGET_SOURCE": "played"})
+        self.assertIn("MOSAIC_MASK_DICE_TRIGGER", err)
+        self.assertIn("MOSAIC_MOON_TARGET_SOURCE", err)
+
+    def test_train_and_cache_build_call_the_env_guard(self):
+        self.assertIn("retired_env_error()", (REPO / "train.py").read_text(encoding="utf-8"))
+        self.assertIn("retired_env_error()",
+                      (REPO / "tools" / "build_cache_incremental.py").read_text(encoding="utf-8"))
 
     def test_train_and_export_use_the_checkpoint_guard(self):
         self.assertIn("retired_towers_checkpoint_error(_load_ckpt_state)",

@@ -35,10 +35,12 @@ def apply_recipe_env(cls: str = "b16") -> dict:
         if k in os.environ and os.environ[k] != v:
             raise SystemExit(f"ABBRUCH: {k}={os.environ[k]!r} weicht vom Rezept ({v!r}) ab")
         os.environ[k] = v
-    # Der g3-Val-Cache (.cache_e2ee562e0f4b) stammt aus `round_block_probe`, das zusaetzlich diese beiden
-    # Knoepfe setzt (Artefakt round_block_posttrain_g3-b18s1.json, env.applied_by_tool); ohne sie trifft der
-    # Fenster-Schluessel keinen vorhandenen Cache. Sie bestimmen nur mitgeladene Zielspalten, nicht die Zeilen.
-    for k, v in (("MOSAIC_CACHE_MARGIN_DIST", "1"), ("MOSAIC_MOON_TARGET_SOURCE", "label")):
+    # Der g3-Val-Cache (.cache_e2ee562e0f4b) stammt aus `round_block_probe`, das zusaetzlich diesen
+    # Knopf setzt (Artefakt round_block_posttrain_g3-b18s1.json, env.applied_by_tool); ohne ihn trifft der
+    # Fenster-Schluessel keinen vorhandenen Cache. Er bestimmt nur mitgeladene Zielspalten, nicht die Zeilen.
+    # (MOSAIC_MOON_TARGET_SOURCE=label, 2026-12-21 zurueckgebaut, stand im Artefakt ebenfalls, ohne
+    # den Schluessel zu aendern.)
+    for k, v in (("MOSAIC_CACHE_MARGIN_DIST", "1"),):
         if k in os.environ and os.environ[k] != v:
             raise SystemExit(f"ABBRUCH: {k}={os.environ[k]!r} weicht vom Val-Cache ({v!r}) ab")
         os.environ[k] = v
@@ -111,13 +113,11 @@ def val_dataset(val_list: str, rec: dict):
         raise SystemExit(f"ABBRUCH: {len(missing)} Val-Dateien fehlen in data/, z.B. {missing[:3]}")
     files = [have[n] for n in wanted]
     vt = rec["common"].get("value_target_variant", "default")
-    wk = corpus_dataset.window_cache_key(str(DATA_DIR), files, value_target_variant=vt, encoder="2d",
-                                         conjunction_head=False)
+    wk = corpus_dataset.window_cache_key(str(DATA_DIR), files, value_target_variant=vt, encoder="2d")
     cache = Path(DATA_DIR) / f".cache_{wk.key}.h5"
     if not cache.exists():
         raise SystemExit(f"ABBRUCH: Val-Cache {cache.name} fehlt (Umgebung/Rezept weichen ab?)")
-    return corpus_dataset.MosaicDataset(str(DATA_DIR), files=files, value_target_variant=vt, encoder="2d",
-                                        conjunction_head=False)
+    return corpus_dataset.MosaicDataset(str(DATA_DIR), files=files, value_target_variant=vt, encoder="2d")
 
 
 def batches(ds, rows, batch, device):

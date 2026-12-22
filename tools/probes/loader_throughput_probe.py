@@ -210,8 +210,7 @@ def main() -> int:
     t_ds = time.monotonic()
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=files,
                                       value_target_variant=cli["value_target_variant"], encoder="2d",
-                                      conjunction_head=False, cache_file=cli["cache_file"],
-                                      moon_target_source=cli.get("moon_target_source"))
+                                      cache_file=cli["cache_file"])
     ds_s = time.monotonic() - t_ds
     print(f"Datensatz: {len(ds):,} Zeilen in {ds_s:.1f} s, bitgepackt={ds.bitpacked}", flush=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

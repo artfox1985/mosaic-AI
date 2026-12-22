@@ -23,10 +23,9 @@ from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noq
                                  expected_engine_config, manifest_block)
 
 # Variablen, die train.py SELBST aus einem Flag setzt (am Ende dieser Datei):
-# im Rezept das FLAG setzen, nicht die Variable -- sonst zwei Quellen.
-RECIPE_RESERVED_ENV = {
-    "MOSAIC_MOON_TARGET_SOURCE": "moon_target_source",
-}
+# im Rezept das FLAG setzen, nicht die Variable -- sonst zwei Quellen. Seit dem Rueckbau von
+# `--moon-target-source` (2026-12-21) setzt train.py keine mehr; die Tabelle bleibt als Mechanik leer.
+RECIPE_RESERVED_ENV = {}
 
 _RECIPE_PRE = None
 if __name__ == "__main__":
@@ -169,7 +168,7 @@ from neural_net import (
     INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
 )
 # E3 (2026-12-20): Tuerme-Netz zurueckgebaut, Waechter im Baustein.
-from retired_towers import retired_towers_checkpoint_error, retired_towers_option_error
+from retired_towers import retired_env_error, retired_towers_checkpoint_error, retired_towers_option_error
 from file_cache_key import _final_margin_key
 # Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
 from file_cache_key import _margin_dist_key
@@ -817,7 +816,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           save_epoch_models=False,
           head_warmstart=True, extra_data_dir=None,
           cache_file=None, moon_loss_weight=1.0,
-          moon_target_source="label",
           file_list=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
@@ -1324,7 +1322,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Dict unveraendert ab) -- ein neues Flag MUSS hier eingetragen werden,
         # sonst schweigt das Manifest ueber den gefahrenen Arm.
         "moon_loss_weight": moon_loss_weight,
-        "moon_target_source": moon_target_source,
         "extra_data_dir": extra_data_dir,
         # Schlachtplan A0 Schritt 2c: WELCHE vorab gebaute Cache-Datei benutzt
         # wurde. Der VALIDIERTE Schluessel kommt weiter unten nach
@@ -1509,8 +1506,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # --train-file-limit, dasselbe MOSAIC_DATA_EXCLUDE); jede Abweichung faengt
     # der Waechter in `corpus_dataset.verify_cache_file` mit hartem Abbruch ab.
     dataset = MosaicDataset(str(DATA_DIR), files=train_files, value_target_variant=value_target_variant,
-                            encoder=encoder, conjunction_head=False,
-                            cache_file=cache_file, moon_target_source=moon_target_source)
+                            encoder=encoder, cache_file=cache_file)
     if cache_file is not None:
         append_train_cache_file(version_name, _run_timestamp, dataset.cache_file_info)
     _t_daten_fertig = time.time()
@@ -1583,8 +1579,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # -- b03 trainierte 2026-09-14 MIT den Spezialfeld-Kanaelen und validierte OHNE sie,
         # weil der Val-Cache denselben Fenster-Schluessel benutzt.
         val_dataset = MosaicDataset(str(DATA_DIR), files=val_files, value_target_variant=value_target_variant,
-                                    encoder=encoder, conjunction_head=False,
-                                    moon_target_source=moon_target_source)
+                                    encoder=encoder)
         if value_head == "margin" and value_target_lambda_by_round is not None:
             if val_dataset.margin_eff_final is None:
                 sys.exit("❌ --value-head margin: Val-Datensatz ohne Feld 'margin_eff_final'.")
@@ -2271,8 +2266,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             ("exclude_round5", bool(exclude_round5), False),
             ("opp_points_head", bool(opp_points_head), False),
             ("moon_head", bool(moon_head), False),
-            ("head_warmstart", bool(head_warmstart), True),
-            ("moon_target_source", moon_target_source, "label")):
+            ("head_warmstart", bool(head_warmstart), True)):
         if _value != _default:
             _resume_fingerprint[_knob] = _value
     start_epoch = 0
@@ -3425,17 +3419,6 @@ if __name__ == "__main__":
                              "Gegenstueck zu build_cache_incremental --file-list; gedacht "
                              "fuer rotierende Fenster, die sich nicht als Regex schreiben "
                              "lassen.")
-    parser.add_argument("--moon-target-source", choices=["label", "played"], default="label",
-                        help="Quelle des Moon-Order-Trainingsziels (PREREG_moon_stack_order.md "
-                             "par.12.1, Arm v29-b04). 'label' = Bestand: das Record-Feld "
-                             "moon_order_target -- laut par.12.0 ein No-Op, weil sein Bewerter "
-                             "die Fabriken nicht liest und das Label IMMER die kanonische "
-                             "Reihenfolge ist. 'played' = die von der SUCHE bevorzugte "
-                             "Reihenfolge aus der policy-Verteilung des Records (bei aktivem "
-                             "Fan-out traegt jeder Kandidat seine moon_order mit "
-                             "Besuchswahrscheinlichkeit) -- braucht KEINE neue Erzeugung. "
-                             "Aendert die gecachten Ziele und geht deshalb in den "
-                             "Fenster-Cache-Schluessel ein.")
     parser.add_argument("--moon-loss-weight", type=float, default=1.0,
                         help="Gewicht des Moon-Order-Terms im Policy-Loss (train.py: "
                              "plackett_luce_moon_loss, auf sun_mask gemittelt und auf p_loss "
@@ -3664,6 +3647,10 @@ if __name__ == "__main__":
     _retired_err = retired_towers_option_error(sys.argv[1:], _RECIPE_PRE["recipe"] if _RECIPE_PRE else None)
     if _retired_err is not None:
         parser.error(_retired_err)
+    # E7 Schritt 10 (2026-12-21): zurueckgebaute Umgebungsknoepfe (auch aus dem Rezept-env) brechen ab.
+    _retired_env = retired_env_error()
+    if _retired_env is not None:
+        parser.error(_retired_env)
     # Rezeptdatei: EIN zusaetzlicher Schritt statt des direkten parse_args-Aufrufs --
     # ohne --recipe ein normaler parse_args (plus --recipe/--class).
     try:
@@ -3695,11 +3682,7 @@ if __name__ == "__main__":
             _recipe_info["engine_config_check"] = {"expected": _expected, "deviations": [],
                                                    "source": "train.py-Prozess"}
 
-    # Der BLOCK-Schluessel liest den Schalter aus der Umgebung
-    # (file_cache_key._moon_target_source_key) -- ohne dieses Setzen wuerde ein
-    # b04-Lauf die Bloecke von b03 mit den LABEL-Zielen wiederverwenden.
-    os.environ["MOSAIC_MOON_TARGET_SOURCE"] = args.moon_target_source
-    # Ast M: der Cache-Knopf folgt dem Kopf (Muster der Zeile darueber).
+    # Ast M: der Cache-Knopf folgt dem Kopf (der BLOCK-Schluessel liest ihn aus der Umgebung).
     if args.value_head == "margin":
         os.environ["MOSAIC_CACHE_MARGIN_DIST"] = "1"
     train(version_name=args.name, load_version=args.load, input_epoch=args.epochs,
@@ -3719,7 +3702,7 @@ if __name__ == "__main__":
           value_head=args.value_head,
           head_warmstart=not args.no_head_warmstart, extra_data_dir=args.extra_data_dir,
           cache_file=args.cache_file,
-          moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
+          moon_loss_weight=args.moon_loss_weight, file_list=args.file_list,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
           recipe_info=_recipe_info,

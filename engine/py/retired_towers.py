@@ -20,10 +20,19 @@ vor dem eingefrorenen Basisnetz" (`--tiling-module-stage`, `--tiling-module-spec
 einen Gesamtnetz-Checkpoint (Schluessel mit Praefix `tiling_module.`), der sonst still als
 Basisnetz geladen worden waere (der Einleser ignoriert fremde Schluessel nur mit strict=False).
 
+Vierte Tabelle (Schritt 10, Rest, 2026-12-21): `RETIRED_STEP10_OPTIONS`, die zurueckgebauten
+Rezept-Felder `conjunction_head` und `moon_target_source` (Letzteres auch als CLI-Option
+`--moon-target-source`). Dazu `retired_env_error` fuer die zurueckgebauten Umgebungsknoepfe
+`MOSAIC_MOON_TARGET_SOURCE` (nur noch leer oder `label`) und `MOSAIC_MASK_DICE_TRIGGER` (nur noch
+nicht `1`): ein gesetzter Knopf wuerde sonst still ignoriert und lieferte einen anderen Cache
+als der Lauf, der ihn einst setzte.
+
 Rueckholen: aus der Git-Historie (Commit vor dem Rueckbau-Commit E3 bzw. E7;
 `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 9 bzw. 10).
 """
 from __future__ import annotations
+
+import os
 
 # dest-Namen der entfernten train.py-Optionen (CLI-Flag = "--" + dest mit "-" statt "_").
 RETIRED_TOWERS_OPTIONS = (
@@ -38,6 +47,9 @@ RETIRED_G3_PLAN_T_OPTIONS = ("weight_decay", "margin_form_search_mu")
 
 # dest-Namen des zurueckgebauten Arms D3, Tiling-Modul vor dem Basisnetz (E7, 2026-12-21).
 RETIRED_D3_OPTIONS = ("tiling_module_stage", "tiling_module_spec")
+
+# dest-Namen bzw. Rezept-Felder der zurueckgebauten Parameter aus Schritt 10, Rest (2026-12-21).
+RETIRED_STEP10_OPTIONS = ("conjunction_head", "moon_target_source")
 
 # Marker-Puffer im state_dict eines Tuerme-Checkpoints (frueher `neural_net.TOWERS_MARKER_KEY`).
 TOWERS_MARKER_KEY = "towers_marker"
@@ -55,6 +67,14 @@ _SUFFIX_G3_PLAN_T = ("Weight Decay und Form-Ziel aus der Suche zurueckgebaut (E7
 _SUFFIX_D3 = ("Tiling-Modul D3 zurueckgebaut (E7, 2026-12-21), Verdikt "
               "PREREG_entity_net_tiling.md par.4i-h-5 (Arena -8,44 je Partie); Rueckholen aus der "
               "Git-Historie.")
+
+_SUFFIX_STEP10 = ("zurueckgebaut (E7, Schritt 10, 2026-12-21): conjunction_head war immer False, "
+                  "moon_target_source=played hat nie getragen (PREREG_moon_stack_order.md); "
+                  "Rueckholen aus der Git-Historie (dead_arm_removal_plan.md Schritt 10).")
+
+# Zurueckgebaute Umgebungsknoepfe (`retired_env_error`).
+_RETIRED_ENV_MOON = "MOSAIC_MOON_TARGET_SOURCE"
+_RETIRED_ENV_DICE = "MOSAIC_MASK_DICE_TRIGGER"
 
 
 def _retired_options_found(options, argv, recipe) -> list:
@@ -77,16 +97,38 @@ def _retired_options_found(options, argv, recipe) -> list:
 
 def retired_towers_option_error(argv=None, recipe=None) -> str | None:
     """Fehlertext, wenn die Kommandozeile `argv` (Liste der Argumente) oder ein Rezept
-    (`common` und alle `classes`) eine entfernte Option setzt (Tuerme-, Plan-T- oder D3-Tabelle,
-    je mit eigenem Hinweis); sonst None. Aufruf VOR dem Parser-Lauf, damit die
+    (`common` und alle `classes`) eine entfernte Option setzt (Tuerme-, Plan-T-, D3- oder
+    Schritt-10-Tabelle, je mit eigenem Hinweis); sonst None. Aufruf VOR dem Parser-Lauf, damit die
     Meldung den Hinweis traegt."""
     parts = []
     for options, suffix in ((RETIRED_TOWERS_OPTIONS, _SUFFIX),
                             (RETIRED_G3_PLAN_T_OPTIONS, _SUFFIX_G3_PLAN_T),
-                            (RETIRED_D3_OPTIONS, _SUFFIX_D3)):
+                            (RETIRED_D3_OPTIONS, _SUFFIX_D3),
+                            (RETIRED_STEP10_OPTIONS, _SUFFIX_STEP10)):
         found = _retired_options_found(options, argv, recipe)
         if found:
             parts.append(f"Option(en) {', '.join(found)}: {suffix}")
+    return " ".join(parts) if parts else None
+
+
+def retired_env_error(environ=None) -> str | None:
+    """Fehlertext, wenn die Umgebung einen zurueckgebauten Knopf setzt; sonst None.
+
+    * `MOSAIC_MOON_TARGET_SOURCE`: nur leer oder `label` (Bestand) ist noch erlaubt; `played`
+      und jeder andere Wert bricht ab (frueher galten ungueltige Werte still als `label`).
+    * `MOSAIC_MASK_DICE_TRIGGER`: `1` bricht ab (jeder andere Wert war schon vorher aus).
+    `environ`: Mapping, Standard `os.environ`. Aufruf am Programmanfang von `train.py` und
+    `tools/build_cache_incremental.py`, VOR jeder Schluesselrechnung."""
+    env = os.environ if environ is None else environ
+    parts = []
+    moon = (env.get(_RETIRED_ENV_MOON) or "").strip().lower()
+    if moon and moon != "label":
+        parts.append(f"{_RETIRED_ENV_MOON}={env.get(_RETIRED_ENV_MOON)!r}: nur leer oder 'label' "
+                     f"ist noch erlaubt, Ziel 'played' {_SUFFIX_STEP10}")
+    if env.get(_RETIRED_ENV_DICE) == "1":
+        parts.append(f"{_RETIRED_ENV_DICE}=1: Ausloeser-Maske der Klasse W zurueckgebaut (E7, "
+                     "Schritt 10, 2026-12-21), Verdikt PREREG_asymmetric_selfplay.md; Rueckholen "
+                     "aus der Git-Historie (dead_arm_removal_plan.md Schritt 10).")
     return " ".join(parts) if parts else None
 
 

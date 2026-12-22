@@ -582,8 +582,7 @@ def main() -> int:
     # ---- Daten ----
     t_data = time.monotonic()
     train_files = _files_in_data(args.train_list, DATA_DIR)
-    ds_kwargs = dict(value_target_variant=st["value_target_variant"], encoder="2d", conjunction_head=False,
-                     moon_target_source=st["moon_target_source"])
+    ds_kwargs = dict(value_target_variant=st["value_target_variant"], encoder="2d")
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), train_files, **ds_kwargs)
     cache_path = Path(args.train_cache_file) if args.train_cache_file else Path(DATA_DIR) / f".cache_{wk.key}.h5"
     build_info = ensure_monolith(

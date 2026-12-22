@@ -33,7 +33,7 @@ FILES = ["data/selfplay_test-a_0001.pkl", "data/selfplay_test-b_0001.pkl"]
 def _block_key():
     return file_cache_key.per_file_cache_key(
         "selfplay_test-a_0001.pkl", file_size=1234, value_target_variant="nortv", encoder="2d",
-        conjunction_head=False, bootstrap_native=True)
+        bootstrap_native=True)
 
 
 class ChipMemoryCacheKeys(unittest.TestCase):

@@ -88,7 +88,6 @@ class LoaderReplicaTests(unittest.TestCase):
             ("start_without_search", start, True, {}, 0.0),
             ("start_by_search", start_search, True, {}, 1.0),
             ("start_by_search_but_ptv_false", start_search_invalid, True, {}, 0.0),
-            ("asym_masked", _step(), True, {"asym_masked": lambda s: True}, 0.0),
             ("no_file_policy_carrier", _step(), True, {"file_policy_carrier": False}, 0.0),
         ]
         for name, step, ignore, kw, expected in cases:

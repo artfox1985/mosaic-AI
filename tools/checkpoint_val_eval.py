@@ -92,7 +92,7 @@ BOOTSTRAP_DRAWS_DEFAULT = 1000
 # Umgebung des Trainingslaufs v35-b01, wenn kein --train-manifest angegeben ist.
 # Pruefstellen: tools/night_v35_chain.sh:41-54 und `mosaic_env` in
 # models/manifest_train_v35-b01_20261004_200022.json (dort zusaetzlich
-# MOSAIC_MOON_TARGET_SOURCE=label, das train.py selbst aus dem Flag setzt, train.py:3527).
+# MOSAIC_MOON_TARGET_SOURCE=label; der Knopf ist am 2026-12-21 zurueckgebaut und steht nicht mehr hier).
 BUILTIN_ENV_V35 = {
     "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_v35.json",
     "MOSAIC_DATA_EXCLUDE": ("selfplay_v29-b11-probe_|selfplay_depth|selfplay_s4states|"
@@ -100,14 +100,13 @@ BUILTIN_ENV_V35 = {
     "MOSAIC_FEATURES_FROM_RUST": "1",
     "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
     "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
-    "MOSAIC_MOON_TARGET_SOURCE": "label",
     "MOSAIC_VAL_POOL": "^selfplay_v34-b01-",
 }
 
 # Rezept-Teil, der Val-Datensatz und Val-Verlust bestimmt (cli_args des v35-b01-Manifests).
 BUILTIN_RECIPE_V35 = {
-    "value_target_variant": "nortv", "encoder": "2d", "conjunction_head": False,
-    "moon_target_source": "label", "value_target_lambda": 0.7, "value_head": "wdl",
+    "value_target_variant": "nortv", "encoder": "2d",
+    "value_target_lambda": 0.7, "value_head": "wdl",
     "exclude_round5": False, "moon_loss_weight": 0.0,
     "value_weight": None, "points_weight": None,
 }
@@ -121,6 +120,8 @@ REMOVED_TRAIN_KNOBS = {
     "surprise_alpha": (0.0,), "surprise_confidence_min": (0.0,),
     "weight_average": ("none",), "reinit_points_head": (False,),
     "points_dist_bins": (None, 0),
+    "moon_target_source": ("label",),
+    "conjunction_head": (False,),
 }
 
 
@@ -251,6 +252,12 @@ def resolve_env_and_recipe(args) -> tuple[dict, dict, str, dict | None]:
         target_env = dict(BUILTIN_ENV_V35)
         recipe = dict(BUILTIN_RECIPE_V35)
         source = "builtin_v35 (tools/night_v35_chain.sh:41-54, manifest_train_v35-b01)"
+    # E7 Schritt 10 (2026-12-21): ein zurueckgebauter Knopf (z.B. MOSAIC_MOON_TARGET_SOURCE=played) im
+    # Manifest-`mosaic_env` beschriebe einen Lauf, den dieses Werkzeug nicht mehr nachbilden kann.
+    from retired_towers import retired_env_error
+    _retired_env = retired_env_error(target_env)
+    if _retired_env is not None:
+        raise SystemExit(f"ABBRUCH: {_retired_env}")
     if getattr(args, "margin_fields", False):
         # PREREG_entity_value_target.md par.4l: realisierte Margins (M*, m_now) fuer JEDEN
         # Checkpoint, auch WDL-Netze. Der Knopf haengt nur Felder an den Cache an
@@ -296,7 +303,7 @@ def file_row_ranges(val_files, ds, recipe, data_dir) -> tuple[list, dict]:
     from corpus_io import load_records_fh
 
     kwargs = {"value_target_variant": recipe["value_target_variant"],
-              "encoder": recipe["encoder"], "conjunction_head": bool(recipe.get("conjunction_head", False))}
+              "encoder": recipe["encoder"]}
     fields = ("rounds", "wdl_outcome", "values")
     ranges, start = [], 0
     n_block, n_pkl, mismatches = 0, 0, []
@@ -893,8 +900,7 @@ def main() -> int:
     # 4. Val-Datensatz wie train.py (train.py:1709-1712), Cache ueber den Namen
     wk = corpus_dataset.window_cache_key(
         str(DATA_DIR), val_files, value_target_variant=recipe["value_target_variant"],
-        encoder=data_encoder, conjunction_head=bool(recipe.get("conjunction_head", False)),
-        moon_target_source=recipe["moon_target_source"])
+        encoder=data_encoder)
     if len(wk.files) != len(val_files):
         raise SystemExit(f"ABBRUCH: MOSAIC_DATA_EXCLUDE nimmt {len(val_files) - len(wk.files)} "
                          f"Val-Dateien heraus -- die Liste passt nicht zur Umgebung.")
@@ -907,9 +913,7 @@ def main() -> int:
     t_data0 = time.time()
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                       value_target_variant=recipe["value_target_variant"],
-                                      encoder=data_encoder,
-                                      conjunction_head=bool(recipe.get("conjunction_head", False)),
-                                      moon_target_source=recipe["moon_target_source"])
+                                      encoder=data_encoder)
     if ds.final_margin is not None:
         raise SystemExit("ABBRUCH: Val-Datensatz traegt final_margin (MOSAIC_CACHE_FINAL_MARGIN) "
                          "ohne Margen-Rezept -- das Batch-Tupel passt dann nicht.")

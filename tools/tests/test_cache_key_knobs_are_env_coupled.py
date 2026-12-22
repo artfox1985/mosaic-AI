@@ -20,7 +20,7 @@ MOSAIC_DATA_EXCLUDE), haben dieses Problem nie gehabt.
 Wer einen neuen Knopf hinzufuegt, hat zwei zulaessige Wege:
   (a) gar kein Parameter -- die Funktion liest die Umgebung selbst, oder
   (b) Parameter mit Default `None` = "frag die Umgebung" (der Weg, den
-      `moon_target_source` seit dem 2026-09-16 geht).
+      `moon_target_source` ging, bis der Knopf am 2026-12-21 zurueckgebaut wurde).
 Ein dritter Weg, ein Sachwert als Default, ist genau der Vorfall oben. Wer ihn
 doch braucht, traegt ihn samt Begruendung in ALTBESTAND_MIT_SACHDEFAULT ein --
 dann steht wenigstens im Baum, warum.
@@ -56,9 +56,6 @@ ALTBESTAND_MIT_SACHDEFAULT = {
         "Wie oben; alle Aufrufer reichen ihn durch. Der Default 'flat' ist "
         "allerdings ein ECHTER anderer Datensatz als '2d' -- Wiedervorlage, "
         "sobald jemand den Schluessel ohnehin anfasst.",
-    "conjunction_head":
-        "Wie oben; alle Aufrufer reichen ihn durch, Default False ist der "
-        "Bestandszustand.",
 }
 
 
@@ -80,44 +77,10 @@ class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
         self.assertFalse(
             verstoesse,
             "Neuer Knopf mit Sachwert als Default: " + ", ".join(verstoesse) +
-            ". Entweder Default None (dann die Umgebung im Rumpf abfragen, "
-            "Vorbild moon_target_source) oder mit Begruendung in "
+            ". Entweder Default None (dann die Umgebung im Rumpf abfragen) "
+            "oder mit Begruendung in "
             "ALTBESTAND_MIT_SACHDEFAULT eintragen. Hintergrund: der Modulkopf "
             "dieses Tests.")
-        # Der Knopf aus dem Vorfall: Default muss None sein (kein Altbestand-Eintrag).
-        self.assertIsNone(
-            sig.parameters["moon_target_source"].default,
-            "moon_target_source hat wieder einen Sachwert als Default. Genau so "
-            "hat b04 am 2026-09-16 b03s Monolithen ueberschrieben: fuenf von "
-            "sieben Aufrufern reichen den Knopf nicht durch, und der Default "
-            "ist der Schluessel eines anderen Datensatzes.")
-
-    def test_env_coupling_actually_works(self):
-        """Nicht nur die Signatur, sondern das Verhalten: ein Aufrufer, der den
-        Knopf VERGISST, muss bei gesetzter Umgebung trotzdem den richtigen
-        Schluessel bekommen. Das ist der eigentliche Schutz."""
-        files = ["selfplay_test_a.pkl", "selfplay_test_b.pkl"]
-        kw = dict(value_target_variant="nortv", encoder="2d",
-                  conjunction_head=False)
-        previous = os.environ.get("MOSAIC_MOON_TARGET_SOURCE")
-        try:
-            os.environ.pop("MOSAIC_MOON_TARGET_SOURCE", None)
-            without_env = corpus_dataset.window_cache_key("data", files, **kw).key
-            os.environ["MOSAIC_MOON_TARGET_SOURCE"] = "played"
-            forgotten = corpus_dataset.window_cache_key("data", files, **kw).key
-            explicit = corpus_dataset.window_cache_key(
-                "data", files, moon_target_source="played", **kw).key
-        finally:
-            if previous is None:
-                os.environ.pop("MOSAIC_MOON_TARGET_SOURCE", None)
-            else:
-                os.environ["MOSAIC_MOON_TARGET_SOURCE"] = previous
-        self.assertEqual(forgotten, explicit,
-                         "Vergessener Knopf ergibt einen anderen Schluessel als "
-                         "der gesagte -- die Env-Kopplung greift nicht.")
-        self.assertNotEqual(without_env, explicit,
-                            "'played' und der Bestand teilen sich einen "
-                            "Schluessel -- zwei Datensaetze unter einem Namen.")
 
     def test_chip_memory_knob_is_env_coupled_without_parameter(self):
         """Ast C (par.4m), Weg (a): `MOSAIC_CHIP_MEMORY_FEATURES` hat KEINEN
@@ -132,7 +95,7 @@ class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
         self.assertFalse([n for n in sig.parameters if "chip" in n.lower()],
                          "Chip-Knopf als Parameter: Bringschuld statt Holschuld")
         files = ["selfplay_test_a.pkl", "selfplay_test_b.pkl"]
-        kw = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
+        kw = dict(value_target_variant="nortv", encoder="2d")
         knobs = ("MOSAIC_CHIP_MEMORY_FEATURES", "MOSAIC_SUPPLY_DEMAND_FEATURES")
         previous = {k: os.environ.get(k) for k in knobs}
         try:

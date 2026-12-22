@@ -233,7 +233,7 @@ def merge(parts, target, window_key=None, mask_parts=None):
 
 
 def window_key_for_entries(data_dir, entries, *, value_target_variant,
-                           encoder, conjunction_head):
+                           encoder):
     """Der Fenster-Schluessel, den ein Zusammenfueger auf den Monolithen praegt
     -- in DER Pfadform, in der die Verbraucher ihn rechnen.
 
@@ -255,7 +255,7 @@ def window_key_for_entries(data_dir, entries, *, value_target_variant,
     return corpus_dataset.window_cache_key(
         data_dir, [os.path.abspath(f) for f in entries],
         value_target_variant=value_target_variant,
-        encoder=encoder, conjunction_head=conjunction_head)
+        encoder=encoder)
 
 
 def main():
@@ -299,8 +299,7 @@ def main():
     bloecke = [b for b in bloecke if b]
     n_w = max(1, min(a.workers, len(bloecke)))
 
-    kwargs = dict(encoder=a.encoder, value_target_variant=a.value_target_variant,
-                  conjunction_head=False)
+    kwargs = dict(encoder=a.encoder, value_target_variant=a.value_target_variant)
     print(f"📦 {len(dateien)} Dateien auf {len(bloecke)} Bloecke "
           f"(~{len(dateien)//max(1,len(bloecke))} Dateien je Block), {n_w} gleichzeitig",
           flush=True)
@@ -337,7 +336,7 @@ def main():
     window_key = window_key_for_entries(
         a.data_dir, dateien,
         value_target_variant=a.value_target_variant,
-        encoder=a.encoder, conjunction_head=False)
+        encoder=a.encoder)
 
     t1 = time.time()
     felder = merge(teile, a.out, window_key=window_key)
@@ -358,7 +357,6 @@ def main():
         # Default "default", waehrend train.py "nortv" als Default fuehrt --
         # zwei verschiedene Schluessel auf demselben Korpus.
         "value_target_variant": a.value_target_variant,
-        "conjunction_head": False,  # K7: Kopf entfernt; Feld bleibt, Schluessel-Material unveraendert
         "data_exclude": os.environ.get("MOSAIC_DATA_EXCLUDE"),
         "carrier_manifest": os.environ.get("MOSAIC_CARRIER_MANIFEST"),
         "limit": a.limit,

@@ -18,9 +18,9 @@ Inhalt der Datei wirklich zu dem Schluessel gehoert, den es aufpraegt -- es
 GLAUBT der Kommandozeile. Wer hier die falschen Parameter angibt, praegt der
 Datei eine falsche Selbstauskunft auf und macht den Waechter blind. Die
 Parameter (`--data-dir`, `--encoder`, `--value-target-variant`,
-`--conjunction-head`, MOSAIC_DATA_EXCLUDE, MOSAIC_CARRIER_MANIFEST,
-MOSAIC_CACHE_NOPACK, MOSAIC_CACHE_F32, MOSAIC_IGNORE_POLICY_TARGET_VALID,
-MOSAIC_REACH_TARGET_K1) muessen deshalb EXAKT die des Bau-Laufs sein --
+MOSAIC_DATA_EXCLUDE, MOSAIC_CARRIER_MANIFEST,
+MOSAIC_CACHE_NOPACK, MOSAIC_CACHE_F32, MOSAIC_IGNORE_POLICY_TARGET_VALID)
+muessen deshalb EXAKT die des Bau-Laufs sein --
 nachzulesen in dessen Artefakt (`evaluations/artifacts/cache_build_*.json`).
 Der Zeilenzahl-Abgleich unten (`values.shape[0]`) ist der einzige billige
 Gegencheck, den es gibt, und er ist schwach: er faengt eine falsche
@@ -90,7 +90,7 @@ def main():
 
     wk = corpus_dataset.window_cache_key(
         a.data_dir, files, value_target_variant=a.value_target_variant,
-        encoder=a.encoder, conjunction_head=False)
+        encoder=a.encoder)
 
     with h5py.File(a.cache_file, "r") as hf:
         attrs = dict(hf.attrs)

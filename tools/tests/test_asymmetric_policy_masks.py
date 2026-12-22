@@ -5,8 +5,8 @@
 
 * S-Maske (Stoerer, `MOSAIC_AGGR_OWN_Q_EPS`): zurueckgebaut; die Variable bricht ab.
 * Wuerfel-Eroeffnung: `MOSAIC_MASK_DICE_PHASE_VALUE` (aktiv, Rezept g3).
-* Die W-Ausloeser-Maske (`MOSAIC_MASK_DICE_TRIGGER`, Default aus, in keinem Rezept) hat keine
-  Tests mehr (Stufe 2 des Test-Reviews, 2026-12-20).
+* Die W-Ausloeser-Maske (`MOSAIC_MASK_DICE_TRIGGER`) ist am 2026-12-21 zurueckgebaut; die
+  Variable bricht ab (`tools/tests/test_retired_towers.py`).
 """
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "engine" / "py"))
 
 EPS_ENV = "MOSAIC_AGGR_OWN_Q_EPS"
-DICE_ENV = "MOSAIC_MASK_DICE_TRIGGER"
 
 
 class _Env:
@@ -49,8 +48,8 @@ class _Env:
 
 class CacheKeys(unittest.TestCase):
     FILES = ["selfplay_asym_a.pkl", "selfplay_asym_b.pkl"]
-    WINDOW_KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
-    BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d", conjunction_head=False,
+    WINDOW_KW = dict(value_target_variant="nortv", encoder="2d")
+    BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d",
                     bootstrap_native=True)
 
     def _keys(self):
@@ -66,7 +65,7 @@ class CacheKeys(unittest.TestCase):
         from file_cache_key import per_file_cache_key
         from retired_arms import require_aggr_own_q_eps_unset
         for value in ("0.02", "abc"):
-            with _Env(**{EPS_ENV: value, DICE_ENV: None}):
+            with _Env(**{EPS_ENV: value}):
                 with self.assertRaises(SystemExit) as ctx:
                     require_aggr_own_q_eps_unset()
                 self.assertIn("PREREG_asymmetric_selfplay.md", str(ctx.exception))
@@ -100,9 +99,9 @@ class DicePhaseValueMask(unittest.TestCase):
         return wk.key, wk.material, per_file_cache_key(CacheKeys.FILES[0], **CacheKeys.BLOCK_KW)
 
     def test_knob_changes_both_keys(self):
-        with _Env(**{EPS_ENV: None, DICE_ENV: None, PHASE_ENV: None}):
+        with _Env(**{EPS_ENV: None, PHASE_ENV: None}):
             w0, _, b0 = self._keys()
-        with _Env(**{EPS_ENV: None, DICE_ENV: None, PHASE_ENV: "1"}):
+        with _Env(**{EPS_ENV: None, PHASE_ENV: "1"}):
             w1, material, b1 = self._keys()
         self.assertIn("+maskdicephasevalue_v1", material)
         self.assertNotEqual(w0, w1, "Fenster-Schluessel ignoriert MOSAIC_MASK_DICE_PHASE_VALUE")

@@ -30,11 +30,11 @@ import neural_net as nn_  # noqa: E402
 from file_cache_key import per_file_cache_key  # noqa: E402
 
 FILES = ["selfplay_ff_a.pkl", "selfplay_ff_b.pkl"]
-WINDOW_KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
-BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d", conjunction_head=False,
+WINDOW_KW = dict(value_target_variant="nortv", encoder="2d")
+BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d",
                 bootstrap_native=True)
 # Knoepfe, die die Schluessel sonst mitfaerben bzw. die Aussage der Tests veraendern.
-NEUTRAL = ("MOSAIC_CARRIER_MANIFEST", "MOSAIC_MOON_TARGET_SOURCE", "MOSAIC_SPECIAL_PLANES_OFF",
+NEUTRAL = ("MOSAIC_CARRIER_MANIFEST", "MOSAIC_SPECIAL_PLANES_OFF",
            "MOSAIC_DATA_EXCLUDE", "MOSAIC_FEATURES_FROM_RUST", ff.KNOB)
 
 

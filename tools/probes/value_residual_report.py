@@ -523,15 +523,12 @@ def eval_net(version: str, part_out: str, device_name: str | None, batch_size: i
     val_files = _files_in_data(str(_ROOT / val_list), DATA_DIR)
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), val_files,
                                          value_target_variant=st["value_target_variant"],
-                                         encoder="2d", conjunction_head=False,
-                                         moon_target_source=st["moon_target_source"])
+                                         encoder="2d")
     val_cache = Path(DATA_DIR) / f".cache_{wk.key}.h5"
     if len(wk.files) != len(val_files) or not val_cache.exists():
         raise SystemExit(f"ABBRUCH: Val-Cache {val_cache.name} fehlt oder Dateien ausgeschlossen")
     dsv = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
-                                       value_target_variant=st["value_target_variant"], encoder="2d",
-                                       conjunction_head=False,
-                                       moon_target_source=st["moon_target_source"])
+                                       value_target_variant=st["value_target_variant"], encoder="2d")
     ranges, align_report = file_row_ranges(
         val_files, dsv, {"value_target_variant": st["value_target_variant"], "encoder": "2d"}, DATA_DIR)
     sorted_names = sorted(n for n, _, _ in ranges)

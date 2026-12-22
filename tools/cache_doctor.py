@@ -756,7 +756,7 @@ def build_findings(caches: list, missing: list, build_artifacts: list) -> list:
                 "empfehlung": "Dieselbe Dateiliste mit zwei verschiedenen Schluesseln "
                               "heisst: zwischen den Laeufen hat ein DATEN-Knopf "
                               "gewechselt (Encoder, value-target-variant, "
-                              "conjunction-head, Traeger-Manifest, "
+                              "Traeger-Manifest, "
                               "MOSAIC_MOON_TARGET_SOURCE ...) ODER der Listenpfad, denn "
                               "der Schluessel haengt an den ABSOLUTEN Pfaden der "
                               "Korpusdateien. Genau richtig so, wenn die Knoepfe im "

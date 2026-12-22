@@ -139,9 +139,9 @@ class CacheKeys(unittest.TestCase):
     CODE = (
         "import corpus_dataset, file_cache_key\n"
         "wk = corpus_dataset.window_cache_key('data', ['data/selfplay_test-a_0001.pkl'],"
-        " value_target_variant='nortv', encoder='2d', conjunction_head=False)\n"
+        " value_target_variant='nortv', encoder='2d')\n"
         "bk = file_cache_key.per_file_cache_key('selfplay_test-a_0001.pkl', file_size=1234,"
-        " value_target_variant='nortv', encoder='2d', conjunction_head=False, bootstrap_native=True)\n"
+        " value_target_variant='nortv', encoder='2d', bootstrap_native=True)\n"
         "print(json.dumps([wk.material, wk.key, bk]))\n"
     )
 

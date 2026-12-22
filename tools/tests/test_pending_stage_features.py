@@ -306,7 +306,7 @@ class CacheKeys(unittest.TestCase):
         files = ["data/selfplay_test-a_0001.pkl", "data/selfplay_test-b_0001.pkl"]
         block = file_cache_key.per_file_cache_key(
             "selfplay_test-a_0001.pkl", file_size=1234, value_target_variant="nortv", encoder="2d",
-            conjunction_head=False, bootstrap_native=True)
+            bootstrap_native=True)
         return corpus_dataset.window_cache_key("data", files).key, block
 
     def test_knob_moves_both_keys_and_the_width(self):
