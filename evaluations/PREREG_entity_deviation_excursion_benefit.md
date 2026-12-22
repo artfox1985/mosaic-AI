@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu einem Trainings-Kontrast, verschoben nach g4 oder spaeter (par.10.6). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7) -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm vorregistrieren, Neuziehen unter 3 legalen Aktionen (par.10.7); Robustheits-Messung auf fremden Stellungen (par.10.8), Leseregel wartet auf Nutzer-Freigabe -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1081,3 +1081,128 @@ gemeinsam mit `PREREG_targeted_branching.md` und `PREREG_adaptive_sims.md`. Fuer
   gegen die Obergrenze einer Ziehung nach KL; daraus der Spielraum fuer K7 (dort par.6 Nr. 1 und 2);
 - den Anteil erzwungener Abweichungen mit genau einer Alternative (`legal=2 candidates=1`, dort par.6 Nr. 3).
 Beides ist Vorgabe fuer F3 (par.10.5 Nr. 4), kein Nutzennachweis; der Nachweis bleibt beim Kontrast in par.10.6.
+
+**Erster Befund (2026-12-22, dort par.7b, Vollzaehlung g4-Korpus Seed 1):** 25,9 % [25,1; 26,7] der 10.882
+Weg-C-Stellen der Klasse policy (dice: 25,0 % von 1.975) haben genau eine Alternative; die Auswahl unter bis zu 6
+Kandidaten (`deviate.rs:81-89`) laeuft dort leer. 85,6 % dieser Stellen sind die Mondwahl (`choose_moon_top`), 12,5 % die
+Zweierwahl Aufhoeren/Weiterziehen am Kuppelstapel. Damit ist rund jede vierte Weg-C-Abweichung die Gegenwahl einer
+Zweierentscheidung. Vorgabe fuer F3 (Nutzer-Entscheid offen): Stellen mit weniger als 3 legalen Aktionen
+ueberspringen oder neu ziehen. Ob die Gegenwahl dort schadet oder nuetzt, ist nicht gemessen; Diag-2 (par.10.4b)
+trennt die Kosten nicht nach Aktionsart.
+
+**Nutzer-Entscheid 2026-12-22 zur Richtung von F3:** *"ich denk weg c sollte sich mehr damit beschäftigen tiefer
+einzutauchen wo netz und suche auseinanderliegen. dann stellt sich die frage Stellen mit weniger als 3 legalen
+Aktionen in Weg C zu überspringen vielleicht gar nicht mehr. und wenn sie sich doch stellt, neu ziehen"*. Daraus:
+- Die Optimierung von Weg C geht in Richtung K7 (par.7): die Stelle nach der Diskrepanz von Suche und Prior waehlen,
+  nicht blind aus dem Seed. Der Spielraum dafuer kommt aus der Kartierung (`PREREG_search_prior_divergence_map.md`
+  par.6 Nr. 2), die Bauform wird nach deren Lauf vorregistriert.
+- Ein eigener Umbau "Stellen unter 3 legalen Aktionen ueberspringen" am heutigen Weg C entfaellt. Bleibt die Frage
+  in der K7-Bauform bestehen, wird an solchen Stellen NEU GEZOGEN, nicht uebersprungen.
+- HERLEITUNG, nicht gemessen, warum sie sich womoeglich nicht stellt: K7 spielt den Favoriten des Priors, waehlt also
+  nicht unter Zufallskandidaten. Eine Zweierwahl ist dort nur dann eine Stelle, wenn Prior und Suche sich an ihr
+  widersprechen, und dann ist die Gegenwahl genau der Zug, den das Netz selbst spielen wuerde.
+- Unveraendert: der Nachweis eines Nutzens bleibt beim Kontrast (par.10.6); K7 ist ein eigener Faktor, kein Bestand.
+
+**Nachtrag 2026-12-22, Richtung offen bis zum Kontrast.** Auf die Frage "nach Diskrepanz oder fuer mehr
+Vielfalt?" (Gegenvorschlag: Ausflug als Diskrepanz-Arm, Weg C als gezielte Vielfalt fuer den Wertkopf) entschied der
+Nutzer: *"Erst den Trainings-Kontrast abwarten. grundidee ist die gefahr etwas abzufangen wenn das netz nicht gegen
+sich selbst spielt und somit stellungen bewerten muss die weniger bekannt sind. und halt das netz prinzipiell
+stabiler aufzusetzen und das maximum an trainingseffekt rauszuholen."* Daraus:
+- Die Richtung von F3 (K7 nach Diskrepanz, oder Vielfalt) wird erst NACH dem Kontrast aus par.10.6 festgelegt; der
+  obere Entscheid desselben Tages gilt bis dahin als Arbeitsrichtung, nicht als Bauauftrag. Die Neuzieh-Regel fuer
+  Stellen unter 3 legalen Aktionen bleibt fuer jede Bauform.
+- **Zweck in Nutzerworten, Massstab fuer die Lesart des Kontrasts:** Stellungen abfangen, die das Netz nur gegen
+  einen fremden Gegner sieht (Robustheit ausserhalb des Selbstspiels), ein stabileres Netz, und das Maximum an
+  Trainingswirkung. Ein Kontrast, der nur das Selbstspiel misst, beantwortet den ersten Punkt nicht; dafuer sind die
+  Reaktions-Messungen R1 und R2 (par.7) und Gegner ausserhalb der eigenen Linie (z.B. die eingefrorene Tessa) die
+  Quelle. Geprueft 2026-12-22: die Leseregel von par.10.6 deckt das NICHT ab, sie liest nur die gepaarte Arena
+  W+ gegen W- (Zeile "Gepaarte Arena W+ gegen W-" in par.10.6), also zwei Netze derselben Linie gegeneinander; R2
+  ist ungebaut (par.7, "R2 bleibt ungebaut"). Vorschlag fuer die Fassung vor dem Start (nicht bestaetigt): beide
+  Arme zusaetzlich gegen einen festen fremden Gegner (eingefrorene Tessa, Anker `hv1_anchor_seg2`), gepaart je
+  Seed, Margin auf Block-Ebene; Robustheit gilt als gezeigt, wenn W+ dort mit CI ueber 0 vor W- liegt, auch wenn
+  die Spiegel-Arena null zeigt. ABGELOEST durch par.10.8 (Nutzer: *"ich denk das lässt sich nicht einfach über die
+  arena lösen. wir wissen schlicht nicht wie unterschiedlich die netze spielen"*).
+
+**Rollen-Entscheid 2026-12-22 (Nutzer):** *"mag sein dass vielfalt punkte kostet, aber ich hoff mal dass das netz
+auch daraus lernt (siege und niederlagen). dann lass es mal so stehen mit ausflug für diskrepanz und umgebauter weg c
+für vielfalt."* Damit:
+- **Ausflug = Diskrepanz-Arm**, Bauform wie heute (`excursion_kl_weight` 1, `PREREG_targeted_branching.md`).
+- **Weg C = Vielfalt-Arm, umgebaut.** K7 (Abweichen nach Diskrepanz) entfaellt fuer Weg C. Die Bauform des Umbaus
+  wird vorregistriert; feste Vorgabe daraus: an Stellen unter 3 legalen Aktionen neu ziehen (par.7b der
+  Kartierung: rund 25 % der heutigen Stellen sind Zweierwahlen, fast immer die Mondwahl).
+- **Kosten sind zugelassen.** Vielfalt darf Punkte in der Partie kosten; der Nutzen soll ueber das Lernen aus dem
+  Ausgang solcher Partien kommen. Gemessen wird er nicht in der Arena allein, sondern an fremden Stellungen
+  (par.10.8).
+
+### par.10.8 Robustheit auf fremden Stellungen: Messung ohne Arena (2026-12-22, ENTWURF, nicht bestaetigt, nichts gebaut)
+
+**Frage.** Bewertet ein Netz, das mit Vielfalt trainiert ist (Arm W+), Stellungen besser, die es im eigenen
+Selbstspiel nicht sieht, als dasselbe Training ohne (W-)? Und waechst sein Fehler langsamer, je fremder die
+Stellung ist? Anlass: Nutzer 2026-12-22, eine Arena reiche dafuer nicht, *"wir wissen schlicht nicht wie
+unterschiedlich die netze spielen"*. Die Messung ersetzt darum den Gegner durch eine Leiter von Stellungsmengen mit
+wachsender Fremdheit und misst dort Fehler, nicht Siege.
+
+**Testmengen (Fremdheitsleiter), alle schon in `data/` (gezaehlt 2026-12-22 nach Praefix), keine neuen Partien:**
+
+| Stufe | Quelle | Dateien vorhanden | fremd, weil |
+| --- | --- | --- | --- |
+| F0 | g4-Korpus Seed 1, zurueckgehaltene Hauptpartien ohne Abweichung (`selfplay_g3-b31s1-excursion`, Hauptpartien) | 704 | Referenz: eigene Verteilung |
+| F1 | Vorgeneration g2-b90 (`selfplay_g2-b90s1-*`, `s2-*`) | 900 | aehnlicher Spieler, anderer Stand |
+| F2 | fruehe Generation g1-b58 (`selfplay_g1-b58-*`) | 440 | schwaecherer Spieler derselben Linie |
+| F3 | Tessa v35-b16 (`selfplay_v35-b16-policy-s400-k12`) | 150 | andere Netzlinie (2D), anderer Stil |
+| P1, P3, P5 | Stellungen aus F0 nach 1, 3 oder 5 zufaelligen legalen Zuegen beider Seiten (festes Seed) | aus F0 | kuenstlich und dosiert fremd, ohne Gegnerwahl |
+
+F1 bis F3 sind echte fremde Spieler, aber ihre Fremdheit ist nicht dosiert. P1 bis P5 sind dosiert, aber
+kuenstlich. Beide Achsen zusammen machen den Befund belastbar: tragen W+ und W- auf beiden dieselbe Ordnung, haengt
+sie nicht an einer Quelle.
+
+**Ziel je Stellung (der heikle Teil).** Der Partieausgang taugt bei fremden Partien nur bedingt als Ziel: er haengt
+am Spieler, der die Partie zu Ende spielte (Tessa, g1-b58), nicht an der Stellung. Darum zwei Ziele:
+1. **Referenzwert (fuehrend):** Wert und Suchverteilung einer festen, starken Referenzsuche, die KEINER der beiden
+   Arme ist (Vorschlag: Erzeuger g3-b31 mit dem Mehrfachen der Rezept-Sims, Zahl vor dem Lauf festlegen). Er misst,
+   ob ein Netz die Stellung so sieht wie eine gruendliche Suche.
+2. **Partieausgang (Nebengroesse):** Brier gegen `wdl_outcome`, nur in F0 und den P-Stufen voll gueltig (dort
+   spielt in beiden Armen derselbe Erzeuger zu Ende); in F1 bis F3 berichtet, nicht entscheidend.
+Gegenprobe fuer das Referenzziel, wo moeglich: an Stellungen der Runde 5 der exakte Loeserwert
+(`r5_net_solver`), damit ein systematischer Fehler der Referenzsuche nicht als Robustheit durchgeht. Ob das in
+dieser Form aufrufbar ist, ist UNGEPRUEFT.
+
+**Messgroessen je Arm und Stufe** (Einheit: Wert je Stellung, Grundmenge Drafting-Stellungen mit mehr als einer
+legalen Aktion, je Stufe gleich viele Stellungen aus festen Dateien):
+- Wertfehler: Brier von `value_p` gegen die Referenz-Siegwahrscheinlichkeit; dazu die Kalibrierungs-Steigung.
+- Policy-Fehler: KL(Referenz-Suchziel || Prior des Arms).
+- Zugwahl unter Suche: Anteil, in dem die Suche des Arms (Rezept-Sims) denselben Zug waehlt wie die Referenz. Das
+  ist die Groesse, die beim Spielen zaehlt; die beiden oberen sagen, warum.
+- **Fremdheitsaufschlag:** Fehler in Stufe X minus Fehler in F0, je Arm. Robustheit heisst: W+ hat den kleineren
+  Aufschlag.
+
+**Kontrast.** W+ gegen W- gepaart an DENSELBEN Stellungen, je Seed-Paar; CI Datei-Bootstrap (Datei der Herkunft),
+beide Seeds zusammen. Die Arme sind die des Trainings-Kontrasts aus par.10.6 (W+ mit, W- ohne Vielfalt).
+
+**Leseregel (ENTWURF, vor dem Start vorzulegen).**
+- Robustheit gezeigt: Fremdheitsaufschlag des Wertfehlers bei W+ kleiner als bei W- mit CI ganz unter 0, in
+  mindestens zwei der vier fremden Stufen (F1 bis F3, P5), und die Zugwahl-Uebereinstimmung in denselben Stufen
+  nicht schlechter (CI schliesst 0 ein oder liegt darueber).
+- Robustheit gezeigt, aber Preis zu hoch: wie oben, aber F0 bei W+ schlechter mit CI ganz ueber 0 UND die Arena W+
+  gegen W- mit CI ganz unter 0. Bericht an den Nutzer, kein automatischer Ausgang (Nutzer: Vielfalt darf kosten).
+- Kein Nachweis: Aufschlag-Differenz schliesst 0 in mindestens drei der vier Stufen ein.
+- Die Arena W+ gegen W- bleibt Kostenmessung, nicht Nutzenmessung.
+
+**Was die Messung nicht sagt (HERLEITUNG).**
+- Eine kleinere Abweichung von der Referenz ist nur dann Robustheit, wenn die Referenz recht hat; die
+  Loeser-Gegenprobe deckt nur Runde 5.
+- P-Stufen nach Zufallszuegen sind eher schlechter als fremd gespielte Stellungen: sie pruefen "Stellungen nach
+  Fehlern", F1 bis F3 pruefen "Stellungen nach anderem Stil".
+- Das Ergebnis gilt fuer diese Fremdheitsleiter, nicht fuer jeden denkbaren Gegner.
+
+**Kosten (HERLEITUNG, nicht gemessen).** Der teure Teil ist die Referenzsuche: einmal je Stellung, fuer beide
+Arme gemeinsam. Bei 7 Stufen zu je etwa 5.000 Stellungen sind das etwa 35.000 Suchen mit vielen Sims; Laufzeit vor
+dem Lauf an 200 Stellungen messen (`docs/measured_runtimes.md`). Inferenz der Arme ist dagegen billig (die
+Kartierung brauchte 30 s fuer 18.473 Entscheide, `PREREG_search_prior_divergence_map.md` par.5a).
+
+**Bau (nichts gebaut).** Bausteine vorhanden: Datenweg und Fehlermasse aus `tools/probes/deviation_novelty.py`
+(Diag-1, Brier und Kreuzentropie je Gruppe), KL und Prior aus `tools/probes/net_search_divergence.py`, Index und
+Filter aus `tools/probes/search_prior_divergence_map.py`. Neu waeren die Referenzsuche auf gespeicherten
+Zustaenden, der Zufallszug-Generator fuer die P-Stufen und die Paarung je Stellung. UNGEPRUEFT: ob die Engine eine
+Suche auf einem gespeicherten Zustand mit Rezept-Spec von Python aus anbietet, und ob die Tessa-Records (2D-Linie)
+sich in den Entity-Encoder ueberfuehren lassen.

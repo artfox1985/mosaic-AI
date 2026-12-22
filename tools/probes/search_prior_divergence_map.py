@@ -9,8 +9,8 @@ Rechenbausteine aus `tools/probes/net_search_divergence.py` (KL, Prior, argmax-M
 Datenweg wie dort (Val-/Trainings-Cache ueber das Trainings-Manifest, Zeile = Dateistart +
 Record-Index, `checkpoint_val_eval.file_row_ranges`, Abnahme root_q und Runde je Zeile).
 
-GRUNDMENGE je Entscheid: Drafting-Records (`state.phase == "drafting"`, ohne
-`start_by_search`, Regel wie `deviate_side_margin_probe.site_matches`) der HAUPTPARTIEN
+GRUNDMENGE je Entscheid: Drafting-Records (`state.phase == "drafting"`, ohne Startsetzungen
+(`is_start_record`) und ohne Platzwahl der gewuerfelten Platte (`dice_place`)) der HAUPTPARTIEN
 (Records ohne `excursion_branch`), mit echter Suche (`root_q`) und mehr als einer legalen
 Aktions-ID, Prior definiert. Einheit: Wert je Entscheid. Ausflugs-Records werden nur
 gezaehlt: ihr Index in der Runde ist nicht der der Hauptpartie.
@@ -18,7 +18,7 @@ gezaehlt: ihr Index in der Runde ist nicht der der Hauptpartie.
 INDEX IN DER RUNDE: je Partie in Record-Reihenfolge, 1-basiert, beide Spieler, Ruecksetzen
 bei Rundenwechsel (Spiegel von `round_move_index`, engine/src/self_play/game_loop.rs:264-277).
 Abnahme an jeder Weg-C-Stelle: rekonstruiertes (Runde, Index, Zug) == `deviation`
-(round, index, move); in der Klasse policy ist jede Abweichung ein Abbruch.
+(round, index, move); jede Abweichung ist ein Abbruch (par.5a).
 
 Nur lesend. Aufruf (Beispiel, Manifest und Liste der g4-Linie einsetzen):
     python -X utf8 -u tools/probes/search_prior_divergence_map.py \\

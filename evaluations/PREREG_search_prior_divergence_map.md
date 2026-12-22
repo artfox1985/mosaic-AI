@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | Beleg: vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen nach zwei Index-Korrekturen (par.5a), nichts gemessen; Datenbasis g4-Korpus Seed 1, keine neuen Partien (par.4). -->
-<!-- OFFEN: Lauf auf dem g4-Korpus Seed 1 wartet auf den g4-Cache und auf Nutzer-Freigabe (par.4); Ergebnis in die drei Preregs aus par.1 zurueckspielen -->
+<!-- STATUS: OFFEN | Frage: Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | Beleg: vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen (par.5a). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative, 86 % davon Mondwahl, ueber der 20-%-Schwelle (par.7b); Nr. 1, 2, 4 offen (par.4). -->
+<!-- OFFEN: Lauf fuer Nr. 1, 2, 4 auf dem g4-Korpus Seed 1 wartet auf den g4-Cache und auf Nutzer-Freigabe (par.4); Ergebnis in die drei Preregs aus par.1 zurueckspielen -->
 # Kartierung: Diskrepanz Suchziel gegen Netz-Prior, und was Weg C, Ausflug und adaptive Sims davon treffen
 
 ## par.1 Auftrag und Bezug
@@ -207,8 +207,53 @@ Punktschaetzung.
 - Die Kartierung misst auf dem Erzeuger-Netz; ein Netz, das auf diesem Korpus trainiert ist, hat eine andere Karte.
 - Ein grosser Spielraum fuer K7 ist kein Nutzen. K7 bleibt ein Faktor, der seinen Kontrast braucht.
 
+## par.7b Erzwungene Weg-C-Stellen im ganzen g4-Korpus Seed 1 (2026-12-22, gemessen)
+
+Auftrag: Nutzer 2026-12-22, "Erzwungene Weg-C-Stellen jetzt zählen.", vorgezogen aus dem Lauf in par.4, weil
+par.3 Nr. 3 kein Netz und keinen Cache braucht. Werkzeug `tools/probes/wegc_forced_site_count.py` (Stellen und
+Index-Abnahme aus `annotate_games`, jede Abweichung Abbruch). ALLE Dateien der beiden Weg-C-Klassen, keine
+Stichprobe. Artefakte `evaluations/artifacts/g4_wegc_forced_sites_s1_policy.json` und `..._dice.json`; Laufzeit
+1.150 s bzw. 134 s Wanduhr, je 1 Thread, die beiden Klassen parallel nebeneinander gelaufen.
+
+GRUNDMENGE: Weg-C-Stellen (`deviation.source` wegc, `rel` 0) der Hauptpartien. EINHEIT: Anteil der Stellen, CI
+Datei-Bootstrap (1.000 Ziehungen). "Genau eine Alternative" heisst `len(valid_actions) == 2` am Record der Stelle.
+
+| Klasse | Dateien | Partien | Stellen | Index-Abnahme | genau eine Alternative | 2-5 Kandidaten | 6 Kandidaten |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| policy | 1.100 | 11.000 | 10.882 | 10.882 von 10.882 | 25,9 % [25,1; 26,7] | 11,9 % | 62,2 % |
+| dice | 200 | 2.000 | 1.975 | 1.975 von 1.975 | 25,0 % [23,0; 26,9] | 11,2 % | 63,8 % |
+
+Keine Stelle ohne Alternative (`no_alternative` 0 in beiden Klassen). Je Runde (policy, Anteil genau eine
+Alternative): R1 24,9 % (n 4.841), R2 26,4 % (n 3.127), R3 28,1 % (n 2.027), R4 24,5 % (n 887). Von den 11.000
+policy-Partien haben 118 keine Stelle; vermutlich lag der gezogene Index hinter dem Rundenende (UNGEPRUEFT).
+
+**Welche Entscheide erzwungen sind** (gespielter Zug an den Stellen mit genau einer Alternative, policy, n 2.818):
+`choose_moon_top` 2.411 (85,6 %), `dome_stack_stop` 203 und `dome_stack_peek` 150 (zusammen 12,5 %, die
+Zweierwahl Aufhoeren oder Weiterziehen), `choose_return_first` 33, Rest 21. dice gleich gelagert: 441 von 493
+(89,5 %) `choose_moon_top`. Umgekehrt gelesen: von allen policy-Stellen, die auf eine Mondwahl fallen (2.872),
+sind 2.411 (83,9 %) Zweierwahlen.
+
+**Lesart nach par.6 Nr. 3:** beide Klassen liegen mit der ganzen CI ueber 20 %. Das ist ein Bauform-Befund: an
+rund einem Viertel der Weg-C-Stellen laeuft die Auswahl unter Kandidaten leer, die Abweichung ist dort die
+Gegenwahl einer Zweierentscheidung, fast immer der Mondwahl. Vorschlag an
+`PREREG_entity_deviation_excursion_benefit.md` F3 (dort par.10.7): Stellen mit weniger als 3 legalen Aktionen
+ueberspringen oder neu ziehen. HERLEITUNG, nicht gemessen: ob die erzwungene Gegenwahl schadet oder nuetzt, sagt
+dieser Befund nicht (Kosten je Stelle stehen in Diag-2 der Weg-C-Prereg, nicht nach Aktionsart getrennt); ein Umbau
+ist ein Eingriff in `deviate.rs` und damit ein eigener Faktor, kein Bestand. Der Lauf aus par.4 zaehlt Nr. 3 auf
+seiner Stichprobe noch einmal mit; massgeblich ist diese Vollzaehlung.
+
+**Nutzer-Entscheid 2026-12-22:** kein eigener Umbau "ueberspringen" am heutigen Weg C. F3 geht in Richtung K7
+(Stelle nach Diskrepanz); stellt sich die Frage dort noch, wird an Stellen unter 3 legalen Aktionen neu gezogen.
+Wortlaut und Folgen in `PREREG_entity_deviation_excursion_benefit.md` par.10.7. Nachtrag desselben Tages: die
+Richtung (Diskrepanz oder Vielfalt) legt erst der Trainings-Kontrast der Weg-C-Prereg (par.10.6) fest; diese
+Kartierung liefert dafuer die Lage der Diskrepanz, nicht die Entscheidung. Rollen-Entscheid danach (Nutzer
+2026-12-22, Wortlaut Weg-C-Prereg par.10.7): Ausflug = Diskrepanz-Arm, Weg C = umgebauter Vielfalt-Arm. Fuer diese
+Kartierung heisst das: die tragende Frage ist par.6 Nr. 2 in ihrer Gegenprobe (trifft der Ausflug Diskrepanz?), K7
+fuer Weg C ist entfallen; die Vollzaehlung par.7b bleibt Vorgabe fuer den Umbau.
+
 ## par.7 Stand
 
 2026-12-22: vorregistriert, Leseregel par.6 bestaetigt. Sonde und Test geschrieben, am Probe-Chunk abgenommen
-nach zwei Korrekturen am Index (par.5a). Der Lauf auf dem g4-Korpus Seed 1 (par.4) wartet auf den g4-Cache und auf
-die Freigabe des Nutzers; nichts gemessen.
+nach zwei Korrekturen am Index (par.5a). Nr. 3 (erzwungene Stellen) als Vollzaehlung gemessen: rund 25 % der
+Weg-C-Stellen haben genau eine Alternative, fast immer die Mondwahl (par.7b). Der Lauf auf dem g4-Korpus Seed 1
+fuer Nr. 1, 2 und 4 (par.4) wartet auf den g4-Cache und auf die Freigabe des Nutzers.
