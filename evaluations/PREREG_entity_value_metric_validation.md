@@ -1351,4 +1351,5 @@ Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als 
 - **Werkzeuge:** `value_tower_move_divergence.py` (K8a) bleibt im Baum. `value_tower_move_outcome.py` (K8b, Einstieg
   `net_playouts_from_state_json`), `value_decision_skew.py` (K9) und `search_decision_regret.py` (K8c) sind seit
   2026-12-21 samt Tests entfernt (Nutzer-Entscheid E4, Git-Historie); der Einstieg `net_playouts_from_state_json`
-  in `lib.rs` hat damit keinen Python-Aufrufer mehr.
+  in `lib.rs`, `run_net_playouts_from_state` und der Helfer `restore_round_dome_count` samt Test sind seit
+  2026-12-22 ebenfalls entfernt (Git-Historie).
