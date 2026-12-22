@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST (par.2c) vor Hebel 5 -->
-<!-- OFFEN: Arena ST gegen ohne ST (t112/t113) fahren (par.2c); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Vergleichskorpus 20.000 Partien erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Korpus-Vergleich bei gleicher Partienzahl oder gleicher Rechenzeit (par.9a) -->
+<!-- OFFEN: Arena ST gegen ohne ST (t112/t113) fahren (par.2c); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunk Wuerfel und Ausflug in Vergleichsform fuer die Partienzahl bei gleicher Rechenzeit (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen, Epochen und Schritte vorab festlegen (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -460,6 +460,21 @@ gemessen, als Schranke gelten ihre g4-Werte mit ST (par.1 und `docs/measured_run
 bzw. 8,31 s je Hauptpartie samt Ausflug): hoechstens 4,6 h und 16,2 h. Zusammen **hoechstens rund 31 h auf einer Maschine**,
 erwartet deutlich weniger; die Arme des Kostenprofils (par.2) liefern die echten Werte vorher.
 
+**Vergleichsregel ENTSCHIEDEN (Nutzer 2026-12-22: *"Gleiche Rechenzeit"*):** die Vergleichsform bekommt je Klasse so viele
+Partien, wie in die Rechenzeit der g4-Klasse passen, NICHT dieselbe Partienzahl. Die Kostenangabe "hoechstens rund 31 h" oben
+ist damit ueberholt; der Vergleichskorpus kostet per Bau so viel wie ein g4-Erzeuger-Seed (dessen gemessene Dauer ist hier
+nicht gelesen).
+- **Weg C:** Partien = 11.000 x 7,58 / 3,75 = rund **22.200** (HERLEITUNG aus par.2b: ST+S 7,58 s gegen E 3,75 s je
+  Hauptpartie, n 50 je Arm, EIN Lauf je Arm, 10 Threads, Profil an). Vor dem Start mit der gemessenen Dauer der g4-Klasse
+  `s1-policy` (Manifest) nachrechnen, nicht mit dem Profilwert.
+- **Wuerfel und Ausflug:** Kosten der Vergleichsform nicht gemessen; je Klasse erst EIN Probe-Chunk zu 50 in Vergleichsform,
+  daraus die Partienzahl. Bis dahin steht dort keine Zahl.
+- **Folge fuer die Trainings:** die Ersatz-Fenster tragen in der Vergleichsform MEHR Partien als in der g4-Form. Das ist die
+  Frage (mehr billige gegen weniger teure Partien), kein Stoerfaktor; Epochenzahl und Schrittzahl je Zelle muessen aber vorab
+  festgelegt werden (gleiche Epochen heisst mehr Schritte fuer die Vergleichsform). NICHT festgelegt.
+- **Die 20.000 des Nutzers** sind damit der Umfang der g4-Form (ein Erzeuger-Seed, liegt mit g4-Seed 1 schon vor); die
+  Lesart-Annahme oben bleibt ANNAHME.
+
 **Kaltstart oder Warmstart fuer die Vergleichs-Trainings? (Nutzer 2026-12-21: *"die frage ist ob ein kaltstart nicht sogar
 aussagekräftiger ist. aber da bin ich mir unsicher"*; Nutzer-Entscheid offen, VORSCHLAG):**
 - **Warmstart ist die betriebliche Frage:** Plan T4 trainiert im Warmstart aus g3-b31 (gelesen: g4-Plan Zeile 282). So
@@ -560,6 +575,5 @@ Entscheid zu par.12 Nr. 5. Was sich dadurch aendert (AUSLEGUNG, vom Nutzer nicht
   Hauptpartie, also rund doppelt so viele E-Partien je Rechenstunde (Policy-Klasse, n 50 je Arm, 10 Threads).
 - **Lohnschwellen und Reihenfolge der Hebel (par.9) gelten weiter**: jede gesparte Sekunde hebt die Staerke je Rechenstunde,
   solange die Arena-Grenze par.6 haelt.
-- **NICHT festgelegt:** die Vergleichsregel selbst. par.14 vergleicht bei gleicher PARTIENZAHL; "je Rechenstunde" verlangt
-  streng den Vergleich bei gleicher RECHENZEIT (die Vergleichsform bekaeme rund doppelt so viele Partien). Welche der beiden
-  Lesarten gilt, entscheidet mit der Lesart der 20.000 Partien (par.14).
+- **Vergleichsregel ENTSCHIEDEN (Nutzer 2026-12-22: *"Gleiche Rechenzeit"*):** der Korpus-Vergleich laeuft bei gleicher
+  RECHENZEIT, nicht bei gleicher Partienzahl; Umfang je Klasse in par.14.
