@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie kommt die Entity-Erzeugung (g5) von 8,3 s auf rund 4 s je Partie (10 Threads), ohne die Staerke von ST und S zu verlieren? | Beleg: g4-Probe-Chunk ST+S 8,275 s (n 50) gegen g3 3,48 s; Hebel 1 (Profil in vier Armen, zugleich F6) steht aus, Hebel 2-6 par.4-8 vorregistriert, nichts gebaut -->
-<!-- OFFEN: Zaehler Dubletten-Anteil und Grenzzustand-Wiederkehr nach der g4-Erzeugung bauen (Bau-Vorstufe, par.2); Profil-Lauf (Hebel 1) danach starten, freigegeben (par.12 Nr. 3); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: Ziel 4 s oder Staerke je Rechenstunde (par.12 Nr. 5); Notdeckel 450 s gegen Chunk 415 s in der g4-Erzeugung pruefen (par.12 Nr. 8); Vergleichskorpus 20.000 Partien nach der g4-Erzeugung erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 (ein Seed im Klassenmix) wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Vergleichs-Trainings im Warmstart, Kaltstart oder beides (par.14) -->
+<!-- OFFEN: Zaehler Dubletten-Anteil und Grenzzustand-Wiederkehr nach der g4-Erzeugung bauen (Bau-Vorstufe, par.2); Profil-Lauf (Hebel 1) danach starten, freigegeben (par.12 Nr. 3); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: Ziel 4 s oder Staerke je Rechenstunde (par.12 Nr. 5); Vergleichskorpus 20.000 Partien nach der g4-Erzeugung erzeugen und als Zellen in den g4-Trainingsplan eintragen; Lesart der 20.000 (ein Seed im Klassenmix) wartet auf Nutzer-Bestaetigung (par.14); Nutzer-Entscheid offen: Vergleichs-Trainings im Warmstart, Kaltstart oder beides (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -99,6 +99,25 @@ rund 415 s, Einpass-Chunk (100 Verlaeufe) 415,5 s. Vier Arme je 50 Partien: E ru
 210 s, S rund 4,4 x 50 = 218 s, ST+S 8,28 x 50 = 414 s, Summe rund 1.000 s = **rund 17 Minuten reine Laufzeit**, dazu
 Profil-Aufschlag (Profil-Lauf in par.4b lief mit n 50; Aufschlag nicht gemessen, geschaetzt +20 bis 30 Prozent) und ein
 Arm mit Ausflug (rund 415 s). Rechnung **rund 30 bis 40 Minuten** insgesamt, exklusiv.
+
+## par.2a Bauform des Profil-Laufs (registriert 2026-12-22 VOR dem Lauf)
+
+- **Kette** `tools/chains/entity_generation_cost_profile.ps1`, Statusdatei `logs/entity_generation_cost_profile.status`;
+  `selfplay_cost_profile.py --native`, Netz `models/alphazero_g3-b31s1_moments_leafeu.onnx`, 50 Partien je Arm in EINEM
+  Aufruf, 10 Threads, Seed 20400000 (gleich dem ersten Chunk der g4-Klasse s1-policy).
+- **Env-Abgleich gegen das Manifest** (`data/manifest_g3-b31s1-policy_20261221_133612.json`, Feld `engine_config`):
+  `RECIPE_ENV` des Werkzeugs plus `MOSAIC_ENTITY_NATIVE` 1 und `MOSAIC_SINGLE_PASS_OTHER_VAL` 0 ergibt dieselbe
+  `engine_config` bis auf `record_played_action`; die Kette setzt `MOSAIC_RECORD_PLAYED_ACTION` 1 dazu (2026-12-22 geprueft).
+- **Arme:** E `g3-b31s1.spec.json`; ST `g3-b31s1_st_onepass.spec.json`; S `g3-b31s1_s.spec.json` (neu: E plus
+  `two_pass_symmetric` 1, sonst gleich, geprueft); ST+S `g3-b31s1_st.spec.json`. Alle mit zwei Paessen
+  (`single_pass_other_val` 0), so dass nur ST und S wechseln.
+- **Zaehler par.2 Nr. 4** (Knopf `MOSAIC_TILING_DUP_STATS`, aus = bitgleich zu belegen) laufen in einem FUENFTEN Lauf ST+S,
+  nicht in den Zeitarmen; dessen Wanduhr gegen ST+S ist zugleich der Zaehler-Aufschlag.
+- **Abweichung von par.2 Nr. 1:** kein eigener Arm mit Ausflug-Klasse. Das Werkzeug spielt immer mit Root-Noise, die
+  Ausflug-Klasse der g4-Erzeugung ohne; die Abbildung Partie gegen Verlauf kommt aus dem fertigen Seed-1-Lauf
+  (`data/manifest_g3-b31s1-excursion_20261222_112303.json`, Feld `laufzeit`).
+- **Voraussetzung:** das installierte Wheel ist per `tools/chains/entity_g4_wheel_bitcheck.ps1`-Form (beide Klassen, 50
+  Partien, gegen die Probe-Chunks) bitgleich zur g4-Erzeugung; sonst kein Start.
 
 ## par.3 Reihenfolge und Voraussetzung
 
@@ -232,6 +251,14 @@ meinung mit hinzu"):**
 8. Notdeckel: ein Chunk zu 50 braucht rund 415 s, der Deckel liegt bei 450 s (`docs/measured_runtimes.md` Zeile 672, dort
    `selfplay_worker.py:47`; die Zeile im Worker selbst ist hier nicht gelesen). Das betrifft die LAUFENDE g4-Erzeugung;
    Pruefung in deren Logs, kein Eingriff ins Rezept.
+   **ERLEDIGT 2026-12-22 (Seed 1 fertig):** die feste 450-s-Klammer ist seit `60d20007` weg; der Deckel folgt der Formel
+   `_chunk_timeout_secs` (`selfplay_worker.py:115-119`) und liegt fuer einen Policy-Chunk (50 Partien, 10 Threads, 400 Sims)
+   bei 8.175 s, fuer den Ausflug-Chunk (40, Ausflug-Anhebung) bei 13.080 s. Abstand zwischen zwei Chunk-Enden aus den
+   Datei-Zeiten (Grundmenge alle Dateien der Klasse, Einheit s Wanduhr je Chunk samt Prozessstart): policy n 219, Median 338,
+   95-Prozent-Punkt 460 (Hoechstwert 1.898 ist die Pause fuer den Push); dice n 39, Median 362, 95-Prozent-Punkt 480,
+   hoechstens 529; Ausflug n 87, Median 267, hoechstens 353. Die alte Klammer haette also rund 5 Prozent der policy- und
+   dice-Chunks beendet; im ersten policy-Lauf (noch mit Klammer) fehlten 10 Partien in drei Chunks (g4-Plan, Ergebnis der
+   Pflichtpruefungen Seed 1). Mit der Formel reisst kein Chunk mehr.
 9. Erzeuger fuer g5: Hebel 1 misst mit g3-b31s1; der g5-Erzeuger ist ein g4-Netz, dessen Partien anders verlaufen koennen.
    Wiederholung des ST+S-Arms mit dem g4-Netz einplanen (n 50, rund 7 Minuten, HERLEITUNG aus par.2).
 

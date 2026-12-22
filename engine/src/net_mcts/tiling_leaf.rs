@@ -199,6 +199,7 @@ pub(super) fn with_tiling_leaf_context(cfg: &SearchConfig, root_player: usize, r
     if !cfg.tiling_leaf_enumeration {
         return *cfg;
     }
+    crate::tiling_dup_stats::begin_search();
     TILING_LEAF_DIAG.with(|c| {
         let mut d = c.get();
         if root_player < 2 {
@@ -264,6 +265,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     }
     let owner = ctx.owner;
     note_tiling_leaf(owner, round, |r| r.nodes += 1);
+    crate::tiling_dup_stats::note_frontier(&node.state, owner);
     if round == 5 {
         apply_tiling_leaf_round5(node, net_policy, need_other_pass, rng, search_config, owner);
         return;
@@ -275,6 +277,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(&base, owner);
     let enum_us = t_enum.elapsed().as_micros() as u64;
     note_tiling_leaf(owner, round, |r| r.enum_us += enum_us);
+    crate::tiling_dup_stats::note_completions(&enumeration.completions, owner, round);
     if enumeration.completions.is_empty() {
         note_tiling_leaf(owner, round, |r| r.fallback_empty += 1);
         return;

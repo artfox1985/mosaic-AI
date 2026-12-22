@@ -465,6 +465,17 @@ fn tiling_key(player: &PlayerBoard) -> TilingKey {
 /// aktiven Wertungsplatten-IDs (siehe Herleitung oben).
 type TilingKeyEndaware = (TilingKey, Vec<usize>);
 
+/// 64-Bit-Hash von [`tiling_key`] plus Besitzer und Runde, nur fuer den Diagnose-Zaehler
+/// `tiling_dup_stats` (Grenzzustand-Wiederkehr); aendert keinen Pfad des Solvers.
+pub(crate) fn tiling_key_hash(player: &PlayerBoard, owner: usize, round: u32) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    tiling_key(player).hash(&mut h);
+    owner.hash(&mut h);
+    round.hash(&mut h);
+    h.finish()
+}
+
 fn tiling_key_endaware(player: &PlayerBoard, scoring_tile_ids: &[usize]) -> TilingKeyEndaware {
     (tiling_key(player), scoring_tile_ids.to_vec())
 }

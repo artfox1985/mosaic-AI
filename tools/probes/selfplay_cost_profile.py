@@ -130,6 +130,8 @@ def main() -> None:
 
     engine_config = json.loads(mr.engine_config_json())
     mr.selfplay_profile_reset()
+    if hasattr(mr, "tiling_dup_stats_reset"):
+        mr.tiling_dup_stats_reset()
     t_wall = time.time()
     t_cpu = time.process_time()
     games = 0
@@ -189,6 +191,8 @@ def main() -> None:
         "s_je_partie_threadzeit": total / 1e9 / max(1, games),
         "netz_aufrufe_je_partie": (prof.get("net_inference_calls") or 0) / max(1, games),
         "profil_roh": prof,
+        "tiling_dup_stats": (json.loads(mr.tiling_dup_stats_json())
+                             if hasattr(mr, "tiling_dup_stats_json") else None),
         "posten": breakdown(prof),
         # Je Netz (profiling.rs NetCallStats, summiert ueber alle Chunks je Pfad).
         "je_netz": per_net_summary(prof.get("per_net") or [], games, 1),
