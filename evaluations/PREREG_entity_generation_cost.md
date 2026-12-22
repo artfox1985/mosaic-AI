@@ -363,3 +363,74 @@ aussagekräftiger ist. aber da bin ich mir unsicher"*; Nutzer-Entscheid offen, V
   Kaltstart-Bezug in g4-Form; dazu kommt ein Kaltstart auf dem Fenster mit ersetzter Klasse, 2 Seeds. Zeigen Warm- und
   Kaltstart dasselbe Vorzeichen, ist der Befund belastbar; weichen sie ab, ist das Warmstart-Erbe sichtbar gemacht, und fuer
   das g5-Rezept zaehlt der Warmstart (so wird trainiert).
+
+## par.15 Hebel 10 vorab: Thread-Skalierung und Heap-Verdacht (registriert 2026-12-22 VOR dem Lauf; Nutzer: *"Ja, nach Seed 1"*)
+
+**Anlass.** Auftrag der Zweitmaschine (16 Kerne): der Worker nutzt mit `--threads 16` im Mittel 7,9 Kerne (n 600
+Messpunkte, Get-Counter), 25 Threads sind langsamer als 16 (7,34 gegen 5,94 s je Partie, je n 150 Partien, s2-policy).
+Gegenprobe hier (2026-12-22, s1-dice, eine Stichprobe ueber 90 s, Get-Process): 6,20 Kerne bei `--threads 10`, davon 0,39
+Kernelzeit. Beide Maschinen nutzen also nur rund 50 bis 60 Prozent ihrer Threads.
+
+**Gelesen (Code, 2026-12-22):**
+- Jede Partie laeuft in einem eigenen Thread (`engine/src/self_play/watchdog.rs:57`, Aufruf `self_play.rs:610`), der
+  rayon-Thread wartet in `recv_timeout`. Daher 3 x Threads im Prozess (16 + 16 + 16 auf der Zweitmaschine, 10 + 10 + 13 hier);
+  ein zweiter Inferenz-Pool existiert nicht.
+- Kein Mutex in `engine/src/entity_infer.rs`. Ein globaler Mutex je Blattauswertung mit zweitem Durchlauf:
+  `record_perspective_divergence` (`engine/src/net_mcts/round_estimates.rs:223`, Aufruf `leaf_eval.rs:394`), kurzer
+  kritischer Abschnitt.
+- Jede Vorwaertsrechnung legt ihre Puffer neu an (`BlockScratch::new`, `entity_infer.rs:795-801`, Aufruf `:1987`;
+  `vec!`-Zeilen `:1943-2036`; 36 Tokens je Stellung, `:110`; Netz d = 48, 2 Bloecke laut Lademeldung `[entity_infer]` des
+  Laufs, also bei 2 Stellungen je Aufruf z. B. `z` 72 x 48 x 4 B = 13,8 KB, `qkv` 41,5 KB, HERLEITUNG). Kein eigener Allokator (`global_allocator` nicht im Engine-Code),
+  also der Windows-Prozess-Heap.
+- Vorbefund `PREREG_arena_concurrent_board_calls.md` par.7: 761 us je Zeile bei fuenf gleichzeitigen Partien gegen 316 bis
+  369 us mit einem Thread (Faktor 2,4); mit tract war Gleichzeitigkeit beim Bau schneller (par.2 dort).
+
+**Verdacht (UNGEPRUEFT):** die Threads warten am Heap (Anforderungen ueber der Grenze des schnellen Heap-Teils laufen ueber
+eine gemeinsame Sperre; Seitenfehler durch Freigeben und Wiederanfordern). Gegenhypothesen: geteilte Kerne bzw.
+Speicherbandbreite unter AVX2 (Urteil board_calls par.8), Leerlauf am Chunk-Ende.
+
+**Messung.** `tools/probes/selfplay_cost_profile.py --native`, Modell `models/alphazero_g3-b31s1_moments_leafeu.onnx`, Spec
+`models/g3-b31s1_st.spec.json`, `--env MOSAIC_SINGLE_PASS_OTHER_VAL=0`, 20 Partien in EINEM Aufruf (`--chunk 20`), Seed
+20269500, gleiche Partien in allen Armen; Arme `--threads` 1, 5, 10, 12. Exklusiv, Kette
+`tools/chains/selfplay_thread_scaling.ps1`, Statusdatei `logs/selfplay_thread_scaling.status`. Dazu systemweit
+Kontextwechsel/s und Seitenfehler/s (Get-Counter, 2 s). Das Profil laeuft mit (Aufschlag gleich in allen Armen).
+
+**Groessen je Arm** (Grundmenge die 20 Partien, Einheit je Angabe): Wanduhr s je Partie; CPU-s je Partie (`cpu_s` / 20);
+Thread-s je Partie (`total_selfplay_ns` / 20, Summe der Partiedauern); us je Netzzeile (`je_netz`); Auslastung
+= CPU-s / Thread-s.
+
+**Lesart (vorab):**
+- **Warten** (Sperre, Heap): Thread-s je Partie steigt von 1 auf 10 Threads um mehr als 30 Prozent, CPU-s je Partie
+  steigt um weniger als die Haelfte dieses Anstiegs, und die Auslastung faellt unter 0,8. Dann lohnt der Bau
+  "Puffer je Thread wiederverwenden" bzw. ein anderer Allokator (bitgleich zu belegen, Wheel-Neubau, Anker-Invarianz).
+- **Hardware** (Kerne, Bandbreite): Thread-s und CPU-s je Partie steigen gemeinsam, Auslastung ueber 0,8. Dann ist der
+  Hebel per Code klein; Thread-Zahl je Maschine nach Durchsatz waehlen (`docs/additional_machine.md` Abschnitt 0a).
+- **Chunk-Ende:** Thread-s je Partie bleibt innerhalb von 30 Prozent, aber Wanduhr x Threads / 20 liegt deutlich ueber
+  Thread-s je Partie. Dann Chunk als Vielfaches der Thread-Zahl (aendert die Seeds, Nutzer-Entscheid).
+- Mischformen werden als solche berichtet, nicht in eine Klasse gezwungen.
+
+**ERGEBNIS par.15 (2026-12-22, exklusiv, Hauptmaschine 6 Kerne / 12 logische Prozessoren, Kette 1.090 s):** Grundmenge je
+Arm dieselben 20 Partien (Seed 20269500, ein Aufruf, je Arm 4.098 Records; gleich nur nach Anzahl geprueft, nicht Feld fuer
+Feld), Artefakte `evaluations/artifacts/selfplay_cost_profile_thread_scaling_t{1,5,10,12}.json` und
+`selfplay_thread_scaling_counters.txt` (Mittel ueber n = 329 / 95 / 56 / 56 Zaehlerpunkte).
+
+| Threads | Wanduhr s je Partie | CPU-s je Partie | Thread-s je Partie | Auslastung CPU/Thread | us je Netzzeile | Netz-s je Partie | Wanduhr x Threads / Partien | Kontextwechsel/s | Seitenfehler/s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 33,14 | 33,05 | 33,02 | 1,00 | 182 | 25,75 | 33,14 | 9.851 | 17.233 |
+| 5 | 9,69 | 42,30 | 42,56 | 0,99 | 236 | 33,34 | 48,45 | 10.535 | 53.532 |
+| 10 | 5,74 | 46,36 | 48,37 | 0,96 | 246 | 34,84 | 57,35 | 42.950 | 86.229 |
+| 12 | 5,76 | 48,12 | 51,48 | 0,93 | 262 | 37,10 | 69,12 | 43.397 | 85.997 |
+
+**Lesart nach der Vorab-Regel: HARDWARE, nicht Warten.** Von 1 auf 10 Threads steigt die Thread-Zeit je Partie um 46 Prozent
+und die CPU-Zeit um 40 Prozent, gemeinsam; die Auslastung bleibt bei 0,96. Die Threads rechnen also, sie warten kaum
+(hoechstens rund 4 Prozent ihrer Partiezeit). Die Mehrkosten sitzen in der Netz-Inferenz: 182 auf 246 us je Zeile (+35
+Prozent), Netz-s je Partie 25,8 auf 34,8. Das passt zu geteilten Kernen (10 Threads auf 6 physischen Kernen) bzw. Cache und
+Bandbreite, wie das Urteil von `PREREG_arena_concurrent_board_calls.md` par.8. **Der Heap-Verdacht ist damit hier nicht
+gestuetzt**; ein Allokator-Umbau ist kein Hebel nach dieser Messung (die Seitenfehler steigen mit den Threads, kosten aber
+hoechstens die 4 Prozent Wartezeit). 12 Threads bringen gegen 10 nichts (5,76 gegen 5,74 s je Partie).
+**Chunk-Ende sichtbar:** bei 10 Threads liegt Wanduhr x Threads / Partien (57,35) um 19 Prozent ueber der Thread-Zeit
+(48,37), bei 20 Partien auf 10 Threads (zwei Wellen). Das ist Leerlauf am Ende des Aufrufs, nicht Warten im Spiel.
+**Offen (Zweitmaschine):** dort nutzt der Worker 7,9 von 16 Kernen. Nach diesem Befund liegt die Luecke eher ausserhalb der
+Partien (Chunk-Ende bei 50 Partien auf 16 Threads, Prozessstart und Netzladen je Chunk) oder an den Kernarten des Laptops;
+das klaert nur dieselbe Kette dort (`-ThreadArms 1,8,16`), nach dem Ende von Seed 2. Die sechs Standard-Kennzahlen entfallen:
+alle Arme spielen dieselben Partien, die Messung betrifft nur die Rechenzeit.

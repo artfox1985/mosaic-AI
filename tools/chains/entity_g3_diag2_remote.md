@@ -3,7 +3,7 @@
 Vom Koordinator am 2026-12-20 geschrieben (Nutzer: *"können wir das auch auf der zweitmaschine fahren?"*).
 **Gestartet wird erst, wenn der Nutzer den Auftrag freigibt.** Quelle ist
 `evaluations/PREREG_entity_deviation_excursion_benefit.md` par.10.4 (Diag-2) und par.10.4a (Vorab-Pruefung, Bau,
-Aufruf); bei Widerspruch gilt die Prereg. Ablauf der Verbindung: `docs/tessa_remote_generation.md` Abschnitt 0.
+Aufruf); bei Widerspruch gilt die Prereg. Ablauf der Verbindung: `docs/additional_machine.md` Abschnitt 0.
 
 ## 1. Worum es geht
 

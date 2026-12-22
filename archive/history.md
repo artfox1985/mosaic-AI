@@ -24178,7 +24178,7 @@ dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen
 nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):
 1. **Generationswechsel** (Fahrplan Nr. 7, Skill `/mosaic-generation-turnover`), offen: Erzeuger g1-b58 einfrieren (Modell PLUS
    Spec, sha256 ins Rezept/Manifest); neue Referenz-Probedatei mit g1-b58 (10 Partien, `--class value-deviate --games 10
-   --seed 20274000 --chunk 10` wie bisher) und Teil 2 von `docs/tessa_remote_generation.md` auf g1-b58 nachziehen (Datei,
+   --seed 20274000 --chunk 10` wie bisher) und Teil 2 von `docs/additional_machine.md` auf g1-b58 nachziehen (Datei,
    Groesse, sha256, Referenzdatei; der Warnhinweis dort faellt dann weg); daily-Snapshot mit restic-Beleg; Loesch-
    listen (Ketten, Probe-Daten, Modelle) nur VORLEGEN, geloescht wird nur mit pfadgenauer Freigabe. Anker-Invarianz:
    seit dem letzten gruenen Lauf (`anchor_*_20261202d.json`) keine Engine-Verhaltensaenderung, nur Rust-Testpfade und ein
@@ -24186,7 +24186,7 @@ nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):
 2. **Erzeugung g2** (Fahrplan Nr. 8): Rezept `models/entity_g2_generation.recipe.json` steht auf g1-b58 (Versionen
    `g1-b58-*`; Sockel policy 2.000 und Wuerfel 2.000, Schwarm value-deviate und value-excursion je 4.000, chunk 50,
    10 Threads). Start NUR auf Freigabe des Nutzers. Aufteilung (Nutzer 2026-12-02): value-deviate und value-excursion auf der
-   zweiten Maschine nach `docs/tessa_remote_generation.md` Teil 2 (auf g1-b58 nachgezogen), policy und Wuerfel hier.
+   zweiten Maschine nach `docs/additional_machine.md` Teil 2 (auf g1-b58 nachgezogen), policy und Wuerfel hier.
 3. **Tessa-Dateien abnehmen**, sobald der Nutzer sie uebertragen hat: Vollstaendigkeit (400 + 400 Dateien), Manifest
    gegen `models/entity_g2_tessa.recipe.json` (`cli_args` diffen), Spiegelanteil.
 4. **Netz-Audit vor dem g2-Training** (Fahrplan Nr. 9, genaue Fassung Stammdatei par.6c "Pruefkanaele"): (1)
@@ -24275,7 +24275,7 @@ v34-b01 1586, v32-b01 1461.
 | Was | Wo |
 | --- | --- |
 | Kostentabelle aller Laeufe | `../docs/measured_runtimes.md` |
-| Tessa-Erzeugung auf der zweiten Maschine | `../docs/tessa_remote_generation.md` |
+| Tessa-Erzeugung auf der zweiten Maschine | `../docs/additional_machine.md` |
 | Promotions-Checkliste | `../docs/promotion_checklist.md` |
 | Chronik | `../archive/history.md` (zuletzt: "STATUS-Abschnitte vor der Neufassung vom 2026-12-02") |
 
@@ -24506,7 +24506,7 @@ Nur was im Erzeuger wirkt (Spec `models/g2-b90s1.spec.json`, gelesen 2026-12-11;
 | Was | Wo |
 | --- | --- |
 | Kostentabelle aller Laeufe | `../docs/measured_runtimes.md` |
-| Tessa-Erzeugung auf der zweiten Maschine | `../docs/tessa_remote_generation.md` |
+| Tessa-Erzeugung auf der zweiten Maschine | `../docs/additional_machine.md` |
 | Promotions-Checkliste | `../docs/promotion_checklist.md` |
 | Namen der Modelle | `../docs/generation_naming.md` |
 | Chronik | `../archive/history.md` (zuletzt: "Generationswechsel g2 -> g3") |

@@ -602,7 +602,7 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      also gekappt: c6 43, c32 49, c37 48 Partien; die fehlenden 10 rueckten ans Ende. Fortsetzung mit
      `-ResumeClass policy -ResumeGames 9110 -ResumeSeed 20400038` (neuer Schalter in
      `tools/chains/entity_g4_generation.ps1`), dann Wuerfel und Ausflug unveraendert; Seed 2 faehrt auf der
-     Zweitmaschine mit demselben Stand. Die Pflichtpruefung nach der Erzeugung zaehlt je Klasse gekappte Chunks und ersetzte Partien.
+     Zweitmaschine mit demselben Stand. Ein erster Fortsetzungs-Lauf (13:25 bis 13:30, fuer den Push angehalten) hinterliess nur sein Manifest `data/manifest_g3-b31s1-policy_20261221_132522.json` ohne Partie-Dateien; die gueltige Fortsetzung ist `..._133612` mit denselben Werten. Die Pflichtpruefung nach der Erzeugung zaehlt je Klasse gekappte Chunks und ersetzte Partien.
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 

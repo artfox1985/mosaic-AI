@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06; gleichzeitige Brett-Aufrufe, getrennte Prozesse und zwei Bloecke gleichzeitig sind alle langsamer als nacheinander (1,16- bis 1,50-mal; exklusiv 1,35-mal bei 2,6-facher CPU-Zeit, par.2, par.6), Nebenlast als Ursache ausgeraeumt; Buendeln der Blattanfragen ueber Partien GESCHLOSSEN (Nutzer 2026-12-08, par.7); Ursachensuche ab g3 oder spaeter (par.1), bis dahin laufen native Arenen `sequential`. -->
-<!-- OFFEN: Ursachensuche als Wiedervorlage bei der g5-Planung (par.1) -->
+<!-- STATUS: UEBERHOLT | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: geschlossen 2026-12-21 (Nutzer); alle drei Wege zu mehr Gleichzeitigkeit 1,16- bis 1,50-mal langsamer, Software-Ursachen ausgeraeumt, Rest hardwarenah (AVX2, Speicher), keine Ursachensuche mehr (par.8); native Arenen bleiben `sequential`. -->
+<!-- OFFEN: keine -->
 # Gleichzeitige Brett-Aufrufe der Paar-Arena: warum stoeren sie sich?
 
 ## par.1 Auftrag und Zeitpunkt
@@ -171,3 +171,21 @@ Frage: lohnt es, die Blattanfragen der fuenf gleichzeitigen Partien in einem Sam
   dieselbe gegenseitige Bremsung wie in par.2 und par.6; Buendeln loest sie nicht.
 - **Entscheid:** kein Bau. Damit sind alle drei Hebel zur Arena-Wanduhr vom 2026-12-08 geprueft (Seeds verteilen
   verworfen, `--parallel-blocks` par.6, Buendeln hier); offen bleibt nur die Ursachensuche nach par.1.
+
+## par.8 Verdikt: UEBERHOLT (Nutzer 2026-12-21: *"ja, als überholt schließen"*)
+
+Die Ursachensuche nach par.1 entfaellt. Grundlage:
+
+- Alle drei Wege zu mehr Gleichzeitigkeit sind langsamer als nacheinander: zwei Aufrufe in einem Prozess 1,20 bis
+  1,50 (par.2, je 10 Partien), zwei Prozesse 1,16 bis 1,20 (par.6, 20 Partien), zwei Bloecke exklusiv 1,35 bei
+  2,59-facher CPU-Zeit (par.6, 40 Partien je Zelle); Buendeln der Blattanfragen geschlossen (par.7).
+- Die Kandidaten auf Software-Ebene (rayon-Pools, geteilter Engine-Zustand, GIL, Nebenlast) sind ausgeraeumt (par.6).
+  Uebrig bleiben geteilte Kerne unter AVX2 und Speicher bzw. Cache, beide hardwarenah und per Code kaum zu beheben.
+- Obergrenze eines Erfolgs (HERLEITUNG, nicht gemessen): `sequential` belegt rund 4,5 von 6 Kernen (par.2), Luft
+  also hoechstens rund 25 Prozent Durchsatz; die Messungen zeigen eher Saettigung.
+- Folge: native Arenen bleiben `sequential`, fuenf gleichzeitige Partien. Ob dieselbe Maschinengrenze die
+  Self-Play-Erzeugung (10 Threads auf 6 Kernen, 12 logischen Prozessoren) bremst, ist eine Frage an den Profil-Lauf
+  von `PREREG_entity_generation_cost.md`, nicht an diese Prereg.
+- Rueckbau: kein Knopf in einer Ausfuehrungsdatei zu entfernen; `--board-calls` bleibt in `tools/paired_gating.py`
+  mit Bestandswert `sequential` in den Ketten (bleibt: der Schalter ist der dokumentierte Weg zum Vergleich), der
+  Schalter `--parallel-blocks` kam nie nach `main` (par.6).

@@ -24,6 +24,7 @@ import json
 import time
 import pickle
 import argparse
+from collections import deque
 from datetime import datetime
 
 # Windows-Konsolen (cp1252) können die Emoji-Ausgaben sonst nicht kodieren.
@@ -389,6 +390,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     try:
         t_start = time.time()
         done = 0
+        recent = deque([(t_start, 0)], maxlen=6)  # (Zeit, done) je Chunk, nur Anzeige
         total_steps = 0
         chunk_idx = 0
         consecutive_failures = 0
@@ -413,6 +415,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
 
         while done < num_games:
             n = min(chunk, num_games - done)
+            t_chunk = time.time()  # nur Anzeige: Dauer dieses Chunk-Versuchs
             # Seeding: pos_offset=done haelt die Stellungs-Zuordnung global.
             raw, progress_path, heartbeat_path = make_chunk(n, chunk_idx, pos_offset=done)
             chunk_idx += 1  # Seed für den nächsten Versuch (auch bei Retry) ändert sich immer.
@@ -475,11 +478,19 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             if leaf_records:
                 _flush_leaf_samples(leaf_records, version_name, tag, done)
 
-            elapsed = time.time() - t_start
-            rate = done / elapsed if elapsed > 0 else 0.0
-            eta_min = (num_games - done) / rate / 60 if rate > 0 else 0.0
-            print(f"  ⏳ {done}/{num_games} Spiele | {rate:.2f} Spiele/s | "
-                  f"{total_steps} Züge | ETA {eta_min:.1f} min")
+            # Nur Anzeige. Gesamtrate seit Prozessstart plus gleitende Rate ueber
+            # die letzten bis zu 5 Chunks; die ETA kommt aus der gleitenden, damit
+            # Pausen (Start, Standby) sie nicht stundenlang verzerren.
+            now = time.time()
+            rate = done / (now - t_start) if now > t_start else 0.0
+            recent.append((now, done))
+            t0, d0 = recent[0]
+            rate_recent = (done - d0) / (now - t0) if now > t0 else 0.0
+            eta_min = (num_games - done) / rate_recent / 60 if rate_recent > 0 else 0.0
+            chunk_s = now - t_chunk
+            print(f"  ⏳ {done}/{num_games} Spiele | {rate:.3f} gesamt / {rate_recent:.3f} "
+                  f"letzte {len(recent) - 1} Chunks Spiele/s | Chunk {chunk_s:.0f} s, "
+                  f"{chunk_s / n:.2f} s/Partie | {total_steps} Züge | ETA {eta_min:.1f} min")
 
         if buffer:   # Rest (< per_file Spiele) sichern
             _flush(buffer, version_name, tag, done)

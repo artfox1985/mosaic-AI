@@ -3,7 +3,7 @@
 Vom Koordinator am 2026-12-21 geschrieben (Nutzer: *"schreib mir die anweisung für die erzeugung auf der
 zweitmaschine"*). **Gestartet wird erst, wenn der Nutzer die g4-Erzeugung freigibt** (Stand 2026-12-21: "noch
 nicht"). Quelle ist `evaluations/PREREG_entity_g4_experiment_plan.md` par.11d (Fenster, Rezept, Pflichtpruefungen);
-bei Widerspruch gilt die Prereg. Verbindung: `docs/tessa_remote_generation.md` Abschnitt 0 (Platzhalter
+bei Widerspruch gilt die Prereg. Verbindung: `docs/additional_machine.md` Abschnitt 0 (Platzhalter
 HAUPTMASCHINE / ZWEITMASCHINE).
 
 ## 1. Worum es geht
@@ -63,10 +63,11 @@ Probe-Chunks verglichen (par.11d Nr. 9). Der Vergleich hier deckt Wheel und Masc
 Probe-Klassen von Seed 1 mit denselben Seeds nach und vergleicht Record fuer Record:
 
 ```
-pwsh -NoProfile -File tools/chains/entity_g4_wheel_bitcheck.ps1
+pwsh -NoProfile -File tools/chains/entity_g4_wheel_bitcheck.ps1 -Threads <n>
 ```
 
-Ohne Pipe, ohne Umleitung. Auf der Hauptmaschine dauerte er rund 15 min (2026-12-20, 50 Policy-Partien plus 100
+`<n>` ist die Thread-Zahl, mit der diese Maschine in Abschnitt 4 erzeugen soll (Abschnitt 4, "Maschine auslasten";
+weggelassen = Rezeptwert 10). Ohne Pipe, ohne Umleitung. Auf der Hauptmaschine dauerte er rund 15 min (2026-12-20, 50 Policy-Partien plus 100
 Ausflug-Trajektorien). Beim Start muss die Zeile `[entity_infer] nativer Pfad aktiv: ...` erscheinen; fehlt sie
 (CPU ohne AVX2, tract statt nativ): anhalten, melden.
 
@@ -83,9 +84,17 @@ Lesen: `evaluations\artifacts\g4_wheel_bitcheck_policy.json` und `..._excursion.
 Im Terminal (nicht als Hintergrundaufgabe einer Claude-Sitzung; die Erzeugung dauert Tage), aus dem Projektordner:
 
 ```
-pwsh -NoProfile -File tools/chains/entity_g4_generation.ps1 -Seed 2 -DryRun
-pwsh -NoProfile -File tools/chains/entity_g4_generation.ps1 -Seed 2
+pwsh -NoProfile -File tools/chains/entity_g4_generation.ps1 -Seed 2 -Threads <n> -Chunk <c> -DryRun
+pwsh -NoProfile -File tools/chains/entity_g4_generation.ps1 -Seed 2 -Threads <n> -Chunk <c>
 ```
+
+**Maschine auslasten** (Nutzer 2026-12-21: *"wir waren hier zu fixiert auf die architektur der erstmaschine"*):
+Rezeptwerte 10 Threads und Chunk 50 (Ausflug 40) sind auf die Hauptmaschine zugeschnitten. Der Koordinator dieser
+Maschine setzt `-Threads` und `-Chunk` so, dass ihre Kerne so gut wie moeglich ausgelastet sind (Kerne und Speicher
+lesen, nach dem ersten Chunk die Auslastung pruefen, bei Bedarf zwischen zwei Klassen nachstellen); weggelassen =
+Rezeptwert. Chunk ein Vielfaches von 10; die Thread-Zahl muss die sein, mit der der Vergleich in Abschnitt 3 GRUEN
+war. Was die Werte bewirken (Seeds, Fortsetzen, Not-Deckel): `docs/additional_machine.md` Abschnitt 0a. Beide
+Werte gehoeren in den Bericht.
 
 Der Trockenlauf muss ohne `WARNUNG` durchgehen. Stand der Kette: `logs\g4_generation_s2.status` (`laeuft <Klasse>
 seit`, `fertig`, `FEHLER`). Laufzeit je Klasse steht im Lauf-Manifest `data\manifest_<version>_*.json`, Feld
@@ -97,10 +106,10 @@ melden oder dort ablegen lassen; die Hauptmaschine vergleicht `cli_args`, `mosai
 gegen das Rezept.
 
 **Abbruch:** nicht neu starten. Nur den Rest der abgebrochenen Klasse nachziehen, mit
-`python -X utf8 -u self_play.py --recipe models/entity_g4_generation.recipe.json --class <Klasse> --games <Rest> --seed <Basis-Seed + Zahl der fertigen Chunks>`
-(Chunk 50 bzw. 40 bei `s2-excursion`, Zahl der fertigen Chunks = fertige Dateien geteilt durch Dateien je Chunk;
-`per_file` 10, also 5 bzw. 4 Dateien je Chunk). Danach die restlichen Klassen einzeln mit `--class`. Im Zweifel:
-anhalten, melden.
+`pwsh -NoProfile -File tools/chains/entity_g4_generation.ps1 -Seed 2 -ResumeClass <policy|dice|excursion> -ResumeGames <Rest> -ResumeSeed <Basis-Seed + Zahl der fertigen Chunks> -Threads <n> -Chunk <c>`
+(die Kette faehrt danach die restlichen Klassen normal). Zahl der fertigen Chunks = fertige Dateien geteilt durch
+Dateien je Chunk, gezaehlt in der Chunk-Groesse, mit der die abgebrochene Klasse lief (`per_file` 10; Rezept: 5 bzw.
+4 Dateien je Chunk). Im Zweifel: anhalten, melden.
 
 **Fertig** ist die Kette, wenn die Statusdatei `fertig` traegt. Erwartet sind dann 1.100 + 200 + 700 Dateien
 (`selfplay_g3-b31s2-policy_*`, `-dice-v2-r1_*`, `-excursion_*`). Weicht eine Zahl ab: melden. Steht im Log eine Zeile

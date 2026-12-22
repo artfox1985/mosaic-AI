@@ -1,19 +1,34 @@
-# Tessa-Erzeugung fuer das g2-Fenster auf einer zweiten Maschine
+# Arbeiten auf einer weiteren Maschine
 
-Stand 2026-12-02. Quelle der Entscheide: `evaluations/PREREG_entity_g2_window.md` par.4 (Mengen) und
-par.4b (Sims-Vorstufe, Ergebnis @400). Rezept: `models/entity_g2_tessa.recipe.json`.
+Projektdokument: wie Laeufe (Erzeugung, Sonden) auf einer zweiten Maschine gefahren werden. Die Abschnitte 0 und 0a
+gelten fuer jeden Remote-Auftrag; die konkreten Arbeitsanweisungen liegen als `tools/chains/*_remote.md` und verweisen
+hierher. Teil 1 und Teil 2 sind die ersten beiden Auftraege (g2-Fenster, Stand 2026-12-02) und bleiben als
+ausgearbeitetes Muster stehen (Datei hiess bis 2026-12-21 `docs/tessa_remote_generation.md`).
 
-**Auftrag:** zwei Klassen mit Tessa als Erzeuger, je 4.000 Partien, nur Wertziele:
+## 0. Verbindung
 
-| Klasse | Version (Dateipraefix) | Seeds | Partien |
-| --- | --- | --- | --- |
-| `value-deviate-s400` | `selfplay_v35-b16-value-deviate-s400_*` | 20268500-20268899 | 4.000 (400 Dateien) |
-| `value-excursion-s400` | `selfplay_v35-b16-value-excursion-s400_*` | 20269000-20269399 | 4.000 Hauptpartien (400 Dateien) |
+Zwei Wege, je nachdem, ob die weitere Maschine im selben Netz haengt. Die Anweisungen in `tools/chains/*_remote.md`
+schreiben die Befehle fuer Weg A (Freigabe, `robocopy \\HAUPTMASCHINE\...`); bei Weg B tritt die Cloud-Ablage an
+die Stelle der Freigabe, die Hashpruefungen bleiben gleich.
 
-Kosten auf der Hauptmaschine (gemessen, Vorstufe @400, 10 Threads): 4,89 s je Partie, also rund 5,4 h je
-Klasse (HERLEITUNG). Auf der zweiten Maschine haengt es an deren Kernen.
+### Weg B: ohne gemeinsames Netz (GitHub plus Cloud-Ablage, seit 2026-12-21)
 
-## 0. Verbindung im Heimnetz (ohne GitHub, ohne SSH)
+- **Code** kommt ueber GitHub: die weitere Maschine spult auf den Commit vor, den die Hauptmaschine nennt
+  (`git merge --ff-only <commit>`). Dafuer muss die Hauptmaschine pushen, und gepusht wird nur auf ausdrueckliche
+  Anweisung des Nutzers; der Push laeuft durch den pre-push-Hook, also nicht neben einem exklusiven Lauf.
+- **Alles, was nicht im Repo liegt** (Wheel, Netze, Referenz-Chunks), legt die Hauptmaschine in eine Cloud-Ablage;
+  die weitere Maschine holt es von dort. **Zurueck** kommen erzeugte Partien, Manifeste und Artefakte auf demselben
+  Weg.
+- **Jede Uebergabe mit Hashliste**, in beide Richtungen: die Absenderseite schreibt sha256 je Datei in eine
+  CSV (Muster `Get-FileHash ... | Export-Csv`, Teil 1 Abschnitt 4), die Empfaengerseite vergleicht nach dem Kopieren,
+  und erst eine leere Abweichungsliste gibt die Dateien frei. Fuer Wheel und Netze stehen die Soll-Hashes zusaetzlich
+  in der jeweiligen Anweisung.
+- **Gerechnet wird nie im Ordner der Cloud-Ablage**, nur im lokalen Klon (Teilsynchronisation, "nur online"-Dateien);
+  vor dem Lauf in den Klon kopieren.
+- Pfad und Anbieter der Ablage sind maschinenabhaengig und stehen nicht im Repo (Abschnitt "Oeffentliches Repo" in
+  `CLAUDE.md`); die Anweisungen schreiben `<CLOUD>` als Platzhalter.
+
+### Weg A: im Heimnetz (ohne GitHub, ohne SSH)
 
 Stand 2026-12-03. Beide Maschinen geben je einen Ordner im privaten Heimnetz frei, beide **nur zum Lesen** und
 nur fuer den eigenen Benutzer (nicht "Jeder": im Projektordner liegt `git-crypt-key`):
@@ -35,6 +50,50 @@ Regeln dazu:
   Freigabe evtl. nicht lesen. Dann auf der Hauptmaschine "Immer auf diesem Geraet behalten" fuer `models/` setzen.
 - Eine Claude-Sitzung auf der zweiten Maschine braucht `\\HAUPTMASCHINE\mosaic-AI` als zusaetzliches Verzeichnis,
   sonst darf sie dort nicht lesen.
+
+## 0a. Threads und Chunk-Groesse passt der Koordinator der jeweiligen Maschine an
+
+Nutzer 2026-12-21: *"wir waren hier zu fixiert auf die architektur der erstmaschine"*. Die Werte in den Rezepten
+(meist 10 Threads, Chunk 50) sind auf die Hauptmaschine zugeschnitten. **Der Koordinator auf jeder Maschine kann und
+soll Thread-Zahl und Chunk-Groesse so setzen, dass seine Maschine so gut wie moeglich ausgelastet ist**: Kerne und
+Speicher der Maschine lesen, nach dem ersten Chunk die Auslastung ansehen und nachstellen. Gesetzt wird per
+`--threads` / `--chunk` an `self_play.py` (die g4-Kette: `-Threads` / `-Chunk`); beides steht als Abweichung vom
+Rezept im Lauf-Manifest und muss im Bericht an die Hauptmaschine genannt werden.
+
+Was dabei zu beachten ist:
+
+- **Chunk-Groesse bestimmt die Seeds, nicht die Thread-Zahl.** Chunk-Seed = Basis + Chunk-Index, Partie-Seed =
+  Chunk-Seed + Partie-Index mal Konstante (`engine/src/self_play.rs:552`, gelesen 2026-12-21). Eine andere
+  Chunk-Groesse ergibt also andere (gueltige, kollisionsfreie) Partien als die Hauptmaschine mit demselben Rezept;
+  das ist fuer die Erzeugung unschaedlich, aber der Seed-Bereich der Klasse waechst: Basis + Zahl der Chunks muss
+  unter der Basis der naechsten Klasse bleiben (im g4-Rezept bei jeder Chunk-Groesse ab 10 erfuellt, HERLEITUNG aus
+  den Basis-Seeds und Partienzahlen in `models/entity_g4_generation.recipe.json`). Chunk ein Vielfaches von
+  `per_file` (10).
+- **Thread-Zahl:** der Partie-Seed enthaelt keinen Thread-Index (`self_play.rs:552`), die Partien sollten also nicht
+  von ihr abhaengen. Das ist HERLEITUNG aus dem Code, nicht gemessen. Deshalb laeuft der Bitgleich-Vergleich VOR der
+  Erzeugung mit der Thread-Zahl, mit der erzeugt werden soll (g4: `entity_g4_wheel_bitcheck.ps1 -Threads <n>`); seine
+  Chunk-Groesse bleibt die der Referenz. GRUEN belegt dann Wheel, Maschine und Thread-Zahl zugleich.
+- **Fortsetzen nach Abbruch:** "Zahl der fertigen Chunks" in Chunks der tatsaechlich benutzten Groesse zaehlen
+  (fertige Dateien geteilt durch Chunk/`per_file`).
+- **Not-Deckel je Chunk** skaliert mit (Chunk / Threads) Wellen (`_chunk_timeout_secs` in `selfplay_worker.py`); eine
+  Maschine mit wenigen Kernen bekommt automatisch einen laengeren Deckel, Haenger meldet der Herzschlag.
+- Laufzeiten aus einer anders eingestellten Maschine sind nicht mit denen der Hauptmaschine vergleichbar; im Bericht
+  immer `threads` und `chunk` neben `wanduhr_s` nennen.
+
+# Teil 1: Tessa-Erzeugung fuer das g2-Fenster
+
+Stand 2026-12-02. Quelle der Entscheide: `evaluations/PREREG_entity_g2_window.md` par.4 (Mengen) und
+par.4b (Sims-Vorstufe, Ergebnis @400). Rezept: `models/entity_g2_tessa.recipe.json`.
+
+**Auftrag:** zwei Klassen mit Tessa als Erzeuger, je 4.000 Partien, nur Wertziele:
+
+| Klasse | Version (Dateipraefix) | Seeds | Partien |
+| --- | --- | --- | --- |
+| `value-deviate-s400` | `selfplay_v35-b16-value-deviate-s400_*` | 20268500-20268899 | 4.000 (400 Dateien) |
+| `value-excursion-s400` | `selfplay_v35-b16-value-excursion-s400_*` | 20269000-20269399 | 4.000 Hauptpartien (400 Dateien) |
+
+Kosten auf der Hauptmaschine (gemessen, Vorstufe @400, 10 Threads): 4,89 s je Partie, also rund 5,4 h je
+Klasse (HERLEITUNG). Auf der zweiten Maschine haengt es an deren Kernen.
 
 ## 1. Einrichten
 
@@ -135,7 +194,7 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_tessa.recipe.json --cla
 
 ## 5. Auftrag fuer eine Claude-Sitzung auf der zweiten Maschine
 
-> Lies `\\HAUPTMASCHINE\mosaic-AI\docs\tessa_remote_generation.md` (Freigabe der Hauptmaschine, nur lesen) und
+> Lies `\\HAUPTMASCHINE\mosaic-AI\docs\additional_machine.md` (Freigabe der Hauptmaschine, nur lesen) und
 > fuehre die Abschnitte 1 bis 4 aus (Teil 2: 2.1 bis 2.3), gerechnet wird nur im lokalen Klon, nie in der
 > Freigabe. Regeln aus `CLAUDE.md`
 > gelten; insbesondere: lange Laeufe ohne Pipe und ohne Umleitung, jeder Lauf mit einem Waechter auf sein

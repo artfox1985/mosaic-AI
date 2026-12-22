@@ -15,14 +15,20 @@
 # die Liste als eine Zahl an).
 # Fortsetzen nach Abbruch (nur ein Seed): -ResumeClass <policy|dice|excursion> -ResumeGames <Rest> -ResumeSeed <Basis + naechster
 # Chunk-Index>; die Klasse laeuft mit diesen Werten weiter (Abweichung steht im Manifest), die folgenden Klassen normal.
+# Maschinenanpassung (Nutzer 2026-12-21, docs/additional_machine.md Abschnitt 0a): -Threads <n> und -Chunk <n> (0 =
+# Rezeptwert) gelten fuer alle Klassen des Laufs und stehen als Abweichung im Manifest. Chunk ein Vielfaches von 10
+# (per_file 10). Beim Fortsetzen ist "fertige Chunks" in Chunks DIESER Groesse gezaehlt.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int[]]$Seed,
     [ValidateSet("", "policy", "dice", "excursion")][string]$ResumeClass = "",
     [int]$ResumeGames = 0,
     [int]$ResumeSeed = 0,
+    [int]$Threads = 0,
+    [int]$Chunk = 0,
     [switch]$DryRun
 )
 $order = @("policy", "dice", "excursion")
+if ($Threads -lt 0 -or ($Chunk -ne 0 -and ($Chunk -lt 10 -or $Chunk % 10 -ne 0))) { Write-Host "ABBRUCH: -Threads >= 0, -Chunk 0 (Rezept) oder ein Vielfaches von 10"; exit 2 }
 if ($ResumeClass) {
     if ($Seed.Count -ne 1 -or $ResumeGames -le 0 -or $ResumeSeed -le 0) { Write-Host "ABBRUCH: -ResumeClass braucht genau einen Seed, -ResumeGames und -ResumeSeed"; exit 2 }
     $order = $order[([array]::IndexOf($order, $ResumeClass))..2]
@@ -60,6 +66,8 @@ foreach ($s in $Seed) {
         $cls = "s$s-$k"
         $args = @("-X", "utf8", "-u", "self_play.py", "--recipe", $recipe, "--class", $cls)
         if ($k -eq $ResumeClass) { $args += @("--games", "$ResumeGames", "--seed", "$ResumeSeed") }
+        if ($Threads -gt 0) { $args += @("--threads", "$Threads") }
+        if ($Chunk -gt 0) { $args += @("--chunk", "$Chunk") }
         if ($DryRun) { Write-Host "[DryRun] python $($args -join ' ')"; continue }
         "laeuft $cls seit $(Get-Date -Format s)" | Set-Content $status
         Write-Host "=== $(Get-Date -Format s) Start $cls ==="

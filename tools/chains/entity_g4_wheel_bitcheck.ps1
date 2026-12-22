@@ -4,6 +4,10 @@
 # die Probe-Chunks, Ausgabe data/probe_g4_bitcheck, dann Record fuer Record gegen die Probe-Chunks.
 # Exklusiv, ohne Pipe. Statusdatei logs/g4_wheel_bitcheck.status. Aufruf aus dem Projektordner:
 #   pwsh -NoProfile -File tools/chains/entity_g4_wheel_bitcheck.ps1
+# -Threads <n> (0 = Rezeptwert 10): spielt die Probe mit der Thread-Zahl, mit der diese Maschine erzeugen soll; GRUEN
+# belegt dann zugleich, dass die Thread-Zahl die Partien nicht aendert (docs/additional_machine.md Abschnitt 0a).
+# Die Chunk-Groesse bleibt 50: sie bestimmt die Seeds und muss zur Referenz passen.
+param([int]$Threads = 0)
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $status = "logs/g4_wheel_bitcheck.status"
@@ -17,6 +21,8 @@ $steps = @(
     @{ N = "vergleich-policy"; A = @("-X", "utf8", "-u", "tools/probes/selfplay_bitcheck.py", "--a-dir", "data/probe_g4_chunk", "--a-prefix", "g3-b31s1-policy-probe", "--b-dir", "data/probe_g4_bitcheck", "--b-prefix", "g3-b31s1-policy-bitcheck", "--out", "evaluations/artifacts/g4_wheel_bitcheck_policy.json") },
     @{ N = "vergleich-excursion"; A = @("-X", "utf8", "-u", "tools/probes/selfplay_bitcheck.py", "--a-dir", "data/probe_g4_chunk_onepass", "--a-prefix", "g3-b31s1-excursion-onepass-probe", "--b-dir", "data/probe_g4_bitcheck", "--b-prefix", "g3-b31s1-excursion-onepass-bitcheck", "--out", "evaluations/artifacts/g4_wheel_bitcheck_excursion.json") }
 )
+if ($Threads -lt 0) { Write-Host "ABBRUCH: -Threads >= 0"; exit 2 }
+if ($Threads -gt 0) { foreach ($s in $steps) { if ($s.A -contains "self_play.py") { $s.A += @("--threads", "$Threads") } } }
 foreach ($s in $steps) {
     "laeuft $($s.N) seit $(Get-Date -Format s)" | Set-Content $status
     Write-Host "=== $(Get-Date -Format s) $($s.N)"

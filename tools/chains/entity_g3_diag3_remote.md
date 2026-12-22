@@ -4,7 +4,7 @@ Vom Koordinator am 2026-12-20 geschrieben (Nutzer: *"Laptop-Anweisung"*). **Gest
 Auftrag freigibt; der Hauptlauf (Abschnitt 4) braucht eine eigene Freigabe** (Leseregel, siehe Abschnitt 1).
 Quelle ist `evaluations/PREREG_entity_deviation_excursion_benefit.md` par.10.4 (Diag-3) und par.10.4c
 (Vorab-Pruefung, Bau, Aufruf); bei Widerspruch gilt die Prereg. Ablauf der Verbindung:
-`docs/tessa_remote_generation.md` Abschnitt 0. Form wie `tools/chains/entity_g3_diag2_remote.md`.
+`docs/additional_machine.md` Abschnitt 0. Form wie `tools/chains/entity_g3_diag2_remote.md`.
 
 ## 1. Worum es geht
 
