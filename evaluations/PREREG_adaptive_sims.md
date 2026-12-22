@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; Voraussetzung ist die Abweichungsmessung der Vorstufe (PREREG_entity_search_generations.md par.6b). -->
-<!-- OFFEN: Wiedervorlage bei der g5-Planung, Voraussetzungen par.5 pruefen (Vorstufe par.6b ist gelaufen, PREREG_entity_search_generations.md) -->
+<!-- OFFEN: Wiedervorlage bei der g5-Planung, Voraussetzungen par.5 pruefen (Vorstufe par.6b ist gelaufen, PREREG_entity_search_generations.md); Konzentration und Vorhersagbarkeit der Diskrepanz aus PREREG_search_prior_divergence_map.md par.6 Nr. 4 einbeziehen -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag
@@ -58,3 +58,7 @@ Nicht vor den ersten eigenen Generationen der Entity-Linie; Voraussetzungen: Vor
 (Abweichungsmessung) gelaufen, Wertkopf der Linie festgelegt (Ast M,
 `PREREG_entity_search_generations.md` par.4j), weil die Abbruchschwellen am Wertkopf haengen.
 Verwandt: Ast T (automatische Knoepfe, dort zurueckgestellt, par.4g).
+
+**Nachtrag 2026-12-22:** die Vorfrage "wie stark konzentriert sich die Diskrepanz, und ist sie vor
+der Suche vorhersagbar" ist in `PREREG_search_prior_divergence_map.md` vorregistriert (par.3 Nr. 1
+und 4, Leseregel par.6 Nr. 4). Ihr Ergebnis gehoert zur Wiedervorlage bei der g5-Planung.

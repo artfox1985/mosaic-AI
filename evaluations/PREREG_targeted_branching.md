@@ -1,4 +1,5 @@
 <!-- STATUS: ENTSCHIEDEN | Frage: Zeigt die Diskrepanz zwischen Value-Kopf und Wurzel-Q (bzw. zwischen Prior und Suche) auf die Stellungen, an denen der Kopf gegen den Ausgang falsch liegt -- und lohnt es deshalb, den Schwarm dort statt zufaellig abzweigen zu lassen? | Beleg: Der KL-Abzweig greift (par.7c), aber der Kopf lernt dort nicht zuordenbar mehr: E = +0,00124 [-0,00014; +0,00270] (par.7d). Linie fuer diese Architektur abgeschlossen; Knopf bleibt nur per Nutzer-Entscheid. -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: gezielt abzweigen statt zufaellig
 
@@ -305,3 +306,13 @@ naechste Erzeugung abzuschalten waere ein Nutzer-Entscheid, die Leseregel verlan
 
 **NUTZER-ENTSCHEID 2026-10-03:** *"lass ihn an"* -- der Knopf bleibt in v35 an (Vielfalt der
 Abzweigstellen ohne Zusatzkosten), nicht als nachgewiesener Lernhebel.
+
+## Nachtrag 2026-12-22: Kartierung im g4-Korpus
+
+Der Knopf ist im g4-Rezept an (`excursion_kl_weight` 1 in den Ausflug-Klassen,
+`models/entity_g4_generation.recipe.json`, gelesen). Die gemeinsame Kartierung der Diskrepanz
+Suchziel gegen Prior (`PREREG_search_prior_divergence_map.md`) misst dort, wie viel KL die
+Ausflug-Abzweigungen gegen eine Zufallsziehung treffen (Anreicherungsfaktor, par.3 Nr. 2), und
+nutzt das als Gegenprobe ihrer eigenen Rechnung (par.6 Nr. 2). Das Verdikt dieser Datei
+(par.7d) bleibt davon unberuehrt: die Kartierung misst, wohin der Abzweig faellt, nicht was der
+Kopf dort lernt.

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Eine Abweichung kostet -2,82 Punkte je Partie (Diag-2, par.10.4b). Diag-1 (par.10.4f): hinter einer Weg-C-Abweichung trifft das Netz die Policy messbar schlechter (+0,19 nats, beide Netze), hinter einem Ausflug nicht. Ausflug faellt, Weg C wird Faktor im g4-Plan. -->
-<!-- OFFEN: Weg C an/aus als Faktor in den g4-Versuchsplan, samt Schicht ohne Weg C in der g4-Erzeugung (par.10.4f); Klasse excursion aus der g4-Erzeugung nehmen und Code zurueckbauen, vorher gemeinsame Teile mit Weg C klaeren (par.10.4f); Optimieren (F3) erst nach dem Faktor-Ergebnis (par.10.5 Nr. 4) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu einem Trainings-Kontrast, verschoben nach g4 oder spaeter (par.10.6). -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug, verschoben nach g4 oder spaeter (Entscheid 2026-12-20), vor dem Start Fenster und Leseregeln bestaetigen lassen (par.10.6); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -835,9 +835,10 @@ Referenz `normal`: Policy 1,214 nats (n 25.335), Brier 0,172 (n 33.122), g3-b18s
 - **Weg C: die Stellungen sind ANDERS.** Fuer die Policy liegt die CI an beiden Netzen ganz ueber 0, mit rund
   +0,19 nats (rund 15 % der Referenz von 1,21 nats); fuer den Wert knapp ebenfalls (Untergrenze +0,001/+0,002).
   Damit greift par.10.5 "Weg zur Antwort" Nr. 3, Fall "anders".
-- **Ausflug: NICHT messbar neu.** Die CI schliesst fuer Policy und Wert an beiden Netzen 0 ein. Damit faellt der
-  Ausflug nach Nr. 3 und Nr. 1. Grenze: n 750 Drafting-Records aus 150 Ausfluegen, CI rund doppelt so breit wie
-  bei Weg C; die Punktschaetzung (+0,05 bis +0,08 nats) liegt aber auch unter der von Weg C.
+- **Ausflug: NICHT messbar neu.** Die CI schliesst fuer Policy und Wert an beiden Netzen 0 ein. Damit ist der
+  Mechanismus "Vielfalt" fuer den Ausflug nicht belegt; das Urteil ueber die Klasse folgt daraus NICHT (Korrektur
+  unten, "Antwort auf die Kernfrage"). Grenze: n 750 Drafting-Records aus 150 Ausfluegen, CI rund doppelt so breit
+  wie bei Weg C; die Punktschaetzung (+0,05 bis +0,08 nats) liegt aber auch unter der von Weg C.
 
 **Einschraenkungen (HERLEITUNG, nicht gemessen).**
 1. **Klassenversatz.** Schon VOR der Abweichung liegen Weg-C-Partien um +0,05 nats ueber `normal`; die Referenz
@@ -852,15 +853,28 @@ Referenz `normal`: Policy 1,214 nats (n 25.335), Brier 0,172 (n 33.122), g3-b18s
    schlechter; die gemessene Differenz ist damit eher eine Untergrenze.
 
 **Antwort auf die Kernfrage, Stand 2026-12-20** (nach par.10.5 "Weg zur Antwort"):
-- **Ausflug: faellt.** Kein Mechanismus ist belegt: Gegenbeispiele nicht (par.10.4d), Vielfalt nicht (oben). Die
-  Klasse `excursion` geht nicht in die g4-Erzeugung. Rueckbau des Codes (`engine/src/self_play/excursion.rs` und
-  sein Knopf in der Self-Play-Steuerung): eigener Schritt mit Anker-Pruefung. Vorher ist zu klaeren, welche Teile
-  Weg C mitbenutzt; das Feld `deviation` steht im selben Modul (`excursion.rs`, `deviation_field`). Bis dahin
-  bleibt der Code stehen.
+- **Ausflug: bleibt bis zu einem Kontrast, wie Weg C** (KORRIGIERT 2026-12-20; die erste Fassung lautete
+  "faellt", Klasse aus der g4-Erzeugung, Code-Rueckbau). Nutzer auf den Hinweis *"hat aber der ausflug nicht schon
+  mal getragen?"*, auf den Korrekturvorschlag dann *"Ja, korrigieren"*. Grund:
+  - Es gibt einen Arena-Nachweis der gesuchten Art, nur in der 2D-Linie: Fenster ohne Ausflug-Klasse gegen mit,
+    Seed 20261041 26:44 (McNemar p 0,035, Paardifferenz -0,51 [-0,92; -0,11]), Seed 20261040 77:83 (p 0,766);
+    Verdikt dort "die Ausflug-Klasse traegt" (`PREREG_v28_window.md` par.10, Tabelle der Ablationen b03/b04,
+    gelesen). Die erste Fassung hat diesen Befund aus par.2 (a) nicht gewogen.
+  - Diag-1 und Diag-3 streichen je einen Mechanismus (Vielfalt, Gegenbeispiele), nicht die Lesart, die v28 nennt:
+    Wertziele aus spaltenreichem, unverzerrtem Material; die Ausflug-Klasse war dort die spaltenreichste (0,858
+    volle Spalten je Seite, `PREREG_v28_window.md` Zeilen 53-56). Das ist eine Lesart, kein gemessener
+    Mechanismus. Zu ihr passt (HERLEITUNG) die gemessene Verschiebung zu spaeten Runden (par.10.4d). Nach Nr. 1
+    koennen Diagnosen nur Mechanismen streichen; dieser ist nicht gestrichen.
+  - Uebertragbar ist v28 nicht ohne Weiteres (HERLEITUNG): andere Linie (2D, Erzeuger v27-b01 mit 100 Sims, heute
+    Entity mit 400), nur einer von zwei Seeds signifikant, und der Arm ohne Klasse hatte 400 Dateien weniger (2.547
+    statt 2.947, `PREREG_v28_window.md` Zeilen 41 und 429), Klasse und Menge sind dort vermischt. Gegen die
+    Mengen-Lesart spricht `PREREG_v33_window.md` par.6d (mehr Schwarm kein Hebel).
+  - Folge: die Klasse `excursion` bleibt in der Erzeugung, der Code bleibt stehen, kein Rueckbau. Der Kontrast fuer
+    die Entity-Linie steht in par.10.6 (Abschnitt "Ausflug-Kontrast"), verschoben wie der zu Weg C.
 - **Weg C: bleibt als Faktor, nicht als Bestand.** Weg C an/aus kommt als Faktor mit vollem Kontrast in den
   g4-Versuchsplan, an Stelle der Arme g2-b02 bis g2-b04. Diese fallen als Arme; ihre Nummern bleiben vergeben.
-  Voraussetzung ist eine Schicht ohne Weg C in der g4-Erzeugung (Nr. 3). Zeigt der Faktor keinen Nutzen, faellt
-  Weg C nach Nr. 1.
+  Der Faktor ist seit 2026-12-20 ein Trainings-Kontrast auf einem vorhandenen Korpus und braucht keine eigene
+  Erzeugung (par.10.6). Zeigt der Faktor keinen Nutzen, faellt Weg C nach Nr. 1.
 - **Optimieren (F3)** wartet auf das Ergebnis des Faktors (Nr. 4). Vorgaben dafuer: Diag-2 (unbesuchte Zuege kosten
   -4,10 Punkte) und dieser Befund (die neuen Stellungen liegen in den ersten rund 20 Entscheiden, beim Gegner
   staerker als bei der abweichenden Seite).
@@ -872,7 +886,8 @@ Referenz `normal`: Policy 1,214 nats (n 25.335), Brier 0,172 (n 33.122), g3-b18s
   Versuchsplan der Generation, kein Teiltausch. Massstab: ein Haupteffekt loest dort rund einen Punkt auf
   (`se_registriert` 0,48 Punkte je Partie, 16 Arenen zu 200 Paaren, `PREREG_entity_g3_experiment_plan.md`
   par.13a); ein Tausch von 4.000 aus 26.000 Partien mit 2 Seeds (par.5, par.6) tut das nach par.6 selbst nicht.
-  Seit Diag-1 (par.10.4f) ist das der Weg: Faktor Weg C an/aus im g4-Versuchsplan, "Weg zur Antwort" Nr. 3.
+  Seit Diag-1 (par.10.4f) ist das der Weg: Faktor Weg C an/aus im g4-Versuchsplan, "Weg zur Antwort" Nr. 3;
+  seit 2026-12-20 als Trainings-Kontrast auf vorhandenem Korpus, verschoben nach g4 oder spaeter (par.10.6).
 - **F2** neu gefasst: was bringt der Ausflug BEIDEN Koepfen? Mitzufuehren sind der Rundenmix (Diag-3, gemessen par.10.4d) und die
   Waehrung des Vergleichs (je Partie, je Record oder je CPU-Stunde; ein Ausflug ist eine Teilpartie).
 - **F3** bleibt: K7 und jeder Motor-Umbau erst nach Diag-2 (liegt seit 2026-12-20 vor, par.10.4b: Vorgabe, wohin
@@ -893,7 +908,9 @@ frueheren "offenen Nutzer-Entscheide" Nr. 1 bis 3 folgen aus Auftrag und Befunde
    Ohne Nachweis fallen Weg C (Klassen `policy` und `dice` mit `deviate_prob` 1,0) und der Ausflug (Klasse
    `excursion`). Ein Nachweis ist ein Arena-Ergebnis eines Trainings mit gegen ohne, als Faktor mit vollem Kontrast
    im Versuchsplan einer Generation (F1). Diagnosen ohne Training weisen keinen Nutzen nach; sie koennen nur einen
-   Mechanismus streichen und damit den Faktor ersparen.
+   Mechanismus streichen und damit den Faktor ersparen. Ein Nachweis aus der 2D-Linie (par.2 (a), Ausflug in v28)
+   ist kein Nachweis fuer die Entity-Linie, haelt die Klasse aber bis zu ihrem eigenen Kontrast (Korrektur
+   2026-12-20, par.10.4f).
 2. **Stand der Mechanismen.**
    - Schaden durch Weg C am Wertkopf: klein, rund 2 % der Zielvarianz (HERLEITUNG, par.10.2; Kosten par.10.4b).
      K1 (Rate), K2 (Maske) und der Arm g2-b05 fallen damit; gebaut war keiner (par.10.1), zurueckzubauen ist
@@ -902,6 +919,7 @@ frueheren "offenen Nutzer-Entscheide" Nr. 1 bis 3 folgen aus Auftrag und Befunde
      Nutzers). Gemessen ist nur die Verschiebung zu spaeten Runden.
    - Vielfalt (Diag-1, par.10.4f): hinter einer Weg-C-Abweichung sind die Stellungen fuer das Netz anders
      (Policy +0,19 nats, beide Netze), hinter einem Ausflug nicht messbar.
+   - Ausflug als spaltenreiches Material (Lesart aus v28, par.10.4f): weder belegt noch gestrichen.
 3. **Diag-1 entscheidet den naechsten Schritt** (Leseregel par.10.4e, bestaetigt; Ergebnis par.10.4f: Weg C
    "anders", Ausflug "nicht messbar anders"):
    - "nicht messbar anders" (Policy UND Wert): kein Mechanismus bleibt; Weg C und Ausflug fallen nach Nr. 1, die
@@ -909,12 +927,157 @@ frueheren "offenen Nutzer-Entscheide" Nr. 1 bis 3 folgen aus Auftrag und Befunde
      bleibt dabei bestehen: der Nullbefund kann auch "durch das Training vertraut" heissen. Nach Nr. 1 traegt das
      keinen Nachweis; wer den Fall pruefen will, braucht den Faktor aus F1.
    - "anders" (fuer mindestens einen Kopf): Weg C an/aus kommt als Faktor in den g4-Versuchsplan, an Stelle der
-     Arme g2-b02 bis g2-b04. Voraussetzung: die g4-Erzeugung enthaelt eine Schicht ohne Weg C (zum Beispiel ein Teil
-     der Klasse `policy` mit `deviate_prob` 0); eine Vergleichsklasse, die bei der Erzeugung fehlt, fehlt der ganzen
-     Generation. Dasselbe fuer den Ausflug (Klasse an/aus, Waehrung des Vergleichs nach F2).
+     Arme g2-b02 bis g2-b04. Seit 2026-12-20 als TRAININGS-Kontrast auf einem vorhandenen Korpus (par.10.6), ohne
+     eigene Erzeugung. Die frueher hier genannte Voraussetzung (eine Schicht ohne Weg C in der g4-Erzeugung) gilt nur
+     noch fuer den Zwischenweg in par.10.6. Fuer den Ausflug galt zuerst "nicht messbar anders, faellt"; korrigiert
+     2026-12-20: die Klasse bleibt bis zu ihrem eigenen Kontrast (par.10.4f, par.10.6 "Ausflug-Kontrast").
 4. **Optimieren (F3) erst, wenn Weg C bleibt.** Vorgabe ist Diag-2 (par.10.4b): 40 % der Abweichungen treffen
    unbesuchte Zuege (-4,10 Punkte), besuchte kosten -1,98. Kosten senken ist kein Nutzen; ein Umbau (K5, K7) waere
    ein eigener Faktor.
 5. **Leseregeln.** Diag-3 bestaetigt 2026-12-20 (Nutzer: "Hauptlauf freigeben" auf die Frage nach Freigabe mit der
    Instrument-Steigung als entscheidender Leseregel), Fassung par.10.4c. Diag-1 bestaetigt 2026-12-20 ("Bestaetigen,
    starten"), Fassung par.10.4e.
+
+### par.10.6 F1 ohne neue Erzeugung: Trainings-Kontrast auf dem vorhandenen Korpus (2026-12-20, VERSCHOBEN nach g4 oder spaeter, nichts gebaut)
+
+**Anlass.** Nutzer auf den Vorschlag "Faktor mit voller Erzeugung" (par.10.4f): *"du willst das ich zweimal 56k self
+play fahre? gibt es da nicht eine billigere variante?"*, auf den Gegenvorschlag dann *"Eintragen und pruefen"*.
+
+**Verschoben (Nutzer-Entscheid 2026-12-20):** *"schreib es auf. wir verschieben es nach g4 oder weiter. so wichtig
+ist es nicht"*. Damit gilt:
+- Nichts wird jetzt gebaut oder gestartet. Fenster und Leseregel unten sind Vorschlag des Koordinators und vom
+  Nutzer NICHT bestaetigt; wer den Kontrast aufnimmt, legt beides vor dem Start zur Bestaetigung vor.
+- Bis dahin bleibt Weg C in der Erzeugung, wie er ist (Folgerung des Koordinators: der Kontrast braucht einen
+  Korpus mit Weg C, und ohne Kontrast gibt es keinen Grund, die Erzeugung zu aendern). Die Beweislast aus par.10.5
+  "Weg zur Antwort" Nr. 1 greift erst mit dem Ergebnis des Kontrasts.
+- Fuer den Ausflug gilt dasselbe (Korrektur 2026-12-20, par.10.4f): die Klasse bleibt in der Erzeugung, ihr
+  Kontrast (Abschnitt "Ausflug-Kontrast" unten) ist ebenso verschoben.
+- Optimieren (F3, K7) wartet weiter auf das Ergebnis des Kontrasts.
+
+**Idee.** Diag-1 verortet den einzigen belegten Mechanismus von Weg C: Stellungen, die das Netz schlechter trifft,
+in den ersten rund 20 Drafting-Entscheiden hinter der Abweichung (par.10.4f). Dieser Teil laesst sich in jedem
+Korpus mit Weg C abschalten, indem man genau diese Zeilen aus dem Training nimmt. Eine Erzeugung ohne Weg C ist
+dafuer nicht noetig.
+
+**Arme** (gleicher Korpus, gleiche Rezeptklasse, gleiche Schrittzahl, 2 Seeds je Arm):
+- **ohne (W-):** Zeilen-Gewicht 0 fuer alle Records einer Weg-C-Partie hinter der Abweichstelle bis einschliesslich
+  des 20. Drafting-Entscheids danach (Abstand wie in Diag-1, `tools/probes/deviation_novelty.py` `assign_groups`).
+  Gewicht 0 auf Policy UND Wert.
+- **mit (W+):** dieselbe Zahl Zeilen je Runde zufaellig auf Gewicht 0, gezogen aus allen Zeilen ausser dem Fenster.
+  Damit sind Menge und Rundenmix in beiden Armen gleich; die Arme unterscheiden sich nur darin, ob die Stellungen
+  hinter der Abweichung im Training sind.
+- **Warum das Fenster und nicht alle Records hinter der Abweichung** (Abweichung vom Vorschlag im Chat, dort "ohne
+  die Records hinter der Abweichung"): hinter 20 Entscheiden sind die Stellungen fuer das Netz NICHT neu, sondern
+  leichter als normal (par.10.4f). Alle Records dahinter waeren am g3-Val-Satz 54 % der Policy-Zeilen und 56 % der
+  Wert-Zeilen. Beide Arme liefen dann auf weniger als der Haelfte des Korpus, und ein Ergebnis bei halber Menge
+  muss fuer die volle Menge nicht gelten. Das Fenster sind 9,2 % der Policy-Zeilen (13.800 von 150.276) und 7,0 %
+  der Wert-Zeilen (13.581 von 193.396). Grundmenge: die 100 Dateien des g3-Val-Satzes, gezaehlt in
+  `evaluations/artifacts/g3_deviation_novelty_g3-b18s2.json`. Fuer das Trainingsfenster ist das eine HERLEITUNG;
+  der Maskenbauer zaehlt es nach.
+- **Rundenlage des Fensters** (gleiche Grundmenge, Policy-Zeilen R1 bis R5): 5.649 / 4.120 / 2.595 / 1.383 / 53.
+  41 % liegen in Runde 1. Das gehoert zur Lesung: Runde 1 entscheidet weder Sieg noch Margin (Projekt-Befund).
+
+**Leseregel (Vorschlag des Koordinators, nicht bestaetigt; vor dem Start vorzulegen).** Gepaarte Arena W+ gegen W-,
+je Seed-Paar, Blockgroesse 5, Margin je Partie auf Block-Ebene, beide Seeds zusammen:
+- W+ signifikant vor W- (CI der Margin ganz ueber 0) = Weg C nuetzt ueber diese Stellungen; Weg C bleibt, F3
+  (Optimieren) wird frei.
+- CI schliesst 0 ein oder W- vorn = kein Nachweis; Weg C faellt nach par.10.5 "Weg zur Antwort" Nr. 1.
+- Die sechs Standard-Kennzahlen je Seite und als Differenz, dazu Brier und Policy-Kreuzentropie am Val-Satz
+  beider Arme (Bericht, nicht entscheidend).
+
+**Was der Kontrast nicht misst (HERLEITUNG).**
+1. Die Records VOR der Abweichung tragen in beiden Armen den Ausgang einer Partie, in der spaeter abgewichen
+   wurde (Kosten rund 2,8 Punkte je Partie, par.10.4b). Ein echtes "ohne Weg C" waere dort sauberer; der Schaden
+   am Wert ist klein (par.10.2).
+2. Wirkungen ueber Generationen (ein Netz ohne Weg C als naechster Erzeuger) misst er nicht.
+3. Er misst nur den Nutzen, der ueber die neuen Stellungen laeuft. Ein anderer Mechanismus ist nicht belegt
+   (par.10.5 "Weg zur Antwort" Nr. 2).
+
+**Wo er laufen kann.**
+- **Allein** auf dem g3-Korpus, sofort: 4 Trainings (2 Arme x 2 Seeds) plus 2 Arenen. Rund 14 bis 16 GPU-Stunden
+  (HERLEITUNG aus "16 Trainings rund 55 bis 65 GPU-Stunden", `PREREG_entity_g3_experiment_plan.md` Zeile 454 und
+  626). Die Aufloesung ist dabei grober als im Versuchsplan.
+- **Als Faktor im g4-Versuchsplan** auf dem g4-Korpus, das weiter mit Weg C erzeugt wird. Plan T4 hat 4 Faktoren in
+  8 Laeufen (`PREREG_entity_g4_experiment_plan.md` par.5). Ein fuenfter Faktor in 8 Laeufen ergaebe Aufloesung III,
+  unter der Mindestaufloesung IV. Er passt also nur an Stelle eines Kandidaten oder im 16er-Plan (mit T5: 6 Faktoren
+  in 16 Laeufen, Aufloesung IV, HERLEITUNG aus der Standard-Tafel 2^(6-2)). Dort loest ein Haupteffekt rund 0,9
+  Punkte auf (ebd. par.5).
+- **Zwischenweg, nur falls der Kontrast traegt und die Frage ueber Generationen bleibt:** ein Teil der Klasse
+  `policy` mit `deviate_prob` 0 in der g4-Erzeugung, ohne zusaetzliche Partien.
+
+**Baubedarf (geprueft im Code, Fundstellen je Punkt).**
+- **Es gibt heute keine Zeilenauswahl von aussen.** Das Training gewichtet Zeilen nur ueber Felder, die beim
+  Cache-Bau oder je Epoche entstehen: `pol_w` wirkt nur auf die Policy (`engine/py/train_losses.py:342-347`), das
+  Wertgewicht wird in `rw` gefaltet und wirkt nur auf die Wert-Verluste (`fold_value_weight`, ebd. 351-360), die
+  M1c-Maske `value_subsample_w` nur auf den Margin-Wert (`engine/py/corpus_dataset.py:1633-1634`, abgetrennt in
+  `train_losses.py:251-255`). Dateiausschluss gibt es (`MOSAIC_DATA_EXCLUDE`), Zeilenausschluss nicht (Kartierung
+  durch einen Agenten, die tragenden Stellen selbst gelesen).
+- **Zeile zu Record:** der Cache traegt keine Partie- oder Record-Kennung (Agenten-Befund, nicht selbst gelesen).
+  Die Zuordnung leistet `file_row_ranges` (`tools/checkpoint_val_eval.py:286-325`): Zeilenbereich je Datei in
+  Monolith-Reihenfolge, geprueft gegen die Datei-Bloecke. Diag-1 hat damit 197.992 Records ohne Rundenabweichung
+  zugeordnet (par.10.4f).
+- **Zu bauen, drei Teile:**
+  1. Ein Maskenbauer (`tools/` oder `engine/py/`), der fuer den Trainings-Monolithen beide Masken als `.npy`
+     schreibt (W- Fenster, W+ gezogen je Runde mit festem Seed), die Fensterzeilen zaehlt und die Runde jeder Zeile
+     gegen den Cache prueft. Die Trainingsdateien stehen sortiert (`train_files = sorted(shuffled[n_val:])`,
+     `train.py:1791`, gelesen); ob der Datensatz in genau dieser Reihenfolge gebaut wird, prueft der Maskenbauer
+     ueber die Rundenabgleiche je Datei.
+  2. Ein Baustein `engine/py/row_mask.py` mit `row_mask_config_error` (Laenge gleich Datensatz, nur 0/1) und
+     dem Anhaengen der Maske an den Batch nach dem Muster `value_subsample_w`. Gefaltet in `pol_w` (Policy) und in
+     `rw` (Wert), nur im Training, nicht in der Validierung.
+  3. In `train.py` nur Option, eine Vorab-Pruefung und ein Aufruf (Richtwert hoechstens rund 15 Zeilen, CLAUDE.md
+     "Ausfuehrungsdateien wachsen nicht mit jedem Arm"). Das Manifest traegt Pfad und SHA-256 der Maske. Abnahme
+     "Default aus heisst bitgleich": SHA-256 der Gewichte nach einer Epoche mit festem Seed, mit und ohne Bau.
+- **Nebenwirkung, mitzudenken:** Policy und Wert normieren je Batch auf die Summe der Gewichte
+  (`train_losses.py:347`). Ein gemaskter Batch hat damit weniger wirksame Zeilen bei gleicher Lernrate. In beiden
+  Armen ist das gleich (gleiche Zahl Nullen je Runde); gegen ein ungemasktes Standardtraining sind beide Arme um rund
+  7-9 % Daten aermer.
+
+#### Ausflug-Kontrast (eingetragen 2026-12-20 mit der Korrektur in par.10.4f; VERSCHOBEN wie der Weg-C-Kontrast, nichts gebaut)
+
+Frage: traegt die Klasse `excursion` in der Entity-Linie, wie in v28 in der 2D-Linie (par.10.4f)? Fenster und
+Leseregel sind Vorschlag des Koordinators, NICHT bestaetigt; vor dem Start vorzulegen.
+
+**Was die Ausflug-Dateien enthalten.** Eine Datei der Klasse `excursion` traegt die Hauptpartien (ohne Weg C, die
+Gruppe `normal` in Diag-1) UND die Ausflugs-Partien (`_x1`, Gruppe `exc_*`). Im 26k-Fenster sind 1.100 von 2.600
+Dateien Ausflug-Dateien (`data/window_entity_g3_26k.txt`, gezaehlt: 200 `g1-b58-g3-excursion`, 350 und 350
+`g2-b90s1/s2-excursion`, 200 `v35-b16-g3-excursion`), im Val-Satz 30 von 100. Anteile am Val-Satz (Grundmenge 100
+Dateien, Einheit Records, `evaluations/artifacts/g3_deviation_novelty_g3-b18s2.json`, Gruppen zerlegen die Zeilen
+vollstaendig):
+
+| Teil | Policy-Zeilen (von 150.276) | Wert-Zeilen (von 193.396) |
+| --- | --- | --- |
+| Ausflugs-Records (`exc_site` + `exc_after`) | 15.627 = 10,4 % | 21.609 = 11,2 % |
+| Hauptpartien ohne Weg C (`normal`) | 25.335 = 16,9 % | 33.122 = 17,1 % |
+| zusammen = was ein Dateischnitt entfernt | 27,3 % | 28,3 % |
+
+Dass `normal` nur aus Hauptpartien der Ausflug-Dateien besteht, ist HERLEITUNG (die uebrigen Klassen laufen mit
+`deviate_prob` 1,0, par.2); der Maskenbauer zaehlt es nach. Fuer das Trainingsfenster sind die Anteile hoeher
+(42 % der Dateien statt 30 %, HERLEITUNG).
+
+**Zwei Formen.**
+- **Dateischnitt (wie v28, nichts zu bauen):** Ausflug-Dateien per `MOSAIC_DATA_EXCLUDE` aus dem Training, im
+  Vergleichsarm gleich viele Zeilen anderer Dateien. Nachteil: entfernt die einzigen Partien ohne Weg C mit,
+  vermischt also Ausflug und Hauptpartie, und beide Arme liefen auf rund 70 % des Korpus (am Trainingsfenster
+  weniger). Die Mengenfrage aus v28 waere damit zwar ausgeglichen, die Klassenfrage aber nicht sauber.
+- **Zeilenmaske (empfohlen, HERLEITUNG):** nur die Ausflugs-Records (`excursion_branch` im Record) auf Gewicht 0,
+  im Vergleichsarm dieselbe Zahl Zeilen je Runde ausserhalb, Hauptpartien bleiben in beiden Armen. Das sind rund
+  10-11 % der Zeilen am Val-Satz. Braucht denselben Maskenbauer wie der Weg-C-Kontrast oben (zweite Maske, sonst
+  gleicher Bau); laufen beide zusammen, sind es 2 Faktoren auf einem Bau.
+
+**Leseregel (Vorschlag, nicht bestaetigt).** Wie beim Weg-C-Kontrast: gepaarte Arena mit gegen ohne, Blockgroesse
+5, Margin je Partie auf Block-Ebene, beide Seeds zusammen; CI ganz ueber 0 = die Klasse traegt auch in der
+Entity-Linie und bleibt; sonst kein Nachweis, die Klasse faellt nach par.10.5 "Weg zur Antwort" Nr. 1, der
+Code-Rueckbau (`engine/src/self_play/excursion.rs`, Teile mit Weg C vorher klaeren, `deviation_field` steht im
+selben Modul) wird dann ein eigener Schritt mit Anker-Pruefung. Bericht: die sechs Standard-Kennzahlen, darunter
+die Spaltenauslastung, weil die v28-Lesart dort ansetzt.
+
+### par.10.7 Kartierung Suche gegen Prior (2026-12-22, vorregistriert, nichts gemessen)
+
+Anlass: Nutzer 2026-12-22, Weg C und Ausflug seien *"noch nicht sauber kartiert bzw. mit messungen gestuetzt"*.
+Die Kartierung steht in einer eigenen Prereg (Nutzer: "Eigene Prereg"), `PREREG_search_prior_divergence_map.md`,
+gemeinsam mit `PREREG_targeted_branching.md` und `PREREG_adaptive_sims.md`. Fuer diese Datei liefert sie:
+- ob die blind gezogenen Weg-C-Stellen (`deviate.rs:216-230`) Diskrepanz treffen, gegen eine Zufallsziehung und
+  gegen die Obergrenze einer Ziehung nach KL; daraus der Spielraum fuer K7 (dort par.6 Nr. 1 und 2);
+- den Anteil erzwungener Abweichungen mit genau einer Alternative (`legal=2 candidates=1`, dort par.6 Nr. 3).
+Beides ist Vorgabe fuer F3 (par.10.5 Nr. 4), kein Nutzennachweis; der Nachweis bleibt beim Kontrast in par.10.6.
