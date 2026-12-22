@@ -27,7 +27,7 @@ from file_cache_key import td_lambda_from_env as _td_lambda_from_env
 from supply_demand_features import append_supply_demand
 # g4 (PREREG_entity_input_sight_gaps.md par.7a): Zwischenstufen-Block, 299 Werte, hinter Basis und E4,
 # VOR dem Chip-Gedaechtnis (Reihenfolge `pending_stage::flat_blocks`). Regel in engine/src/pending_stage.rs.
-from pending_stage_features import append_pending_stage, width_without_pending_stage, PENDING_STAGE_PY_WIDTHS
+from pending_stage_features import append_pending_stage, width_without_pending_stage, PENDING_STAGE_VALUES
 # Ast C (par.4m): Chip-Gedaechtnis, direkt nach E4 bzw. dem Zwischenstufen-Block (Reihenfolge der
 # Engine, features.rs). Regel in engine/src/chip_memory.rs.
 from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
@@ -150,9 +150,11 @@ assert len(SOLVER_INPUT_INDICES) == SOLVER_INPUT_VALUES
 
 def is_solver_free_width(width: int) -> bool:
     """Python-Spiegel von `features.rs::solver_free_legacy_width`: ist `width` die Flach-Breite eines
-    Modells OHNE Loeser-Werte (Basis 888 oder E4 936, je mit/ohne Chip-Gedaechtnis und Buchung)?"""
+    Modells OHNE Loeser-Werte (Basis 888, E4 936 oder mit Zwischenstufen-Block 1187/1235, je mit/ohne
+    Chip-Gedaechtnis und Buchung)?"""
     legacy = int(width) + SOLVER_INPUT_VALUES
-    return any(legacy == base + t + b for base in (888, 936) for t in (0, 30) for b in (0, 2))
+    bases = (888, 936, 888 + PENDING_STAGE_VALUES, 936 + PENDING_STAGE_VALUES)
+    return any(legacy == base + t + b for base in bases for t in (0, 30) for b in (0, 2))
 
 
 def _legacy_size() -> int:
@@ -2859,7 +2861,6 @@ del _w_stage
 _SOLVER_FREE_BLOCK_BOUNDARIES = {
     w - SOLVER_INPUT_VALUES: tuple(b - SOLVER_INPUT_VALUES for b in bs)
     for w, bs in _FLAT_BLOCK_BOUNDARIES.items()
-    if w not in PENDING_STAGE_PY_WIDTHS  # die Variante ohne Loeser-Werte gibt es mit dem Block nicht
 }
 
 

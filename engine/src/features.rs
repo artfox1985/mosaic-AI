@@ -665,11 +665,16 @@ const fn solver_input_indices() -> [usize; SOLVER_INPUT_VALUES] {
 }
 
 /// Basisbreiten (vor Chip-Gedaechtnis und Rundenabrechnung), fuer die die
-/// Variante gebaut ist: 888 und E4 (936). Der Zwischenstufen-Block
-/// (`pending_stage.rs`, 1187/1235, g4) ist mit dieser Variante nicht kombiniert und
-/// bewusst NICHT abgedeckt: ein Modell mit so einer Breite minus 92 faellt laut
-/// an der Tensorform durch, statt still etwas Falsches zu sehen.
-const SOLVER_FREE_BASE_WIDTHS: [usize; 2] = [INPUT_SIZE, crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE];
+/// Variante gebaut ist: 888, E4 (936) und die zwei Breiten mit Zwischenstufen-Block
+/// (`pending_stage.rs`, 1187/1235, g4). Die Block-Entscheidung laeuft an der
+/// Bestandsbreite (`features_for_layout`), der Block steht im Puffer HINTER den
+/// gestrichenen Loeser-Stellen (< 888), seine Lage verschiebt sich nur um 92.
+const SOLVER_FREE_BASE_WIDTHS: [usize; 4] = [
+    INPUT_SIZE,
+    crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE,
+    crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE,
+    crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
+];
 
 /// Ist `flat_width` die Flach-Breite eines Modells OHNE Loeser-Werte? Dann die
 /// Breite desselben Layouts MIT Loeser-Werten (Bestandsbreite), an der die
@@ -4536,7 +4541,12 @@ mod tests {
             use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
             for seed in 0..3u64 {
                 for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
-                    for base in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
+                    for base in [
+                        INPUT_SIZE,
+                        SUPPLY_DEMAND_INPUT_SIZE,
+                        crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE,
+                        crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
+                    ] {
                         for extra in [0usize, 30, 2, 32] {
                             let legacy_w = base + extra;
                             let free_w = solver_free_width_of(legacy_w);
@@ -4609,7 +4619,7 @@ mod tests {
         for &w in &legacy {
             assert_eq!(solver_free_legacy_width(w), None, "Bestandsbreite {w} darf keine Variante sein");
         }
-        for b in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
+        for b in bases {
             for t in [0, 30] {
                 for m in [0, 2] {
                     let w = b + t + m;

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219 (par.7c). -->
-<!-- OFFEN: Cache-Bau und Training bei Breite 1219 stehen aus, dabei SHA-Beleg 'Default aus heisst bitgleich' und native Inferenz pruefen (par.7b); Altbestand des g4-Fensters nur als Stichprobe gezaehlt (par.7b); Nutzer-Entscheid: Stapelplatten ueber das Design adressieren statt ueber den Rang mit Deckel 4, aendert NUM_ACTIONS (par.7c); Mondreihenfolge von der Sonde nicht gemessen (par.6a); P.13 (Blockliste) zurueckgestellt (par.4) -->
+<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219, loeserfrei 1127 (par.7c, par.7d). -->
+<!-- OFFEN: Cache-Bau und Training bei Breite 1219, dabei SHA-Beleg 'Default aus heisst bitgleich' und native Inferenz pruefen (par.7b); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -177,9 +177,9 @@ Bauform sonst unveraendert.
 
 - **Knopf:** `MOSAIC_PENDING_STAGE_FEATURES` 1 (Register `engine/src/knob_registry.rs`, `docs/knobs.md`). Mit den
   g4-Knoepfen (`MOSAIC_CHIP_MEMORY_FEATURES` 1, `MOSAIC_MARGIN_NOW_BOOKED` 1) ist `config.INPUT_SIZE` 1822, ohne den
-  Knopf unveraendert (888 bzw. 920). Nicht kombinierbar mit `MOSAIC_NO_SOLVER_INPUTS` (die Engine kennt diese Breiten
-  nicht, `features.rs` `solver_free_legacy_width`) und mit `MOSAIC_CHIP_STAGE_FEATURES` (der Python-Encoder baut diese
-  Paarung nicht); beides bricht mit Meldung ab (`pending_stage_features.pending_stage_config_error`).
+  Knopf unveraendert (888 bzw. 920). Mit `MOSAIC_NO_SOLVER_INPUTS` kombinierbar seit 2026-12-22 (par.7d); nicht
+  kombinierbar mit `MOSAIC_CHIP_STAGE_FEATURES` (der Python-Encoder baut diese Paarung nicht), das bricht mit Meldung
+  ab (`pending_stage_features.pending_stage_config_error`).
 - **Python:** Baustein `engine/py/pending_stage_features.py`; die Regel bleibt in Rust, der Block kommt aus dem
   Wheel-Export `pending_stage_values_from_json`. Reihenfolge wie die Engine: Basis, (E4), Block, Chip-Gedaechtnis,
   Rundenabrechnung. Marker in BEIDEN Cache-Schluesseln (`|pendingstage_v1`, `+pendingstage_v1`), nur gesetzt, wenn
@@ -271,6 +271,44 @@ uebernehmen den Deckel des Aktionsraums (36 IDs = 4 Platten mal 9 Slots, adressi
 Ohne Deckel ginge es nur mit Adressierung ueber das Design (18 mal 9 = 162 IDs); das aendert `NUM_ACTIONS` und macht
 alle Bestandsnetze unladbar. Nicht gebaut, Nutzer-Entscheid.
 
+**WIEDERVORLAGE g5 (Nutzer 2026-12-20: *"Ja, eintragen"*): Stapelwahl in zwei Schritten.** Erst die Platte (18 IDs,
+ueber das Design), dann der Slot (9 IDs): 27 statt 36 IDs, kein Deckel, kein Rang. Herleitung, nichts gebaut und
+nichts gemessen. Passt zur Bauart (Rotation und Rueckgabe-Kopf sind schon eigene Schritte; der Block hat Plaetze fuer
+gewaehlte Platte und Slot). 27 passt in den heutigen ID-Bereich 355-390, `NUM_ACTIONS` bliebe gleich; Bestandsnetze
+muessten ueber ein Tor beim alten Schema bleiben (ob `extended_action_nodes` dafuer reicht: ungeprueft). Preis: ein
+zusaetzlicher Zwischenknoten je Stapelzug, geaenderte Zugfolge im Self-Play (Records, Paritaets-Fixture,
+Anker-Frage). Nutzen-Ueberschlag ueber ZWEI Korpora, darum nur Groessenordnung: Deckel greift in 5,2 % der
+Stapelwahl-Knoten (159 von 3.062 Records, oben), der Knoten ist rund 3 % der Drafting-Records (691 von 23.014,
+par.7b), zusammen grob 0,16 % der Drafting-Entscheidungen. Nicht fuer g4; mit einer Generation, die ohnehin neu
+erzeugt.
+
+### par.7d Loeserfreie Breite mit Block gebaut (2026-12-22)
+
+Anlass: der Block war mit `MOSAIC_NO_SOLVER_INPUTS` 1 (loeserfrei, `PREREG_entity_g4_experiment_plan.md` par.7 Nr. 10)
+nicht kombinierbar (Konflikt vom 2026-12-21, Nutzer-Entscheid "Engine-Fix nach Erzeugung"); die Erzeugung Seed 1 war
+am 2026-12-22 fertig, danach gebaut.
+
+- **Engine:** `features.rs` `SOLVER_FREE_BASE_WIDTHS` kennt jetzt auch 1187 und 1235 (`PENDING_STAGE_ONLY_INPUT_SIZE`,
+  `PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE`). Die uebrigen Stellen (`chip_stage`, `entity_infer::margin_now_from_flat`,
+  `entity_row_info`, `margin_booked`, `pending_stage::clear_block_for_other_view`) lesen `solver_free_legacy_width` und
+  brauchten keine Aenderung (im Code gelesen, nicht je einzeln durchlaufen). Der Block steht im Puffer hinter allen 92
+  gestrichenen Stellen (< 888), seine Lage verschiebt sich nur um 92.
+- **Python:** `neural_net.is_solver_free_width` (Basen 888, 936, 1187, 1235), `_SOLVER_FREE_BLOCK_BOUNDARIES` ohne den
+  Ausschluss der Block-Breiten, `margin_booked_features.MARGIN_BOOKED_WIDTHS_NO_SOLVER` aus allen acht Breiten,
+  `pending_stage_config_error` sperrt nur noch `MOSAIC_CHIP_STAGE_FEATURES`.
+- **Breiten (Herleitung: Bestandsbreite minus 92):** 1095, 1143, 1125, 1173, mit Buchung 1097, 1145, 1127, 1175.
+  **g4-Eingang loeserfrei: 1127** (888 + 299 + 30 Chip-Gedaechtnis + 2 Buchung - 92); E4 ist in g4 aus.
+- **Geprueft 2026-12-22:** `cargo test --release` 577 bestanden, 0 fehlgeschlagen, 9 ignoriert (175 s); dabei
+  `solver_free_vector_is_legacy_minus_the_solver_values` jetzt auch an 1187/1235 (je +0/30/2/32, Suchpfad
+  `features_for_layout`, flach und 2D: loeserfreier Puffer = Bestandspuffer minus 92 Werte) und
+  `solver_free_widths_are_disjoint_from_legacy_widths` an allen vier Basen. Python: neuer Test
+  `test_no_solver_inputs` (Encoder mit Block, 1187 -> 1095, Wert fuer Wert gleich dem Bestandsvektor ohne die 92
+  Stellen), dazu 26 + 10 + 13 + 11 + 10 Tests der Nachbarmodule gruen. Anker nach Wheel-Neubau: Drift gegen `hv1_wega`
+  GRUEN (1.756 Schritte, additiv `/state/tiling_done` ignoriert), Konservierung `hv1_anchor_seg2 --venv` GRUEN
+  (1.763 Schritte).
+- **Nicht geprueft:** native Inferenz (`MOSAIC_ENTITY_NATIVE` 1) und Reihen-Info an der Breite 1127 mit einem echten
+  Modell; Cache-Bau und Training bei 1127; der SHA-Beleg "Default aus heisst bitgleich" fuer den neuen Zweig.
+
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
 
 Mensch sieht weniger Information, als er am Tisch haette, wenn der Server sie ausliefert. Behoben:
@@ -293,6 +331,10 @@ Zustand, ist opt-in und markiert die Partie als ungewertet.
 Python-Encoder und Paritaetstests (`direct_matches_json_path_*`), die Innenseite von `player_scoring_features` und
 `tiling_solver`, ob jeder Netzaufruf im Live-Spiel auf einem determinisierten Zustand laeuft, die Wirkung von N.1 und
 N.2 auf Elo, ob `/api/ai/move`-Zwischenstaende im Lauf wirklich `pending_stage` fuellten (nur Code-Pfad).
+
+Stand ohne Auftrag (aus der OFFEN-Zeile hierher verschoben): der Altbestand des g4-Fensters ist nur als Stichprobe
+gezaehlt (par.7b); die Mondreihenfolge hat die Sonde nicht gemessen (par.6a); P.13 (Blockliste) ist zurueckgestellt
+(par.4).
 
 ## par.10 Chip-Zaehler aus dem Offenen (gebaut 2026-12-20)
 

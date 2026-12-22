@@ -109,6 +109,17 @@ class EncoderTwin(unittest.TestCase):
                 self.assertEqual(len(a), 888, f"Zustand {i}: Bestandsbreite")
                 self.assertEqual(len(b), 796, f"Zustand {i}: Variantenbreite")
                 self.assertEqual([x for j, x in enumerate(a) if j not in drop], b, f"Zustand {i}")
+        with self.subTest(case="with_pending_stage_block_1187_minus_92"):
+            # Seit 2026-12-22: der Zwischenstufen-Block (299) ist mit der Variante kombinierbar.
+            env = {"MOSAIC_PENDING_STAGE_FEATURES": "1", "MOSAIC_FEATURES_FROM_RUST": "1"}
+            full = run_py(self.CODE, **env)
+            free = run_py(self.CODE, **env, **{KNOB: "1"})
+            self.assertEqual(len(full), len(free))
+            drop = set(neural_net.SOLVER_INPUT_INDICES)
+            for i, (a, b) in enumerate(zip(full, free)):
+                self.assertEqual(len(a), 1187, f"Zustand {i}")
+                self.assertEqual(len(b), 1095, f"Zustand {i}")
+                self.assertEqual([x for j, x in enumerate(a) if j not in drop], b, f"Zustand {i}")
         with self.subTest(case="the_removed_positions_are_not_constant_in_the_legacy_vector"):
             # Nachweis, dass die Stellen etwas tragen (sonst waere die Streichung ein leerer Test).
             self.assertTrue(any(v[j] != 0.0 for v in off for j in neural_net.SOLVER_INPUT_INDICES))
@@ -208,7 +219,7 @@ class ModelWidthReaders(unittest.TestCase):
         for w in legacy + [794, 884, 755]:
             self.assertFalse(nn.is_solver_free_width(w), w)
         self.assertEqual(tuple(mbf.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1189, 1237, 1219, 1267))
-        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876))
+        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876, 1097, 1145, 1127, 1175))
         self.assertEqual(mbf._SOLVER_INPUT_VALUES, 92)
         for w in (798, 846, 828, 876, 890, 968):
             self.assertTrue(mbf.is_margin_booked_width(w), w)

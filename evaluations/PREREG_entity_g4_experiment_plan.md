@@ -586,6 +586,9 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      Cache-Bauers (`tools/chains/entity_g4_cache_watch.ps1`, Abbruch beim ersten Schluessel, kein Block gebaut). Folge:
      nach der g4-Erzeugung die loeserfreie Breite mit Block in Engine und Python-Encoder ergaenzen (Wheel-Neubau,
      Anker-Drift gegen `hv1_wega`), danach den Cache-Bauer laufen lassen; vorher kein g4-Training und kein D26.
+     **GEBAUT 2026-12-22** (`PREREG_entity_input_sight_gaps.md` par.7d): loeserfreie Breite mit Block, g4-Eingang
+     loeserfrei 1127; Rust-Tests, Python-Tests, Anker-Drift (`hv1_wega`) und Konservierung gruen. Offen: Cache-Bau,
+     native Inferenz bei 1127.
  13. **Chunk-Notdeckel ohne feste 450-s-Klammer (Nutzer 2026-12-21: *"stoppe die aktuelle erzeugung und bau den fix
      ein. dann kann auch auf dem laptop mit dem fix gefahren werden"*).** Anlass: Seed 1 riss den Deckel bei
      Chunk-Seed 20400032 (49 von 50 Partien gerettet, Terminal-Ausgabe 12:43); die Zweitmaschine braucht 537,1 s je

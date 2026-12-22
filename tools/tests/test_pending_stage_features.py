@@ -106,8 +106,8 @@ class MirrorsMatchRust(unittest.TestCase):
         # Reihenfolge wie `margin_booked.rs::MARGIN_BOOKED_WIDTHS` (dort im Test festgenagelt).
         self.assertEqual(mbf.MARGIN_BOOKED_PY_WIDTHS, (890, 938, 920, 968, 1189, 1237, 1219, 1267))
         self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS, mbf.MARGIN_BOOKED_PY_WIDTHS)
-        # Die Variante ohne Loeser-Werte bleibt bei den vier Bestands-Breiten.
-        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876))
+        # Die Variante ohne Loeser-Werte: dieselben acht Breiten, je 92 weniger.
+        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876, 1097, 1145, 1127, 1175))
         for w in psf.PENDING_STAGE_PY_WIDTHS:
             self.assertTrue(psf.is_pending_stage_width(w))
         for w in (888, 890, 918, 920, 936, 938, 966, 968, 1789, 1791, 1900):
@@ -144,7 +144,7 @@ class KnobSemantics(_EnvGuard):
         os.environ[SOLVER_KNOB] = "1"  # ohne den Block-Knopf kein Fehler
         self.assertIsNone(psf.pending_stage_config_error())
         os.environ[KNOB] = "1"
-        self.assertIn(SOLVER_KNOB, psf.pending_stage_config_error())
+        self.assertIsNone(psf.pending_stage_config_error())  # seit 2026-12-22 kombinierbar
         del os.environ[SOLVER_KNOB]
         self.assertIsNone(psf.pending_stage_config_error())
         for ok in (E4_KNOB, CHIP_KNOB, BOOK_KNOB):

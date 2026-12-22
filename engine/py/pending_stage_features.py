@@ -74,10 +74,9 @@ def pending_stage_config_error() -> str | None:
     """Vorab-Pruefung fuer die Ausfuehrungsdatei: Kombinationen, fuer die der
     Python-Encoder keine Breite baut.
 
-    * `MOSAIC_NO_SOLVER_INPUTS`: `features.rs::solver_free_legacy_width` kennt die
-      Variante ohne Loeser-Werte nur an `SOLVER_FREE_BASE_WIDTHS` = [888, 936]
-      (je mit/ohne Chip-Gedaechtnis und Buchung); eine Breite mit dem Block
-      fiele dort laut durch.
+    * `MOSAIC_NO_SOLVER_INPUTS` ist seit 2026-12-22 kombinierbar:
+      `features.rs::SOLVER_FREE_BASE_WIDTHS` kennt auch 1187 und 1235 (Breite
+      = Bestandsbreite minus 92, der Block steht hinter den gestrichenen Stellen).
     * `MOSAIC_CHIP_STAGE_FEATURES`: `chip_stage_base_width` wuerde die Breite
       (Block + 36) erkennen, aber der PYTHON-Encoder kennt sie nicht
       (`chip_stage_features.CHIP_STAGE_PY_WIDTHS` hat nur die 888-Basen); die
@@ -85,9 +84,6 @@ def pending_stage_config_error() -> str | None:
     """
     if not pending_stage_features_active():
         return None
-    if os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1":
-        return (f"{KNOB}=1 und MOSAIC_NO_SOLVER_INPUTS=1 sind nicht kombinierbar "
-                "(features.rs::solver_free_legacy_width kennt keine Breite mit dem Zwischenstufen-Block).")
     if os.environ.get("MOSAIC_CHIP_STAGE_FEATURES") == "1":
         return (f"{KNOB}=1 und MOSAIC_CHIP_STAGE_FEATURES=1 sind nicht kombinierbar "
                 "(der Python-Encoder baut den Chip-Stufen-Block nur hinter den 888er-Basen).")

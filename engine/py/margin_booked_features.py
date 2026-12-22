@@ -53,11 +53,11 @@ _PY_WIDTHS_NO_PENDING = tuple(w + MARGIN_BOOKED_VALUES for w in _WIDTHS_WITHOUT_
 MARGIN_BOOKED_PY_WIDTHS = _PY_WIDTHS_NO_PENDING + tuple(
     w + MARGIN_BOOKED_VALUES for w in _WIDTHS_WITHOUT_BOOKING_PENDING)
 MARGIN_BOOKED_WIDTHS = MARGIN_BOOKED_PY_WIDTHS
-# S4-Eingangsvariante (`config.NO_SOLVER_INPUTS`): dieselben vier Bestands-Breiten, je um die 92
-# Loeser-Werte kuerzer (Spiegel `config.SOLVER_INPUT_VALUES`, im Test dagegen gehalten). Mit dem
-# Zwischenstufen-Block gibt es die Variante nicht (`pending_stage_features.pending_stage_config_error`).
+# S4-Eingangsvariante (`config.NO_SOLVER_INPUTS`): dieselben acht Breiten (mit und ohne
+# Zwischenstufen-Block), je um die 92 Loeser-Werte kuerzer (Spiegel `config.SOLVER_INPUT_VALUES`,
+# im Test dagegen gehalten).
 _SOLVER_INPUT_VALUES = 92
-MARGIN_BOOKED_WIDTHS_NO_SOLVER = tuple(w - _SOLVER_INPUT_VALUES for w in _PY_WIDTHS_NO_PENDING)
+MARGIN_BOOKED_WIDTHS_NO_SOLVER = tuple(w - _SOLVER_INPUT_VALUES for w in MARGIN_BOOKED_PY_WIDTHS)
 
 
 def is_margin_booked_width(width: int) -> bool:

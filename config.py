@@ -79,7 +79,8 @@ _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" el
 # hinter Basis und (falls an) E4 an, VOR Chip-Gedaechtnis und Buchung (Reihenfolge wie pending_stage::flat_blocks).
 # Breiten: 888 + 299 = 1187, mit E4 1235, mit Chip-Gedaechtnis 1217 / 1265, je mit Buchung +2 (1189, 1237, 1219, 1267).
 # Die Engine erkennt den Block an der Flach-Breite (pending_stage::pending_stage_wanted), nicht an diesem Knopf.
-# Nicht kombinierbar mit MOSAIC_NO_SOLVER_INPUTS und MOSAIC_CHIP_STAGE_FEATURES
+# Kombinierbar mit MOSAIC_NO_SOLVER_INPUTS (dann je 92 weniger: 1095, 1143, 1125, 1173, 1097, 1145, 1127, 1175);
+# nicht kombinierbar mit MOSAIC_CHIP_STAGE_FEATURES
 # (pending_stage_features.pending_stage_config_error). Gleichlauf-Pruefung pending_stage_features.pending_stage_key.
 # Auch dieser Knopf muss VOR dem Prozessstart stehen (Bindung beim Import). Exakt "1", nichts sonst.
 _PENDING_STAGE_EXTRA = 299 if os.environ.get("MOSAIC_PENDING_STAGE_FEATURES") == "1" else 0
