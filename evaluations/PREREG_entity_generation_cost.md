@@ -200,6 +200,20 @@ Runde 5) +0,52 (z 2,93, par.4i-h-5); eine gepaarte Arena desselben Netzes mit un
   z < 2: kein Spielnachweis fuer ST; ST wird fuer die g5-Erzeugung Kandidat zum Weglassen (Preis 3,34 s je Partie, 7,58
   gegen 4,24 s, par.2b), Hebel 3 bis 5 werden dann gegenstandslos; endgueltig ueber par.14, weil ST an der Tiling-Grenze
   bessere Lernziele liefern kann, ohne die Spielstaerke zu heben (HERLEITUNG). z <= -2: ST schadet im Spiel.
+- **Zusatz Spielform (ENTSCHIEDEN, Nutzer 2026-12-22: *"In der arena verlieren wir wirklich zeit"*, *"Du kannst ja st in
+  der Champion spec für die gui lassen. Dort schmerzt die Laufzeit nicht"*, *"Ja trag es ein"*):** bei z < 2 laufen schon
+  die g4-Arenen und das g4-Gating ohne ST (Arm S), nicht erst ab g5. Die g4-Erzeugung bleibt fuer Seed 2 unveraendert
+  (beide Seeds dasselbe Rezept). Die GUI-Champion-Spec darf ST behalten; die Elo-Zahl des Champions misst dann die Form
+  ohne ST, die GUI spielt die Form mit ST (bei z nahe 0 vernachlaessigbar). Bei z <= -2 faellt ST auch aus der GUI-Spec.
+  Bauform der GUI geprueft 2026-12-22: `server.py` nimmt den Champion aus `models/champion.txt` (heute
+  `g3-b18s2_leafeu`) und die Spec ueber `champion_gui_spec.find_champion_spec`: zuerst `models/<name>.spec.json` (auch
+  ohne Endung `_leafeu`), sonst `models/frozen_champions/<name>/spec.json`. `tiling_leaf_enumeration` und
+  `tiling_leaf_round5` stehen in `SIDE_FIELDS` und nicht in `GUI_UNWIRED`; geladen werden sie per
+  `PyGame.load_search_spec` (`engine/src/py.rs`), die GUI-Suche reicht `self.search_config` durch (Aufrufe dort) bis
+  `apply_tiling_leaf_enumeration` (`net_mcts/node.rs`). Folge: eine GUI-Spec mit ST braucht eine EIGENE Datei
+  `models/<champion>.spec.json` mit ST, getrennt von der Arena-Spec; die Arena-Ketten muessen dann ausdruecklich die
+  Spec ohne ST nennen. Der heutige GUI-Champion `g3-b18s2` hat in `models/g3-b18s2.spec.json` kein ST-Feld, spielt also
+  ohne ST.
 - **Kosten (HERLEITUNG):** t108 11,26 s je Partie (4.502 s fuer 400 Partien, 14 Threads, S auf einer Seite); mit ST auf
   einer Seite aehnlich, rund 1,3 h je Seed, rund 2,5 h fuer beide, exklusiv auf der Hauptmaschine oder ein Seed auf der
   Zweitmaschine nach Seed 2. Laufzeit ins Artefakt.
