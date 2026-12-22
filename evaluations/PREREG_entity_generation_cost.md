@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST (par.2c) vor Hebel 5 -->
-<!-- OFFEN: Arena ST gegen ohne ST (t112/t113) fahren (par.2c); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunk Wuerfel und Ausflug in Vergleichsform fuer die Partienzahl bei gleicher Rechenzeit (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen, Epochen und Schritte vorab festlegen (par.14) -->
+<!-- OFFEN: Arena ST gegen ohne ST (t112/t113) fahren (par.2c); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunk Wuerfel und Ausflug in Vergleichsform fuer die Partienzahl bei gleicher Rechenzeit (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -485,9 +485,24 @@ nicht gelesen).
   daraus die Partienzahl. Bis dahin steht dort keine Zahl.
 - **Folge fuer die Trainings:** die Ersatz-Fenster tragen in der Vergleichsform MEHR Partien als in der g4-Form. Das ist die
   Frage (mehr billige gegen weniger teure Partien), kein Stoerfaktor; Epochenzahl und Schrittzahl je Zelle muessen aber vorab
-  festgelegt werden (gleiche Epochen heisst mehr Schritte fuer die Vergleichsform). NICHT festgelegt.
+  festgelegt werden (gleiche Epochen heisst mehr Schritte fuer die Vergleichsform). **ENTSCHIEDEN (Nutzer 2026-12-23: *"gleiche epochen, also mehr schritte für die vergleichsform"*):** beide Formen trainieren mit gleicher Epochenzahl; die Vergleichsform macht entsprechend mehr Schritte.
 - **Die 20.000 des Nutzers** sind damit der Umfang der g4-Form (ein Erzeuger-Seed, liegt mit g4-Seed 1 schon vor); die
   Lesart-Annahme oben bleibt ANNAHME.
+- **Waechter Wert-Kopf (Nutzer 2026-12-23: *"musst halt schauen dass der value head nicht schlechter wird"*):** mehr Schritte
+  duerfen den Wert-Kopf nicht verschlechtern. Der Anlass ist belegt: in g3 Plan T stieg der Value-Val-Verlust ab Epoche 1
+  bzw. 2, waehrend die Policy weiter fiel (gelesen: `PREREG_entity_g4_experiment_plan.md` Zeile 621-627; b01s1 Value-Val
+  4,147 -> 4,195, Brier 0,1815 -> 0,1846; n 3 Laeufe, Teilmenge 26.000 Partien, 4 Epochen, keine Arena).
+  - **Messgroessen je Epoche und je Zelle:** Value-Val-Verlust und Brier aus dem Trainings-Manifest, fuer beide Formen und
+    beide Startarten.
+  - **Gleiche Messlatte (ENTSCHIEDEN, Nutzer 2026-12-23: *"Ja, g4-Form"*):** beide Formen werden auf DEMSELBEN zurueckgehaltenen Satz gemessen,
+    nicht jede auf ihrem eigenen Val-Anteil; die eigenen Val-Saetze stammen aus verschiedenen Suchformen und sind nicht
+    vergleichbar. Der gemeinsame Satz ist ein zurueckgehaltener Teil der g4-Form, weil die Linie so spielt; er darf in KEINEM der Trainings-Fenster liegen (Umfang und Schnitt beim Eintragen der Zellen festlegen).
+  - **Lesart:** steigt der Value-Val-Verlust der Vergleichsform ueber die Epochen staerker als der der g4-Form, wird das im
+    Verdikt als eigener Befund gefuehrt und nicht mit dem Arena-Ergebnis verrechnet. Eine Zahlenschwelle ist NICHT gesetzt
+    (kein Handwert); die Streuung zwischen den 2 Seeds je Zelle ist das Mass dafuer, was als Unterschied gilt.
+  - **Gegenrichtung (HERLEITUNG):** die Vergleichsform bekommt mehr Schritte ueber MEHR PARTIEN, nicht ueber mehr Epochen.
+    Der g4-Plan liest den Wert-Kopf als datenhungrig (Zeile 634-636: je Partie ein Ausgang); mehr Partien koennten ihm also
+    eher helfen. Ob das die schwaecheren Suchziele aufwiegt, ist genau die Frage des Vergleichs.
 
 **Kaltstart oder Warmstart fuer die Vergleichs-Trainings? (Nutzer 2026-12-21: *"die frage ist ob ein kaltstart nicht sogar
 aussagekräftiger ist. aber da bin ich mir unsicher"*; Nutzer-Entscheid offen, VORSCHLAG):**
