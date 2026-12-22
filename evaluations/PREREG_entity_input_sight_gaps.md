@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219, loeserfrei 1127 (par.7c, par.7d). -->
-<!-- OFFEN: Cache-Bau und Training bei Breite 1219 bzw. loeserfrei 1127, (par.7b, par.7d); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
+<!-- OFFEN: Training bei Breite 1127; Cache-Bau Seed 1 fertig, Seed 2 und Fenster-Zusammenfuegen stehen aus (par.7d); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -330,8 +330,14 @@ am 2026-12-22 fertig, danach gebaut.
   wiederholt, beide GRUEN (1.756 und 1.763 Schritte). Beigefuegt: `net.rs` meldet bei gerissener Selbstpruefung die
   erste abweichende Stelle (`first_diff_rows`), und der Test `margin_now_and_flat_readers_by_model_width` deckt die
   sechs Block-Breiten ab (`cargo test --release`: 577 bestanden, 0 fehlgeschlagen, 9 ignoriert).
-- **Nicht geprueft:** Cache-Bau und Training bei 1127; ein Modell, das mit dieser Breite trainiert wurde (hier nur
-  Zufallsgewichte).
+- **Cache-Bau Seed 1 bei 1127 (2026-12-22, gefahren):** Kette `tools/chains/entity_g4_cache_watch.ps1`, 6 Worker.
+  Der erste Lauf (Watch ueber alle `.pkl` in `data/`) baute 3.339 von 3.494 Dateien in 4.363 s und brach an einem
+  Alt-Korpus ohne `hidden_bonus_chip_kinds` ab (`chip_memory_features.chip_memory_values`); dabei entstanden auch
+  Bloecke fuer Alt-Korpora, die das g4-Fenster nicht braucht. Der zweite Lauf mit `-FileList
+  data/window_entity_g4_seed1.txt` (alle 2.004 Dateien `selfplay_g3-b31s1-*`: 1.100 policy, 200 dice-v2-r1, 704
+  Ausflug) baute die 5 fehlenden Bloecke in 15,8 s, danach liegen alle 2.004 Datei-Bloecke; Meldung "Features pro Zug:
+  1127". Das Zusammenfuegen zum Fenster-Cache ist NICHT gefahren, Seed 2 (Zweitmaschine) fehlt noch.
+- **Nicht geprueft:** Training bei 1127; ein Modell, das mit dieser Breite trainiert wurde (hier nur Zufallsgewichte).
 
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
 
