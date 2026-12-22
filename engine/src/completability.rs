@@ -5,6 +5,8 @@
 //!
 //!  - [`cell_is_completable`], [`column_is_completable`]: Planes-Kanal 76, Huelle, `plate_completability_json`;
 //!  - [`achievable_column_fill`]: erreichbarer Endfuellstand je Rasterspalte (Zustands-JSON, Features).
+//!
+//! Frueher `column_build.rs`, umbenannt 2026-12-21 (Rueckbau-Schritt 12).
 
 use crate::board::PlayerBoard;
 use crate::dome::SpaceType;

@@ -5,7 +5,7 @@ Audit-Befund F1 (`PREREG_entity_net_tiling.md` par.4i-h-11): die Netz-Eingaben
 Ebenen-Kanal 76) rechnen mit `provocation::remaining_colors`, das Steine in
 Fabriken und Mondfeld als verbraucht zaehlt. Fuer die Frage "ist die Zelle noch
 vollendbar" nennt `provocation.rs` diese Zahl selbst die falsche; der
-Spaltenbauer nutzt `still_reachable_colors` (column_build.rs:643), ebenso
+Spaltenbauer nutzt `still_reachable_colors` (frueher column_build.rs:643), ebenso
 `plate_completability_json` (lib.rs).
 
 Gemessen wird ohne neue Engine-Bindung, nur ueber zwei vorhandene Wege:

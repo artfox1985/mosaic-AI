@@ -48,8 +48,8 @@ Chip-Block) ist **ungeprueft**.
 Geprueft durch Grep nach `tiling_solver`, `solve_`, `project_max_tiling` in den Bauern:
 
 - Planes (`features.rs::state_to_planes_direct`, 79 Kanaele): keine Loeser-Referenz in `features.rs`
-  ausser den zwei oben; die Hilfen `provocation::remaining_colors`, `column_build::cell_is_completable`,
-  `plate_builder::achievable_column_fill` enthalten keine Loeser-Referenz (`column_build.rs` verweist nur
+  ausser den zwei oben; die Hilfen `provocation::remaining_colors`, `completability::cell_is_completable` (frueher `column_build`),
+  `plate_builder::achievable_column_fill` enthalten keine Loeser-Referenz (`column_build.rs`, heute `completability.rs`, verweist nur
   an Zeile 71 und 844, beides Tiling-WAHL, nicht Merkmale; `provocation.rs` gar nicht).
 - E4 (`supply_demand.rs`), Chip-Gedaechtnis (`chip_memory.rs`), Rundenabrechnung (`margin_booked.rs`):
   keine Loeser-Referenz im Produktivcode; in `chip_memory.rs:203/227` und `margin_booked.rs:241/265`
@@ -75,7 +75,7 @@ Werten von `models/g3-b01s1.spec.json` (geprueft: `tiling_value_select` 1, `r5_n
 | `net_mcts.rs:3522` `round_estimate_points` (K4) | Rundenschaetzer am Blattwert | `solve_round_final_score` | nein: `round_est_c` fehlt in der Spec, Default 0, Zweig "wird gar nicht betreten" (`knob_registry.rs`, Eintrag `MOSAIC_ROUND_EST_C`; Code-Zweig nicht selbst gelesen, ungeprueft) |
 | `round_transition.rs:152/821` (Variante B, `MOSAIC_ROUND_TRANSITION_LEAF`) | Tiling am pseudo-terminalen Blatt | `best_first_step_exact` | nein: Feld fehlt, Default 0 (Registry, ungeprueft am Code) |
 | `self_play.rs:1665` | Ziel des Mondreihenfolge-Kopfs: beste Reihenfolge nach `solve_round_final_score` | ja | Kopf aus (`moon_head` False im Manifest `manifest_train_g3-b01s1_p_*.json`, cli_args), Self-Play-Seite ungeprueft |
-| `mcts.rs:81`, `plate_builder.rs:666`, `plate_builder_v3.rs`, `column_build.rs:844` | Heuristik-Pfade (Elo-Anker, Plattenbauer, Spaltenbauer) | ja | Heuristik, nicht Netz; `heuristik_variante` "hv1" steht in der Spec, was daran der Netz-Spielpfad nutzt, ist ungeprueft |
+| `mcts.rs:81`, `plate_builder.rs:666`, `plate_builder_v3.rs`, `column_build.rs:844` (heute `completability.rs`) | Heuristik-Pfade (Elo-Anker, Plattenbauer, Spaltenbauer) | ja | Heuristik, nicht Netz; `heuristik_variante` "hv1" steht in der Spec, was daran der Netz-Spielpfad nutzt, ist ungeprueft |
 | `serialize.rs:268` | Record-/UI-Feld `estimated_score` (`state_to_json`) | `solve_round_final_score` | ja, sobald ein Record oder die Oberflaeche geschrieben wird (Kosten je Schritt, ungeprueft ob im Self-Play-Hotpath). Die Variante laesst das Feld stehen, der Python-Encoder liest es nicht mehr |
 | `lib.rs:2259` (Zustandsansicht `tiling_potenzial`), `lib.rs:2633` (`top_k_tilings`), `py.rs:1370/1405/1412` | Oberflaeche und Python-Exporte | ja | Anzeige, kein Netz-Eingang |
 
@@ -87,7 +87,7 @@ Die g3-Spec fuehrt die Huellen-Familie aktiv: `envelope_search_c` 1.0, `envelope
 
 | Stelle | Rechnet aus dem Loeser? | Netz-Eingabe | Spielpfad |
 |---|---|---|---|
-| Such-Term (e) der Drafting-Suche: `net_mcts.rs:5415` (`env_c = envelope_search_c`, Zweig bei `!= 0.0`) -> `envelope::search_shift_state` (`envelope.rs:1354`) | **nein** (geprueft: `envelope.rs` hat im Code keine Referenz auf `tiling_solver`, `solve_*`, `project_max_tiling`, `top_k_tilings`; seine `crate::`-Abhaengigkeiten sind `board`, `column_build::cell_is_completable`, `dome`, `net_mcts::read_f`, `provocation::remaining_colors`, `scoring::ownership_index_for_grid`, `state`, `tile`, `tie_mirror`) | nein | ja (c = 1.0) |
+| Such-Term (e) der Drafting-Suche: `net_mcts.rs:5415` (`env_c = envelope_search_c`, Zweig bei `!= 0.0`) -> `envelope::search_shift_state` (`envelope.rs:1354`) | **nein** (geprueft: `envelope.rs` hat im Code keine Referenz auf `tiling_solver`, `solve_*`, `project_max_tiling`, `top_k_tilings`; seine `crate::`-Abhaengigkeiten sind `board`, `completability::cell_is_completable` (frueher `column_build`), `dome`, `net_mcts::read_f`, `provocation::remaining_colors`, `scoring::ownership_index_for_grid`, `state`, `tile`, `tie_mirror`) | nein | ja (c = 1.0) |
 | `envelope_projection_mode` 1 = "Musterreihen, K3-P" (`envelope.rs:293-303`, Moduskommentar) -> `envelope_score_projected_in` (Definition `envelope.rs:415`, Aufruf im Moduszweig `envelope.rs:1271`) | **nein**: Name "projection" taeuscht, es ist die anteilige Projektion der Musterreihen auf ihre Zielzellen (Kommentar `envelope.rs:280-287`), reine Brettgeometrie, kein Aufruf von `project_max_tiling` | nein | ja |
 | Tiling-Zweig der Huelle (d) und Wert-Anteil: `tiling_solver.rs:2152` `best_first_step_envelope_valued`, Spec `envelope_tiling_w`, `envelope_tiling_value_w` | **ja** (Teil der Tiling-Wahl, siehe Abschnitt 3) | nein | Gewicht 0.0 in der g3-Spec; ob der Zweig bei 0.0 trotzdem laeuft, ist **ungeprueft** |
 

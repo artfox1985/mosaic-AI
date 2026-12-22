@@ -940,7 +940,7 @@ dort.
 
 ### Bezeichner-Konvention: Code ist ENGLISCH
 
-Der Layer um `plate_builder.rs`, `column_build.rs` und `provocation.rs` war zu grossen Teilen
+Der Layer um `plate_builder.rs`, `column_build.rs` (heute `completability.rs`) und `provocation.rs` war zu grossen Teilen
 deutsch benannt (86 von 113, 43 von 73, 34 von 51 Funktionen), und neu gebaute Bausteine haben
 die Konvention fortgeschrieben statt sie zu brechen.
 

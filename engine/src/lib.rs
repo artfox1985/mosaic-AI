@@ -60,7 +60,7 @@ pub mod self_play;
 pub mod serialize;
 #[cfg(test)]
 mod stack_stop_tests;
-pub mod column_build;
+pub mod completability;
 pub mod state;
 pub mod supply;
 pub mod supply_demand;
@@ -2208,11 +2208,11 @@ pub(crate) fn stone_move_outcomes(state: &crate::state::GameState) -> Vec<serde_
 /// ist es nahezu konstant?).
 ///
 /// Der Label-Bauer sitzt in `neural_net.py`, das Praedikat in
-/// `column_build.rs` (`pub(crate)`) -- dieser Wrapper ist die einzige Bruecke.
+/// `completability.rs` (`pub(crate)`) -- dieser Wrapper ist die einzige Bruecke.
 /// Additiv, aendert nichts an Suche, Self-Play oder Wertung.
 ///
 /// Vorratsgroesse ist `color_supply::still_reachable_colors`, dieselbe, die auch
-/// das Sicherheitsnetz des Spaltenbauers benutzt (`column_build.rs:643`) -- sie
+/// das Sicherheitsnetz des Spaltenbauers benutzt (frueher `column_build.rs:643`) -- sie
 /// zaehlt ueber die BRETTER beider Spieler und die Strafleisten, nutzt also nur
 /// beobachtbare Information und kein verdecktes Beutelwissen.
 ///
@@ -2239,23 +2239,23 @@ fn plate_completability_json(
         return Err(PyValueError::new_err(format!("player {player} existiert nicht")));
     }
     let p = &state.players[player];
-    let erreichbar = crate::color_supply::still_reachable_colors(&state, player);
+    let reachable = crate::color_supply::still_reachable_colors(&state, player);
     let feats = crate::scoring::player_scoring_features(p);
 
     // Zeilen/Diagonalen ueber dieselbe ZELL-Funktion wie die Spalten -- eine
     // Geometrie ist vollendbar, wenn alle ihre offenen Zellen es sind.
-    let zelle_ok = |r: usize, c: usize| crate::column_build::cell_is_completable(p, r, c, &erreichbar);
-    let spalten: Vec<bool> = (0..6)
-        .map(|c| crate::column_build::column_is_completable(p, c, &erreichbar))
+    let cell_ok = |r: usize, c: usize| crate::completability::cell_is_completable(p, r, c, &reachable);
+    let columns: Vec<bool> = (0..6)
+        .map(|c| crate::completability::column_is_completable(p, c, &reachable))
         .collect();
-    let zeilen: Vec<bool> = (0..6).map(|r| (0..6).all(|c| zelle_ok(r, c))).collect();
-    let diagonalen = vec![
-        (0..6).all(|i| zelle_ok(i, i)),
-        (0..6).all(|i| zelle_ok(i, 5 - i)),
+    let rows: Vec<bool> = (0..6).map(|r| (0..6).all(|c| cell_ok(r, c))).collect();
+    let diagonals = vec![
+        (0..6).all(|i| cell_ok(i, i)),
+        (0..6).all(|i| cell_ok(i, 5 - i)),
     ];
 
     // Offene Zellen je Spalte, mit Farbbedarf und Vorratspuffer -- dieselbe
-    // Rechnung wie `cell_is_completable` (column_build.rs:563), nur mit
+    // Rechnung wie `cell_is_completable` (frueher `column_build.rs:563`), nur mit
     // ausgewiesenem Abstand statt Boolean. Verbraucher:
     // `PREREG_human_game_oracle_gap.md` par.4 (Farbbedarf der offenen Zellen)
     // und `PREREG_reachability_target.md` par.12 Arm P (Puffer =
@@ -2294,7 +2294,7 @@ fn plate_completability_json(
                                 "kind": "normal",
                                 "color_idx": i,
                                 "need": benoetigt,
-                                "buffer": erreichbar[i] - benoetigt,
+                                "buffer": reachable[i] - benoetigt,
                             }))
                         }
                     }
@@ -2304,13 +2304,13 @@ fn plate_completability_json(
         .collect();
 
     Ok(serde_json::json!({
-        "columns": spalten,
-        "rows": zeilen,
-        "diagonals": diagonalen,
+        "columns": columns,
+        "rows": rows,
+        "diagonals": diagonals,
         "col_fill": feats.col_fill.to_vec(),
         "row_fill": feats.row_fill.to_vec(),
         "diag_fill": feats.diag_fill.to_vec(),
-        "verbleibend": erreichbar.to_vec(),
+        "verbleibend": reachable.to_vec(),
         "col_open_cells": col_open_cells,
     })
     .to_string())

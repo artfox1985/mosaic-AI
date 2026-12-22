@@ -441,7 +441,7 @@ pub fn envelope_score_frac_for_in(occ: &[[f64; 6]; 6], hull: Hull, form: HullFor
 // ── par.8.9 K3-R: Erreichbarkeit als Projektion ──────────────────────────────
 // "Was dem Tiling noch offensteht": belegte und gebundene Zellen wie K3-P,
 // dazu jede LEERE Huellenzelle ohne gebundene Reihe mit `w_r`, wenn sie laut
-// Vorrats-Praedikat noch vollendbar ist (`column_build::cell_is_completable`:
+// Vorrats-Praedikat noch vollendbar ist (`completability::cell_is_completable`:
 // Kuppelplatte fehlt noch ODER liegt und die geforderte Farbe ist im Restvorrat
 // noch oft genug da). Zellen ausserhalb der Huelle nur belegt/gebunden.
 // Je Orientierung eigene Belegung, H mit fester Orientierung, Maximum der
@@ -466,7 +466,7 @@ pub fn envelope_score_reach_in(
         for r in 0..6 {
             for c in 0..6 {
                 if hull.contains_in(form, r, c) && occ[r][c] == 0.0
-                    && crate::column_build::cell_is_completable(board, r, c, remaining)
+                    && crate::completability::cell_is_completable(board, r, c, remaining)
                 {
                     occ[r][c] = w_r;
                 }
@@ -934,7 +934,7 @@ pub fn ownership_occupancy(logits_half: &[f32]) -> Option<[[f64; 6]; 6]> {
 // K3-D "tote Huellenzellen" (par.8.9b Baustein 2): eine Zelle der
 // bestpassenden Huelle, die nicht mehr erfuellbar ist, zaehlt
 // `-dead_cell_w * (r + 1) / Gesamtkosten(form)` (56 bzw. 62). "Nicht mehr
-// erfuellbar" ist das Vorrats-Praedikat `column_build::cell_is_completable`:
+// erfuellbar" ist das Vorrats-Praedikat `completability::cell_is_completable`:
 // die Kuppelplatte liegt, fordert eine Farbe, und Musterreihe plus
 // Restvorrat reichen fuer die `r + 1` Fliesen nicht mehr. Bestraft nur
 // ZERSTOERUNG, belohnt keine Optionalitaet -- der Konstruktionsfehler von
@@ -1016,7 +1016,7 @@ impl CellKnobs<'_> {
 
 /// K3-D (par.12c): kosten-gewichtete Masse der TOTEN Huellenzellen einer
 /// Orientierung, normiert mit [`hull_total_cost`]. Tot heisst
-/// `column_build::cell_is_completable == false`; belegte Zellen und Zellen
+/// `completability::cell_is_completable == false`; belegte Zellen und Zellen
 /// ohne gelegte Platte sind per Definition dieses Praedikats NICHT tot.
 pub fn dead_hull_mass_in(
     board: &PlayerBoard,
@@ -1028,7 +1028,7 @@ pub fn dead_hull_mass_in(
     for r in 0..6 {
         for c in 0..6 {
             if hull.contains_in(form, r, c)
-                && !crate::column_build::cell_is_completable(board, r, c, remaining)
+                && !crate::completability::cell_is_completable(board, r, c, remaining)
             {
                 mass += row_cost(r);
             }
@@ -1183,7 +1183,7 @@ fn envelope_score_mode_with_cells(
                     for c in 0..6 {
                         if hull.contains_in(form, r, c)
                             && occ[r][c] == 0.0
-                            && crate::column_build::cell_is_completable(board, r, c, knobs.remaining)
+                            && crate::completability::cell_is_completable(board, r, c, knobs.remaining)
                         {
                             occ[r][c] = w_r;
                         }

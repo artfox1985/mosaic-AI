@@ -270,11 +270,11 @@ fn serialize_player(state: &GameState, pi: usize) -> Value {
     // Erreichbarkeits-Groessen, einmal gerechnet (siehe Kommentar am
     // json!-Block unten).
     let remaining = crate::color_supply::remaining_colors(state);
-    let f_max = crate::column_build::achievable_column_fill(p, &remaining);
+    let f_max = crate::completability::achievable_column_fill(p, &remaining);
     let mut reachable_mask: u64 = 0;
     for r in 0..6usize {
         for c in 0..6usize {
-            if crate::column_build::cell_is_completable(p, r, c, &remaining) {
+            if crate::completability::cell_is_completable(p, r, c, &remaining) {
                 reachable_mask |= 1u64 << (r * 6 + c);
             }
         }
@@ -356,7 +356,7 @@ fn serialize_player(state: &GameState, pi: usize) -> Value {
         // genau diese eine Doppelung.
         //
         // `cell_reachable_mask`: Bit r*6+c gesetzt, wenn Zelle (r,c) laut
-        // `column_build::cell_is_completable` noch bedienbar ist. Als Maske
+        // `completability::cell_is_completable` noch bedienbar ist. Als Maske
         // statt als 36er-Liste, weil das im Self-Play-Korpus 0,27 % statt
         // 3,80 % kostet (gemessen 2026-08-25 an selfplay_v20wdlsw, 1609
         // Datensaetze).

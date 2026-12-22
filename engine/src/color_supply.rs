@@ -120,7 +120,7 @@ fn subtract_phantom_tiles(state: &GameState, only_player: Option<usize>, counts:
 }
 
 /// Runde 4, Baustein 1 (Nutzer-Auftrag `PREREG_provocation.md` §14): fuer
-/// [`crate::column_build::column_is_completable`] ist [`remaining_colors`]
+/// [`crate::completability::column_is_completable`] ist [`remaining_colors`]
 /// die FALSCHE Zahl -- die zaehlt Fabrik-/Mond-Kacheln als "verbaut", obwohl
 /// sie JETZT noch nehmbar sind (sie misst "im Beutel/Turm versteckt", nicht
 /// "noch erreichbar"). Eine tiefe Reihe (braucht bis zu 6 Kopien) erschien

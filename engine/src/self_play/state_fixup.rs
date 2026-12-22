@@ -1,4 +1,4 @@
-//! Bauer-Vorzug und Zustands-Fixup (aus self_play.rs ausgelagert, reine Verschiebung; die asymmetrische Vorzugsseite `MOSAIC_ASYM_VORZUG` ist seit Rueckbau-Schritt 4 entfernt, die Bauer-Vorzugskette seit Schritt 6c).
+//! Bauer-Vorzug und Zustands-Fixup (aus self_play.rs ausgelagert, reine Verschiebung; die asymmetrische Vorzugsseite `MOSAIC_ASYM_VORZUG` ist seit Rueckbau-Schritt 4 entfernt, die Bauer-Vorzugskette seit Schritt 6c). Frueher `asym_preference.rs`, umbenannt 2026-12-21 (Schritt 12).
 
 use super::*;
 

@@ -892,7 +892,7 @@ fn column_fill_formula2_from_json(v: &Value) -> [f64; 6] {
 /// Abschnitt 11 unter Formel 2 aus dem Zustand (B1).
 fn column_fill_formula2_from_state(state: &GameState) -> [f64; 6] {
     let remaining = crate::color_supply::still_reachable_colors(state, state.current_player);
-    crate::column_build::achievable_column_fill(&state.players[state.current_player], &remaining)
+    crate::completability::achievable_column_fill(&state.players[state.current_player], &remaining)
 }
 
 fn state_to_features_impl(v: &Value, solver_inputs: bool, formula: FeatureFormula) -> Vec<f32> {
@@ -1753,7 +1753,7 @@ fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool, formula
             column_fill_formula2_from_state(state)
         } else {
             let remaining = crate::color_supply::remaining_colors(state);
-            crate::column_build::achievable_column_fill(&state.players[state.current_player], &remaining)
+            crate::completability::achievable_column_fill(&state.players[state.current_player], &remaining)
         };
         for c in 0..6usize {
             f.push((f_max[c] / 6.0) as f32);
@@ -2146,7 +2146,7 @@ pub fn state_to_planes_direct_with_formula(state: &GameState, formula: FeatureFo
         };
         for r in 0..PLANES_H {
             for w in 0..PLANES_W {
-                if crate::column_build::cell_is_completable(p, r, w, &remaining) {
+                if crate::completability::cell_is_completable(p, r, w, &remaining) {
                     out[planes_idx(REACHABILITY_CHANNEL, r, w)] = 1.0;
                 }
             }

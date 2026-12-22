@@ -123,7 +123,7 @@ pub struct SearchConfig {
     /// K3-D (`PREREG_geometric_envelope.md` par.8.9b Baustein 2 / par.12c,
     /// gebaut 2026-09-11): `dead_cell_w`, Gewicht des Abzugs je TOTER
     /// Huellenzelle -- eine Zelle der bestpassenden Huelle, die laut
-    /// `column_build::cell_is_completable` nicht mehr erfuellbar ist, zaehlt
+    /// `completability::cell_is_completable` nicht mehr erfuellbar ist, zaehlt
     /// `-dead_cell_w * (r + 1) / Gesamtkosten` (56 bzw. 62,
     /// `envelope::dead_hull_mass_in`). Wirkt in ALLEN Projektions-Modi;
     /// `0.0` = aus, bitidentisch. Spec-Feld je Seite (`dead_cell_w`,

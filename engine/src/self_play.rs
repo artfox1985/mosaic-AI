@@ -52,7 +52,7 @@ use crate::tiling_solver::{
 mod action_choice;
 mod action_dict;
 mod arena;
-mod asym_preference;
+mod state_fixup;
 mod deviate;
 mod diagnostics;
 mod dome_dice;
@@ -84,7 +84,7 @@ mod watchdog;
 use action_choice::*;
 pub(crate) use action_dict::*;
 pub use arena::*;
-pub(crate) use asym_preference::*;
+pub(crate) use state_fixup::*;
 pub(crate) use deviate::*;
 pub use diagnostics::*;
 pub(crate) use dome_dice::*;
