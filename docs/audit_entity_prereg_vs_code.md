@@ -306,7 +306,7 @@ Urteile: u = umgesetzt, F = fehlt, W = widerspricht, n = nicht pruefbar, k = kei
 ### PREREG_entity_value_metric_validation (ENTSCHIEDEN)
 | par | Entscheid | Fundstelle | Urteil |
 |---|---|---|---|
-| 9 | Werkzeuge K8a/K8b/K8c bleiben (`value_tower_move_divergence.py`, `value_tower_move_outcome.py`, `value_decision_skew.py`) | `tools/probes/`; `lib.rs:430,3448` (Ag) | u |
+| 9 | Werkzeuge K8a/K8b/K8c bleiben (`value_tower_move_divergence.py`, `value_tower_move_outcome.py`, `value_decision_skew.py`); seit 2026-12-21 bleibt nur K8a, K8b/K9/K8c entfernt | `tools/probes/`; `lib.rs:430,3448` (Ag) | u |
 | 8.x | `--leaf-sample-k`/`MOSAIC_LEAF_SAMPLE_K`, Default 0 | `self_play/leaf_sample.rs:14-32`; `knob_registry.rs:161` (Ag) | u |
 
 ### PREREG_entity_value_target (ENTSCHIEDEN)

@@ -1348,5 +1348,7 @@ Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als 
 - **Stauchung mit gefitteten Faktoren (par.8.7, w9 abgebrochen par.7e):** offen als Weg, Ort ist
   `PREREG_entity_leaf_value_calibration.md`.
 - **Streuung zwischen Seeds:** `PREREG_arena_seed_variance.md` (par.5 Seed-Duell g2-b87s1 gegen s2, registriert).
-- **Werkzeuge bleiben im Baum:** `value_tower_move_divergence.py` (K8a), `value_tower_move_outcome.py` mit Einstieg
-  `net_playouts_from_state_json` (K8b), `value_decision_skew.py` (K9).
+- **Werkzeuge:** `value_tower_move_divergence.py` (K8a) bleibt im Baum. `value_tower_move_outcome.py` (K8b, Einstieg
+  `net_playouts_from_state_json`), `value_decision_skew.py` (K9) und `search_decision_regret.py` (K8c) sind seit
+  2026-12-21 samt Tests entfernt (Nutzer-Entscheid E4, Git-Historie); der Einstieg `net_playouts_from_state_json`
+  in `lib.rs` hat damit keinen Python-Aufrufer mehr.
