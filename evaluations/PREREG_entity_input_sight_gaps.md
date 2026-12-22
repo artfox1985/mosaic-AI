@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219, loeserfrei 1127 (par.7c, par.7d). -->
-<!-- OFFEN: Cache-Bau und Training bei Breite 1219, dabei SHA-Beleg 'Default aus heisst bitgleich' und native Inferenz pruefen (par.7b); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
+<!-- OFFEN: Cache-Bau und Training bei Breite 1219 bzw. loeserfrei 1127, dabei native Inferenz pruefen (par.7b, par.7d); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -306,8 +306,16 @@ am 2026-12-22 fertig, danach gebaut.
   Stellen), dazu 26 + 10 + 13 + 11 + 10 Tests der Nachbarmodule gruen. Anker nach Wheel-Neubau: Drift gegen `hv1_wega`
   GRUEN (1.756 Schritte, additiv `/state/tiling_done` ignoriert), Konservierung `hv1_anchor_seg2 --venv` GRUEN
   (1.763 Schritte).
+- **Default aus heisst bitgleich (2026-12-22, gefahren):** ein `_train_one_epoch`-Durchgang (Mini-Netz aus
+  `test_margin_dist_head`, CPU, 3 Batches, Seed 11, Adam lr 0,001), SHA-256 der Gewichte, je zweimal auf dem Stand
+  VOR diesem Bau (`git archive a5215432`) und auf dem Baum danach, beide mit dem neuen Wheel. Ohne Knopf (INPUT_SIZE 888):
+  alle vier Laeufe `841929e0...`. Mit den g4-Knoepfen ohne loeserfrei (INPUT_SIZE 1219): alle vier `0ba4aff5...`.
+  Der neue Zweig (loeserfrei plus Block, INPUT_SIZE 1127) trainiert durch (`204261137c...`, kein Vergleichswert, der
+  Zweig ist neu). Grenze: der Rust-Teil der Aenderung ist hier nicht gegen die alte Engine verglichen (das alte Wheel ist
+  ersetzt); fuer ihn gilt der Rust-Test, dass jede Bestandsbreite `None` bleibt
+  (`solver_free_widths_are_disjoint_from_legacy_widths`).
 - **Nicht geprueft:** native Inferenz (`MOSAIC_ENTITY_NATIVE` 1) und Reihen-Info an der Breite 1127 mit einem echten
-  Modell; Cache-Bau und Training bei 1127; der SHA-Beleg "Default aus heisst bitgleich" fuer den neuen Zweig.
+  Modell; Cache-Bau und Training bei 1127.
 
 ## par.8 Server: Leckpfade in der Gegenrichtung (behoben, `server.py`)
 
