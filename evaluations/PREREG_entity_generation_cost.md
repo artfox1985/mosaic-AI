@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST, Erzeugung entscheidet par.14 -->
-<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Vergleichsform E oder S fuer policy und Wuerfel, wartet auf Nutzer (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
+<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Vergleichskorpus ohne ST auf der zweiten Maschine erzeugen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -569,11 +569,26 @@ nicht gelesen).
   policy-Chunk der g4-Form lief am 2026-12-23 mit 6,69 s je Partie (Bitgleich-Lauf, 50 Partien), Faktor 2,43. Vorbehalt: ein
   Chunk je Klasse, keine Streuung gemessen; neben der g4-Erzeugung lief zeitweise eine restic-Bereinigung
   (`PREREG_entity_g4_experiment_plan.md` par.11d), die g4-Seite kann also etwas zu teuer sein.
-- **Vermengung, vor der Erzeugung zu entscheiden (wartet auf Nutzer):** die Vergleichsform laesst in policy und Wuerfel ST UND S
-  weg. Seit par.2c steht nur ST in Frage; S traegt im Spiel (+5,66) und kostet +0,50 s je Partie (par.2b). Verliert der
-  Korpus in Form E, ist nicht zu trennen, ob ST oder S gefehlt hat. Alternative: Form S (ohne ST, mit S), die Spielform der
-  g4-Arenen; policy dann rund 11.000 x 7,577 / 4,244 = 19.600 Partien (HERLEITUNG aus dem Profil par.2b, vor dem Start mit
-  einem Probe-Chunk nachmessen). Die Ausflug-Klasse ist in beiden Formen gleich (ohne S schon in g4).
+- **ENTSCHIEDEN: Form S, also ohne ST und MIT S (Nutzer 2026-12-23: *"so machen wir das"* zu "S behalten, nur ST
+  weglassen").** Grund: seit par.2c steht nur ST in Frage; S traegt im Spiel (+5,66), und ein Verlust der Form E waere nicht
+  auf ST oder S zu trennen. Die Tabelle oben gilt damit nur noch fuer den Ausflug (dort war S schon in g4 aus).
+- **ERGEBNIS Probe-Chunks Form S (2026-12-23, 01:50 bis 01:58, 10 Threads, je EIN Chunk zu 50 Partien, Wanduhr-s je Partie;**
+  `data/probe_g4_compare_chunk_s/manifest_*.json`, Pruefung `evaluations/artifacts/g4_compare_probe_chunk_s_check.json`):
+
+  | Klasse | g4-Form | Form S | Faktor | Partien im Vergleichskorpus |
+  | --- | --- | --- | --- | --- |
+  | policy | 6,964 | 5,316 | 1,31 | 14.400 |
+  | Wuerfel | 7,477 | 4,360 | 1,71 | 3.450 |
+  | Ausflug, je Verlauf (Form E gleich Form S) | 3,377 | 2,104 | 1,60 | 11.300 |
+
+  Neben dem policy-Chunk lief 13 s lang eine fremde Sonde auf einem Thread (Dateilesen, 01:53:35 bis 01:53:48); die Zahl ist
+  damit streng genommen GEBREMST, die Groesse hoechstens gering. Die Herleitung aus dem Profil (4,244 s, rund 19.600 Partien)
+  war zu optimistisch und ist verworfen.
+- **Vergleichskorpus gebaut, nicht gelaufen:** Rezept `models/entity_g4_compare_generation.recipe.json`, Kette
+  `tools/chains/entity_g4_compare_generation.ps1`, Ausgabe `data/compare_g4_nost`, Anleitung
+  `tools/chains/entity_g4_generation_s2_remote.md` Abschnitt 7 (zweite Maschine). Die aufgeloesten Rezeptfelder weichen von den
+  g4-Klassen nur in `spec`, `games`, `version` und `MOSAIC_DATA_DIR` ab, die Specs nur in `tiling_leaf_enumeration` und
+  `tiling_leaf_round5`. Trainings: Zellen g4-b08 und g4-b09 (`PREREG_entity_g4_experiment_plan.md` par.12).
 - **Waechter Wert-Kopf (Nutzer 2026-12-23: *"musst halt schauen dass der value head nicht schlechter wird"*):** mehr Schritte
   duerfen den Wert-Kopf nicht verschlechtern. Der Anlass ist belegt: in g3 Plan T stieg der Value-Val-Verlust ab Epoche 1
   bzw. 2, waehrend die Policy weiter fiel (gelesen: `PREREG_entity_g4_experiment_plan.md` Zeile 621-627; b01s1 Value-Val

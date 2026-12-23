@@ -78,6 +78,53 @@
         "stack_draw_research": true
       },
       "description": "Vergleichsform der Klasse s1-excursion (dort ST im Einpass): ohne ST, Einpass. Gleicher Basis-Seed 20404000. Chunk 50 wie probe-s1-excursion-onepass (die echte Klasse laeuft mit Chunk 40); s je Partie zaehlt je VERLAUF (Hauptpartie plus Ausflug)."
+    },
+    "compare-probe-s1-policy-s": {
+      "version": "g3-b31s1-policy-cmps-probe",
+      "seed": 20400000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true
+      },
+      "description": "Form S der Klasse s1-policy: ohne ST, mit S, zwei Paesse (Nutzer 2026-12-23: S behalten, nur ST weglassen; par.14). Gleicher Basis-Seed.",
+      "spec": "models/g3-b31s1_s.spec.json",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+        "MOSAIC_DATA_DIR": "data/probe_g4_compare_chunk_s"
+      }
+    },
+    "compare-probe-s1-dice-s": {
+      "version": "g3-b31s1-dice-v2-r1-cmps-probe",
+      "seed": 20403000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0,
+        "stack_draw_research": true
+      },
+      "description": "Form S der Klasse s1-dice: ohne ST, mit S, zwei Paesse (Nutzer 2026-12-23: S behalten, nur ST weglassen; par.14). Gleicher Basis-Seed.",
+      "spec": "models/g3-b31s1_s.spec.json",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+        "MOSAIC_DATA_DIR": "data/probe_g4_compare_chunk_s"
+      }
     }
   }
 }

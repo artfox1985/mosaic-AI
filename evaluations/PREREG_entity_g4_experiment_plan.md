@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Kandidaten par.3 und par.4, Planform-Vorschlag par.5a offen; Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Seed 2 auf der zweiten Maschine wartet auf Nutzer-Start (par.11d Nr. 9); Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Planform T4/S4 wartet auf Nutzer-Entscheid (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 ab Halbzeit der Erzeugung, wartet auf die Planform (par.11d Nr. 10); loeserfreie Breite mit Zwischenstufen-Block nach der Erzeugung in Engine und Encoder ergaenzen, dann Cache-Bauer (par.7 Nr. 12); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
+<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregel Weg-C-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4); Plan S4 Such-Arenen, Umfang offen (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 zurueckgestellt, Wiedervorlage nach par.12 (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -270,6 +270,8 @@ Partien gleicher Seeds, Threads 10; Profil je Arm 50 Partien.
   nicht nachweisbar (Pflichtvermerk nach Skill-Schritt 4).
 
 ### par.5a Planform-Vorschlag nach dem Stand vom 2026-12-20 (HERLEITUNG des Koordinators, kein Entscheid)
+
+**UEBERHOLT 2026-12-23 fuer den Trainingsteil (Plan T4 und T6): es gilt par.12.** Plan S4 bleibt Vorschlag.
 
 Nutzer 2026-12-20 auf die Frage nach Faktorzahl und c_scale: *"das solltest du mir eigentlich vorschlagen"*. Stand
 der Kandidaten (alles dort nachgelesen): T4 ist raus (par.7 Nr. 7), mit ihm T5 und S3, weil das Thema Zielrauschen
@@ -1326,3 +1328,60 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      Ende der Erzeugung, dann ist D26 nur noch ein Arm neben dem Bezugsarm). Trainingsdauer je Seed: aus
      `docs/measured_runtimes.md` beim Start einzusetzen, nicht geschaetzt. Namen: `g4-bXXsN` beim Start nach
      `docs/generation_naming.md`.
+
+## par.12 Trainingsplan g4: Einzelaeste gegen eine Grundzelle (ENTSCHIEDEN 2026-12-23, registriert VOR Bau und Lauf)
+
+Nutzer 2026-12-23 auf den Vorschlag des Koordinators: *"lambda bleibt drinnen."*, dann praezisiert: *"wobei er eigentlich
+nicht in den faktorplan gehört. wir machen einen eigenen sweep. auch mit rundenabhängigem lambda"*. Zum Lernplan: *"hier können wir
+gegebenenfalls mit einem lehrer wieder auf das value ziel halten trainieren"*. Ersetzt den faktoriellen Plan T4 (par.5a):
+zwei seiner vier Faktoren (T2, T3) sind nicht gebaut, und die Aeste unten brauchen verschiedene Bezuege. Preis: keine
+Wechselwirkungen, und ein Kontrast ist erst ab rund 1,2 bis 1,5 Punkten je Partie sichtbar statt ab 0,9 (HERLEITUNG aus
+SE 0,6 bis 0,7 bei 80 Bloecken).
+
+**Zellen, je 2 Seeds.** Eine Nummer steht fuer die ganze Kette (Rumpf, Rundenbloecke, Export). Fenster, wenn nicht anders
+genannt: `data/window_entity_g4.txt` (52.000 Partien, par.11d), Warmstart aus g3-b31sN, Rezept wie g3-b31 (4 Epochen, lr
+5e-5, `lr_t_max` 12, lambda 0,3 in allen Runden, Merkmalsformel 2).
+
+| Zelle | Ast | einziger Unterschied | Bezug in der Arena |
+| --- | --- | --- | --- |
+| g4-b01 | Grundzelle | keiner | g3-b31 (Erzeuger): klassisches Tor |
+| g4-b02 | Lernplan | 8 Epochen, `lr_t_max` 8 | g4-b01 |
+| g4-b03 | Lernplan, Lehrerstufe | nur bei Verfall, Nr. 1 | g4-b01 |
+| g4-b04 | Kaltstart, 2 Schichten | kein Warmstart | Bezug fuer g4-b05 und g4-b09 |
+| g4-b05 | Kaltstart, 4 Schichten | `entity_layers` 4 | g4-b04 |
+| g4-b06 | Weg C, W+ | Zufallszeilen auf Gewicht 0 | g4-b07 |
+| g4-b07 | Weg C, W- | Zeilen hinter der Abweichung auf Gewicht 0 | g4-b06 |
+| g4-b08 | Korpus ohne ST, Warmstart | Ersatz-Fenster | g4-b01 |
+| g4-b09 | Korpus ohne ST, Kaltstart | Ersatz-Fenster | g4-b04 |
+
+Das sind acht feste Zellen (16 Trainings), mit g4-b03 neun (18).
+
+1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
+   Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
+   Verfall in BEIDEN Seeds: g4-b03 laeuft ab K mit festem Lehrer K auf dem Wertziel (mu 0,0). Kein Verfall: g4-b03 entfaellt.
+   Seeds uneinig: Nutzer-Entscheid. Stand der Kenntnis: bei g3-b31 liegt das Brier-Minimum in Epoche 3 von 4 (0,17261 /
+   0,17290, Epoche 4 0,17286 / 0,17376, `models/manifest_train_g3-b31sN_p_*.json`); auf 52.000 war am Kopf-Ast kein Verfall
+   nachweisbar (par.9a-2), auf 26.000 schon. In g2 trugen beide Lehrer-Arme nicht (-0,10 und +0,08 Punkte,
+   `PREREG_entity_brier_minimum_teacher.md` par.11). Die 8 Epochen sind eine Verdopplung, kein gemessener Wert.
+2. **Tiefe.** g4-b05 gegen g4-b04, beide kalt. Der native Pfad zaehlt die Schichten selbst (`engine/src/entity_infer.rs`
+   Zeile 1622/1623), an 4 Schichten UNGEPRUEFT: vor der Arena Paritaets-Fixture. Je Seite Laufzeit berichten. Epochenzahl des
+   Kaltstarts und Lernrate sind vor dem Start festzulegen, fuer g4-b04, g4-b05 und g4-b09 gleich.
+3. **Lambda (T1)** ist kein Ast dieses Plans, sondern ein eigener Sweep mit und ohne Rundenabhaengigkeit:
+   `PREREG_entity_g4_lambda_sweep.md`. Sein Bezug ist g4-b01.
+4. **Weg C.** Arme und Maske nach `PREREG_entity_deviation_excursion_benefit.md` par.10.6; Zeilenmaske nicht gebaut. Die
+   Leseregel dort ist Vorschlag und wird vor dem Start zur Bestaetigung vorgelegt.
+5. **Korpus ohne ST.** Form S (ohne ST, mit S; Nutzer 2026-12-23), gleiche Rechenzeit, gleiche Epochenzahl, Regeln in
+   `PREREG_entity_generation_cost.md` par.14. In g4-b08 und g4-b09 ist die Klassen-Dreiheit des Erzeuger-Seeds 1 gemeinsam
+   ersetzt; welche Klasse traegt, trennt das nicht. Verdikt vor der g5-Erzeugung.
+
+**Leseregel der Arenen** (alle Aeste ausser Nr. 4): gepaart, je Seed 200 Paare @400, Blockgroesse 5, gepoolt 80 Bloecke,
+Margin je Partie. z >= 2 traegt, z <= -2 verliert, dazwischen "kein Unterschied nachgewiesen". Beide Seiten spielen dieselbe
+Spec, Suchform S ohne ST (`PREREG_entity_generation_cost.md` par.2c). Dazu die sechs Standard-Kennzahlen je Seite.
+
+**Reihenfolge:** Netz-Audit, dann g4-b01 und g4-b02 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C nach dem
+Bau der Maske, zuletzt g4-b08 und g4-b09, sobald der Vergleichskorpus liegt.
+
+**Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
+(TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
+Start der Folgerunde (`PREREG_entity_round_result_heads.md` par.11), und die Suche liest in R1 bis R4 diese Bloecke; T3 traefe
+nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. D26, Wuerfel- und Ausflug-Kontrast: zurueckgestellt.

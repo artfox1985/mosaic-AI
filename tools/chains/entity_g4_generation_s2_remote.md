@@ -161,5 +161,44 @@ nur 7,9 von 16 Kernen? Dieselbe Kette wie auf der Hauptmaschine, mit den Armen 1
 
 ## 7. Danach: Vergleichskorpus ohne ST (`PREREG_entity_generation_cost.md` par.14)
 
-Folgt hier, sobald die Probe-Chunks der Hauptmaschine die Partienzahlen bei gleicher Rechenzeit liefern. Bis dahin nichts
-erzeugen.
+Nutzer 2026-12-23: S behalten, nur ST weglassen. Erst nach Abschnitt 6. Frage: braucht die Erzeugung ST, wenn man fuer
+dieselbe Rechenzeit mehr Partien ohne ST bekommt?
+
+1. **Git-Stand** wie Abschnitt 2 Nr. 1 auf den Commit, der diesen Abschnitt enthaelt. Wheel und Netz (g3-b31s1) bleiben
+   unveraendert; `models/g3-b31s1_s.spec.json` kommt mit dem Commit.
+2. **Vorbedingungen** wie Abschnitt 2 Nr. 5: keine `MOSAIC_*`-Variablen, keine andere Last, mindestens 100 GB frei.
+3. **Start**, erst trocken, dann echt, mit der Threadzahl der Seed-2-Erzeugung (16):
+
+   ```
+   pwsh -NoProfile -File tools/chains/entity_g4_compare_generation.ps1 -Threads 16 -DryRun
+   pwsh -NoProfile -File tools/chains/entity_g4_compare_generation.ps1 -Threads 16
+   ```
+
+   Drei Klassen nacheinander, Erzeuger g3-b31s1, Ausgabe `data/compare_g4_nost`, Status `logs/g4_compare_generation.status`:
+
+   | Klasse | Einheiten | Basis-Seed | Chunk |
+   | --- | --- | --- | --- |
+   | `compare-s1-policy` | 14.400 Partien | 20400000 | 50 |
+   | `compare-s1-dice` | 3.450 Partien | 20403000 | 50 |
+   | `compare-s1-excursion` | 11.300 Verlaeufe | 20404000 | 40 |
+
+   Dauer: auf der Hauptmaschine waeren es rund 32 h bei 10 Threads (HERLEITUNG aus je einem Probe-Chunk); drueben nicht
+   gemessen. Zeigt Abschnitt 6, dass 8 Threads gleich schnell sind wie 16, trotzdem 16 lassen, damit die Zahlen zu Seed 2
+   passen.
+4. **Abbruch:** NICHT neu starten, sondern fortsetzen. `-ResumeSeed` ist Basis-Seed plus Zahl der fertigen Chunks,
+   `-ResumeGames` der Rest der Klasse:
+
+   ```
+   pwsh -NoProfile -File tools/chains/entity_g4_compare_generation.ps1 -Threads 16 -ResumeClass policy -ResumeGames <Rest> -ResumeSeed <Basis plus fertige Chunks>
+   ```
+
+   Gekappte Chunks und nachgespielte Partien wie bei Seed 2 behandeln und zaehlen.
+5. **Hashliste und Bericht:**
+
+   ```
+   Get-FileHash data\compare_g4_nost\selfplay_*.pkl | Select-Object Hash, @{n="Name";e={Split-Path $_.Path -Leaf}} | Export-Csv data\compare_g4_nost\hashes_compare_g4.csv -NoTypeInformation
+   ```
+
+   Bericht nach `data\compare_g4_nost\report_compare_g4.md`: Dateizahl je Klasse (Soll 1.440 / 345 / 1.130), die
+   `laufzeit`-Bloecke der Manifeste, gekappte Chunks, nachgespielte Partien, jede Abweichung. Der Bericht wird als LETZTES
+   geschrieben; er ist fuer die Hauptmaschine das Zeichen zum Abholen. Nichts committen, nichts pushen.

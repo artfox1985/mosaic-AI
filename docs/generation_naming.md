@@ -428,7 +428,8 @@ eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekomme
 * **Erzeugung:** Self-Play-Dateien heissen nach dem Erzeuger (`g3-b31s1-{policy,dice-v2-r1,excursion}`, ebenso
   `g3-b31s2-*`; `models/entity_g4_generation.recipe.json`). Probe- und Pruefklassen tragen `-probe` bzw.
   `-bitcheck` und schreiben in eigene Ordner (`data/probe_g4_*`), nie in den data-Glob.
-* **Trainings:** `g4-b01` aufwaerts, fortlaufend, mit Seed-Suffix `sN`; die Zellen des Versuchsplans bekommen ihre
-  Nummern, sobald die Planform (`PREREG_entity_g4_experiment_plan.md` par.5a) entschieden ist. Vorher wird keine
-  `g4-bXX` vergeben.
+* **Trainings:** `g4-b01` bis `g4-b09` mit Seed-Suffix `sN`, vergeben 2026-12-23 nach
+  `PREREG_entity_g4_experiment_plan.md` par.12: b01 Grundzelle, b02 Lernplan, b03 Lernplan mit Lehrerstufe (bedingt), b04
+  Kaltstart 2 Schichten, b05 Kaltstart 4 Schichten, b06 Weg C W+, b07 Weg C W-, b08 Korpus ohne ST warm, b09 Korpus ohne ST
+  kalt. Lambda-Sweep (`PREREG_entity_g4_lambda_sweep.md`): b10 bis b13. Naechste freie Nummer: `g4-b14`.
 

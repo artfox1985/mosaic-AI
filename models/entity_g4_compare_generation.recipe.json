@@ -1,0 +1,91 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Vergleichskorpus OHNE ST bei gleicher Rechenzeit (PREREG_entity_generation_cost.md par.14; Nutzer 2026-12-23: S behalten, nur ST weglassen). Erzeuger g3-b31s1. policy und dice: Spec g3-b31s1_s (S, ohne ST); excursion: Spec g3-b31s1 (ohne ST, Einpass wie in g4). Alle uebrigen Felder und die Basis-Seeds wie models/entity_g4_generation.recipe.json, Klassen s1-*. Partienzahl je Klasse = g4-Partien x Dauer g4 / Dauer Probe-Chunk; bei excursion zaehlt games die Verlaeufe. Ausgabe data/compare_g4_nost. Aufruf ueber tools/chains/entity_g4_compare_generation.ps1.",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1",
+    "MOSAIC_DATA_DIR": "data/compare_g4_nost"
+  },
+  "classes": {
+    "compare-s1-policy": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_s.spec.json",
+      "version": "g3-b31s1-policy-nost",
+      "seed": 20400000,
+      "games": 14400,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true
+      },
+      "description": "Klasse s1-policy ohne ST, gleiche Rechenzeit."
+    },
+    "compare-s1-dice": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_s.spec.json",
+      "version": "g3-b31s1-dice-v2-r1-nost",
+      "seed": 20403000,
+      "games": 3450,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0,
+        "stack_draw_research": true
+      },
+      "description": "Klasse s1-dice ohne ST, gleiche Rechenzeit."
+    },
+    "compare-s1-excursion": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1.spec.json",
+      "version": "g3-b31s1-excursion-nost",
+      "seed": 20404000,
+      "games": 11300,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": true,
+        "stack_draw_research": true
+      },
+      "description": "Klasse s1-excursion ohne ST, gleiche Rechenzeit.",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+      },
+      "chunk": 40
+    }
+  }
+}

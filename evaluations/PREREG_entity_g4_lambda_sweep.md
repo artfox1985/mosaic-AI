@@ -1,0 +1,50 @@
+<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: vier Punkte bestaetigt 2026-12-23 (par.2), nichts gelaufen; Knopf gebaut. Offline in g2 wollten fruehe Runden weniger Ausgang als R5, in der Arena war kein gleichmaessiger Punkt unterscheidbar (par.1). -->
+<!-- OFFEN: Trainings nach g4-b01 fahren (par.4) -->
+
+# Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
+
+## par.1 Anlass und Stand der Kenntnis
+
+Nutzer 2026-12-23: *"wobei er eigentlich nicht in den faktorplan gehört. wir machen einen eigenen sweep. auch mit
+rundenabhängigem lambda"*. lambda ist das Gewicht des Partieausgangs im Wertziel, 1 - lambda das des Suchwerts der Wurzel;
+heute 0,3 in allen Runden (`models/entity_g3_train.recipe.json`, `value_target_lambda_by_round`).
+
+- **Arena, gleichmaessig (g2):** kein Punkt aus 0,15 / 0,5 / 0,7 / 1,0 von 0,3 unterscheidbar; 0,15 gepoolt z -1,71
+  (`PREREG_entity_g2_lambda_sweep.md` par.4).
+- **Offline, je Runde (g2):** mehr Ausgang schadet in R2 (schwaecher in R1) mehr als in R5, 0,15 hilft in R2 mehr als in R5;
+  0,001 bis 0,003 Brier nahe Epoche 2 bei einer Arena-Schwelle von rund 0,006 (`PREREG_entity_g3_window.md` par.11 B).
+- **Neu gegenueber g2:** 52.000 statt 26.000 Partien, parametrischer Hauptkopf, staerkere Suche als Zielquelle. Ob das
+  Optimum gewandert ist, ist nicht gemessen.
+
+## par.2 Punkte (ENTSCHIEDEN, Nutzer 2026-12-23: *"ja passt so."*)
+
+Zwei Achsen: frueh (R1/R2) und spaet (R4/R5), R3 bleibt 0,3. Mit g4-b01 ergibt das ein volles 2x2, dazu ein gleichmaessiger
+Punkt am offenen Rand. Die Stufen 0,15 / 0,3 / 0,5 sind die gemessenen Punkte des g2-Sweeps.
+
+| Zelle | R1 | R2 | R3 | R4 | R5 | Frage |
+| --- | --- | --- | --- | --- | --- | --- |
+| g4-b01 | 0,3 | 0,3 | 0,3 | 0,3 | 0,3 | Bezug, laeuft ohnehin |
+| g4-b10 | 0,15 | 0,15 | 0,3 | 0,3 | 0,3 | frueh weniger Ausgang |
+| g4-b11 | 0,3 | 0,3 | 0,3 | 0,5 | 0,5 | spaet mehr Ausgang |
+| g4-b12 | 0,15 | 0,15 | 0,3 | 0,5 | 0,5 | beides |
+| g4-b13 | 0,15 | 0,15 | 0,15 | 0,15 | 0,15 | gleichmaessig weniger |
+
+Je 2 Seeds, 8 Trainings zusaetzlich. Fenster, Warmstart, Epochen und Kette wie g4-b01
+(`PREREG_entity_g4_experiment_plan.md` par.12), einziger Unterschied `value_target_lambda_by_round`. lambda steht nicht im
+Cache-Schluessel, alle Zellen lesen denselben Cache.
+
+## par.3 Leseregel (vor dem Lauf)
+
+Entscheidend ist die gepaarte Arena je Zelle gegen g4-b01: 200 Paare @400 je Seed, Blockgroesse 5, gepoolt 80 Bloecke, Margin
+je Partie, dieselbe Spec beidseitig (Suchform S ohne ST). z >= 2 traegt, z <= -2 verliert, sonst "kein Unterschied
+nachgewiesen", dann bleibt 0,3. Die Achsen werden zusaetzlich als Haupteffekte gelesen (Bericht). Vier Vergleiche gegen
+einen Bezug: ein einzelnes z knapp ueber 2 ist kein sicherer Gewinn und wird vor der Uebernahme mit frischen Arena-Seeds
+wiederholt. Bericht ohne Verdikt: Brier je Runde gegen den reinen Ausgang, `policy_val_loss`, die sechs Standard-Kennzahlen.
+
+**Pflichtvermerk:** die Offline-Effekte liegen unter der Arena-Schwelle; "nicht unterscheidbar" ist der wahrscheinlichste
+Ausgang und widerlegt den Hebel nicht.
+
+## par.4 Reihenfolge
+
+Nach g4-b01 und g4-b02. Gewinnt der Lernplan g4-b02, haengt das beste lambda moeglicherweise an der Epochenzahl; ob der Sweep
+dann im neuen Rezept laeuft, wird vor seinem Start festgelegt.
