@@ -122,6 +122,15 @@ Punkt abliest, sind in diese Richtung verzerrt, und die Blockzahl ist je Lauf ei
   endeten nach 80 und 200 Paaren und gingen mit 16 und 40 Bloecken in denselben Pool; g2-b25 bestand das Tor mit
   gepoolter Margin -0,02.
 
+### Dritter Seed bei knappem Ergebnis (Nutzer-Entscheid 2026-12-23)
+
+**Liegt ein Trainings-Arm nach zwei Seeds gepoolt bei 2 <= |z| < 3, ist das noch kein Urteil: erst ein dritter
+Trainings-Seed entscheidet** (gepoolt ueber drei Seeds, Schwelle wieder |z| >= 2). Unter 2 bleibt es bei "kein Unterschied
+nachgewiesen", ab 3 gilt das Urteil sofort. Grund: Trainings-Seeds streuen, und genau die knappen Urteile kippen, wenn man
+das mitrechnet. Die 3 ist gesetzt, nicht gemessen. Gilt nicht rueckwirkend, nicht fuer Arenen mit demselben Netz auf beiden
+Seiten (Suchknoepfe) und nicht fuer Kontraste mit eigener bestaetigter Leseregel. Herleitung:
+`evaluations/PREREG_arena_seed_variance.md` par.6.
+
 ### Auslastung: GPU und CPU duerfen parallel laufen (Nutzer-Entscheid 2026-08-31)
 
 Nutzer: *"ich will eine auslastung von gpu und cpu und nicht alles seriell

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 ebenso: +0,75 [-1,18; +2,68] (par.5b); indirekte Lesungen ueberzeichneten beide Seed-Abstaende. -->
-<!-- OFFEN: Regel-Aenderung (Seed-Anteil in der Arena-Regel): Nutzer-Entscheid (par.4) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel seit 2026-12-23 (par.6): liegt ein Trainings-Arm nach zwei Seeds bei 2 <= abs(z) < 3, entscheidet ein dritter Seed; nicht rueckwirkend. Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 ebenso: +0,75 [-1,18; +2,68] (par.5b); indirekte Lesungen ueberzeichneten beide Seed-Abstaende. -->
+<!-- OFFEN: keine -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
 ## par.0 Herkunft
@@ -77,7 +77,7 @@ Wert der eigenen Bauform (0,34) halten g2-b87 ueber drei Seeds (z 2,74), t6 und 
 Entscheidung fuer g2-b87 als neue Blockform (`PREREG_entity_round_result_heads.md` par.12) steht in allen drei
 Lesungen; die Urteile zu t5 und t13 haengen davon ab, welchen Seed-Anteil man annimmt.
 
-## par.4 Offen (Nutzer-Entscheid)
+## par.4 Offen (Nutzer-Entscheid; ENTSCHIEDEN 2026-12-23, siehe par.6)
 
 - Ob die Entscheidungsregel der Arenen (gepoolt ueber Bloecke, z >= 2 / <= -2) einen Seed-Anteil bekommt, und
   welchen Wert (ein Tor zu aendern ist zu registrieren, bevor es wirkt). Bis dahin gelten die registrierten
@@ -218,3 +218,19 @@ Wiederanlauf hat das LLR aus den 105 uebernommenen Paaren neu gerechnet und glei
   messbaren Unterschied. Die indirekten Lesungen (2,4 und 2,0 Punkte) haben die Seed-Abstaende in beiden Faellen
   ueberzeichnet. Abstaende in der Groesse der Armwirkungen (rund 1,5 bis 1,7) sind mit n 200 Paaren je Duell weiter
   nicht ausgeschlossen.
+
+## par.6 Entscheid: dritter Seed bei knappem Ergebnis (Nutzer 2026-12-23: *"Ja, eintragen"*)
+
+Ein Seed-Anteil im Standardfehler wird NICHT eingefuehrt: sein Wert haengt an der Auswahl der Arenen (tau^2 0,07 bis 0,69,
+par.2) und waere damit eine unsichere Zahl in jedem Urteil. Stattdessen eine Handlungsregel; ihr Wortlaut steht in
+`docs/working_rules.md`, Abschnitt "Dritter Seed bei knappem Ergebnis".
+
+- **Regel:** ein Trainings-Arm mit gepooltem z ueber zwei Seeds (80 Bloecke) von 2 <= |z| < 3 gilt als KNAPP und ist noch kein
+  Urteil. Dann entscheidet ein dritter Trainings-Seed: gepoolt ueber drei Seeds (120 Bloecke) gilt die alte Schwelle |z| >= 2.
+  Unter 2 bleibt es bei "kein Unterschied nachgewiesen", ab 3 gilt das Urteil sofort.
+- **Woher die 3 kommt:** Setzung des Koordinators, nicht gemessen. Einordnung an par.3: alle fuenf nach zwei Seeds
+  registrierten Urteile mit |z| zwischen 2 und 3 (t5, t6, t9, t13, t17) laegen in diesem Bereich; t17 ist damals mit einem
+  dritten Seed nachgespielt worden und hielt (t17 + t18, z +3,34).
+- **Geltung:** ab jetzt, NICHT rueckwirkend; die registrierten Verdikte bleiben. Nicht fuer Arenen, in denen beide Seiten
+  dasselbe Netz spielen (Suchknoepfe), und nicht fuer Kontraste mit eigener bestaetigter Leseregel.
+- **Kosten:** ein Training und eine Arena je Fall.

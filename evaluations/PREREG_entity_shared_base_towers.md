@@ -1547,7 +1547,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     ob das Werkzeug Staende mit Rundenbloecken (A1) laedt und ob A und B verschiedene Basen haben duerfen (bisher
     nur Paare mit bitgleicher Basis gemessen). Kosten je Lauf rund 950 bis 1.060 s, GEBREMST gemessen
     (Kennzahl-Prereg par.6); zaehlt als CPU-Lauf, also nicht neben einer Arena.
-  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,44 wird mit tau^2 0,34 zu -2,03, mit 0,07 zu -2,33; das Urteil haelt knapp. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,44 wird mit tau^2 0,34 zu -2,03, mit 0,07 zu -2,33; das Urteil haelt knapp. Das registrierte Urteil gilt weiter, die Regel vom 2026-12-23 wirkt nicht rueckwirkend (ebd. par.6).*
   - **ERGEBNIS t6 (2026-12-07, gerechnet auf der ZWEITMASCHINE): g2-b67 VERLIERT gegen g2-b28.**
     Auswertung `tools/probes/towers_arena_block_summary.py t6 g2-b67` auf der Hauptmaschine, Artefakte
     `evaluations/artifacts/towers_a1_t6_s{1,2}_*`. Margin je Partie B minus A, Grundmenge Arena-Partien, Einheit

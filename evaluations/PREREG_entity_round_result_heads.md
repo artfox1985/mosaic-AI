@@ -184,7 +184,7 @@ Tessa-Val-Satz).
 
 ### par.9.1 Arena t5: A1 gegen ohne A1 (2026-12-07): A1 TRAEGT im Spiel, knapp
 
-*Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): mit einer Streuung zwischen Trainings-Seeds von tau^2 0,34 (Bauform gegen g2-b28) faellt z von +2,28 auf +1,94, mit 0,07 (alle Arenen ohne w4) auf +2,20. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+*Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): mit einer Streuung zwischen Trainings-Seeds von tau^2 0,34 (Bauform gegen g2-b28) faellt z von +2,28 auf +1,94, mit 0,07 (alle Arenen ohne w4) auf +2,20. Das registrierte Urteil gilt weiter, die Regel vom 2026-12-23 wirkt nicht rueckwirkend (ebd. par.6).*
 
 Registrierung par.1b. Seite A = g2-b38sN Epoche 2 ohne Bloecke, Seite B = g2-b53sN (derselbe Stand plus A1),
 Spec von g2-b28sN auf beiden Seiten, @400, c_puct 1,5, je Seed 200 Paare fester Laenge = 40 Bloecke zu 5 Paaren,
@@ -301,7 +301,7 @@ Partie B minus A, SE und z auf Block-Ebene.
 - **Kette und Anweisung:** `tools/chains/entity_g2_single_net_block_arm.ps1` (A1, Export, Paritaet, Spec),
   `tools/chains/entity_g2_block_arms_remote.md` (Auftragskette der zweiten Maschine, Teil 1: g2-b72 bis g2-b74,
   Teil 2 in Abschnitt 7: g2-b75 bis g2-b77).
-- *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,41 wird mit tau^2 0,34 zu -2,08, mit 0,07 zu -2,33; das Urteil haelt. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+- *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,41 wird mit tau^2 0,34 zu -2,08, mit 0,07 zu -2,33; das Urteil haelt. Das registrierte Urteil gilt weiter, die Regel vom 2026-12-23 wirkt nicht rueckwirkend (ebd. par.6).*
 - **ERGEBNIS g2-b72 / Arena t9 (2026-12-08, zweite Maschine, laut Bericht exklusiv, 14 Threads): VERLIERT.** Gepoolt
   Margin B minus A -1,69 Punkte je Partie (SE 0,70, z -2,41; n = 80 Bloecke zu 5 Paaren, Grundmenge 400 Partien
   je Seed @400). Je Seed: s1 -3,31 (SE 0,99, z -3,34), s2 -0,06 (SE 0,93, z -0,07); die Seeds sind uneinig, den
@@ -362,7 +362,7 @@ Partie B minus A, SE und z auf Block-Ebene.
     Laufzeit 6.258,6 / 4.995,3 s, 15,65 / 12,49 s je Partie gegen rund 5,6 bis 5,7 s in t11 und t13: AUFFAELLIG,
     Ursache ungeprueft (die Verbindungssitzung vermutet Fremdlast, weil t13 mit ebenfalls parametrischem Block
     normal lief; Herleitung).
-  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,11 wird mit tau^2 0,34 zu -1,67, mit 0,07 zu -1,99. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,11 wird mit tau^2 0,34 zu -1,67, mit 0,07 zu -1,99. Das registrierte Urteil gilt weiter, die Regel vom 2026-12-23 wirkt nicht rueckwirkend (ebd. par.6).*
   - **g2-b76 / t13 (parametrischer Kopf `logistic2`): VERLIERT.** Gepoolt -1,13 (SE 0,53, z -2,11); s1 -1,69
     (SE 0,78, z -2,18), s2 -0,56 (SE 0,73, z -0,76); gleiche Richtung, den Verlust traegt Seed 1. Je Runde s1 / s2:
     R1 +0,02 / -0,24 (z -1,85), R2 -0,75 (z -2,74) / -0,10, R3 -1,48 (z -3,19) / -1,02 (z -2,45), R4 0,00 / +0,41,
@@ -647,7 +647,7 @@ rundenbloecke. die frage ist gegen wenn b87s3 spielt. b28s1 oder s2?"*; auf den 
     415, Cache `ff513b06368d` mit 415 Spalten, Specs ohne `tiling_policy`); ungeprueft bleibt dort, ob der
     Vertragswechsel sonst Merkmale aendert. Seed 3 ist also nicht in JEDER Hinsicht wie Seed 1 und 2 gebaut; da
     beide Seiten von t18 auf demselben g2-b25s3 stehen, trifft das den Vergleich A gegen B nicht.
-  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): gepoolt ueber drei Seeds z +3,34 wird mit tau^2 0,34 zu +2,74, mit 0,69 (alle 26 Arenen) zu +2,37; t17 allein (+2,39) faellt mit 0,34 auf +1,92. Die Bedingung der Nutzer-Regel (gepoolt traegt) bleibt in allen drei Lesungen erfuellt. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): gepoolt ueber drei Seeds z +3,34 wird mit tau^2 0,34 zu +2,74, mit 0,69 (alle 26 Arenen) zu +2,37; t17 allein (+2,39) faellt mit 0,34 auf +1,92. Die Bedingung der Nutzer-Regel (gepoolt traegt) bleibt in allen drei Lesungen erfuellt. Das registrierte Urteil gilt weiter, die Regel vom 2026-12-23 wirkt nicht rueckwirkend (ebd. par.6).*
   - **VERDIKT nach der Nutzer-Regel (oben):** die Bedingung ist erfuellt, g2-b87 (Zielquelle `d`, zwei Stufen,
     mu 0) ist die neue Form der Rundenbloecke. Was das im Bau heisst (welche Kette kuenftige A1-Laeufe nehmen, ob
     g2-b28 als Referenz der Arenen durch g2-b87 ersetzt wird), ist nicht registriert und braucht einen
