@@ -133,3 +133,33 @@ Import-Csv data\hashes_g4_s2.csv | Where-Object { (Get-FileHash (Join-Path data 
 Die zweite Zeile muss leer bleiben. Bericht: Startzeile des Bitgleich-Vergleichs und seine zwei `gleich`-Felder, die
 `laufzeit`-Bloecke der drei Manifeste, Dateizahlen je Klasse, jede Abweichung aus den Abschnitten 2 bis 4. Nichts
 committen, nichts pushen, `player_profiles.json` nicht anfassen. Registriert wird auf der Hauptmaschine.
+
+## 6. Danach: Thread-Skalierung (`PREREG_entity_generation_cost.md` par.15, Nutzer 2026-12-23: *"Ja, beides wie vorgeschlagen"*)
+
+Erst wenn Abschnitt 5 abgeholt ist (die Hauptmaschine meldet es). Frage: warum nutzt der Worker mit `--threads 16` im Mittel
+nur 7,9 von 16 Kernen? Dieselbe Kette wie auf der Hauptmaschine, mit den Armen 1, 8 und 16.
+
+1. Git-Stand wie Abschnitt 2 Nr. 1 auf den Commit vorspulen, der diesen Abschnitt enthaelt. Wheel und Netze bleiben.
+2. Keine `MOSAIC_*`-Variablen, keine andere Last. Aus dem Klon:
+
+   ```
+   pwsh -NoProfile -File tools/chains/selfplay_thread_scaling.ps1 -ThreadArms 1,8,16
+   ```
+
+   Je Arm 20 Partien, Netz g3-b31s1, Spec `models/g3-b31s1_st.spec.json`, Seed 20269500. Dauer auf der Hauptmaschine
+   (Planungsgroesse, dort gemessen): Arm 1 663 s, Arm 10 115 s; drueben haengt sie an den Kernen. Statusdatei
+   `logs/selfplay_thread_scaling.status`.
+3. **Ergebnis:** `evaluations/artifacts/selfplay_cost_profile_thread_scaling_t{1,8,16}.json` und
+   `evaluations/artifacts/selfplay_thread_scaling_counters.txt`. Die Namen kollidieren mit den Artefakten der Hauptmaschine;
+   die Hauptmaschine holt sie deshalb in einen eigenen Ordner ab:
+
+   ```
+   robocopy \\ZWEITMASCHINE\mosaic-AI\evaluations\artifacts evaluations\artifacts\second_machine_thread_scaling selfplay_cost_profile_thread_scaling_t*.json selfplay_thread_scaling_counters.txt /Z
+   ```
+
+   Bericht dazu: Prozessor, Kernzahl (P- und E-Kerne), Energieprofil, Netzbetrieb oder Akku.
+
+## 7. Danach: Vergleichskorpus ohne ST (`PREREG_entity_generation_cost.md` par.14)
+
+Folgt hier, sobald die Probe-Chunks der Hauptmaschine die Partienzahlen bei gleicher Rechenzeit liefern. Bis dahin nichts
+erzeugen.
