@@ -1,0 +1,83 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Probe-Chunks der VERGLEICHSFORM fuer den Korpus-Vergleich (PREREG_entity_generation_cost.md par.14; Nutzer 2026-12-22 'Gleiche Rechenzeit', 2026-12-23 'Ja, beides wie vorgeschlagen'). Je g4-Klasse des Erzeugers g3-b31s1 EIN Chunk mit 50 Partien in der Form OHNE ST und OHNE S: Spec models/g3-b31s1.spec.json (g3-b31s1_st ohne tiling_leaf_enumeration, tiling_leaf_round5, two_pass_symmetric), EINPASS (MOSAIC_SINGLE_PASS_OTHER_VAL 1, wie die g3-Erzeugung). Alle uebrigen Felder wie models/entity_g4_generation.recipe.json (common, env, Klassenfelder), gleicher Basis-Seed wie die jeweilige g4-Klasse, also deren erster Chunk. Zweck: s je Partie unter Erzeugungsbedingungen, daraus die Partienzahl der Vergleichsform bei gleicher Rechenzeit. Ausgabe data/probe_g4_compare_chunk (ausserhalb des Fenster-Globs). Aufruf ueber tools/chains/entity_g4_compare_probe_chunk.ps1.",
+  "common": {
+    "mode": "network",
+    "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+    "spec": "models/g3-b31s1.spec.json",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1",
+    "MOSAIC_DATA_DIR": "data/probe_g4_compare_chunk"
+  },
+  "classes": {
+    "compare-probe-s1-policy": {
+      "version": "g3-b31s1-policy-cmp-probe",
+      "seed": 20400000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": true,
+        "dome_dice": 0,
+        "stack_draw_research": true
+      },
+      "description": "Vergleichsform der Klasse s1-policy (dort ST + S): ohne ST, Einpass. Gleicher Basis-Seed 20400000."
+    },
+    "compare-probe-s1-dice": {
+      "version": "g3-b31s1-dice-v2-r1-cmp-probe",
+      "seed": 20403000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": true,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0,
+        "stack_draw_research": true
+      },
+      "description": "Vergleichsform der Klasse s1-dice (dort ST + S): ohne ST, Einpass. Gleicher Basis-Seed 20403000."
+    },
+    "compare-probe-s1-excursion": {
+      "version": "g3-b31s1-excursion-cmp-probe",
+      "seed": 20404000,
+      "games": 50,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": true,
+        "stack_draw_research": true
+      },
+      "description": "Vergleichsform der Klasse s1-excursion (dort ST im Einpass): ohne ST, Einpass. Gleicher Basis-Seed 20404000. Chunk 50 wie probe-s1-excursion-onepass (die echte Klasse laeuft mit Chunk 40); s je Partie zaehlt je VERLAUF (Hauptpartie plus Ausflug)."
+    }
+  }
+}

@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST, Erzeugung entscheidet par.14 -->
-<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunk Wuerfel und Ausflug in Vergleichsform fuer die Partienzahl bei gleicher Rechenzeit (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
+<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunks der Vergleichsform fahren (Kette gebaut) und Partienzahl je Klasse rechnen (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -531,6 +531,29 @@ nicht gelesen).
   festgelegt werden (gleiche Epochen heisst mehr Schritte fuer die Vergleichsform). **ENTSCHIEDEN (Nutzer 2026-12-23: *"gleiche epochen, also mehr schritte für die vergleichsform"*):** beide Formen trainieren mit gleicher Epochenzahl; die Vergleichsform macht entsprechend mehr Schritte.
 - **Die 20.000 des Nutzers** sind damit der Umfang der g4-Form (ein Erzeuger-Seed, liegt mit g4-Seed 1 schon vor); die
   Lesart-Annahme oben bleibt ANNAHME.
+- **Probe-Chunks der Vergleichsform, GEBAUT 2026-12-23, nicht gelaufen (Nutzer 2026-12-23: *"Ja, beides wie
+  vorgeschlagen"*):** Kette `tools/chains/entity_g4_compare_probe_chunk.ps1`, Rezept
+  `models/entity_g4_compare_probe.recipe.json`, Statusdatei `logs/g4_compare_probe_chunk.status`, Ausgabe
+  `data/probe_g4_compare_chunk`, Pruefung `tools/probes/g4_probe_chunk_check.py` nach
+  `evaluations/artifacts/g4_compare_probe_chunk_check.json`. Start exklusiv aus dem Projektordner:
+  `pwsh -NoProfile -File tools/chains/entity_g4_compare_probe_chunk.ps1`
+  - **Drei Klassen zu je 50 Partien**, Erzeuger g3-b31s1, 10 Threads, Chunk 50: `compare-probe-s1-policy` (Seed 20400000),
+    `compare-probe-s1-dice` (20403000), `compare-probe-s1-excursion` (20404000); die Seeds sind die der g4-Klassen.
+  - **Form:** Spec `models/g3-b31s1.spec.json`, Einpass (`MOSAIC_SINGLE_PASS_OTHER_VAL` 1). Keine neue Spec noetig: sie
+    weicht von `g3-b31s1_st` nur in `tiling_leaf_enumeration`, `tiling_leaf_round5`, `two_pass_symmetric` ab (diff
+    2026-12-23). Die aufgeloesten Rezeptfelder weichen von den g4-Klassen nur ab in `spec`, `games`, `version`,
+    `MOSAIC_DATA_DIR`, bei policy und dice dazu `MOSAIC_SINGLE_PASS_OTHER_VAL` 0 -> 1, bei excursion `chunk` 40 -> 50
+    (geprueft 2026-12-23 mit `recipe_config.resolve` je Klasse; DryRun der Kette gruen).
+  - **Unterschied zum Profil-Arm E (par.2a):** der lief mit ZWEI Paessen (`single_pass_other_val` 0), die Vergleichsform
+    hier im Einpass wie die g3-Erzeugung. Der Profilwert 3,75 s ist darum nicht die Kostenzahl der Vergleichsform; die
+    "rund 22.200" oben sind vorlaeufig, bis der Probe-Chunk gelaufen ist.
+  - **Rechenregel je Klasse:** Partien der Vergleichsform = g4-Partien der Klasse x (g4-Dauer je Partie der Klasse) /
+    (Dauer je Partie des Probe-Chunks). g4-Dauer je Partie = Summe `laufzeit.wanduhr_s` ueber ALLE Manifeste der Klasse in
+    `data/manifest_g3-b31s1-<klasse>_*.json` geteilt durch die Summe ihrer `partien` (die Klasse policy hat drei
+    Manifeste, Stand 2026-12-23); Dauer des Probe-Chunks = `laufzeit.s_je_partie` aus
+    `data/probe_g4_compare_chunk/manifest_*.json`. Einheit beider Seiten: Wanduhr-s je Partie bei 10 Threads; bei der
+    Ausflug-Klasse je VERLAUF (Hauptpartie plus Ausflug) auf beiden Seiten. Ob eines der g4-Manifeste unter Nebenlast
+    lief, ist hier nicht geprueft; vor der Rechnung nachsehen.
 - **Waechter Wert-Kopf (Nutzer 2026-12-23: *"musst halt schauen dass der value head nicht schlechter wird"*):** mehr Schritte
   duerfen den Wert-Kopf nicht verschlechtern. Der Anlass ist belegt: in g3 Plan T stieg der Value-Val-Verlust ab Epoche 1
   bzw. 2, waehrend die Policy weiter fiel (gelesen: `PREREG_entity_g4_experiment_plan.md` Zeile 621-627; b01s1 Value-Val
