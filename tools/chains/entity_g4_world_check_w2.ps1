@@ -1,6 +1,6 @@
 # Entscheidungsarena W2 von Ast W am g3-b31-Netz (evaluations/PREREG_entity_search_knobs.md par.4b, Festlegung fuer g4):
 # Seite B = Form S ohne ST plus world_check 1 (Schwelle aus world_check_w0_g3-b31_local.json), Seite A = dieselbe Form ohne
-# Ast W mit allen Sims-Budgets mal f (gleiche Wanduhr, f aus evaluations/artifacts/world_check_w2_cost.json).
+# Ast W mit allen Sims-Budgets mal f (gleiche Wanduhr, f aus evaluations/artifacts/world_check_w2_cost_cpu.json).
 # 200 Paare je Seed, Block 5, gepoolt 80 Bloecke; Leseregel Margin B minus A (mit Ast W minus ohne), |z| >= 2. Kein Elo-Eintrag.
 # Tags t116 (Seed 1) / t117 (Seed 2), Arena-Seeds 20261474/75. Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_world_check_w2.ps1 -Seed 1 [-WaitFor <status>] [-Threads 14] [-DryRun]
@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
 $prefix = "g4_wcheck"
-$costOut = "evaluations/artifacts/world_check_w2_cost.json"
+$costOut = "evaluations/artifacts/world_check_w2_cost_cpu.json"
 $status = "logs/$($prefix)_arena_s$Seed.status"
 function Fail([string]$why, [int]$code = 1) {
     if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }

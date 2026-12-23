@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W: Schattenlauf W0 gemessen, Kipprate 13,9 Prozent, Schwelle 0,0135 gesetzt (par.4b); W2 und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast W: Kostensonde und W2-Arena mit Schwelle 0,0135 (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- OFFEN: Ast W: W2-Arena mit Schwelle 0,0135 und f 1,65 (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -137,6 +137,19 @@ Seiten sind derselbe Spieler, die Partien eines Paares also vermutlich gleich; d
   **Verfahren geaendert, bevor ein brauchbares f vorlag:** `--cpu-block`, CPU-Zeit mit EINEM Thread, die Arme je Block
   abwechselnd an denselben Stellungen, f linear interpoliert, der groessere Wert beider Netz-Seeds. Der Rauchtest neben der
   Arena streute ebenfalls stark; der Lauf gehoert deshalb in eine Pause ohne Arena.
+- **Kostensonde, zweiter Lauf 2026-12-23: f = 1,65 fuer W2.** CPU-s je Suche, ein Thread, je Netz-Seed 300 Drafting-Entscheide
+  in 30 Bloecken zu 10, Ladezeit des Netzes abgezogen, Gitter 1,0 / 1,4 / 1,8 / 2,2; keine Arena daneben, aber das Training
+  g4-b02 auf der GPU, beide Netz-Seeds gleichzeitig und kurze Auswertungen (GEBREMST; das Verhaeltnis schuetzt der Wechsel der
+  Arme je Block). Beide Reihen steigen monoton im Budget.
+
+  | Netz-Seed | W1 | Basis 1,0 / 1,4 / 1,8 / 2,2 | f | 95-%-KI (Block-Bootstrap, 2.000) |
+  | --- | --- | --- | --- | --- |
+  | 1 | 0,358 | 0,229 / 0,315 / 0,385 / 0,480 | 1,648 | 1,54 bis 1,77 |
+  | 2 | 0,323 | 0,223 / 0,316 / 0,390 / 0,472 | 1,440 | 1,36 bis 1,54 |
+
+  Regel: der groessere Wert, fuer beide Seeds. Bei Netz-Seed 2 bekommt die Basis damit rund 14 Prozent mehr Budget als
+  gemessen noetig; das geht zulasten von Ast W. Artefakt `evaluations/artifacts/world_check_w2_cost_cpu.json` (Quellen
+  `..._cpu_s1.json`, `..._cpu_s2.json`, je rund 640 s); die Kette `entity_g4_world_check_w2.ps1` liest es. Seite A spielt mit 659 Sims.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 
