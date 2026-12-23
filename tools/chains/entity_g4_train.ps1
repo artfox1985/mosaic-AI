@@ -12,12 +12,14 @@
 # Zelle b14 (Dosisstufe D26, par.11d Nr. 10) ist eine reine Offline-Messung: nur Rumpf und Epochenwahl, keine Bloecke, kein Export.
 # Status logs/g4_<Cell>_train.status ("laeuft ...", "fertig ...", "FEHLER ..."); Laufzeit g4_<Cell>_chain_laufzeit.json.
 # Start im Terminal-Tab, ohne Pipe und Umleitung:
-#   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-DryRun]
+#   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-CacheOnly] [-DryRun]
+# -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
+    [switch]$CacheOnly,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -174,6 +176,12 @@ if (-not (Test-Path $cacheFile)) {
     $LASTEXITCODE = $rc
     Assert-Ok "Cache fuegen"
     if (-not (Test-Path $cacheFile)) { Fail "Cache fuegen ohne Datei: $cacheFile" }
+}
+if ($CacheOnly) {
+    Close-Step
+    "fertig cache $(Get-Date -Format s)" | Set-Content $status
+    Write-Host "=== Cache liegt, Halt vor dem Rumpf (-CacheOnly) ==="
+    exit 0
 }
 Remove-Item Env:MOSAIC_ENTITY_NATIVE -ErrorAction SilentlyContinue
 

@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Trainings nach par.12 bauen und fahren; Zeilenmaske fuer Weg-C- und Ausflug-Kontrast bauen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Trainings nach par.12 bauen und fahren; Zeilenmaske in Training und Rundenbloecke einhaengen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1320,6 +1320,14 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    - **(3) Ziele: GRUEN.** `tools/probes/target_audit.py` auf 200 Partien aus `data/window_entity_g4_52k_train.txt`, 38.391 Records,
      Umgebung des g4-Trainingsrezepts: 0 Abweichungen bei Endmarge, Ausgang, Buchung (1.912 Abrechnungen gegen die Engine) und
      Policy-Zielen; alle Klassen der Stichprobe mit `policy_target_valid` wahr (`target_audit_g4.json`).
+   - **(2) Residuen des Wertkopfs der Erzeuger: auffaellig, kein Eingangs- oder Zieldefekt.** `value_residual_report.py` auf dem
+     g4-Val-Satz (100 Dateien, 191.271 Zustaende, Breite 828), Einheit P(Sieg) minus Ausgang aus Sicht des Ziehenden, KI je
+     Datei-Bootstrap; s1 / s2: gesamt +0,011 / +0,005; Runde 1 -0,007 / +0,006; 2 +0,009 / +0,005; 3 +0,018 / +0,017; 4 +0,020 / +0,017;
+     5 +0,013 / -0,026 (alle KI ohne 0). In beiden Seeds gleich ist nur die leichte Ueberschaetzung des Ziehenden in Runde 3 und
+     4. Runde 5 hat entgegengesetzte Vorzeichen, ist also eine Eigenheit des einzelnen Netzes, kein gemeinsamer Defekt (HERLEITUNG);
+     die Rundenbloecke korrigieren nur Runde 1 bis 4. Auffaellige Gruppen insgesamt 169 / 163, je Gruppe ohne Korrektur fuer
+     Mehrfachvergleiche. Folge: kein Umbau vor g4-b01; derselbe Bericht laeuft als Vergleich auf g4-b01.
+     Artefakte `value_residual_report_g3-b31s{1,2}_cross_g4val.json`.
    - **(4) Perspektive: GRUEN.** Der Bestandstest deckte nur die Grundbreite mit Formel V1. Neu
      `perspective_invariance::tests::g4_input_blocks_are_invariant_under_player_swap`: alle vier Bloecke der Breite 1127 (loeserfrei
      V2, Zwischenstufe, Chip-Gedaechtnis, Buchung) bitgleich nach Spielertausch auf 2.311 Stellungen, davon 552 mit offenem Teilzug.
@@ -1443,7 +1451,15 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
    Kaltstarts und Lernrate sind vor dem Start festzulegen, fuer g4-b04, g4-b05 und g4-b09 gleich.
 3. **Lambda (T1)** ist kein Ast dieses Plans, sondern ein eigener Sweep mit und ohne Rundenabhaengigkeit:
    `PREREG_entity_g4_lambda_sweep.md`. Sein Bezug ist g4-b01.
-4. **Weg C.** Arme und Maske nach `PREREG_entity_deviation_excursion_benefit.md` par.10.6; Zeilenmaske nicht gebaut. Leseregel: Nr. 7.
+4. **Weg C.** Arme und Maske nach `PREREG_entity_deviation_excursion_benefit.md` par.10.6. Leseregel: Nr. 7.
+   **Zeilenmaske (gebaut 2026-12-23, VOR jedem Training der vier Zellen; gilt auch fuer Nr. 6):** `tools/build_row_masks.py`
+   schreibt beide Arme je Kontrast, `engine/py/row_mask.py` faltet sie in Policy- und Wertgewicht; in `train.py` noch nicht
+   eingehaengt. Praezisierung der Spezifikation: der Kontroll-Arm wird nicht nur je Runde, sondern je Runde x Policy-Zeile x
+   Wertzeile gezogen (Seed 20261223, beide Trainings-Seeds dieselbe Maske). Grund: bei Ziehung nur je Runde verloren die Arme
+   im Probelauf 5.340 gegen 4.444 Policy-Zeilen (42 Dateien, 81.681 Zeilen), der Kontrast haette also auch die Datenmenge
+   gemessen; geschichtet sind beide gleich. Zeilen vor dem Abzweig und Zeilen ohne Entscheid zwischen dem 20. und 21. Entscheid:
+   Regel wie `assign_groups` (letztere gehoeren ins Fenster). Die Rundenbloecke (A1, Stufe 1 und 2) lesen den Cache selbst und
+   muessen dieselbe Maske bekommen, sonst traefe sie nur den Rumpf.
 5. **Korpus ohne ST.** Form S (ohne ST, mit S; Nutzer 2026-12-23), gleiche Rechenzeit, gleiche Epochenzahl, Regeln in
    `PREREG_entity_generation_cost.md` par.14. In g4-b08 und g4-b09 ist die Klassen-Dreiheit des Erzeuger-Seeds 1 gemeinsam
    ersetzt; welche Klasse traegt, trennt das nicht. Verdikt vor der g5-Erzeugung.
@@ -1451,8 +1467,8 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
 6. **Ausflug (Nutzer 2026-12-23: *"Ja, aufnehmen"*, vorher zurueckgestellt).** Form Zeilenmaske nach
    `PREREG_entity_deviation_excursion_benefit.md` par.10.6, Abschnitt "Ausflug-Kontrast": in g4-b16 stehen die
    Ausflugs-Records (`excursion_branch`) auf Gewicht 0 (Policy und Wert), in g4-b15 dieselbe Zahl Zeilen je Runde
-   ausserhalb; die Hauptpartien der Klasse bleiben in beiden Armen. Derselbe Maskenbauer wie Nr. 4, zweite Maske; nicht
-   gebaut, er zaehlt den Anteil am g4-Fenster nach. Leseregel: Nr. 7. Verdikt vor dem Rezept der g5-Erzeugung.
+   ausserhalb; die Hauptpartien der Klasse bleiben in beiden Armen. Derselbe Maskenbauer wie Nr. 4, zweite Maske;
+   er zaehlt den Anteil am g4-Fenster nach. Leseregel: Nr. 7. Verdikt vor dem Rezept der g5-Erzeugung.
 
 7. **Massstab fuer Weg C und Ausflug (Nutzer 2026-12-23: *"dann ist die frage nach nutzen (=trainingseffekt, vielfalt,
    diskrepanz) nach rechenzeit wenn die klasse nicht schadet"*).** Der Grundsatz ersetzt den Vorschlag "kein Nachweis =
