@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Trainings nach par.12 bauen und fahren; Zeilenmaske in Training und Rundenbloecke einhaengen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
+<!-- OFFEN: Trainings nach par.12 bauen und fahren; Zeilenmaske in Training und Rundenbloecke einhaengen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit Teile (5) und (6) nach g4-b01 (par.11d) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1320,6 +1320,15 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    - **(3) Ziele: GRUEN.** `tools/probes/target_audit.py` auf 200 Partien aus `data/window_entity_g4_52k_train.txt`, 38.391 Records,
      Umgebung des g4-Trainingsrezepts: 0 Abweichungen bei Endmarge, Ausgang, Buchung (1.912 Abrechnungen gegen die Engine) und
      Policy-Zielen; alle Klassen der Stichprobe mit `policy_target_valid` wahr (`target_audit_g4.json`).
+   - **(1) Eingaenge: GRUEN.** `input_range_survey.py` auf `data/.cache_g4_52k.h5` (9.880.549 Zeilen, Stichprobe 200.000, Breite 1127):
+     nur `tile_points_6` (Spezialfelder) ueber 1,5 im Betrag (bis -2,0), Buchung in [-0,12; 0] wie im g1-Audit. 44 Spalten konstant 0, alle
+     erklaert oder schon bekannt: 22 wie in den Inventuren von g1 und g2 (Kuppel-Auslage 12, Phantom 7, Phasen 3; Ursache dort als
+     vermutlich bauartbedingt vermerkt); 10 Chip-Arten, die der Vorrat nicht enthaelt (`dome::build_bonus_chip_pool`, 5 Paare je zwei
+     Bloecke); 10 Mond-Plaetze 2 und 3, weil nach zwei Wahlen der Rest feststeht (`game.rs`, `ChooseMoonTop`); 2 Joker-Felder oben links
+     auf Platz 3 und 4 der gezogenen Platten: nur die Platte mit Nummer 1 hat dort einen Joker, die Plaetze sind nach
+     Nummer sortiert (`pending_stage.rs`, `write_drawn_plates`). Ebenen-Kanaele 77 und 78 weiter unnormiert (0-6, 0-3), wie im g1-Audit
+     festgestellt. Artefakt `input_range_survey_g4.json`.
+   - **(5) und (6)** brauchen den ersten g4-Checkpoint und laufen nach g4-b01.
    - **(2) Residuen des Wertkopfs der Erzeuger: auffaellig, kein Eingangs- oder Zieldefekt.** `value_residual_report.py` auf dem
      g4-Val-Satz (100 Dateien, 191.271 Zustaende, Breite 828), Einheit P(Sieg) minus Ausgang aus Sicht des Ziehenden, KI je
      Datei-Bootstrap; s1 / s2: gesamt +0,011 / +0,005; Runde 1 -0,007 / +0,006; 2 +0,009 / +0,005; 3 +0,018 / +0,017; 4 +0,020 / +0,017;
