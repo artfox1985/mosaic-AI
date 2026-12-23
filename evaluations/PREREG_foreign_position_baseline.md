@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde gebaut und im Rauchtest (par.5), Hauptlauf steht aus; Leseregel par.6. -->
-<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Laufzeit exklusiv messen; Lauf nach Nutzer-Freigabe -->
+<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Hauptlauf auf der Zweitmaschine (tools/chains/position_probes_remote.md), Nutzer-Freigabe und Fenster nach der g4-Kette -->
 # Basislinie: Fremdheitsaufschlag des Erzeugers g3-b31
 
 ## par.1 Auftrag und Bezug
