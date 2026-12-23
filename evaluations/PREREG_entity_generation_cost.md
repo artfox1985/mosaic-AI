@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST, Erzeugung entscheidet par.14 -->
-<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunks der Vergleichsform fahren (Kette gebaut) und Partienzahl je Klasse rechnen (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
+<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Vergleichsform E oder S fuer policy und Wuerfel, wartet auf Nutzer (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -554,6 +554,26 @@ nicht gelesen).
     `data/probe_g4_compare_chunk/manifest_*.json`. Einheit beider Seiten: Wanduhr-s je Partie bei 10 Threads; bei der
     Ausflug-Klasse je VERLAUF (Hauptpartie plus Ausflug) auf beiden Seiten. Ob eines der g4-Manifeste unter Nebenlast
     lief, ist hier nicht geprueft; vor der Rechnung nachsehen.
+- **ERGEBNIS Probe-Chunks (2026-12-23, 01:39 bis 01:47, exklusiv, 10 Threads):** Wanduhr-s je Partie, Vergleichsform aus
+  `data/probe_g4_compare_chunk/manifest_*.json` (EIN Chunk je Klasse, 50 Hauptpartien), g4-Form aus den Manifesten
+  `data/manifest_g3-b31s1-<klasse>_*.json`.
+
+  | Klasse | g4-Form (n) | Vergleichsform (n) | Faktor | g4-Partien | Partien bei gleicher Rechenzeit |
+  | --- | --- | --- | --- | --- | --- |
+  | policy | 6,964 (9.110) | 2,753 (50) | 2,53 | 11.000 | rund 27.800 |
+  | Wuerfel | 7,477 (2.000) | 2,382 (50) | 3,14 | 2.000 | rund 6.300 |
+  | Ausflug, je Verlauf | 3,377 (7.040) | 2,104 (100) | 1,60 | 7.040 | rund 11.300 |
+
+  Zusammen rund 45.400 gegen 20.040. Die 22.200 fuer Weg C oben sind damit ueberholt. Die policy-Zeile der g4-Form deckt nur
+  den dritten Lauf ab: die zwei frueheren Manifeste (092626, 132522) tragen keine `laufzeit`. Gegenprobe: derselbe
+  policy-Chunk der g4-Form lief am 2026-12-23 mit 6,69 s je Partie (Bitgleich-Lauf, 50 Partien), Faktor 2,43. Vorbehalt: ein
+  Chunk je Klasse, keine Streuung gemessen; neben der g4-Erzeugung lief zeitweise eine restic-Bereinigung
+  (`PREREG_entity_g4_experiment_plan.md` par.11d), die g4-Seite kann also etwas zu teuer sein.
+- **Vermengung, vor der Erzeugung zu entscheiden (wartet auf Nutzer):** die Vergleichsform laesst in policy und Wuerfel ST UND S
+  weg. Seit par.2c steht nur ST in Frage; S traegt im Spiel (+5,66) und kostet +0,50 s je Partie (par.2b). Verliert der
+  Korpus in Form E, ist nicht zu trennen, ob ST oder S gefehlt hat. Alternative: Form S (ohne ST, mit S), die Spielform der
+  g4-Arenen; policy dann rund 11.000 x 7,577 / 4,244 = 19.600 Partien (HERLEITUNG aus dem Profil par.2b, vor dem Start mit
+  einem Probe-Chunk nachmessen). Die Ausflug-Klasse ist in beiden Formen gleich (ohne S schon in g4).
 - **Waechter Wert-Kopf (Nutzer 2026-12-23: *"musst halt schauen dass der value head nicht schlechter wird"*):** mehr Schritte
   duerfen den Wert-Kopf nicht verschlechtern. Der Anlass ist belegt: in g3 Plan T stieg der Value-Val-Verlust ab Epoche 1
   bzw. 2, waehrend die Policy weiter fiel (gelesen: `PREREG_entity_g4_experiment_plan.md` Zeile 621-627; b01s1 Value-Val
