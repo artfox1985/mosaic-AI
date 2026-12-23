@@ -2,6 +2,8 @@
 # Rundenbloecke, Export, native Paritaet. Ablauf wie tools/chains/entity_g3_b20.ps1 (Commit 9427b460^, g3-b31).
 #   (0) Vorbedingungen, bricht ab (kein Reparieren, melden); mit -DryRun nur melden und die Befehle drucken
 #   (1) Fenster-Cache aus den Datei-Bloecken fuegen (nur wenn die Datei fehlt; alle Zellen dieses Fensters teilen ihn)
+#   (1b) Val-Cache aus denselben Bloecken fuegen und unter seinem Fenster-Schluessel ablegen (data/.cache_<Schluessel>.h5);
+#        sonst baut train.py ihn dateiweise selbst. Geprueft 2026-12-23 an 4 Dateien: gleicher Schluessel, 21 Felder byte-gleich.
 #   (2) Rumpf: train.py --recipe models/entity_g4_train.recipe.json --class <Cell> --load g3-b31sN --name g4-<Cell>sN_p
 #   (2b) Epochenwahl: kleinste policy_val_loss, ohne Brier-Schranke, Gleichstand die fruehere Epoche (par.15.6 im g3-Fenster)
 #   (3)-(6) A1, Stufe 1, Stufe 2, Export (leaf eu), Paritaet (entity_block_stages.ps1)
@@ -114,7 +116,7 @@ foreach ($k in @("MOSAIC_NO_SOLVER_INPUTS", "MOSAIC_NO_SOLVER_WARMSTART", "MOSAI
     if ($null -eq $recipe.env.$k) { Fail "Rezept ohne $k" 2 }
     $s4Env[$k] = [string]$recipe.env.$k
 }
-# (1) Cache: Umgebung wie der Block-Bau (entity_g4_cache_watch.ps1
+# (1) Cache: Umgebung wie der Block-Bau (entity_g4_cache_watch.ps1)
 $mergeEnv = [ordered]@{
     MOSAIC_CACHE_MARGIN_DIST = "1"; MOSAIC_FEATURES_FROM_RUST = "1"; MOSAIC_IGNORE_POLICY_TARGET_VALID = "1"
     MOSAIC_MARGIN_NOW_BOOKED = "1"; MOSAIC_MASK_DICE_PHASE_VALUE = "1"; MOSAIC_MOON_TARGET_SOURCE = "label"
@@ -123,11 +125,14 @@ $mergeEnv = [ordered]@{
 foreach ($k in $s4Env.Keys) { $mergeEnv[$k] = $s4Env[$k] }
 $mergeArgs = @("-X", "utf8", "-u", "tools/build_cache_incremental.py", "--data-dir", "data", "--encoder", "2d",
                "--value-target-variant", "nortv", "--workers", "4", "--file-list", $trainList, "--merge-out", $cacheFile)
+$valTmp = "data/.cache_g4_val_merge_tmp.h5"
+$valMergeArgs = @($mergeArgs[0..($mergeArgs.Count - 5)]) + @("--file-list", $valList, "--merge-out", $valTmp)
 Write-Host "=== $(Get-Date -Format s) $outArm (Seeds $($Seed -join ','), Fenster 52k, Cache $cacheFile, Geraet $Device); Nebenlast: $($sideLoad.Count) Prozess(e)"
 if ($DryRun) {
     Write-Host "[DryRun] Umgebung aller Schritte: $(($s4Env.Keys | ForEach-Object { "$_=$($s4Env[$_])" }) -join ' ') (Shell-Variablen der Kette)"
     Write-Host "[DryRun] Cache fehlt: $(-not (Test-Path $cacheFile)); dann mit Umgebung $(($mergeEnv.Keys | ForEach-Object { "$_=$($mergeEnv[$_])" }) -join ' '):"
     Write-Host "[DryRun] $(Format-Cmd $mergeArgs)"
+    Write-Host "[DryRun] $(Format-Cmd $valMergeArgs); dann umbenennen nach data/.cache_<Schluessel>.h5"
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
     foreach ($p in $plan) {
         $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $p.Load, "--name", $p.BodyName, "--seed", "$($p.Seed)")
@@ -149,8 +154,19 @@ if (-not (Test-Path $cacheFile)) {
     Set-Step "cache"
     $extra = @($mergeEnv.Keys | Where-Object { -not $s4Env.Contains($_) })
     foreach ($k in $extra) { Set-Item -Path "Env:$k" -Value $mergeEnv[$k] }
-    & python @mergeArgs
+    # erst Val, dann Training: der Train-Cache ist die Marke "Schritt fertig", ein Abbruch dazwischen wiederholt beides
+    & python @valMergeArgs
     $rc = $LASTEXITCODE
+    if ($rc -eq 0) {
+        $valKey = & python -c "import h5py,sys; print(h5py.File(sys.argv[1], 'r').attrs['mosaic_cache_key'])" $valTmp
+        $rc = $LASTEXITCODE
+    }
+    if ($rc -eq 0) {
+        Move-Item $valTmp "data/.cache_$valKey.h5" -Force
+        Write-Host "      Val-Cache data/.cache_$valKey.h5"
+        & python @mergeArgs
+        $rc = $LASTEXITCODE
+    }
     foreach ($k in $extra) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
     $LASTEXITCODE = $rc
     Assert-Ok "Cache fuegen"
