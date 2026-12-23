@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Was bewirkt die Wuerfel-Klasse der Eroeffnung (`policy-dice-v2-r1`) im Fenster der Entity-Linie, auch fuer die Reaktion auf eine ungewohnte Eroeffnung des Gegners (Arm g2-b06)? | Beleg: nicht gemessen, nichts gebaut (par.3); registrierter Plan: gepaartes Training mit gegen ohne die Klasse, offline plus Reaktions-Arena, Arena mit Wuerfel-Seite ungeprueft (par.2). -->
-<!-- OFFEN: gepaartes Training mit und ohne Klasse steht aus (par.2) -->
+<!-- STATUS: UEBERHOLT | Frage: Was bewirkt die Wuerfel-Klasse der Eroeffnung (`policy-dice-v2-r1`) im Fenster der Entity-Linie, auch fuer die Reaktion auf eine ungewohnte Eroeffnung des Gegners (Arm g2-b06)? | Beleg: nicht gemessen; die Frage ist ein Vielfalts-Thema (Nutzer 2026-12-23) und steht jetzt in PREREG_entity_deviation_excursion_benefit.md par.10.9. -->
+<!-- OFFEN: keine -->
 # Entity-Linie: Effekt der Wuerfel-Klasse der Eroeffnung (Arm g2-b06)
 
 ## par.0 Herkunft

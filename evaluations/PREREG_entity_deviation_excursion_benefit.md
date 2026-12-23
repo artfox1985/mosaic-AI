@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu ihrem Trainings-Kontrast; er laeuft in g4 als g4-b06/b07 (Weg C) und g4-b15/b16 (Ausflug), Leseregel bestaetigt (PREREG_entity_g4_experiment_plan.md par.12). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug als g4-b06/b07 und g4-b15/b16 (PREREG_entity_g4_experiment_plan.md par.12 Nr. 4, 6, 7); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm: Bauform-Entscheide in PREREG_deviation_diversity_rebuild.md par.7 (par.10.7); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert) -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug als g4-b06/b07 und g4-b15/b16 (PREREG_entity_g4_experiment_plan.md par.12 Nr. 4, 6, 7); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm: Bauform-Entscheide in PREREG_deviation_diversity_rebuild.md par.7 (par.10.7); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert); Wuerfel-Klasse als dritte Vielfalt-Klasse pruefen (par.10.9) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1251,3 +1251,18 @@ Sonde selbst: Stellungsauswahl je Stufe, Zustand je Quelle (exakt oder ueber die
    Stellungen plus 2.000 Brueckenstellungen aus F0 ergeben rund 10.000 Suchen, etwa 70 min; die Arme ueber
    `net_heads_states_json_batch` fallen daneben nicht ins Gewicht. Ob das g3-Netz gleich schnell ist, ist
    UNGEPRUEFT; vor dem Lauf an 200 Stellungen messen.
+
+### par.10.9 Dritte Vielfalt-Klasse: die Wuerfel-Eroeffnung (2026-12-23, uebernommen aus `PREREG_entity_dice_opening_class.md`)
+
+Nutzer 2026-12-23: *"ist eigentlich ein vielfalts thema"*. Weg C bringt fremde Stellungen in der Mitte der Partie, der Ausflug
+ueber Nebenpartien, die Wuerfel-Klasse (`policy-dice-v2-r1`) ueber die Eroeffnung. Die Frage ist fuer alle drei dieselbe:
+bringt die Klasse mehr als gewoehnliche Partien derselben Rechenzeit? Zweck der Klasse laut Nutzer 2026-12-02: das Netz soll
+auf eine ungewohnte Eroeffnung des Gegners reagieren koennen.
+
+- **Menge im g4-Fenster:** 480 von 5.200 Dateien (`data/window_entity_g4_52k.txt`, gezaehlt; Grundmenge ganzes Fenster samt
+  Val, Einheit Dateien zu 10 Partien).
+- **VORSCHLAG des Koordinators, nicht entschieden, nichts gebaut:** dieselbe Zeilenmaske wie fuer Weg C und Ausflug
+  (`PREREG_entity_g4_experiment_plan.md` par.12 Nr. 4 und 6): alle Zeilen der Wuerfel-Dateien auf Gewicht 0 gegen gleich viele
+  geschichtet gezogene Zeilen anderer Klassen, Leseregel dort Nr. 7. Start erst nach den Verdikten zu Weg C und Ausflug.
+- **Die "Reaktion"** (alter Plan (b): Arena gegen einen Gegner mit Wuerfel-Eroeffnung, nur im Self-Play verdrahtet) liesse
+  sich ohne Arena-Bau mit der Messung aus par.10.8 pruefen, mit Stellungen aus Wuerfel-Partien als weiterer Stufe.
