@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg gebaut (par.4 Nr. 1), Sonde nicht; Leseregel par.5 bestaetigt 2026-12-23. -->
-<!-- OFFEN: Sonde bauen und Laufzeit an 50 Stellen messen; Lauf nach Nutzer-Freigabe; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
+<!-- OFFEN: Wheel mit net_glance tauschen, Anker-Drift und Bitgleich (Luecke der g4-Kette abwarten); Rauchtest mit Laufzeit an 50 Stellen; Lauf nach Nutzer-Freigabe; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
 # Ausflug: welche Zugwahl an der Diskrepanz-Stelle?
 
 ## par.1 Auftrag und Ausgangslage
@@ -74,6 +74,26 @@ Seed. Einheit: Wert je Stelle.
    (`evaluations/artifacts/g4_wheel_bitcheck_policy_apply_action.json`; 50 Partien, 334,5 s, threads 10).
 2. Sonde `tools/probes/excursion_move_choice.py`: Stellenauswahl, Regeln, Kinder ueber den Einstieg, Referenz,
    Netzkoepfe, Auswertung; Fortschrittszaehler, laufzeit-Block.
+   **GESCHRIEBEN 2026-12-23, nicht ausgefuehrt** (Maschine exklusiv belegt): `tools/probes/excursion_move_choice.py`,
+   gemeinsame Bausteine `tools/probes/position_probe_common.py`, Tests `tools/tests/test_position_probes.py`.
+   Bauentscheide gegen par.3, im Rauchtest zu pruefen:
+   - Records tragen Aktionen im agent_env-Schema, der neue Einstieg erwartet `action_to_dict`. Abgebildet wird
+     ueber die Netz-ID (`neural_net.action_to_id`) plus `moon_order`; je Stelle wird geprueft, dass die ID-Mengen
+     von `valid_actions` und den Berichtskindern gleich sind, sonst faellt die Stelle heraus (gezaehlt).
+   - `net_heads_states_json_batch` liefert `value`, nicht `value_p`. Erster Bau: Wurzelbericht mit allen
+     Sims-Budgets 1. Der Rauchtest 2026-12-23 (50 Stellen, alle verworfen) zeigte, dass dieser Bericht je Stellung
+     3 Kinder zu wenig listet (17 legale Aktionen, 14 Kinder; 137/134; 98/95) und sein `root_win_p` den Wert des
+     besuchten Kinds enthaelt (Besuchssumme 1). Nutzer-Entscheid 2026-12-23: "Neuer Engine-Einstieg". GEBAUT:
+     `net_glance_states_json_batch` (`engine/src/net_mcts/net_glance.rs`): `win_p_leaf` des Ziehenden und Prior
+     jeder legalen Aktion am Wurzelknoten der Suche (`make_node`, `root_prior_raw`), kein Suchlauf. Zwei Rust-Tests
+     gruen (jede Aktion hat einen Prior, `win_p` bitgleich zu `make_node`; Determinismus, Ablehnung), `--no-run`
+     gruen. Die Priors sind nicht renormiert (Summe am Testnetz 0,988); die Sonden normieren. Wheel-Tausch und
+     Abnahme stehen aus (Absprache mit der g4-Sitzung, nicht in der Nacht 2026-12-23).
+   - S = hoechste Masse im Suchziel `policy`; bei Gleichstand faellt die Stelle heraus (gezaehlt).
+   - Referenz-Suchziel = normierte Besuche der Referenzsuche (wie `single_pass_target_quality_probe.py`).
+   - Spec: die der Klasse `s1-excursion` (`g3-b31s1_st_onepass.spec.json`), Baumwiederverwendung aus.
+   - Kinder ausserhalb des Draftings (Rundenende) haben keine Referenz und werden gezaehlt; gepaart wird nur ueber
+     Stellen, an denen beide Regeln einen Wert haben.
 3. Kosten (HERLEITUNG aus 0,42 s je 16-fach-Referenz, `PREREG_entity_deviation_excursion_benefit.md` par.10.8
    Nr. 6): 5.200 Referenzsuchen, rund 36 min. Vorher an 50 Stellen messen.
 

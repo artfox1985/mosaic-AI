@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde nicht gebaut; Leseregel par.6. -->
-<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Sonde bauen (P-Stufen ueber den neuen Einstieg, par.5 Nr. 2); Laufzeit an 200 Stellungen messen; Lauf nach Nutzer-Freigabe -->
+<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Rauchtest mit Laufzeit an 200 Stellungen nach dem Wheel-Tausch (net_glance); Lauf nach Nutzer-Freigabe -->
 # Basislinie: Fremdheitsaufschlag des Erzeugers g3-b31
 
 ## par.1 Auftrag und Bezug
@@ -88,6 +88,15 @@ grob; HERLEITUNG).
 1. Neue Sonde `tools/probes/foreign_position_baseline.py`: Stellungsauswahl je Stufe, Zustand je Quelle (exakt oder
    Bruecke `state_json_to_exact_json`), Referenzsuche (`net_search_root_report_states_json_batch`), Netzkoepfe
    (`net_heads_states_json_batch`), Rezept-Suche je Netz, Auswertung; Fortschrittszaehler, laufzeit-Block.
+   **GESCHRIEBEN 2026-12-23, nicht ausgefuehrt** (Maschine exklusiv belegt), Bausteine geteilt mit
+   `excursion_move_choice.py` (`tools/probes/position_probe_common.py`, Tests `tools/tests/test_position_probes.py`).
+   Abweichungen von par.4/par.5: Netzurteil (Siegwahrscheinlichkeit, Prior) aus dem neuen Einstieg
+   `net_glance_states_json_batch` statt `net_heads_states_json_batch` (der liefert `value`, nicht `value_p`;
+   Herleitung und Rauchtest in `PREREG_excursion_move_choice.md` par.4 Nr. 2); die Aktionsliste der P-Stufen kommt
+   aus demselben Einstieg. Brueckenkontrolle als eigene Stufe F0B (dieselben Stellungen wie F0). Stufen-Differenzen sind ungepaart;
+   die Sonde gibt dafuer die Spanne aus den CI-Grenzen beider Mittel aus, kein gepaartes CI. g2-b90 = Netz
+   `alphazero_g2-b87s1_leafeu.onnx` mit Spec `g2-b90s1.spec.json` (Bauform `single_pass_target_quality_probe.py`).
+   Die Sonde schreibt kein Verdikt, solange par.6 nicht bestaetigt ist.
 2. **P-Stufen-Generator: offen.** Gemeinsamer Baustein mit `PREREG_excursion_move_choice.md` par.4 Nr. 1
    (Einstieg "Aktion auf Zustand anwenden"). **Erledigt 2026-12-23:** `apply_action_states_json_batch` ist gebaut;
    die P-Stufen ziehen je Schritt eine Aktion gleichverteilt aus `valid_actions` des Folgezustands (Bau-Notiz:

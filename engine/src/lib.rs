@@ -2789,6 +2789,44 @@ fn apply_action_states_json_batch(
     Ok(pool.install(run))
 }
 
+/// Einzelblick je exaktem Drafting-Zustand: Siegwahrscheinlichkeit des Netzes aus Sicht des Ziehenden
+/// (`Node::win_p_leaf`, bei Margin-Netzen `value_p`) und Prior jeder legalen Aktion im `action_to_dict`-Schema
+/// (`net_mcts::net_glance`, `PREREG_excursion_move_choice.md` par.4 Nr. 2). Kein Suchlauf, rein additiv.
+/// Rueckgabe je Zustand ein JSON-String oder `{"error": ...}`.
+#[pyfunction]
+#[pyo3(signature = (states_json, model_path, seeds, spec=None, threads=0))]
+fn net_glance_states_json_batch(
+    states_json: Vec<String>,
+    model_path: String,
+    seeds: Vec<u64>,
+    spec: Option<String>,
+    threads: usize,
+) -> PyResult<Vec<String>> {
+    use pyo3::exceptions::PyValueError;
+    use rayon::prelude::*;
+    if seeds.len() != states_json.len() {
+        return Err(PyValueError::new_err("seeds und states_json sind verschieden lang"));
+    }
+    let net = crate::net::Net::load_auto(&model_path)
+        .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
+    let cfg = resolve_search_config(spec)?;
+    let one = |s: &String, d: &u64| -> String {
+        match crate::net_mcts::net_glance_report(&net, &cfg, s, *d) {
+            Ok(v) => v.to_string(),
+            Err(e) => json!({ "error": e }).to_string(),
+        }
+    };
+    let run = || -> Vec<String> { states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect() };
+    if threads == 0 {
+        return Ok(run());
+    }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .map_err(|e| PyValueError::new_err(format!("rayon-Pool: {e}")))?;
+    Ok(pool.install(run))
+}
+
 #[pyfunction]
 #[pyo3(signature = (state_json, player, k=8, seed=None))]
 fn tiling_candidates_json(
@@ -3337,6 +3375,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plate_completability_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_json_to_exact_json, m)?)?;
     m.add_function(wrap_pyfunction!(apply_action_states_json_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(net_glance_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_reset, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_dup_stats_json, m)?)?;
