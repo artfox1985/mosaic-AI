@@ -432,5 +432,5 @@ eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekomme
   `PREREG_entity_g4_experiment_plan.md` par.12: b01 Grundzelle, b02 Lernplan, b03 Lernplan mit Lehrerstufe (bedingt), b04
   Kaltstart 2 Schichten, b05 Kaltstart 4 Schichten, b06 Weg C W+, b07 Weg C W-, b08 Korpus ohne ST warm, b09 Korpus ohne ST
   kalt. Lambda-Sweep (`PREREG_entity_g4_lambda_sweep.md`): b10 bis b13. b14 Dosisstufe D26
-  (halbes Fenster, ohne Arena). Naechste freie Nummer: `g4-b15`.
+  (halbes Fenster, ohne Arena). b15 Ausflug mit, b16 Ausflug ohne (Zeilenmaske). Naechste freie Nummer: `g4-b17`.
 

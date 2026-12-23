@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregel Weg-C-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregeln Weg-C- und Ausflug-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1387,8 +1387,10 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b08 | Korpus ohne ST, Warmstart | Ersatz-Fenster | g4-b01 |
 | g4-b09 | Korpus ohne ST, Kaltstart | Ersatz-Fenster | g4-b04 |
 | g4-b14 | Dosisstufe D26 | halbes Fenster, gleiche Schrittzahl (par.11d Nr. 10) | keine Arena, offline gegen g4-b01 |
+| g4-b15 | Ausflug, mit | Zufallszeilen auf Gewicht 0 | g4-b16 |
+| g4-b16 | Ausflug, ohne | Ausflugs-Records auf Gewicht 0 | g4-b15 |
 
-Das sind neun feste Zellen (18 Trainings), mit g4-b03 zehn (20).
+Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
 
 1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
    Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
@@ -1408,14 +1410,22 @@ Das sind neun feste Zellen (18 Trainings), mit g4-b03 zehn (20).
    `PREREG_entity_generation_cost.md` par.14. In g4-b08 und g4-b09 ist die Klassen-Dreiheit des Erzeuger-Seeds 1 gemeinsam
    ersetzt; welche Klasse traegt, trennt das nicht. Verdikt vor der g5-Erzeugung.
 
-**Leseregel der Arenen** (alle Aeste ausser Nr. 4): gepaart, je Seed 200 Paare @400, Blockgroesse 5, gepoolt 80 Bloecke,
+6. **Ausflug (Nutzer 2026-12-23: *"Ja, aufnehmen"*, vorher zurueckgestellt).** Form Zeilenmaske nach
+   `PREREG_entity_deviation_excursion_benefit.md` par.10.6, Abschnitt "Ausflug-Kontrast": in g4-b16 stehen die
+   Ausflugs-Records (`excursion_branch`) auf Gewicht 0 (Policy und Wert), in g4-b15 dieselbe Zahl Zeilen je Runde
+   ausserhalb; die Hauptpartien der Klasse bleiben in beiden Armen. Derselbe Maskenbauer wie Nr. 4, zweite Maske; nicht
+   gebaut, er zaehlt den Anteil am g4-Fenster nach. Die Leseregel dort ist Vorschlag und wird vor dem Start mit der aus
+   Nr. 4 zur Bestaetigung vorgelegt; dabei ist zu klaeren, ob "kein Nachweis" die Klasse wirklich streicht, denn die Arena
+   loest erst rund 1,2 bis 1,5 Punkte auf. Verdikt vor dem Rezept der g5-Erzeugung.
+
+**Leseregel der Arenen** (alle Aeste ausser Nr. 4 und 6): gepaart, je Seed 200 Paare @400, Blockgroesse 5, gepoolt 80 Bloecke,
 Margin je Partie. z >= 2 traegt, z <= -2 verliert, dazwischen "kein Unterschied nachgewiesen". Beide Seiten spielen dieselbe
 Spec, Suchform S ohne ST (`PREREG_entity_generation_cost.md` par.2c). Dazu die sechs Standard-Kennzahlen je Seite.
 
-**Reihenfolge:** Netz-Audit, dann g4-b01, g4-b02 und g4-b14 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C nach dem
-Bau der Maske, zuletzt g4-b08 und g4-b09, sobald der Vergleichskorpus liegt.
+**Reihenfolge:** Netz-Audit, dann g4-b01, g4-b02 und g4-b14 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C und Ausflug nach dem
+Bau der Masken, zuletzt g4-b08 und g4-b09, sobald der Vergleichskorpus liegt.
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
 Start der Folgerunde (`PREREG_entity_round_result_heads.md` par.11), und die Suche liest in R1 bis R4 diese Bloecke; T3 traefe
-nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. Wuerfel- und Ausflug-Kontrast: zurueckgestellt.
+nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. Wuerfel-Kontrast: zurueckgestellt.
