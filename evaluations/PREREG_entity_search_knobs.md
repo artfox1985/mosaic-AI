@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W festgelegt (par.4b: Schwelle aus Schattenlauf W0, W2 gleiche Wanduhr), W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast W laeuft in g4 mit, Ergebnis steht aus (PREREG_entity_g4_experiment_plan.md par.7 Nr. 6); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- OFFEN: Ast W: Schattenlauf W0, dann Kostensonde und W2-Arena (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -95,6 +95,24 @@ entschieden, K6 geht in die Erzeugung (Stammdatei par.10.25); Ast W laeuft desha
   Pfad. **Geloest 2026-12-14 (Nutzer: *"g3-b15"*):** W0 heisst g3-b15sN, die Specs sind umbenannt (Inhalt
   unveraendert); g3-b14 gehoert dem S4-Training.
 - **Lauf** (W0, W1, W2, Kostensonde) nur auf Wort des Nutzers.
+
+**Festlegung fuer g4, VOR dem Lauf (2026-12-23; Nutzer: *"Ja, mitlaufen lassen"*).** Ersetzt die g3-Specs g3-b15sN, Netz und
+Suchform sind heute andere.
+- **Netz und Spec:** g3-b31sN (`models/alphazero_g3-b31sN_moments_leafeu.onnx`), Suchform S ohne ST, beide Seiten; W0 = diese
+  Spec plus `world_check` 2 (`evaluations/artifacts/g3_b31w_specs/p2_g3-b31sN_S_W0.spec.json`, abgeleitet mit
+  `world_check_shadow_eval.py spec`). Die offene Frage "laeuft `world_check` mit ST" entfaellt damit fuer die Arenen.
+- **W0:** beide Seiten Schatten, 50 Paare je Seed @400, Tags t114 / t115, Arena-Seeds 20261470 / 20261471, Kette
+  `tools/chains/entity_g4_world_check_w0.ps1`. Auswertung ueber beide Seeds zusammen: Schwelle nach der 5-Prozent-Regel oben,
+  `--min-n` 30. Findet die Auswertung keine Schwelle (Kipprate ueberall unter 5 Prozent), endet Ast W ohne Arena: dann aendern
+  die Zusatzwelten zu selten einen Zug.
+- **Rauchtest vor W0 (2026-12-23, 5 Paare @400, Seed 20269601, g3-b31s1):** 10 von 10 Partien mit und ohne Schatten gleich
+  (alle Logzeilen ausser `[world_check]` und den Zaehlern `[node_sims]` / `[stack_chance]`, dazu die Punktestaende); die
+  HERLEITUNG "eine W0-Partie ist Zug fuer Zug dieselbe" ist damit an ganzen Partien belegt. Kein Messwert fuer die Schwelle.
+- **Danach W2 als Entscheidungsarena, W1 entfaellt zunaechst:** Seite B = `world_check` 1 mit Schwelle und Knotenarten aus W0,
+  Seite A = dieselbe Spec ohne Ast W mit allen Sims-Budgets mal f (gleiche Wanduhr, Kostensonde
+  `tools/probes/world_check_cost_probe.py`). Je Seed 200 Paare @400, Block 5, gepoolt 80 Bloecke, Margin B minus A: z >= 2
+  traegt, z <= -2 verliert, sonst kein Unterschied nachgewiesen und Ast W bleibt aus. Dazu die sechs Standard-Kennzahlen,
+  Anteil ausgeloester und gekippter Suchen, Wanduhr. W1 (Zusatzbudget obendrauf) nur, wenn W2 traegt und der Preis offen ist.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 

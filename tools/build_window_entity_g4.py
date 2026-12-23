@@ -12,8 +12,11 @@ ALTBESTAND: ganze Dateien, die im g3-Fenster (data/window_entity_g3_52k.txt) sta
 (data/window_entity_g3_val.txt bleibt fester Vergleichssatz ueber die Generationen). Je Klasse die ersten N Dateien in
 Erzeugungsreihenfolge (g-Suffix aufsteigend): keine Auswahl, vor dem Bau festgelegt, wie die g3-Teilmenge 26.000.
 
-ERZEUGER-TEIL: je Klasse genau die Dateien g10, g20, ..., g<games> ab MIN_STAMP (vollstaendig = keine Luecke, keine
-Doppelung, kein Ueberhang; Muster tools/build_window_entity_g3.py). Val: je Erzeuger-Seed 50 Dateien, gezogen mit
+ERZEUGER-TEIL: je Klasse die ersten games/per_file Dateien ab MIN_STAMP in Erzeugungsreihenfolge (Zeitstempel, dann
+g-Suffix). Die Stelle in dieser Reihenfolge ist die laufende Nummer (Stelle k = Partien bis 10k), NICHT der g-Suffix: ein
+fortgesetzter Lauf beginnt wieder bei g10 (Seed 1 policy ab 2026-12-21 13:43), Suffixe kommen also doppelt vor. Dateien
+ueber die Sollzahl hinaus (Ausflug: 704 statt 700) bleiben draussen, damit das Fenster 52.000 Partien hat; sie werden
+gemeldet. Zu wenige Dateien = unvollstaendig. Val: je Erzeuger-Seed 50 Dateien, gezogen mit
 random.Random(VAL_SEED + Seed).sample aus der theoretischen ersten Haelfte des Seeds (steht vor Ende der Erzeugung
 fest). VAL_SEED ist vom Bauer gesetzt (Datum des Entscheids), OFFENE FRAGE im Bericht.
 
@@ -89,20 +92,24 @@ def generator_classes() -> tuple[dict, int]:
     return games, per_file
 
 
-def generator_scan(games: dict, per_file: int) -> tuple[dict, list]:
-    found: dict[str, list] = {p: [] for p in games}
-    for name in os.listdir(DATA_DIR):
+def generator_scan(games: dict, per_file: int, names: list[str] | None = None) -> tuple[dict, list, list]:
+    """Je Klasse [(laufende Nummer in Partien, Datei)], dazu Maengel und Hinweise (ueberzaehlige Dateien)."""
+    raw: dict[str, list] = {p: [] for p in games}
+    for name in os.listdir(DATA_DIR) if names is None else names:
         m = FILE_RX.match(name)
-        if m and m.group("prefix") in found and m.group("stamp") >= MIN_STAMP:
-            found[m.group("prefix")].append((int(m.group("game")), name))
-    problems = []
+        if m and m.group("prefix") in raw and m.group("stamp") >= MIN_STAMP:
+            raw[m.group("prefix")].append((m.group("stamp"), int(m.group("game")), name))
+    found, problems, notes = {}, [], []
     for p, g in games.items():
-        want = set(range(per_file, g + 1, per_file))
-        have = [x for x, _ in found[p]]
-        if sorted(have) != sorted(want):
-            problems.append(f"{p}: {len(have)} von {len(want)} Dateien (fehlend {len(want - set(have))}, "
-                            f"ueberzaehlig {len(set(have) - want)}, doppelt {len(have) - len(set(have))})")
-    return found, problems
+        want = g // per_file
+        ordered = sorted(raw[p])
+        found[p] = [((k + 1) * per_file, name) for k, (_, _, name) in enumerate(ordered[:want])]
+        if len(ordered) < want:
+            problems.append(f"{p}: {len(ordered)} von {want} Dateien")
+        elif len(ordered) > want:
+            notes.append(f"{p}: {len(ordered) - want} Dateien ueber der Sollzahl {want} bleiben draussen: "
+                         + ", ".join(name for _, _, name in ordered[want:]))
+    return found, problems, notes
 
 
 def val_selection(games: dict, per_file: int) -> dict:
@@ -138,7 +145,9 @@ def main(argv=None) -> int:
     if a.legacy_out:
         write_list(a.legacy_out, head + " NUR Altbestand: je Klasse die ersten N Dateien des g3-Fensters ohne g3-Val.", legacy)
         return 0
-    found, problems = generator_scan(games, per_file)
+    found, problems, notes = generator_scan(games, per_file)
+    for n in notes:
+        print("HINWEIS: " + n, flush=True)
     for p in problems:
         print("UNVOLLSTAENDIG: " + p, flush=True)
     if a.check or problems:

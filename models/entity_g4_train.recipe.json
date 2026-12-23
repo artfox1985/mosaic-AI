@@ -1,0 +1,55 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Trainings der g4-Zellen (PREREG_entity_g4_experiment_plan.md par.12). Bezug ist models/entity_g3_train.recipe.json Klasse b31; Unterschiede der Grundzelle: Fenster und Cache g4, Val-Satz g4, Warmstart --load g3-b31s<N>, Zwischenstufen-Block im Eingang (MOSAIC_PENDING_STAGE_FEATURES 1, Breite 1127). MOSAIC_VAL_POOL wird nach dem Fensterbau aus data/window_entity_g4_val.txt eingetragen (tools/set_recipe_val_pool.py); ohne den Eintrag bricht die Kette tools/chains/entity_g4_train.ps1 ab.",
+  "common": {
+    "epochs": 4,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "input_rescale_v1": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+    "file_list": "data/window_entity_g4_52k.txt",
+    "cache_file": "data/.cache_g4_52k.h5",
+    "val_frac": 0.0192,
+    "value_head_param": "logistic",
+    "entity_row_info": true
+  },
+  "env": {
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1",
+    "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+    "MOSAIC_NO_SOLVER_INPUTS": "1",
+    "MOSAIC_NO_SOLVER_WARMSTART": "slice",
+    "MOSAIC_FEATURE_FORMULA": "2",
+    "MOSAIC_PENDING_STAGE_FEATURES": "1"
+  },
+  "classes": {
+    "b01": {
+      "description": "g4-b01 Grundzelle."
+    },
+    "b02": {
+      "description": "g4-b02 Lernplan: 8 Epochen, lr_t_max 8 (Lernrate laeuft aus); sonst wie b01.",
+      "epochs": 8,
+      "lr_t_max": 8
+    }
+  }
+}

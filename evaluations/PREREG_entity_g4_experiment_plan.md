@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregel Weg-C-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4); Plan S4 Such-Arenen, Umfang offen (par.5a); Val-Seed 20261220 des Fensterbauers, Nutzer-Rueckfrage offen (par.11d Nr. 9); Dosisstufe D26 zurueckgestellt, Wiedervorlage nach par.12 (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregel Weg-C-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 zurueckgestellt, Wiedervorlage nach par.12 (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1340,7 +1340,15 @@ SE 0,6 bis 0,7 bei 80 Bloecken).
 
 **Zellen, je 2 Seeds.** Eine Nummer steht fuer die ganze Kette (Rumpf, Rundenbloecke, Export). Fenster, wenn nicht anders
 genannt: `data/window_entity_g4.txt` (52.000 Partien, par.11d), Warmstart aus g3-b31sN, Rezept wie g3-b31 (4 Epochen, lr
-5e-5, `lr_t_max` 12, lambda 0,3 in allen Runden, Merkmalsformel 2).
+5e-5, `lr_t_max` 12, lambda 0,3 in allen Runden, Merkmalsformel 2). **Zusaetzlich gegenueber g3-b31 in ALLEN Zellen:** der
+Zwischenstufen-Block im Eingang (`MOSAIC_PENDING_STAGE_FEATURES` 1, Breite 1127, Korrektheits-Korrektur,
+`PREREG_entity_input_sight_gaps.md` par.7d). Der Schritt g4-b01 gegen g3-b31 enthaelt also Daten UND diesen Eingang.
+**Gebaut 2026-12-23, nicht gelaufen:** Rezept `models/entity_g4_train.recipe.json` (Klassen b01, b02), Kette
+`tools/chains/entity_g4_train.ps1` mit `entity_block_stages.ps1` (aus der g3-b31-Kette zurueckgeholt), Val-Eintrag
+`tools/set_recipe_val_pool.py`. **Fensterbauer korrigiert:** `tools/build_window_entity_g4.py` zaehlt jetzt in der Reihenfolge
+der Erzeugung statt nach dem g-Suffix (ein fortgesetzter Lauf beginnt wieder bei g10) und laesst ueberzaehlige Dateien
+draussen (Ausflug Seed 1: 4 Dateien), Test `tools/tests/test_build_window_entity_g4.py`. Der Val-Seed 20261220 bleibt:
+ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die Auswertung.
 
 | Zelle | Ast | einziger Unterschied | Bezug in der Arena |
 | --- | --- | --- | --- |
