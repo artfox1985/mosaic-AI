@@ -178,6 +178,7 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
+from row_mask import apply_row_mask, row_mask_config_error, row_mask_manifest_fields  # g4-b06/b07/b15/b16
 import feature_formula as ff  # Formel 2 (par.4i-h-11), Logik im Baustein
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, role_weights_error,
@@ -831,7 +832,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           epoch_snapshots=None,
           lr_schedule_start_epoch=0,
-          value_head_param=None, entity_row_info=False):
+          value_head_param=None, entity_row_info=False, row_mask=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -1044,6 +1045,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _ri_err = entity_row_info_config_error(entity_row_info, model_encoder)
     if _ri_err is not None:
         sys.exit(f"❌ {_ri_err}")
+    _rm_err = row_mask_config_error(row_mask)
+    if _rm_err is not None:
+        sys.exit(f"❌ {_rm_err}")
     _ff_err = ff.feature_formula_config_error()
     if _ff_err is not None:
         sys.exit(f"❌ {_ff_err}")
@@ -1079,6 +1083,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _followup_knobs["margin_form_teacher_scope"] = margin_form_teacher_scope
     if entity_row_info:  # Schritt B (par.4i-h-8): Reihen-Info auf dem Zell-Token, nur gesetzt im Manifest
         _followup_knobs["entity_row_info"] = True
+    _followup_knobs.update(row_mask_manifest_fields(row_mask))  # leer ohne Maske, Bestandslaeufe bitgleich
     if ff.feature_formula() == 2:  # Formel 2 (par.4i-h-11): nur gesetzt im Manifest, Bestandslaeufe bitgleich
         _followup_knobs["feature_formula"] = 2
     # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte. Je Runde nur
@@ -1509,6 +1514,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                             encoder=encoder, cache_file=cache_file)
     if cache_file is not None:
         append_train_cache_file(version_name, _run_timestamp, dataset.cache_file_info)
+    if row_mask:
+        print(f"🎭 {apply_row_mask(dataset, row_mask)}", flush=True)
     _t_daten_fertig = time.time()
     print(f"⏱️  Datenaufbau: {_t_daten_fertig - _t_start_train:.1f}s "
           f"({len(dataset)} Zustaende aus {len(train_files or [])} Dateien)")
@@ -3481,6 +3488,9 @@ if __name__ == "__main__":
                         help="Schritt B (PREREG_entity_net_tiling.md par.4i-h-8): 16 feste Reihen-Kanaele auf dem "
                              "Zell-Token (engine/py/entity_row_info.py); Rezeptfeld `entity_row_info: true`. "
                              "Standard AUS = Bestand, bitgleich.")
+    parser.add_argument("--row-mask", dest="row_mask", type=str, default=None,
+                        help="Zeilenmaske (.npy, 0/1 je Trainingszeile, tools/build_row_masks.py): Zeilen mit 0 "
+                             "verlieren Policy- und Wertgewicht (engine/py/row_mask.py). Standard AUS = Bestand.")
     parser.add_argument("--value-head", type=str, default="tanh", choices=list(VALUE_HEAD_VARIANTS),
                         help="Task #34 (STATUS.md 'Sieg/Niederlage-Ziel wiederherstellen'). 'tanh' "
                              "(Standard, Bestandsverhalten byte-identisch): Skalar-Regressionskopf, "
@@ -3727,4 +3737,4 @@ if __name__ == "__main__":
           loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,
           input_rescale_v1=args.input_rescale_v1,
           policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
-          entity_row_info=args.entity_row_info)
+          entity_row_info=args.entity_row_info, row_mask=args.row_mask)

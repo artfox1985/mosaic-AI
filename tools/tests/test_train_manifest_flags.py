@@ -52,6 +52,7 @@ EXCEPTIONS = {
     "margin-form-teacher-output": "g2-b49/g2-b62: wie margin-form-teacher (mit Lehrer immer, auch 'main')",
     "margin-form-teacher-scope": "par.5b g2-b82/g2-b83: per _cli_args.update(_followup_knobs) nur, wenn != form",
     "entity-row-info": "Schritt B (par.4i-h-8): per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "row-mask": "g4-b06/b07/b15/b16: per _cli_args.update(_followup_knobs) nur, wenn gesetzt (dazu row_mask_sha256)",
 }
 
 

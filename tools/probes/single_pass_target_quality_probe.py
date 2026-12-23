@@ -167,12 +167,13 @@ def union_state_json(rec: dict) -> str:
 
 
 def select_positions(data_dir: str, net_seed: int, per_round: int, per_game: int, limit_total: int | None,
-                     progress=print) -> tuple[list[dict], dict]:
+                     progress=print, corpus: str = "g2-b90s{seed}-policy") -> tuple[list[dict], dict]:
     """Zufallsauswahl (fester Seed). Je Partie hoechstens `per_game` Stellungen, je Runde `per_round`.
-    Quelle: `selfplay_g2-b90s{net_seed}-policy_*.pkl` (gzip-Pickle, Liste von Records)."""
-    files = sorted(glob.glob(os.path.join(data_dir, f"selfplay_g2-b90s{net_seed}-policy_*.pkl")))
+    Quelle: `selfplay_<corpus>_*.pkl` (gzip-Pickle, Liste von Records), `{seed}` = Netz-Seed."""
+    name = corpus.format(seed=net_seed)
+    files = sorted(glob.glob(os.path.join(data_dir, f"selfplay_{name}_*.pkl")))
     if not files:
-        raise SystemExit(f"keine Self-Play-Dateien fuer g2-b90s{net_seed} in {data_dir}")
+        raise SystemExit(f"keine Self-Play-Dateien fuer {name} in {data_dir}")
     rng = np.random.default_rng(SELECT_SEED_BASE + net_seed)
     order = rng.permutation(len(files))
     need = {r: per_round for r in ROUNDS}

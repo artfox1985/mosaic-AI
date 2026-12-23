@@ -13,6 +13,8 @@
 # Status logs/g4_<Cell>_train.status ("laeuft ...", "fertig ...", "FEHLER ..."); Laufzeit g4_<Cell>_chain_laufzeit.json.
 # Start im Terminal-Tab, ohne Pipe und Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-CacheOnly] [-DryRun]
+# -SkipBody: Wiedereinstieg nach einem Abbruch in den Schritten (3)-(6): der Rumpf muss fertig liegen und wird nicht
+#   trainiert; die Epochenwahl wird aus dem Manifest neu bestimmt und muss zu einer vorhandenen Wahl passen.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14")][string]$Cell,
@@ -20,6 +22,7 @@ param(
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$CacheOnly,
+    [switch]$SkipBody,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -94,11 +97,13 @@ foreach ($s in $Seed) {
     $spec = "models/$name.spec.json"
     $bodyTargets = @("models/alphazero_$bodyName.pth") + @(1..$expectEpochs | ForEach-Object { "models/alphazero_$($bodyName)_ep$_.pth" })
     foreach ($f in @($recipePath, $fileList, $trainList, $valList, "models/alphazero_$load.pth", $specSrc)) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
-    foreach ($f in ((Get-EntityBlockTargets $bpTargets) + @($spec) + $bodyTargets)) { if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" } }
+    if ($SkipBody) { foreach ($f in $bodyTargets) { if (-not (Test-Path $f)) { $problems += "-SkipBody, aber Rumpf fehlt: $f" } } }
+    $mustBeAbsent = (Get-EntityBlockTargets $bpTargets) + @($spec) + $(if ($SkipBody) { @() } else { $bodyTargets })
+    foreach ($f in $mustBeAbsent) { if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" } }
     $plan += [pscustomobject]@{ Seed = $s; Name = $name; Load = $load; BodyName = $bodyName; BpTargets = $bpTargets; SpecSrc = $specSrc; Spec = $spec }
 }
 if (-not $recipe.env.MOSAIC_VAL_POOL) { $problems += "Rezept ohne MOSAIC_VAL_POOL (tools/set_recipe_val_pool.py nach dem Fensterbau)" }
-foreach ($f in @($choiceOut, $runtimeOut)) { if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" } }
+foreach ($f in $(if ($SkipBody) { @($runtimeOut) } else { @($choiceOut, $runtimeOut) })) { if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" } }
 # MOSAIC_*-Variablen in der Shell veraendern Cache-Schluessel und kollidieren mit dem Manifest-Abgleich der Sonden;
 # die zwei Variablen dieser Kette setzt die Kette selbst NACH dieser Pruefung
 $shellEnv = @(Get-ChildItem Env: | Where-Object { $_.Name -like "MOSAIC_*" -and $_.Name -ne "MOSAIC_ENTITY_NATIVE" } | ForEach-Object { $_.Name })
@@ -190,21 +195,28 @@ $choice = [ordered]@{
     regel = "Epoche mit kleinster policy_val_loss aus epoch_history des neuesten Manifests, ohne Brier-Schranke; Gleichstand: fruehere Epoche (wie g3-b18, PREREG_entity_g3_window.md par.15.6)"
     quelle = $outArm; rezeptklasse_der_sonde = $Cell; bound = $Bound; seeds = [ordered]@{ }
 }
+if ($SkipBody -and (Test-Path $choiceOut)) {
+    foreach ($e in (Get-Content $choiceOut -Raw -Encoding utf8 | ConvertFrom-Json).seeds.PSObject.Properties) { $choice.seeds[$e.Name] = $e.Value }
+}
 $secs = [ordered]@{}
 foreach ($p in $plan) {
     $script:cur = $p.Name
     $ts = Get-Date
     # ---- (2) Rumpf ----
+    if (-not $SkipBody) {
     Set-Step "rumpf"
     $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $p.Load, "--name", $p.BodyName, "--seed", "$($p.Seed)")
     & python @bodyArgs
     Assert-Ok "Rumpf $($p.BodyName)"
+    }
     # ---- (2b) Epochenwahl ----
     Set-Step "epochenwahl"
     $ch = Get-BodyEpochChoice $p.BodyName $expectEpochs
     if (-not $ch.Ok) { Fail $ch.Why 2 }
     $ckpt = "models/alphazero_$($p.BodyName)_ep$($ch.Epoch).pth"
     if (-not (Test-Path $ckpt)) { Fail "Rumpfstand fehlt: $ckpt" 2 }
+    $prior = $choice.seeds["seed$($p.Seed)"]
+    if ($prior -and $prior.checkpoint_sha256 -ne (Get-FileHash $ckpt -Algorithm SHA256).Hash.ToLower()) { Fail "Epochenwahl passt nicht zur vorhandenen in $choiceOut" 2 }
     $choice.seeds["seed$($p.Seed)"] = [ordered]@{
         manifest = $ch.Manifest; gewaehlte_epoche = $ch.Epoch; checkpoint = $ckpt
         checkpoint_sha256 = (Get-FileHash $ckpt -Algorithm SHA256).Hash.ToLower(); epochen = $ch.Table
@@ -238,6 +250,7 @@ $art = [ordered]@{
     kette = "tools/chains/entity_g4_train.ps1"; prereg = "evaluations/PREREG_entity_g4_experiment_plan.md par.12"
     laufzeit = [ordered]@{ wanduhr_s = $wall; cpu_s = $null; threads = $null; s_je_partie = $null
                            hinweis = "cpu_s und threads je Schritt in den Manifesten (models/manifest_train_g4-bXXsN_p_*, round_block_posttrain_g4-bXXsN*); Kette misst nur die Wanduhr" }
+    nur_wiedereinstieg_ohne_rumpf = [bool]$SkipBody
     wanduhr_s_je_seed = $secs; schritte_wanduhr_s = $script:stepTimes; geraet = $Device
     nebenlast_prozesse_beim_start = $sideLoad; gebremst = ($sideLoad.Count -gt 0)
 }

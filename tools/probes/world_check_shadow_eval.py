@@ -169,6 +169,26 @@ def delta_q_bins(entries: list[dict], n_bins: int = 10) -> list[dict]:
     return out
 
 
+def threshold_local(entries: list[dict], kinds: list[str], min_rate: float = MIN_RATE, n_bins: int = 10) -> dict:
+    """Oertliche Regel (par.4b, Entscheid 2026-12-23): Untergrenze der ersten Delta-q-Klasse, deren
+    EIGENE Kipprate unter `min_rate` liegt; ausgeloest wird Delta q < x. `x` None, wenn schon die erste
+    Klasse darunter liegt oder keine Klasse darunter faellt (dann trennt die Regel nichts)."""
+    sel = [e for e in entries if e["kind"] in kinds]
+    none = {"x": None, "n_suchen": len(sel), "anteil_ausgeloest": None}
+    bins = delta_q_bins(sel, n_bins)
+    first = next((i for i, b in enumerate(bins) if b["kipprate"] < min_rate), None)
+    if not first:
+        return none
+    x = bins[first]["dq_von"]
+    below = [e for e in sel if e["delta_q"] < x]
+    if not below:
+        return none
+    flips = sum(e["flipped"] for e in below)
+    total = sum(e["flipped"] for e in sel)
+    return {"x": x, "n_unter_x": len(below), "kipprate_unter_x": flips / len(below), "n_suchen": len(sel),
+            "anteil_ausgeloest": len(below) / len(sel), "anteil_kippfaelle_erfasst": flips / total}
+
+
 def derive_spec(base: dict, mode: int, delta_q: float | None = None, kinds: list[str] | None = None) -> dict:
     spec = dict(base)
     for k in ("world_check", "world_check_delta_q", "world_check_node_kinds"):
@@ -209,7 +229,10 @@ def cmd_eval(args) -> int:
         print("[eval] keine Schatten-Eintraege (Spec ohne world_check 2 oder Arena ohne --log-games?)", flush=True)
         return 2
     kinds = kept_kinds(entries, args.min_rate)
-    thr = threshold(entries, kinds, args.min_rate, args.min_n)
+    if args.rule == "local":
+        thr = threshold_local(entries, kinds, args.min_rate, args.bins)
+    else:
+        thr = threshold(entries, kinds, args.min_rate, args.min_n)
     result = {
         "prereg": PREREG,
         "werkzeug": "tools/probes/world_check_shadow_eval.py eval",
@@ -222,7 +245,7 @@ def cmd_eval(args) -> int:
         "je_knotenart": by_key(entries, lambda e: e["kind"]),
         "je_runde": by_key(entries, lambda e: f"R{e['round']}"),
         "je_delta_q_klasse": delta_q_bins(entries, args.bins),
-        "regel": {"min_kipprate": args.min_rate, "min_n": args.min_n},
+        "regel": {"art": args.rule, "min_kipprate": args.min_rate, "min_n": args.min_n},
         "knotenarten_behalten": kinds,
         "schwelle": thr,
         "zusatz_sims_je_gepruefter_suche": stats["xsims"] / len(entries),
@@ -269,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--min-rate", type=float, default=MIN_RATE)
     e.add_argument("--min-n", type=int, default=MIN_N_DEFAULT)
     e.add_argument("--bins", type=int, default=10)
+    e.add_argument("--rule", choices=("cumulative", "local"), default="cumulative",
+                   help="Schwelle kumuliert (Bestand) oder oertlich je Delta-q-Klasse (par.4b, Entscheid 2026-12-23)")
     s = sub.add_parser("spec")
     s.add_argument("--base", required=True)
     s.add_argument("--mode", type=int, choices=(1, 2), required=True)

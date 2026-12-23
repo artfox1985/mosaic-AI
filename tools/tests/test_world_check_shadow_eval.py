@@ -67,6 +67,16 @@ class Rules(unittest.TestCase):
         none = we.threshold([_e(0.01 * (i + 1), False) for i in range(50)], ["main"], 0.05, 10)
         self.assertIsNone(none["x"])
 
+    def test_threshold_local_stops_at_first_class_below_rate(self):
+        # Zehn Klassen a 10: fuenf mit Kipprate 0,2, dann fuenf mit 0; kumuliert bliebe die Rate ueber 5 Prozent.
+        entries = [_e(0.001 * (i + 1), i < 50 and i % 5 == 0) for i in range(100)]
+        thr = we.threshold_local(entries, ["main"], 0.05, 10)
+        self.assertAlmostEqual(thr["x"], 0.051)
+        self.assertEqual((thr["n_unter_x"], thr["anteil_kippfaelle_erfasst"]), (50, 1.0))
+        self.assertGreater(we.threshold(entries, ["main"], 0.05, 10)["x"], 0.09)
+        self.assertIsNone(we.threshold_local([_e(0.01 * i, False) for i in range(50)], ["main"], 0.05, 10)["x"])
+        self.assertIsNone(we.threshold_local([_e(0.01 * i, True) for i in range(50)], ["main"], 0.05, 10)["x"])
+
     def test_threshold_respects_min_n_and_ties(self):
         entries = [_e(0.01, True)] * 5 + [_e(0.02, False)] * 5
         self.assertIsNone(we.threshold(entries, ["main"], 0.05, 6)["x"])

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W: Schattenlauf W0 gemessen, Kipprate 13,9 Prozent, Schwellenregel versagt woertlich (par.4b); W2 und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast W: Schwelle, Nutzer-Entscheid offen, dann Kostensonde und W2-Arena (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W: Schattenlauf W0 gemessen, Kipprate 13,9 Prozent, Schwelle 0,0135 gesetzt (par.4b); W2 und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
+<!-- OFFEN: Ast W: Kostensonde und W2-Arena mit Schwelle 0,0135 (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -124,7 +124,12 @@ Seiten sind derselbe Spieler, die Partien eines Paares also vermutlich gleich; d
 - **Kipprate je Zehntel von Delta q** (je n 2.820): 0,474 / 0,352 / 0,238 / 0,157 / 0,093 / 0,043 / 0,026 / 0,008 / 0,001 /
   0,001. Oertlich faellt sie zwischen dem fuenften und sechsten Zehntel unter 5 Prozent, bei Delta q 0,0135.
 - **VORSCHLAG des Koordinators (nach Ansicht von W0, vor Kostensonde und W2):** Schwelle 0,0135. Ausgeloest wuerde rund die
-  Haelfte der Suchen, erfasst waeren 3.704 von 3.922 Kippfaellen (94 Prozent). Nutzer-Entscheid offen.
+  Haelfte der Suchen, erfasst waeren 3.704 von 3.922 Kippfaellen (94 Prozent).
+- **ENTSCHEID 2026-12-23, VOR Kostensonde und W2: Schwelle 0,0135**, alle Knotenarten. Getroffen vom Koordinator, nicht vom
+  Nutzer: die Frage lag dem Nutzer vor und blieb unbeantwortet, er hat fuer seine Abwesenheit eigene Entscheide freigegeben
+  (*"brauchst mich nicht nach entscheidungen fragen"*). Die Regel heisst damit: hoechstes Delta q, bis zu dem die OERTLICHE
+  Kipprate je Zehntel mindestens 5 Prozent betraegt. Sie ist nach Ansicht von W0 gewaehlt; W0 dient nur der Kalibrierung,
+  das Verdikt kommt aus W2 mit neuen Partien. Umkehrbar bis zum Start von W2.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 

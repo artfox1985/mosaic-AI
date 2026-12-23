@@ -1462,8 +1462,10 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
    `PREREG_entity_g4_lambda_sweep.md`. Sein Bezug ist g4-b01.
 4. **Weg C.** Arme und Maske nach `PREREG_entity_deviation_excursion_benefit.md` par.10.6. Leseregel: Nr. 7.
    **Zeilenmaske (gebaut 2026-12-23, VOR jedem Training der vier Zellen; gilt auch fuer Nr. 6):** `tools/build_row_masks.py`
-   schreibt beide Arme je Kontrast, `engine/py/row_mask.py` faltet sie in Policy- und Wertgewicht; in `train.py` noch nicht
-   eingehaengt. Praezisierung der Spezifikation: der Kontroll-Arm wird nicht nur je Runde, sondern je Runde x Policy-Zeile x
+   schreibt beide Arme je Kontrast, `engine/py/row_mask.py` faltet sie in Policy- und Wertgewicht; Schalter `--row-mask` in
+   `train.py`. Beleg "aus heisst bitgleich" (2026-12-23, 28 Dateien, 56.263 Zeilen, 1 Epoche, Seed 1, 69 Tensoren): zwei
+   Laeufe vor dem Einbau und einer danach ohne Maske gleiche SHA-256; mit einer Zufallsmaske (8.000 Zeilen) andere Gewichte.
+   Die Block-Sonde ist noch nicht eingehaengt. Praezisierung der Spezifikation: der Kontroll-Arm wird nicht nur je Runde, sondern je Runde x Policy-Zeile x
    Wertzeile gezogen (Seed 20261223, beide Trainings-Seeds dieselbe Maske). Grund: bei Ziehung nur je Runde verloren die Arme
    im Probelauf 5.340 gegen 4.444 Policy-Zeilen (42 Dateien, 81.681 Zeilen), der Kontrast haette also auch die Datenmenge
    gemessen; geschichtet sind beide gleich. Zeilen vor dem Abzweig und Zeilen ohne Entscheid zwischen dem 20. und 21. Entscheid:

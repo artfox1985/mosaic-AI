@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base-spec", default="models/g2-b90s{seed}.spec.json", help="Pfadmuster der Basis mit {seed}")
     ap.add_argument("--model", default="models/alphazero_g2-b87s{seed}_leafeu.onnx", help="Pfadmuster mit {seed}")
     ap.add_argument("--data-dir", default="data")
+    ap.add_argument("--corpus", default="g2-b90s{seed}-policy",
+                    help="Herkunft der Stellungen: selfplay_<corpus>_*.pkl, mit {seed}")
     ap.add_argument("--spec-dir", default="evaluations/artifacts/world_check_cost_specs")
     ap.add_argument("--net-seeds", default="1,2")
     ap.add_argument("--per-round", type=int, default=120)
@@ -81,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     t_start, cpu_start = time.time(), time.process_time()
     per_seed, chosen = {}, {}
     for net_seed in [int(x) for x in args.net_seeds.split(",")]:
-        positions, stats = sp.select_positions(args.data_dir, net_seed, args.per_round, args.per_game, args.smoke)
+        positions, stats = sp.select_positions(args.data_dir, net_seed, args.per_round, args.per_game, args.smoke,
+                                                corpus=args.corpus)
         for i, p in enumerate(positions):
             p["pos_index"] = i
         model = args.model.format(seed=net_seed)
@@ -123,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     wall = time.time() - t_start
     artifact = {
         "prereg": PREREG,
-        "grundmenge": "Drafting-Entscheide mit >= 2 legalen Aktionen aus g3-Self-Play-Partien (par.12a-Auswahl); "
+        "grundmenge": "Drafting-Entscheide mit >= 2 legalen Aktionen aus selfplay_<args.corpus> (Auswahl select_positions); "
                       "Einheit s Wanduhr je Suche",
         "args": vars(args),
         "regel_f": "kleinstes f im Gitter mit Wanduhr(Basis, Budgets mal f) >= Wanduhr(W1), je Netz-Seed; "
