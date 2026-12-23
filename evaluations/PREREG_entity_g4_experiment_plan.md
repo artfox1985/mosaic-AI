@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregel Weg-C-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 zurueckgestellt, Wiedervorlage nach par.12 (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregel Weg-C-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1182,6 +1182,21 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      noch eine Staerkearena direkt (H1 in g3: Spielstaerke durch 2N gepaart -0,06, `PREREG_entity_net_tiling.md`).
    - **NUTZER-ENTSCHEID 2026-12-20: Staerkearena N gegen 2N gestrichen, Sims bleiben** (*"Streichen"*). Spec
      `models/g3-b31s1_st_2n.spec.json` bleibt als Messbeleg von (2).
+   - (3) **Arena Netz ohne Suche gegen Netz mit Suche (Nutzer 2026-12-23: *"Ja, einplanen"*; registriert VOR Bauende und
+     Lauf).** Frage: ist der Zug der Suche im Mittel besser als der Favorit des Netzes? (1) und (2) zeigen, dass die Suche
+     anders waehlt und das meist wiederholbar, nicht, dass sie besser waehlt.
+     Seiten: A = g3-b31sN mit Suche (Form S ohne ST, Specs in `evaluations/artifacts/g3_b31st_specs`), B = dasselbe Netz
+     und dieselbe Spec plus `prior_only_rounds` [1, 2, 3, 4, 5]: im Drafting samt Zwischenentscheiden und in der
+     Startsetzung spielt B den hoechsten Prior ohne Suche (`engine/src/net_mcts/prior_player.rs`). Das Tiling ist auf
+     beiden Seiten gleich. Kein Winzbudget als Ersatz: bei kleinem Budget kommen mindestens vier Kandidaten an die Wurzel
+     (`gumbel_top_m_for_budget`), eine Simulation spielt darum nicht den Prior-Favoriten.
+     200 Paare je Seed, @400 fuer A, Block 5, Tags t118 / t119, Arena-Seeds 20261472 / 20261473, Kette
+     `tools/chains/entity_g3_b31_prior_only_arena.ps1`, sechs Kennzahlen.
+     **Leseregel:** Margin A minus B je Partie, gepoolt 80 Bloecke. z >= 2: die Suchzuege sind im Mittel besser, das
+     Lernziel zeigt in die richtige Richtung. z <= -2: die Suche verschlechtert den Zug; dann kein weiteres Policy-Training
+     auf diesen Zielen, Nutzer-Entscheid. Dazwischen: kein Nachweis, dass die Suche etwas lehrt, Nutzer-Entscheid.
+     Grenze: gemessen wird der Arena-Entscheid ohne Wurzelrauschen, nicht das Erzeugungsziel, und nur das Mittel ueber
+     alle Zuege. Kein Elo-Eintrag.
 8. **Rueckblick: hat das g3-Training die Luecke aufgenommen? (registriert 2026-12-20 VOR dem Lauf; Skill Schritt 1b Nr.
    6, Vorbild `PREREG_entity_g3_window.md` par.13.4 (c)).** Kette `tools/chains/entity_g4_absorption.ps1`,
    `net_search_divergence.py` auf dem g3-Val-Satz (`data/window_entity_g3_val.txt`, nicht trainiert), Klassen
@@ -1301,6 +1316,12 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    lassen"*).** Frage: fehlen dem g4-Training Daten? Anlass ist der Rueckblick in Nr. 8: g3 nahm gepoolt rund 9,5 %
    des Suchvorsprungs auf, rund 0,84-0,86 nats KL bleiben stehen; offen ist, ob Datenmenge, Kapazitaet oder Rezept die
    Grenze ist. Die Stufe trennt nur "Datenmenge" vom Rest.
+   - **WIEDER IM PLAN als Zelle g4-b14 (Nutzer 2026-12-23: *"Ja, aufnehmen"*, nach Zurueckstellung am selben Tag; vor dem
+     Lauf).** Festgelegt: Bezugsarm ist g4-b01 (par.12, statt der Planform par.5a), Warmstart g3-b31sN, 8 Epochen,
+     `lr_t_max` 24 (b01: 4 und 12). "Erste Haelfte" zaehlt nach der Stelle in Erzeugungsreihenfolge, nicht nach dem
+     g-Suffix. Gemessen wird am Rumpf (Hauptkopf), ohne Rundenbloecke und Export; am Bezugsarm derselbe Stand. Gebaut:
+     Listen `window_entity_g4_26k*.txt` (`tools/build_window_entity_g4.py`), Rezeptklasse b14, Kette
+     `tools/chains/entity_g4_train.ps1 -Cell b14`. Laeuft nach der Erzeugung, nicht mehr daneben.
    - **Zuschnitt (halbiert, gleiche Mischung):** je Erzeugerklasse die Dateien der ersten Haelfte (g10 bis g<games/2>,
      derselbe Rahmen wie die Val-Ziehung), je Altbestand-Klasse die erste Haelfte ihrer Dateien in
      `data/window_entity_g4_legacy.txt`; zusammen 20.000 + 6.000 = 26.000 Partien (Einheit wie `--games`: Trajektorien
@@ -1365,8 +1386,9 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b07 | Weg C, W- | Zeilen hinter der Abweichung auf Gewicht 0 | g4-b06 |
 | g4-b08 | Korpus ohne ST, Warmstart | Ersatz-Fenster | g4-b01 |
 | g4-b09 | Korpus ohne ST, Kaltstart | Ersatz-Fenster | g4-b04 |
+| g4-b14 | Dosisstufe D26 | halbes Fenster, gleiche Schrittzahl (par.11d Nr. 10) | keine Arena, offline gegen g4-b01 |
 
-Das sind acht feste Zellen (16 Trainings), mit g4-b03 neun (18).
+Das sind neun feste Zellen (18 Trainings), mit g4-b03 zehn (20).
 
 1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
    Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
@@ -1390,10 +1412,10 @@ Das sind acht feste Zellen (16 Trainings), mit g4-b03 neun (18).
 Margin je Partie. z >= 2 traegt, z <= -2 verliert, dazwischen "kein Unterschied nachgewiesen". Beide Seiten spielen dieselbe
 Spec, Suchform S ohne ST (`PREREG_entity_generation_cost.md` par.2c). Dazu die sechs Standard-Kennzahlen je Seite.
 
-**Reihenfolge:** Netz-Audit, dann g4-b01 und g4-b02 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C nach dem
+**Reihenfolge:** Netz-Audit, dann g4-b01, g4-b02 und g4-b14 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C nach dem
 Bau der Maske, zuletzt g4-b08 und g4-b09, sobald der Vergleichskorpus liegt.
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
 Start der Folgerunde (`PREREG_entity_round_result_heads.md` par.11), und die Suche liest in R1 bis R4 diese Bloecke; T3 traefe
-nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. D26, Wuerfel- und Ausflug-Kontrast: zurueckgestellt.
+nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. Wuerfel- und Ausflug-Kontrast: zurueckgestellt.

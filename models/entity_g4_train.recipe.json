@@ -50,6 +50,14 @@
       "description": "g4-b02 Lernplan: 8 Epochen, lr_t_max 8 (Lernrate laeuft aus); sonst wie b01.",
       "epochs": 8,
       "lr_t_max": 8
+    },
+    "b14": {
+      "description": "g4-b14 Dosisstufe D26 (par.11d Nr. 10): halbes Fenster, doppelte Epochen und doppeltes lr_t_max, also gleiche Schrittzahl und Lernratenkurve wie b01; val_frac so, dass dieselben 100 Val-Dateien gezogen werden.",
+      "file_list": "data/window_entity_g4_26k.txt",
+      "cache_file": "data/.cache_g4_26k.h5",
+      "val_frac": 0.0385,
+      "epochs": 8,
+      "lr_t_max": 24
     }
   }
 }

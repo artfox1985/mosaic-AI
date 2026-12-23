@@ -36,6 +36,17 @@ class GeneratorScanTest(unittest.TestCase):
         _, problems, _ = bw.generator_scan(self.GAMES, 10, names)
         self.assertEqual(len(problems), 1)
 
+    def test_half_window_halves_every_class(self):
+        names = [_name("20261221_0900", g) for g in (10, 20, 30, 40)]
+        found, _, _ = bw.generator_scan(self.GAMES, 10, names)
+        legacy = [f"selfplay_{p}_20261201_0900_g{g}.pkl" for p in ("old-a", "old-b") for g in (10, 20)]
+        self.assertEqual(bw.half_window(self.GAMES, found, legacy), names[:2] + [legacy[0], legacy[2]])
+
+    def test_val_lies_in_the_half_window(self):
+        games, per_file = bw.generator_classes()
+        for prefix, picked in bw.val_selection(games, per_file).items():
+            self.assertLessEqual(max(picked), games[prefix] // 2)
+
 
 if __name__ == "__main__":
     unittest.main()

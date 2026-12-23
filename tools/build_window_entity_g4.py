@@ -20,13 +20,17 @@ gemeldet. Zu wenige Dateien = unvollstaendig. Val: je Erzeuger-Seed 50 Dateien, 
 random.Random(VAL_SEED + Seed).sample aus der theoretischen ersten Haelfte des Seeds (steht vor Ende der Erzeugung
 fest). VAL_SEED ist vom Bauer gesetzt (Datum des Entscheids), OFFENE FRAGE im Bericht.
 
+HALBES FENSTER (Zelle g4-b14, Dosisstufe D26, par.11d Nr. 10): je Klasse, Erzeuger wie Altbestand, die erste Haelfte der
+Dateien in derselben Reihenfolge; die Mischung bleibt gleich. Alle Val-Dateien liegen in den ersten Haelften.
+
 Aufruf (aus dem Projektordner):
     python -X utf8 tools/build_window_entity_g4.py --legacy-out data/window_entity_g4_legacy.txt
         # nur der Altbestand (geht schon vor der Erzeugung)
     python -X utf8 tools/build_window_entity_g4.py --check
         # zaehlt Erzeuger-Teil und Altbestand, schreibt nichts
     python -X utf8 tools/build_window_entity_g4.py
-        # Endlisten window_entity_g4_52k.txt (mit Val), _52k_train.txt (ohne), _val.txt; nur wenn ALLES vollstaendig
+        # Endlisten window_entity_g4_52k.txt (mit Val), _52k_train.txt (ohne), _val.txt, dazu _26k.txt und
+        # _26k_train.txt (halbes Fenster); nur wenn ALLES vollstaendig
 """
 import argparse
 import json
@@ -122,6 +126,17 @@ def val_selection(games: dict, per_file: int) -> dict:
     return {p: sorted(v) for p, v in chosen.items()}
 
 
+def half_window(games: dict, found: dict, legacy: list[str]) -> list[str]:
+    """Je Klasse die erste Haelfte der Dateien, Reihenfolge wie im ganzen Fenster."""
+    out = [n for p in sorted(games) for g, n in sorted(found[p]) if g <= games[p] // 2]
+    by_prefix: dict[str, list] = {}
+    for name in legacy:
+        by_prefix.setdefault(FILE_RX.match(name).group("prefix"), []).append(name)
+    for names in by_prefix.values():
+        out.extend(names[:len(names) // 2])
+    return out
+
+
 def write_list(path: str, header: str, names: list[str]) -> None:
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(f"# {header}\n")
@@ -162,6 +177,12 @@ def main(argv=None) -> int:
     full = gen + legacy
     write_list(os.path.join(DATA_DIR, "window_entity_g4_52k.txt"), head + " Ganzes Fenster inklusive Val.", full)
     write_list(os.path.join(DATA_DIR, "window_entity_g4_52k_train.txt"), head + " Ohne Val.", [n for n in full if n not in set(val)])
+    half = half_window(games, found, legacy)
+    if not set(val) <= set(half) or len(half) * 2 != len(full):
+        raise SystemExit(f"FEHLER: halbes Fenster mit {len(half)} von {len(full)} Dateien, Val enthalten: {set(val) <= set(half)}")
+    write_list(os.path.join(DATA_DIR, "window_entity_g4_26k.txt"), head + " Halbes Fenster (D26) inklusive Val.", half)
+    write_list(os.path.join(DATA_DIR, "window_entity_g4_26k_train.txt"), head + " Halbes Fenster (D26) ohne Val.",
+               [n for n in half if n not in set(val)])
     write_list(os.path.join(DATA_DIR, "window_entity_g4_val.txt"), head + f" Val, {VAL_PER_GENERATOR_SEED} je Erzeuger-Seed, Random({VAL_SEED}+Seed).", val)
     return 0
 

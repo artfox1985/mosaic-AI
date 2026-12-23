@@ -9,11 +9,12 @@
 #   (3)-(6) A1, Stufe 1, Stufe 2, Export (leaf eu), Paritaet (entity_block_stages.ps1)
 # Die Umgebung (loeserfrei, Merkmalsformel 2, Chip-Gedaechtnis, Zwischenstufen-Block) kommt aus dem Rezept und gilt fuer ALLE
 # Schritte. Spec models/g4-<Cell>sN.spec.json = Suchform S ohne ST (evaluations/artifacts/g3_b31st_specs/p2_g3-b31sN_S.spec.json).
+# Zelle b14 (Dosisstufe D26, par.11d Nr. 10) ist eine reine Offline-Messung: nur Rumpf und Epochenwahl, keine Bloecke, kein Export.
 # Status logs/g4_<Cell>_train.status ("laeuft ...", "fertig ...", "FEHLER ..."); Laufzeit g4_<Cell>_chain_laufzeit.json.
 # Start im Terminal-Tab, ohne Pipe und Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-DryRun]
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
@@ -71,9 +72,10 @@ if (-not (Test-Path $recipePath)) { Fail "fehlt: $recipePath" }
 $recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
 $cls = $recipe.classes.$Cell
 if ($null -eq $cls) { Fail "Klasse $Cell fehlt im Rezept $recipePath" }
-$fileList = [string]$recipe.common.file_list
-$cacheFile = [string]$recipe.common.cache_file
-$trainList = "data/window_entity_g4_52k_train.txt"
+$fileList = [string]$(if ($cls.file_list) { $cls.file_list } else { $recipe.common.file_list })
+$cacheFile = [string]$(if ($cls.cache_file) { $cls.cache_file } else { $recipe.common.cache_file })
+$trainList = $fileList -replace '\.txt$', '_train.txt'
+$bodyOnly = $Cell -in @("b14")
 $valList = "data/window_entity_g4_val.txt"
 $parityGlob = "data/selfplay_g3-b31s1-dice-v2-r1_*.pkl"
 $expectEpochs = [int]$(if ($null -ne $cls.epochs) { $cls.epochs } else { $recipe.common.epochs })
@@ -127,7 +129,7 @@ $mergeArgs = @("-X", "utf8", "-u", "tools/build_cache_incremental.py", "--data-d
                "--value-target-variant", "nortv", "--workers", "4", "--file-list", $trainList, "--merge-out", $cacheFile)
 $valTmp = "data/.cache_g4_val_merge_tmp.h5"
 $valMergeArgs = @($mergeArgs[0..($mergeArgs.Count - 5)]) + @("--file-list", $valList, "--merge-out", $valTmp)
-Write-Host "=== $(Get-Date -Format s) $outArm (Seeds $($Seed -join ','), Fenster 52k, Cache $cacheFile, Geraet $Device); Nebenlast: $($sideLoad.Count) Prozess(e)"
+Write-Host "=== $(Get-Date -Format s) $outArm (Seeds $($Seed -join ','), Fenster $fileList, Cache $cacheFile, Geraet $Device); Nebenlast: $($sideLoad.Count) Prozess(e)"
 if ($DryRun) {
     Write-Host "[DryRun] Umgebung aller Schritte: $(($s4Env.Keys | ForEach-Object { "$_=$($s4Env[$_])" }) -join ' ') (Shell-Variablen der Kette)"
     Write-Host "[DryRun] Cache fehlt: $(-not (Test-Path $cacheFile)); dann mit Umgebung $(($mergeEnv.Keys | ForEach-Object { "$_=$($mergeEnv[$_])" }) -join ' '):"
@@ -139,6 +141,7 @@ if ($DryRun) {
         Write-Host "[DryRun] $($p.Name): Rumpf:"
         Write-Host "[DryRun] $(Format-Cmd $bodyArgs)"
         Write-Host "[DryRun] $($p.Name): Epochenwahl (kleinste policy_val_loss aus epoch_history von models/manifest_train_$($p.BodyName)_*.json, nach dem Rumpf) -> $choiceOut; Stufen mit <K> = gewaehlte Epoche:"
+        if ($bodyOnly) { Write-Host "[DryRun] nur Rumpf und Epochenwahl (Dosisstufe), keine Bloecke, kein Export"; continue }
         Write-EntityBlockDryRun $p.BpTargets
         Write-Host "[DryRun] Copy-Item $($p.SpecSrc) $($p.Spec)"
     }
@@ -200,6 +203,11 @@ foreach ($p in $plan) {
     }
     $choice | ConvertTo-Json -Depth 6 | Set-Content $choiceOut -Encoding utf8
     Write-Host "      Wahl Seed $($p.Seed): Epoche $($ch.Epoch) (kleinste policy_val_loss) -> $ckpt"
+    if ($bodyOnly) {
+        Close-Step
+        $secs["seed$($p.Seed)"] = [math]::Round(((Get-Date) - $ts).TotalSeconds, 1)
+        continue
+    }
     # ---- (3) bis (6) A1, Stufe 1, Stufe 2, Export, Paritaet (tools/chains/entity_block_stages.ps1) ----
     $bp = Get-EntityBlockPlan -Name $p.Name -Ckpt $ckpt -RecipePath $recipePath -RecipeClass $Cell -TrainList $trainList -ValList $valList `
         -Device $Device -Bound $Bound -ParityGlob $parityGlob
