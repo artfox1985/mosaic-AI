@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Staerke unter Suche ungemessen. Block `pending_stage` ist fester Eingang aller g4-Netze (par.7a), gebaut (par.7b) und auf 299 Werte verschlankt, g4-Breite 1219, loeserfrei 1127 (par.7c, par.7d). -->
-<!-- OFFEN: Training bei Breite 1127; Fenster-Cache Seed 1 fertig, Seed 2 (Zweitmaschine) und dessen Fenster stehen aus (par.7d); Wiedervorlage g5: Stapelwahl in zwei Schritten (Platte, dann Slot) statt Rang mit Deckel 4 (par.7c) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Gibt dem Champion-Netz (g3-b18s2, Flach-Breite 920) die Sicht auf die offene erste Stufe an den Zwischenknoten und auf die gezogenen Platten nach dem Aufhoeren eine messbare Staerke? | Beleg: Blindheit an Rotation und Rueckgabe GEMESSEN (par.6a: Prior bitgleich, 488/488, 215/215, 264/264 Paare); nach dem Aufhoeren nicht blind, aber nur ueber die Stapel-Maske (par.7c: Suchwahl wechselt in 31,8 % von 978 Paaren, Seed-Rauschen 4,5 %). Block `pending_stage` ist fester Eingang aller g4-Netze (Korrektheits-Entscheid, par.7a), Breite loeserfrei 1127 (par.7d); g4-b01 ist damit trainiert (par.11). Staerke des Blocks fuer sich BEWUSST ungemessen. -->
+<!-- OFFEN: keine -->
 # PREREG: Sichtluecken des Entity-Eingangs gegen den Spieler am Tisch (`entity_input_sight_gaps`)
 
 ## par.1 Auftrag
@@ -387,3 +387,14 @@ Zaehlung aus der Wahrheit steht nur noch als Test-Vergleichswert (`hidden_bonus_
 `chip_memory::tests::hidden_counts_follow_from_public_information` gruen ist (ganze Zufallspartien, 12 Seeds, mehr als
 1.000 Zustaende; dazu neu: Offenes uebersteigt nie den Vorrat, also keine Saettigung in echten Partien). Kein neuer
 Eingang, keine Breite, kein Knopf; ein Wheel-Neubau steht aus.
+
+## par.11 Verdikt (2026-12-23)
+
+ENTSCHIEDEN. Die Blindheit ist gemessen (par.6a, par.7c), der Block ist auf Nutzer-Entscheid fester Eingang aller g4-Netze
+(par.7a). Der letzte offene Punkt, ein Training bei Breite 1127, ist gelaufen: g4-b01s1 und g4-b01s2 sind trainiert
+(Warmstart 828 auf 1127, 299 Nullspalten), das Fenster beider Seeds ist zusammengefuegt (9.880.549 Zeilen,
+`data/.cache_g4_52k.h5`), die native Paritaet von g4-b01s1 bestanden
+(`evaluations/artifacts/entity_native_margin_parity_g4-b01s1.json`). Die Frage nach der Staerke des Blocks beantwortet diese
+Prereg NICHT: der Schritt g4-b01 gegen g3-b31 enthaelt Daten und Eingang zugleich
+(`PREREG_entity_g4_experiment_plan.md` par.12). Die Wiedervorlage g5 "Stapelwahl in zwei Schritten" (par.7c) steht dort in der
+OFFEN-Zeile.

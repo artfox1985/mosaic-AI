@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | Beleg: vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen (par.5a). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative, 86 % davon Mondwahl, ueber der 20-%-Schwelle (par.7b); Nr. 1, 2, 4 offen (par.4). -->
-<!-- OFFEN: Lauf fuer Nr. 1, 2, 4 auf dem g4-Korpus Seed 1 wartet auf den g4-Cache und auf Nutzer-Freigabe (par.4); Ergebnis in die drei Preregs aus par.1 zurueckspielen -->
+<!-- OFFEN: Lauf fuer Nr. 1, 2, 4 auf dem g4-Korpus Seed 1 wartet auf Nutzer-Freigabe, der g4-Cache liegt (par.4); Ergebnis in die drei Preregs aus par.1 zurueckspielen -->
 # Kartierung: Diskrepanz Suchziel gegen Netz-Prior, und was Weg C, Ausflug und adaptive Sims davon treffen
 
 ## par.1 Auftrag und Bezug

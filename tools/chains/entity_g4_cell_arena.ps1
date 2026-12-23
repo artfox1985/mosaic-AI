@@ -1,0 +1,84 @@
+# Abnahme-Arena einer g4-Zelle gegen ihren Bezug (evaluations/PREREG_entity_g4_experiment_plan.md par.12, Tabelle und
+# "Leseregel der Arenen"): Seite A = g4-<Cell>sN, Seite B = Bezug, beide mit derselben Spec (Form S ohne ST), @400,
+# 200 Paare je Seed, Block 5. Leseregel: Margin A minus B, gepoolt 80 Bloecke, |z| >= 2. Darf neben einem GPU-Training laufen.
+# Zellen, Tags und Arena-Seeds stehen in $cells (gegreppt frei 2026-12-23; t116/t117 mit 20261474/75 gehoeren Ast W).
+# Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
+#   pwsh -NoProfile -File tools/chains/entity_g4_cell_arena.ps1 -Cell b01 -Seed 1 [-WaitFor <status>] [-Threads 14] [-DryRun]
+param(
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
+    [int]$Threads = 14,
+    [string]$WaitFor = "",
+    [switch]$DryRun
+)
+$ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..\..")
+New-Item -ItemType Directory -Force logs | Out-Null
+$prefix = "g4_$Cell"
+$status = "logs/$($prefix)_arena_s$Seed.status"
+function Fail([string]$why, [int]$code = 1) {
+    if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }
+    Write-Host "FEHLER: $why"
+    exit $code
+}
+$cells = @{
+    b01 = @{ Ref = "g3-b31s{0}"; RefModel = "models/alphazero_g3-b31s{0}_moments_leafeu.onnx"; Tags = @{ 1 = "t120"; 2 = "t121" }; Seeds = @{ 1 = 20261476; 2 = 20261477 } }
+    b02 = @{ Ref = "g4-b01s{0}"; RefModel = "models/alphazero_g4-b01s{0}_leafeu.onnx"; Tags = @{ 1 = "t122"; 2 = "t123" }; Seeds = @{ 1 = 20261478; 2 = 20261479 } }
+}
+$c = $cells[$Cell]
+$tag = $c.Tags[$Seed]
+$arenaSeed = $c.Seeds[$Seed]
+$nameA = "g4-$($Cell)s$Seed"
+$nameB = $c.Ref -f $Seed
+$modelA = "models/alphazero_$($nameA)_leafeu.onnx"
+$modelB = $c.RefModel -f $Seed
+$specA = "models/$nameA.spec.json"
+$specB = "evaluations/artifacts/g3_b31st_specs/p2_g3-b31s$($Seed)_S.spec.json"
+
+if ($WaitFor -and -not $DryRun) {
+    "wartet auf $WaitFor seit $(Get-Date -Format s)" | Set-Content $status
+    Write-Host "=== $(Get-Date -Format s) wartet auf $WaitFor"
+    while ($true) {
+        $s = if (Test-Path $WaitFor) { (Get-Content $WaitFor -Raw).Trim() } else { "" }
+        if ($s -like "fertig*") { break }
+        if ($s -like "FEHLER*") { Fail "Vorlauf $WaitFor endete mit Fehler: $s" 2 }
+        Start-Sleep -Seconds 60
+    }
+}
+
+$shellEnv = @(Get-ChildItem Env: | Where-Object { $_.Name -like "MOSAIC_*" -and $_.Name -ne "MOSAIC_ENTITY_NATIVE" } | ForEach-Object { $_.Name })
+if ($shellEnv.Count -gt 0) { Fail "MOSAIC_*-Variablen in der Shell: $($shellEnv -join ', ') (entfernen)" 2 }
+foreach ($f in @($modelA, $modelB, $specA, $specB)) { if (-not (Test-Path $f)) { Fail "fehlt: $f" 2 } }
+if ((Get-FileHash $specA).Hash -ne (Get-FileHash $specB).Hash) { Fail "Specs der Seiten verschieden: $specA, $specB" 2 }
+$out = "evaluations/artifacts/$($prefix)_$($tag)_p2_$($nameA)_vs_$($nameB)_s$($arenaSeed)_fixed200.json"
+if (Test-Path $out) { Fail "liegt schon: $out" 2 }
+if (-not $DryRun) {
+    $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match 'paired_gating|self_play\.py' })
+    if ($busy.Count -gt 0) { Fail "andere Arena oder Erzeugung laeuft (PID $(($busy | ForEach-Object { $_.ProcessId }) -join ', '))" 2 }
+}
+$env:MOSAIC_ENTITY_NATIVE = "1"
+
+$arenaArgs = @("-X", "utf8", "-u", "tools/paired_gating.py",
+    "--model-a", $modelA, "--model-b", $modelB,
+    "--name-a", $nameA, "--name-b", $nameB, "--spec-a", $specA, "--spec-b", $specB,
+    "--max-pairs", "200", "--fixed-length", "--sims", "400", "--c-puct", "1.5", "--block-size", "5",
+    "--h1", "0.65", "--seed", "$arenaSeed", "--threads", "$Threads", "--board-calls", "sequential",
+    "--log-games", "--no-promote-winner", "--out", $out)
+if ($DryRun) { Write-Host "DRY-RUN Tag ${tag}: python $($arenaArgs -join ' ')"; exit 0 }
+
+$t0 = Get-Date
+"laeuft $nameA gegen $nameB Tag $tag Arena-Seed $arenaSeed seit $(Get-Date -Format s)" | Set-Content $status
+Write-Host "=== $(Get-Date -Format s) $nameA gegen $nameB (Tag $tag), Arena-Seed $arenaSeed"
+& python @arenaArgs
+if ($LASTEXITCODE -ne 0) { Fail "Arena endete mit Code $LASTEXITCODE" $LASTEXITCODE }
+$base = "evaluations/artifacts/$($prefix)_$($tag)_p2_$($nameA)_s$($arenaSeed)"
+& python -X utf8 tools/probes/arena_round_breakdown.py $out --out "$($base)_rounds.json"
+if ($LASTEXITCODE -ne 0) { Fail "Rundenauswertung ($LASTEXITCODE)" $LASTEXITCODE }
+& python -X utf8 -u tools/probes/arena_column_probe.py --artifact $out --out "$($base)_columns.json"
+if ($LASTEXITCODE -ne 0) { Fail "Spaltensonde ($LASTEXITCODE)" $LASTEXITCODE }
+& python -X utf8 -u tools/plate_points_from_arena.py $out --block 5 --out "$($base)_plate_points.json"
+if ($LASTEXITCODE -ne 0) { Fail "Plattenpunkte ($LASTEXITCODE)" $LASTEXITCODE }
+& python -X utf8 -u tools/probes/chip_usage_from_arena.py $out --block 5 --out "$($base)_chips.json"
+if ($LASTEXITCODE -ne 0) { Fail "Chip-Nutzung ($LASTEXITCODE)" $LASTEXITCODE }
+"fertig $(Get-Date -Format s) Tag $tag wanduhr_s $([int]((Get-Date) - $t0).TotalSeconds)" | Set-Content $status
+Write-Host "=== $(Get-Date -Format s) Arena $nameA gegen $nameB fertig"

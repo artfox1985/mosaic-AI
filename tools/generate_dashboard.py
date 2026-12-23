@@ -103,7 +103,7 @@ class Prereg:
 @dataclass
 class StatusFile:
     name: str         # Dateiname ohne .status
-    state: str        # laeuft / fertig / FEHLER / ABGEBROCHEN / unbekannt
+    state: str        # laeuft / fertig / FEHLER / ABGEBROCHEN / wartet / pausiert / unbekannt
     step: str
     when: str
     wall_s: float | None
@@ -159,7 +159,7 @@ def detect_parts(head_text: str, file_head: str) -> set:
 def parse_status(name: str, text: str) -> StatusFile:
     raw = " ".join(text.split())
     first = raw.split(" ", 1)[0] if raw else ""
-    state = first if first in ("laeuft", "fertig", "FEHLER", "ABGEBROCHEN") else "unbekannt"
+    state = first if first in ("laeuft", "fertig", "FEHLER", "ABGEBROCHEN", "wartet", "pausiert") else "unbekannt"
     m = ISO_RE.search(raw)
     w = WALL_RE.search(raw)
     step = ""
@@ -193,6 +193,19 @@ def status_pattern(ref: str) -> tuple[re.Pattern, int] | None:
     return re.compile(".+".join(re.escape(x) for x in parts)), literal
 
 
+def resolve_constants(ref: str, text: str) -> str:
+    """Setzt in eine Statusdatei-Nennung die Skript-Konstanten ein (`$prefix = "g4_wcheck"`, genau eine Zuweisung).
+    Ohne das wird `logs/$($prefix)_arena_s$Seed.status` zu `.+_arena_s.+` und zieht JEDE Arena-Statusdatei an.
+    Variablen im Wert (`"g4_$Cell"`) bleiben Platzhalter."""
+    for name in set(re.findall(r"\$\(?\$?(\w+)", ref)):
+        values = re.findall(rf'^[ \t]*\${name}[ \t]*=[ \t]*"([^"\n]*)"[ \t]*$', text, re.M)
+        if len(values) == 1:
+            # `$Cell` im Wert abgrenzen, sonst liest der Platzhalter `$Cell_arena_s` als EINEN Namen
+            values = [re.sub(r"\$(\w+)", r"$($\1)", values[0])]
+            ref = re.sub(rf"\$\(\${name}\)|\${name}\b", lambda _m: values[0], ref)
+    return ref
+
+
 def load_chains(chains_dir: Path | None = None) -> list[Chain]:
     chains_dir = chains_dir or CHAINS_DIR
     out = []
@@ -213,7 +226,7 @@ def load_chains(chains_dir: Path | None = None) -> list[Chain]:
         patterns = []
         seen = set()
         for ref in STATUS_REF_RE.findall(text):
-            pat = status_pattern(ref)
+            pat = status_pattern(resolve_constants(ref, text))
             if pat and pat[0].pattern not in seen:
                 seen.add(pat[0].pattern)
                 patterns.append((pat[0], pat[1], text.find(ref)))

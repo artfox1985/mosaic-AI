@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg gebaut (par.4 Nr. 1), Sonde nicht; Leseregel par.5 bestaetigt 2026-12-23. -->
+<!-- STATUS: OFFEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg und Sonde gebaut (par.4), Hauptlauf steht aus; Leseregel par.5 bestaetigt 2026-12-23. -->
 <!-- OFFEN: Laufzeit exklusiv messen (Rauchtest nur gebremst); Lauf nach Nutzer-Freigabe; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
 # Ausflug: welche Zugwahl an der Diskrepanz-Stelle?
 
@@ -129,4 +129,4 @@ Ertrag und Preis des Materials, nicht den Lerneffekt.
 
 ## par.7 Stand
 
-2026-12-23: vorregistriert, nichts gebaut.
+2026-12-23: vorregistriert; Engine-Einstieg und Sonde seither gebaut (par.4), Rauchtest gelaufen; Hauptlauf steht aus.

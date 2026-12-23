@@ -78,6 +78,20 @@ class DashboardTest(unittest.TestCase):
     def page(self, tasks=(), pc=None):
         return gd.render_page(gd.load_preregs(), list(tasks), pc, NOW)
 
+    def test_script_constant_in_status_name_is_resolved(self):
+        """`$prefix` des Skripts wird eingesetzt; eine Arena-Kette zieht nicht die Status aller Arenen an."""
+        for file, prefix in (("a.ps1", "g4_wcheck"), ("b.ps1", "g4_$Cell"), ("c.ps1", "g3_b31st")):
+            (self.ch / file).write_text(f'# Titel PREREG_x.md\n$prefix = "{prefix}"\n'
+                                        '$status = "logs/$($prefix)_arena_s$Seed.status"\n', encoding="utf-8")
+        for name in ("g4_wcheck_arena_s1", "g4_b01_arena_s1", "g3_b31st_arena_s2", "g3_b14_arena_s1"):
+            (self.lg / f"{name}.status").write_text("fertig 2026-12-23T01:00:00", encoding="utf-8")
+        chains = gd.load_chains()
+        orphans = gd.assign_statuses(chains, gd.load_statuses())
+        got = {c.file: [s.name for s in c.statuses] for c in chains}
+        self.assertEqual(got, {"a.ps1": ["g4_wcheck_arena_s1"], "b.ps1": ["g4_b01_arena_s1"], "c.ps1": ["g3_b31st_arena_s2"]})
+        self.assertEqual([s.name for s in orphans], ["g3_b14_arena_s1"])
+        self.assertEqual(gd.parse_status("x", "wartet auf y seit 2026-12-23T01:00:00").state, "wartet")
+
     def test_status_parsing(self):
         """`parse_status` (Zeilenvarianten) und `status_pattern` (Platzhalter): reine Funktionen."""
         with self.subTest(case="parse_laeuft"):
