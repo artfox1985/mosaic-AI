@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Zeilenmaske fuer Weg-C- und Ausflug-Kontrast bauen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Netz-Audit vor dem ersten Training (par.11d); Trainings nach par.12 bauen und fahren; Zeilenmaske fuer Weg-C- und Ausflug-Kontrast bauen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1292,6 +1292,24 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    volle Reihen 0,215 / 0,205 / 0,214 je Seite (policy / dice / Ausflug). Vermerk: waehrend der Erzeugung lief eine
    restic-Bereinigung einer anderen Sitzung (Commit `0f108072`); Nebenlast verfaelscht Self-Play-Partien nach CLAUDE.md
    "nicht gemessen", die Vollstaendigkeit ist davon unberuehrt.
+   **ERGEBNIS Pflichtpruefungen Seed 2 (2026-12-23, Erzeugung auf der zweiten Maschine): GRUEN.** Uebertragung: 2.004 Dateien,
+   jeder SHA-256 gleich der Hashliste von drueben (`logs/g4_s2_pull.status`). (a) Manifest-Diff aller neun Laeufe gegen die
+   Probe-Chunks: abweichend nur Netz und Spec (Seed 2), Version, Seed, Partienzahl, Ausgabeordner, Chunk (Ausflug 40), Threads
+   (16 oder 25 statt 10), `tag` der zwei Nachspiele, `git_commit`. (b) `stack_draw_research` true in allen neun. (c) Vollstaendigkeit
+   (`tools/probes/corpus_completeness_check.py`, Artefakte `corpus_completeness_g4_s2_{policy,dice-v2-r1,excursion}.json`; Einheit
+   Trajektorien): 11.000 / 2.000 / 7.040, unvollstaendig 0, Inhalts-Dubletten 0, jede Datei 10 Partien; Records 2.254.847 / 406.787 /
+   1.221.566. **Standby-Schaden:** 22 abgeschnittene Partien (c11 9, c13 13) sind mit denselben Seeds nachgespielt; die drei
+   ersetzten Dateien (`_20261221_1920_g590`, `_2306_g660`, `_2311_g670`) tragen genau diese 22 Indizes und je 10 komplette
+   Partien. Determinismus der 45 unversehrten Partien: Angabe des Berichts `data/report_g4_s2.md`, hier nicht nachgeprueft.
+   Tor 0 (`corpus_sanity_g4_s2_*.json`, policy / dice / Ausflug, je Seite): eigene Punkte 64,04 / 61,69 / 63,37, Strafleiste
+   5,55 / 5,71 / 5,30 Steine, volle Spalten 1,16 / 1,10 / 1,14, volle Reihen 0,193 / 0,163 / 0,192. Volle Reihen liegen in allen drei
+   Klassen unter Seed 1 (0,215 / 0,205 / 0,214; Halbbreite policy 0,006), dafuer mehr Ertrag auf Platte k3 (policy 5,59 gegen 5,10);
+   Erzeuger ist ein anderes Netz (g3-b31s2), die Ursache ist nicht untersucht.
+   **Fenster gebaut (2026-12-23):** `tools/build_window_entity_g4.py`, 5.200 Dateien (4.000 Erzeuger, 1.200 Altbestand), halbes
+   Fenster 2.600 in gleicher Mischung, Val 100 Dateien, enthalten in beiden; `MOSAIC_VAL_POOL` steht im Rezept.
+   **Gegenprobe zum Schalter `prior_only_rounds` (2026-12-23):** 300 zufaellige Drafting-Records aus 10 g3-b31s1-policy-Dateien,
+   Einheit Anteil Records: Netzfavorit gleich Favorit des Suchziels 0,60 (Gleichverteilung 0,22), Suchfavorit unter den vier
+   hoechsten Priors 0,93. Der Schalter spielt also wirklich den Netzfavoriten; ein Abbildungsfehler haette Zufallsniveau.
    **Cache-Inventar nach den Loeschungen (2026-12-20):** `tools/cache_inventory.py --orphans` meldet 0 Waisen (6.200
    Bloecke, 2,43 GB, zu 1.490 Korpusdateien in `data/`).
    **Fensterbauer korrigiert (2026-12-21):** `generator_classes` in `tools/build_window_entity_g4.py` ueberspringt
