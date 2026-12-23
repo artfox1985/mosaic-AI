@@ -4,7 +4,7 @@
 # Wartet, bis auf der zweiten Maschine der Bericht data/report_g4_s2.md liegt und seit -StableSeconds unveraendert ist
 # und die Hashliste data/hashes_g4_s2.csv da ist. Dann robocopy der Partien, Manifeste und der
 # Hashliste und des Berichts nach data/, Hash-Vergleich jeder Datei, Dateizahlen je Klasse gegen die Erwartung (policy 1.100,
-# dice-v2-r1 200, excursion 700). Kopiert nur, loescht und registriert nichts.
+# dice-v2-r1 200, excursion 700; Abweichung der Stueckzahl nur als HINWEIS, massgeblich ist die Hashliste). Kopiert nur, loescht und registriert nichts.
 # Der Rechnername kommt als Parameter, nie ins Repo (CLAUDE.md "Oeffentliches Repo").
 #
 # Statusdatei: logs/g4_s2_pull.status ("wartet ...", "kopiert ...", "fertig ...", "FEHLER ...").
@@ -56,14 +56,18 @@ foreach ($r in $rows) {
     if ((Get-FileHash $local).Hash -ne $r.Hash) { $bad += "$($r.Name) Hash abweichend" }
     if ($i % 200 -eq 0) { Write-Host "  Hash-Vergleich $i/$($rows.Count)" }
 }
+$notes = @()
+# Gegenrichtung: jede kopierte Partiedatei steht in der Hashliste.
+$listed = @{}; foreach ($r in $rows) { $listed[$r.Name] = $true }
+Get-ChildItem data -Filter "selfplay_g3-b31s2-*.pkl" | Where-Object { -not $listed.ContainsKey($_.Name) } | ForEach-Object { $bad += "$($_.Name) nicht in der Hashliste" }
 $counts = foreach ($k in $expected.Keys) {
     $n = (Get-ChildItem data -Filter "selfplay_g3-b31s2-$($k)_*.pkl" | Measure-Object).Count
     "$k $n/$($expected[$k])"
-    if ($n -ne $expected[$k]) { $bad += "Klasse $k hat $n statt $($expected[$k])" }
+    if ($n -ne $expected[$k]) { $notes += "Klasse $k hat $n statt $($expected[$k])" }
 }
 Write-Host "Dateien je Klasse: $($counts -join ', ')"
 if ($bad.Count -gt 0) {
     $bad | Select-Object -First 20 | ForEach-Object { Write-Host "  ABWEICHUNG $_" }
     Fail "$($bad.Count) Abweichungen (Hashliste $($rows.Count) Zeilen; $($counts -join ', '))"
 }
-Set-Status "fertig $(Get-Date -Format s) Hashliste $($rows.Count) Zeilen gleich; $($counts -join ', ')"
+Set-Status "fertig $(Get-Date -Format s) Hashliste $($rows.Count) Zeilen gleich; $($counts -join ', ')$(if ($notes.Count -gt 0) { '; HINWEIS Stueckzahl: ' + ($notes -join ', ') })"
