@@ -27,7 +27,8 @@ Je Netz (g3-b31; g2-b90 beschreibend) und Stellung:
 Aufschlag Stufe X = Fehler(X) - Fehler(eigene F0: g3-b31 F0, g2-b90 F1); D_gen = Fehler(g2-b90 auf F0) -
 Fehler(g3-b31 auf F0). CI: Datei-Bootstrap (Datei der Herkunft), 1.000 Ziehungen; Differenzen zwischen Stufen sind
 UNGEPAART (verschiedene Stellungen) und werden aus getrennten Bootstraps gebildet (CI-Grenzen beider Mittel).
-Leseregel par.6 ist ein VORSCHLAG (nicht bestaetigt); die Sonde schreibt nur die Zahlen, kein Verdikt.
+Die Sonde schreibt nur die Zahlen, kein Verdikt; die Leseregel par.6 (bestaetigt 2026-12-23) wird beim Registrieren
+ausgewertet.
 """
 from __future__ import annotations
 
@@ -310,7 +311,7 @@ def main() -> int:
                       "Bootstrap ueber Dateien der Herkunft",
         "einheiten": {"value_brier": "Brier, (Netz - Referenz)^2, Siegwahrscheinlichkeit 0..1",
                       "policy_kl": "KL nats, Ref-Besuche || Netz-Prior", "move_agree": "Anteil 0..1"},
-        "leseregel": "par.6 Vorschlag, nicht bestaetigt: die Sonde schreibt kein Verdikt",
+        "leseregel": "par.6 (bestaetigt 2026-12-23) wird beim Registrieren ausgewertet, die Sonde schreibt kein Verdikt",
         "args": vars(args), "netze": {n: {"model": m, "specs": s} for n, (m, s) in nets.items()},
         "auswahl": sel, "ergebnis": summary,
         "aufschlag": surcharges(summary, own_f0) if can_surcharge else None,

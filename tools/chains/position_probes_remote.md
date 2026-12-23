@@ -5,8 +5,10 @@ Geschrieben am 2026-12-23 (Nutzer: *"die maschine ist wieder lokal da. schreib d
 gelten die Preregs. Verbindung: `docs/additional_machine.md` Abschnitt 0, **Weg A** (Freigaben im Heimnetz,
 Platzhalter HAUPTMASCHINE / ZWEITMASCHINE). Der Code kommt aus der Freigabe der Hauptmaschine, nicht ueber GitHub.
 
-**Gestartet wird erst, wenn zwei Dinge vorliegen:** die Freigabe des Nutzers fuer die Hauptlaeufe und ein freies
-Fenster auf dieser Maschine. Ueber das Fenster entscheidet die Sitzung, die die g4-Kette fuehrt: hier laufen davor
+**Freigabe des Nutzers liegt vor** (2026-12-23: *"ja ist bestätigt und freigegeben"*). **Gestartet wird, sobald ein freies
+Fenster auf dieser Maschine da ist:** nach dem Ende des Vergleichskorpus (`data/compare_g4_nost`), nicht
+dazwischen (der ganze Korpus soll mit einem Wheel entstehen). Ueber das Fenster entscheidet die Sitzung, die die
+g4-Kette fuehrt: hier laufen davor
 Seed 2 der g4-Erzeugung (`tools/chains/entity_g4_generation_s2_remote.md`), die Thread-Skalierung (dort Abschnitt 6)
 und der Vergleichskorpus (dort Abschnitt 7). Die Sonden laufen NICHT neben einem dieser Laeufe: ihre Laufzeit soll
 hier exklusiv gemessen werden, weil sie auf der Hauptmaschine nur gebremst vorliegt.
@@ -94,7 +96,7 @@ python -X utf8 -u tools/probes/foreign_position_baseline.py --data-dir data/posi
 
 Die Sonde liest die Stufen F0 (g3-b31s1-policy), F1 (g2-b90s1), F2 (g1-b58-g3), F3 (Tessa, ueber die Bruecke mit
 nachgetragenen Knoten-Schaltern), F0B, P1 und P3, je 2.000 Stellungen, und fragt beide Netze. Sie schreibt KEIN
-Verdikt (Leseregel par.6 der Prereg ist noch nicht bestaetigt).
+Verdikt; die Leseregel par.6 (bestaetigt 2026-12-23) wertet die Hauptmaschine aus.
 
 ## 5. Ruecktransport und Bericht
 

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde gebaut und im Rauchtest (par.5), Hauptlauf steht aus; Leseregel par.6. -->
-<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Hauptlauf auf der Zweitmaschine (tools/chains/position_probes_remote.md), Nutzer-Freigabe und Fenster nach der g4-Kette -->
+<!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde gebaut und im Rauchtest (par.5), Hauptlauf steht aus (Zweitmaschine, freigegeben 2026-12-23); Leseregel par.6 bestaetigt 2026-12-23. -->
+<!-- OFFEN: Hauptlauf auf der Zweitmaschine (tools/chains/position_probes_remote.md), Fenster nach dem Vergleichskorpus der g4-Kette; Sonde schreibt das Verdikt noch nicht selbst (par.6 auswerten) -->
 # Basislinie: Fremdheitsaufschlag des Erzeugers g3-b31
 
 ## par.1 Auftrag und Bezug
@@ -154,7 +154,7 @@ grob; HERLEITUNG).
    Stufen x 2.000 plus 2.000 Brueckenkontrolle = 14.000 Referenzsuchen zu rund 0,42 s, rund 100 min; dazu die
    Netzsuchen (2 Netze, einfache Sims). Nicht gemessen.
 
-## par.6 Leseregel (Vorschlag, nicht bestaetigt)
+## par.6 Leseregel (vom Nutzer bestaetigt 2026-12-23: "ja ist bestätigt und freigegeben"; F3 gilt nach par.5 nur fuer Vollknoten)
 
 Die Schwellen sind Setzungen; gelesen wird die CI. Entscheidend ist der Wertfehler, die Zugwahl wird mitgelesen.
 - **Problem gezeigt:** Aufschlag des Wertfehlers von g3-b31 groesser als `D_gen` mit CI ganz darueber, in mindestens
