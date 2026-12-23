@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Leseregeln Weg-C- und Ausflug-Kontrast, Nutzer-Entscheid offen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Pflichtpruefungen Manifest-Diff, Vollstaendigkeit und Tor 0 fuer Seed 2 nach dessen Erzeugung fahren (par.11d Nr. 9); Trainings nach par.12 bauen und fahren; Zeilenmaske fuer Weg-C- und Ausflug-Kontrast bauen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1404,8 +1404,7 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
    Kaltstarts und Lernrate sind vor dem Start festzulegen, fuer g4-b04, g4-b05 und g4-b09 gleich.
 3. **Lambda (T1)** ist kein Ast dieses Plans, sondern ein eigener Sweep mit und ohne Rundenabhaengigkeit:
    `PREREG_entity_g4_lambda_sweep.md`. Sein Bezug ist g4-b01.
-4. **Weg C.** Arme und Maske nach `PREREG_entity_deviation_excursion_benefit.md` par.10.6; Zeilenmaske nicht gebaut. Die
-   Leseregel dort ist Vorschlag und wird vor dem Start zur Bestaetigung vorgelegt.
+4. **Weg C.** Arme und Maske nach `PREREG_entity_deviation_excursion_benefit.md` par.10.6; Zeilenmaske nicht gebaut. Leseregel: Nr. 7.
 5. **Korpus ohne ST.** Form S (ohne ST, mit S; Nutzer 2026-12-23), gleiche Rechenzeit, gleiche Epochenzahl, Regeln in
    `PREREG_entity_generation_cost.md` par.14. In g4-b08 und g4-b09 ist die Klassen-Dreiheit des Erzeuger-Seeds 1 gemeinsam
    ersetzt; welche Klasse traegt, trennt das nicht. Verdikt vor der g5-Erzeugung.
@@ -1414,9 +1413,23 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
    `PREREG_entity_deviation_excursion_benefit.md` par.10.6, Abschnitt "Ausflug-Kontrast": in g4-b16 stehen die
    Ausflugs-Records (`excursion_branch`) auf Gewicht 0 (Policy und Wert), in g4-b15 dieselbe Zahl Zeilen je Runde
    ausserhalb; die Hauptpartien der Klasse bleiben in beiden Armen. Derselbe Maskenbauer wie Nr. 4, zweite Maske; nicht
-   gebaut, er zaehlt den Anteil am g4-Fenster nach. Die Leseregel dort ist Vorschlag und wird vor dem Start mit der aus
-   Nr. 4 zur Bestaetigung vorgelegt; dabei ist zu klaeren, ob "kein Nachweis" die Klasse wirklich streicht, denn die Arena
-   loest erst rund 1,2 bis 1,5 Punkte auf. Verdikt vor dem Rezept der g5-Erzeugung.
+   gebaut, er zaehlt den Anteil am g4-Fenster nach. Leseregel: Nr. 7. Verdikt vor dem Rezept der g5-Erzeugung.
+
+7. **Massstab fuer Weg C und Ausflug (Nutzer 2026-12-23: *"dann ist die frage nach nutzen (=trainingseffekt, vielfalt,
+   diskrepanz) nach rechenzeit wenn die klasse nicht schadet"*).** Der Grundsatz ersetzt den Vorschlag "kein Nachweis =
+   Klasse faellt" aus `PREREG_entity_deviation_excursion_benefit.md` par.10.6. Die Ausformung unten ist vom Nutzer
+   BESTAETIGT (2026-12-23: *"Ja, passt so"*), vor Bau und Lauf:
+   - **Schritt 1, Schaden:** Arena mit gegen ohne, gepoolt 80 Bloecke. z <= -2: die Klasse faellt. z >= 2: sie bleibt.
+   - **Schritt 2, dazwischen:** Nutzen je Rechenstunde gegen gewoehnliche Partien derselben Suchform, in drei Groessen:
+     Trainingseffekt (Policy-Ueberschuss in nats und Wert-Brier auf g4-Val und g3-Val, mit gegen ohne), Vielfalt
+     (Fremdheitsaufschlag, ebd. par.10.8), Diskrepanz (KL Suche gegen Prior je Record der Klasse,
+     `tools/probes/net_search_divergence.py`). Kosten: Sekunden je Trainingszeile aus den `laufzeit`-Bloecken der
+     Erzeugung. Die Klasse bleibt, wenn mindestens eine Groesse je Rechenstunde signifikant besser und keine signifikant
+     schlechter ist; sonst geht ihre Rechenzeit in gewoehnliche Partien.
+   - **Falle bei den Kosten:** der Ausflug laeuft im Einpass, die Klasse policy mit S. Ihre Sekunden je Partie sind darum
+     nicht direkt vergleichbar; der Unterschied der Suchform gehoert herausgerechnet, nicht der Klasse gutgeschrieben.
+   - Grenze: "kein Schaden nachgewiesen" ist bei einer Aufloesung von rund 1,2 bis 1,5 Punkten kein Beleg fuer "schadet
+     nicht".
 
 **Leseregel der Arenen** (alle Aeste ausser Nr. 4 und 6): gepaart, je Seed 200 Paare @400, Blockgroesse 5, gepoolt 80 Bloecke,
 Margin je Partie. z >= 2 traegt, z <= -2 verliert, dazwischen "kein Unterschied nachgewiesen". Beide Seiten spielen dieselbe

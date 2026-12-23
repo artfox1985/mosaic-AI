@@ -1036,7 +1036,8 @@ je Seed-Paar, Blockgroesse 5, Margin je Partie auf Block-Ebene, beide Seeds zusa
 #### Ausflug-Kontrast (eingetragen 2026-12-20 mit der Korrektur in par.10.4f; VERSCHOBEN wie der Weg-C-Kontrast, nichts gebaut)
 
 **Im g4-Trainingsplan seit 2026-12-23** als g4-b15 (mit) gegen g4-b16 (ohne), Form Zeilenmaske
-(`PREREG_entity_g4_experiment_plan.md` par.12 Nr. 6; Nutzer: *"Ja, aufnehmen"*). Leseregel unten weiter unbestaetigt.
+(`PREREG_entity_g4_experiment_plan.md` par.12 Nr. 6; Nutzer: *"Ja, aufnehmen"*). Fuer beide Kontraste (Weg C und
+Ausflug) gilt die bestaetigte Leseregel dort in Nr. 7; die Vorschlaege in diesem Abschnitt sind damit abgeloest.
 
 Frage: traegt die Klasse `excursion` in der Entity-Linie, wie in v28 in der 2D-Linie (par.10.4f)? Fenster und
 Leseregel sind Vorschlag des Koordinators, NICHT bestaetigt; vor dem Start vorzulegen.
