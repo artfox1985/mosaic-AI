@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg gebaut (par.4 Nr. 1), Sonde nicht; Leseregel par.5 bestaetigt 2026-12-23. -->
-<!-- OFFEN: Wheel mit net_glance tauschen, Anker-Drift und Bitgleich (Luecke der g4-Kette abwarten); Rauchtest mit Laufzeit an 50 Stellen; Lauf nach Nutzer-Freigabe; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
+<!-- OFFEN: Laufzeit exklusiv messen (Rauchtest nur gebremst); Lauf nach Nutzer-Freigabe; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
 # Ausflug: welche Zugwahl an der Diskrepanz-Stelle?
 
 ## par.1 Auftrag und Ausgangslage
@@ -94,6 +94,16 @@ Seed. Einheit: Wert je Stelle.
    - Spec: die der Klasse `s1-excursion` (`g3-b31s1_st_onepass.spec.json`), Baumwiederverwendung aus.
    - Kinder ausserhalb des Draftings (Rundenende) haben keine Referenz und werden gezaehlt; gepaart wird nur ueber
      Stellen, an denen beide Regeln einen Wert haben.
+   **Rauchtest 2026-12-23** (Wheel mit `net_glance`, installiert von der g4-Sitzung, Engine-Stand `033b4753`;
+   Artefakt `evaluations/artifacts/excursion_move_choice_smoke50.json`): 50 Stellen aus 25 Dateien, 250 Kinder
+   gewaehlt, 5 Kinder ausserhalb des Draftings (eine Stelle am Rundenende), 10 ohne Referenzwert (zwei Stellen, an
+   denen jedes Kind nur eine legale Aktion hat), eine Stelle mit R0 gleich dem Suchzug. Werte je Regel n = 46 bis
+   47 Stellen. Rauschboden an 20 Kindern: mittlere |Brier-Differenz| 0,0011. Die Mechanik traegt. Inhaltlich
+   ist bei n = 50 nichts zu lesen: alle b-Differenzen schliessen 0 ein. Zugverlust (a) von R1 gegen R0 +0,027
+   [0,007; 0,048]. Temperatur-Mischung gezogen: 39 / 8 / 3 von 50.
+   **Laufzeit, GEBREMST** (neben einer Arena mit 14 Threads, Sonde mit 4 Threads): 619 s Wanduhr, 12,4 s je Stelle.
+   Fuer 1.000 Stellen unter diesen Bedingungen rund 3,4 h (HERLEITUNG, linear); exklusiv mit allen Kernen nicht
+   gemessen.
 3. Kosten (HERLEITUNG aus 0,42 s je 16-fach-Referenz, `PREREG_entity_deviation_excursion_benefit.md` par.10.8
    Nr. 6): 5.200 Referenzsuchen, rund 36 min. Vorher an 50 Stellen messen.
 

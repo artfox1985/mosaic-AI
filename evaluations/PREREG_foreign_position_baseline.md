@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde nicht gebaut; Leseregel par.6. -->
-<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Rauchtest mit Laufzeit an 200 Stellungen nach dem Wheel-Tausch (net_glance); Lauf nach Nutzer-Freigabe -->
+<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Laufzeit exklusiv messen; Lauf nach Nutzer-Freigabe -->
 # Basislinie: Fremdheitsaufschlag des Erzeugers g3-b31
 
 ## par.1 Auftrag und Bezug
@@ -97,6 +97,51 @@ grob; HERLEITUNG).
    die Sonde gibt dafuer die Spanne aus den CI-Grenzen beider Mittel aus, kein gepaartes CI. g2-b90 = Netz
    `alphazero_g2-b87s1_leafeu.onnx` mit Spec `g2-b90s1.spec.json` (Bauform `single_pass_target_quality_probe.py`).
    Die Sonde schreibt kein Verdikt, solange par.6 nicht bestaetigt ist.
+   **Rauchtest 2026-12-23** (Wheel mit `net_glance`, Engine-Stand `033b4753`; Artefakt
+   `evaluations/artifacts/foreign_position_baseline_smoke30.json`): 30 Stellungen je Stufe, 7 Stufen, 210
+   Stellungen. Brueckenfehler 0, Zufallsgang ohne Verluste, 2 P3-Stellungen ohne Wert (nur eine legale Aktion).
+   Die Mechanik traegt. Bei n = 30 sind die Zahlen keine Befunde, mit EINER Ausnahme, die vor dem Hauptlauf zu
+   klaeren ist: **die Bruecke verfaelscht die Policy-KL.** Auf denselben 30 Stellungen ist die KL von g3-b31
+   exakt 0,89 nats, ueber die Bruecke (F0B) 4,90 nats; der Wertfehler bleibt gleich (Brier 0,0014 gegen 0,0015).
+   F3 laeuft ueber die Bruecke und zeigt 2,24 nats. Solange das nicht erklaert ist, ist F3 nur im Wertfehler
+   lesbar (Regel par.6 letzter Punkt).
+   **Ursache (Befund der g4-Sitzung 2026-12-23, von mir nachgeprueft):** `state_json_to_exact_json` verliert
+   angefangene Teilzuege und die Knoten-Schalter. Nachpruefung: 60 Drafting-Records (jeder 5. mit exakten Feldern)
+   der ersten Datei `selfplay_g3-b31s1-policy_*`, `union_state_json` gegen das Brueckenergebnis:
+   `extended_action_nodes_exact` und `stack_stop_node_exact` weichen in 60/60 ab, `pending_stage` in 17/60 (genau
+   die 17, in denen es exakt gesetzt ist), die Laenge von `valid_moves` in 15/60. Die g4-Sitzung fand an ihrer
+   Stichprobe (jeder 5. der ersten 300 Records) 60/60, 9/60 und 7/60 und dazu geleerte `dome_pool_known_blocks`
+   (14/60, von mir nicht geprueft). An Teilknoten vergleicht die KL damit Policies ueber verschiedene
+   Aktionsmengen. Dass das den Sprung 0,89 -> 4,90 erklaert, ist HERLEITUNG, nicht gemessen; Pruefung: F0B-KL nach
+   `pending_stage` gesetzt / nicht gesetzt trennen (die Rauchtest-Sonde schreibt keine Zeilen je Stellung, das
+   muss sie dafuer noch).
+   Betrifft auch jede andere Messung, die Policy-Groessen ueber die Bruecke liest.
+   **Nutzer-Entscheid 2026-12-23: "Felder nachtragen". Umgesetzt, soweit moeglich:**
+   - Die Tessa-Records tragen KEINE exakten Felder (0 von 1.531 Drafting-Records der ersten Datei), und ihr
+     Trainingszustand enthaelt die Teilzug-Felder nicht (Mond-Reihenfolge ohne Fabrik und Reihenfolge,
+     Kuppel-Rotation ohne Platte und Zielfeld). Teilzuege sind damit nicht rekonstruierbar.
+   - Die Knoten-Schalter sind nachtragbar: in g3-b31 sind sie Konstanten (`[true, true]` in 4.603 von 4.603
+     Drafting-Records dreier Dateien). Tessa hat dieselbe Knotenstruktur (dieselben Aktionstypen inkl.
+     `choose_moon_top` und `choose_dome_rotation`, drei Dateien je Korpus); dass ihre Schalter ebenfalls an waren,
+     ist daraus HERLEITUNG.
+   - Messung ohne Suche, 400 Drafting-Stellungen aus zwei g3-b31-Dateien, Netz-Prior am exakten gegen den
+     Brueckenzustand: Vollknoten (n = 277) gleiche Aktionsmenge 257/277 und mittlere KL 0,91 nats ohne
+     Nachtrag, 277/277 und 0,003 nats MIT nachgetragenen Schaltern; Teilknoten (n = 123) in beiden Faellen 0/123.
+     Restabweichung der Siegwahrscheinlichkeit im Mittel 0,005 (Determinisierung der verdeckten Information,
+     dieselbe Klasse wie die der Suche).
+   - Sonde: `BRIDGE_SWITCHES` werden nach der Bruecke gesetzt; Teilknoten (an den Aktionstypen erkannt) fallen in
+     den Brueckenstufen F3 und F0B heraus. Bezug fuer beide ist die neue Auswertungsstufe F0V (die Vollknoten von
+     F0, keine eigene Suche). Das Artefakt traegt jetzt Zeilen je Stellung.
+   - Rauchtest danach (F0, F0B, F3 je 30, nur g3-b31, GEBREMST 345 s; Artefakt
+     `evaluations/artifacts/foreign_position_baseline_bridge_smoke30.json`): auf denselben 25 Vollknoten
+     Policy-KL F0B 1,017 gegen F0V 1,023 nats, Brier 0,0015 gegen 0,0014. Der Brueckenfehler der KL ist damit
+     behoben. F3 liegt bei 0,79 nats (vorher 2,24). Die CI-Spannen dieses Rauchtests sind wegen weniger Dateien
+     nicht belastbar.
+   - Folge fuer die Lesart: F3 misst nur noch Vollknoten. Ein Fremdheitsaufschlag an Teilknoten ist fuer Tessa
+     nicht messbar.
+   **Laufzeit, GEBREMST** (neben einer Arena mit 14 Threads, Sonde mit 4 Threads): 594 s Wanduhr, 2,83 s je
+   Stellung, je Stufe 1,5 bis 4,5 s. Fuer 7 x 2.000 Stellungen unter diesen Bedingungen rund 11 h (HERLEITUNG,
+   linear); exklusiv mit allen Kernen nicht gemessen.
 2. **P-Stufen-Generator: offen.** Gemeinsamer Baustein mit `PREREG_excursion_move_choice.md` par.4 Nr. 1
    (Einstieg "Aktion auf Zustand anwenden"). **Erledigt 2026-12-23:** `apply_action_states_json_batch` ist gebaut;
    die P-Stufen ziehen je Schritt eine Aktion gleichverteilt aus `valid_actions` des Folgezustands (Bau-Notiz:

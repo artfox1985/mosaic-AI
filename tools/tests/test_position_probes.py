@@ -143,7 +143,7 @@ def test_metric_rows_and_verdict():
 
 
 def test_baseline_candidate_filter_f0_before_site():
-    base = {"state": {"phase": "drafting", "round": 1, "valid_moves": []}, "valid_actions": [1, 2],
+    base = {"state": {"phase": "drafting", "round": 1, "valid_moves": []}, "valid_actions": [{"type": "stone"}, {"type": "stone"}],
             "state_exact_fields": {}}
     assert fpb.is_candidate(dict(base), "F0", True)
     assert fpb.is_candidate(dict(base, deviation={"rel": -1}), "F0", True)
@@ -151,6 +151,15 @@ def test_baseline_candidate_filter_f0_before_site():
     assert fpb.is_candidate(dict(base, deviation={"rel": 1}), "F1", True)
     no_exact = {k: v for k, v in base.items() if k != "state_exact_fields"}
     assert not fpb.is_candidate(no_exact, "F1", True) and fpb.is_candidate(no_exact, "F3", False)
+
+
+def test_baseline_sub_node_excluded_only_for_bridge():
+    base = {"state": {"phase": "drafting", "round": 1, "valid_moves": []}}
+    sub = dict(base, valid_actions=[{"type": "choose_moon_top"}, {"type": "choose_moon_top"}])
+    full = dict(base, valid_actions=[{"type": "stone"}, {"type": "stone"}])
+    assert fpb.is_sub_node(sub) and not fpb.is_sub_node(full)
+    assert not fpb.is_candidate(sub, "F3", False) and fpb.is_candidate(full, "F3", False)
+    assert fpb.is_candidate(dict(sub, state_exact_fields={}), "F1", True)
 
 
 def test_baseline_surcharge_and_dgen():

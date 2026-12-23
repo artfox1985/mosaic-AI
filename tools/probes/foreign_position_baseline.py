@@ -9,7 +9,14 @@ Partie hoechstens `--per-game`):
   F0  g3-b31 selbst, nur Records VOR der Weg-C-Stelle (`deviation.rel == -1`; Partien ohne Abweichung ganz)
   F1  g2-b90, F2 g1-b58, beide exakt
   F3  Tessa v35-b16, ueber die Bruecke `state_json_to_exact_json` (eine Determinisierung je Stellung)
-  F0B dieselben Stellungen wie F0, ueber die Bruecke (Brueckenfehler = F0B - F0)
+  F0B dieselben Stellungen wie F0 (nur Vollknoten), ueber die Bruecke (Brueckenfehler = F0B - F0V)
+  F0V Auswertungsstufe: die Vollknoten-Stellungen von F0 (keine eigene Suche), Bezug fuer F3 und F0B
+Bruecke (PREREG_foreign_position_baseline.md par.5 Nr. 1, Nutzer-Entscheid 2026-12-23 "Felder nachtragen"): die
+Bruecke verliert die Knoten-Schalter und angefangene Teilzuege. Die Schalter werden nachgetragen
+(`BRIDGE_SWITCHES`, in g3-b31 Konstante); Teilknoten (Aktionstypen `SUB_NODE_TYPES`) sind aus dem Trainingszustand
+nicht rekonstruierbar und fallen in den Brueckenstufen heraus. Gemessen ohne Suche an 400 F0-Stellungen: mit
+nachgetragenen Schaltern gleiche Aktionsmenge an 277/277 Vollknoten, mittlere Prior-KL exakt gegen Bruecke 0,003
+nats (ohne: 257/277, 0,91); an Teilknoten 0/123.
   P1, P3  aus F0, danach 1 bzw. 3 gleichverteilte legale Zuege (beide Seiten, ueber
       `apply_action_states_json_batch`); endet das Drafting vorher, wird die Stellung verworfen und gezaehlt
 Referenz: Arena-Suche von g3-b31 mit `--ref-factor`-fachen Spec-Budgets, eine je Stellung.
@@ -46,6 +53,8 @@ STAGE_SOURCES = {
     "F3": ("selfplay_v35-b16-policy-s400-k12_*.pkl", "bridge"),
 }
 WALK_STAGES = {"P1": 1, "P3": 3}
+SUB_NODE_TYPES = frozenset({"choose_moon_top", "choose_dome_rotation", "choose_return_first"})
+BRIDGE_SWITCHES = {"extended_action_nodes_exact": [True, True], "stack_stop_node_exact": [True, True]}
 METRICS = ("value_brier", "policy_kl", "move_agree")
 SELECT_SEED = 20261228
 WALK_SEED = 20261229
@@ -57,10 +66,17 @@ GLANCE_SEED_BASE = 20270102_000000
 
 # ---------------------------------------------------------------- Auswahl
 
+def is_sub_node(rec: dict) -> bool:
+    """Angefangener Teilzug (Mond-Reihenfolge, Kuppel-Rotation, Rueckgabe-Reihenfolge), an den Aktionstypen."""
+    return bool({a.get("type") for a in rec.get("valid_actions") or []} & SUB_NODE_TYPES)
+
+
 def is_candidate(rec: dict, stage: str, need_exact: bool) -> bool:
     if not pc.is_drafting_decision(rec) or len(rec.get("valid_actions") or []) < 2:
         return False
     if need_exact and "state_exact_fields" not in rec:
+        return False
+    if not need_exact and is_sub_node(rec):
         return False
     if stage == "F0":
         dev = rec.get("deviation")
@@ -91,7 +107,7 @@ def select_stage(files: list[str], stage: str, mode: str, n: int, per_game: int,
             for j in rng.permutation(len(cands))[:per_game]:
                 r = cands[int(j)]
                 out.append({"stage": stage, "file": os.path.basename(files[fi]), "game_id": gid,
-                            "round": int(r["state"]["round"]),
+                            "round": int(r["state"]["round"]), "sub_node": is_sub_node(r),
                             "state_json": pc.union_state_json(r) if mode == "exact" else None,
                             "raw_state": json.dumps(r["state"]) if mode == "bridge" or stage == "F0" else None})
                 if len(out) >= n:
@@ -101,11 +117,14 @@ def select_stage(files: list[str], stage: str, mode: str, n: int, per_game: int,
 
 
 def bridge(mr, positions: list[dict], seed_base: int) -> int:
-    """Setzt `state_json` ueber die Bruecke; gibt die Zahl der Fehler zurueck (Stellung ohne Zustand)."""
+    """Setzt `state_json` ueber die Bruecke und traegt die Knoten-Schalter nach; gibt die Zahl der Fehler zurueck
+    (Stellung ohne Zustand)."""
     errors = 0
     for i, p in enumerate(positions):
         try:
-            p["state_json"] = mr.state_json_to_exact_json(p["raw_state"], seed_base + i)
+            st = json.loads(mr.state_json_to_exact_json(p["raw_state"], seed_base + i))
+            st.update(BRIDGE_SWITCHES)
+            p["state_json"] = json.dumps(st)
         except ValueError as e:
             p["state_json"], p["bridge_error"] = None, str(e)
             errors += 1
@@ -148,7 +167,7 @@ def random_walk(mr, positions: list[dict], steps: int, model: str, glance_spec: 
 def stage_metrics(positions: list[dict], ref: list[dict], glance: list[dict], arm: list[dict]) -> list[dict]:
     rows = []
     for p, rr, gr, ar in zip(positions, ref, glance, arm):
-        row = {"file": p["file"], "stage": p["stage"]}
+        row = {"file": p["file"], "stage": p["stage"], "sub_node": bool(p.get("sub_node"))}
         ok = all("error" not in r for r in (rr, gr, ar)) and rr.get("root_win_p") is not None \
             and pc.glance_actions(gr) is not None
         if not ok:
@@ -243,7 +262,7 @@ def main() -> int:
             sel[k]["bridge_errors"] = bridge(mr, stages[k], BRIDGE_SEED_BASE + 1_000_000 * len(sel))
             stages[k] = [p for p in stages[k] if p["state_json"]]
     if "F0B" in wanted:
-        f0b = [dict(p, stage="F0B") for p in stages["F0"]]
+        f0b = [dict(p, stage="F0B") for p in stages["F0"] if not p["sub_node"]]
         sel["F0B"] = {"bridge_errors": bridge(mr, f0b, BRIDGE_SEED_BASE)}
         stages["F0B"] = [p for p in f0b if p["state_json"]]
     rng = np.random.default_rng(WALK_SEED)
@@ -275,7 +294,13 @@ def main() -> int:
         dt = time.time() - t0
         wall_by_stage[k] = {"wanduhr_s": round(dt, 1), "n": len(pos), "s_je_stellung": round(dt / max(1, len(pos)), 3)}
 
+    for net in rows:
+        if "F0" in rows[net]:
+            rows[net]["F0V"] = [r for r in rows[net]["F0"] if not r["sub_node"]]
     summary = summarize(rows)
+    bridge_cmp = {net: {st: {m: unpaired_diff(summary[net][st][m], summary[net]["F0V"][m]) for m in METRICS}
+                        for st in ("F3", "F0B") if st in summary[net] and "F0V" in summary[net]}
+                  for net in summary}
     own_f0 = {"g3-b31": "F0", "g2-b90": "F1"}
     can_surcharge = all(own_f0[n] in summary[n] for n in summary)
     n_pos = sum(len(v) for v in stages.values())
@@ -289,6 +314,10 @@ def main() -> int:
         "args": vars(args), "netze": {n: {"model": m, "specs": s} for n, (m, s) in nets.items()},
         "auswahl": sel, "ergebnis": summary,
         "aufschlag": surcharges(summary, own_f0) if can_surcharge else None,
+        "bruecke_gegen_F0V": bridge_cmp,
+        "bruecke": {"schalter_nachgetragen": BRIDGE_SWITCHES, "teilknoten_typen": sorted(SUB_NODE_TYPES),
+                    "teilknoten_in_brueckenstufen": "ausgeschlossen"},
+        "zeilen": {net: [r for st, v in sts.items() if st != "F0V" for r in v] for net, sts in rows.items()},
         "fehler_je_stufe": {n: {k: sum(1 for r in v if "error" in r) for k, v in st.items()} for n, st in rows.items()},
         "laufzeit_je_stufe": wall_by_stage,
         "laufzeit": pc.runtime_block(t_start, cpu_start, args.threads, n_pos, "stellung", args.note_throttled),
