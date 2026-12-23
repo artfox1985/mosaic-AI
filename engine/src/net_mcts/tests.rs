@@ -760,6 +760,7 @@ fn search_config_off() -> SearchConfig {
         world_check_worlds: WORLD_CHECK_WORLDS_DEFAULT,
         world_check_sims_frac: WORLD_CHECK_SIMS_FRAC_DEFAULT,
         world_check_node_kinds: None,
+        prior_only_rounds: PRIOR_ONLY_ROUNDS_OFF,
         // DRITTE AUSNAHME von "nichts ist an": der Bestand des
         // Runde-5-Schalters ist der Loeser (an), `false` waere hier eine
         // Verhaltensaenderung.
@@ -1225,6 +1226,19 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             spec_min(r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_node_kinds": ["main", "stack_sub"]"#),
             SpecExpect::Accept(|_, c| c.world_check_node_kinds == Some([true, false, false, true, false])),
         ),
+        spec_row(
+            "prior_only_rounds fehlt: keine Runde",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| c.prior_only_rounds == PRIOR_ONLY_ROUNDS_OFF),
+        ),
+        spec_row(
+            "prior_only_rounds 1 und 5",
+            spec_min(r#", "prior_only_rounds": [1, 5]"#),
+            SpecExpect::Accept(|b, c| {
+                c.prior_only_rounds == [true, false, false, false, true]
+                    && SearchConfig { prior_only_rounds: PRIOR_ONLY_ROUNDS_OFF, ..*c } == *b
+            }),
+        ),
         // ── par.4 PREREG_dome_return_order.md / start_by_search: optional, fehlt = Bestand 0 ──
         spec_row(
             "return_order_mode fehlt: Bestand 0",
@@ -1456,6 +1470,17 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         ],
     );
     bad_value_rows(&mut rows, "pcr_cheap_node_kinds", &BAD_FLAG);
+    bad_extra_rows(
+        &mut rows,
+        "prior_only_rounds",
+        &[
+            ("leer", r#", "prior_only_rounds": []"#),
+            ("Runde 0", r#", "prior_only_rounds": [0]"#),
+            ("Runde 6", r#", "prior_only_rounds": [6]"#),
+            ("Runde 1.5", r#", "prior_only_rounds": [1.5]"#),
+            ("keine Liste", r#", "prior_only_rounds": 1"#),
+        ],
+    );
     bad_extra_rows(
         &mut rows,
         "world_check",

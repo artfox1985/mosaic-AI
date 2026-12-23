@@ -55,6 +55,7 @@ mod moon_order;
 mod net_glance;
 mod node;
 mod node_sims_diag;
+mod prior_player;
 mod reuse;
 mod root_report;
 mod round_estimates;
@@ -76,6 +77,7 @@ use moon_order::*;
 pub use node::*;
 pub(crate) use net_glance::net_glance_report;
 pub use node_sims_diag::*;
+pub(crate) use prior_player::*;
 pub use reuse::*;
 pub use root_report::*;
 pub use round_estimates::*;
@@ -1370,6 +1372,9 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
 ) -> Option<Action> {
     if state.phase != Phase::Drafting {
         return None;
+    }
+    if let Some(action) = prior_only_action(net, state, rng, search_config) {
+        return Some(action);
     }
     // Runde 5: exakte Alpha-Beta-Wahl statt Netz-PUCT -- die BLATTBEWERTUNG
     // dort ist exakt (optimales Tiling + Endwertung des erreichten Bretts),

@@ -110,8 +110,12 @@ pub(crate) fn pcr_cheap_base_sims(state: &GameState, pcr_cheap_sims: u32, search
 
 /// Basis-Sims der Startsetzungs-Suche DIESER Seite (par.4d): `main` aus
 /// [`SearchConfig::node_kind_net_sims`], sonst der Wert von Runde 1 aus
-/// [`SearchConfig::round_net_sims`], sonst `base_sims` (Bestand).
+/// [`SearchConfig::round_net_sims`], sonst `base_sims` (Bestand). Spielt die Seite Runde 1 ohne
+/// Suche (`prior_player.rs`), 0.
 pub(crate) fn start_placement_base_sims(base_sims: u32, search_config: &SearchConfig) -> u32 {
+    if plays_prior_only(1, search_config) {
+        return 0; // ohne Suche: `search_start_placement` nimmt dann den hoechsten Prior
+    }
     if let Some(per_kind) = search_config.node_kind_net_sims {
         return per_kind.main;
     }

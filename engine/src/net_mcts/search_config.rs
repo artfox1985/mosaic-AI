@@ -305,6 +305,10 @@ pub struct SearchConfig {
     /// Liste von Namen wie in `node_kind_net_sims`; fehlt es, `None` = alle). Index =
     /// [`NodeKind::index`]. Der Schatten (2) prueft immer alle (er misst die Kipprate je Art).
     pub world_check_node_kinds: Option<[bool; 5]>,
+    /// Runden (Index = Runde - 1), in denen DIESE Seite im Drafting ohne Suche den Prior-Favoriten spielt
+    /// (`prior_player.rs`; Spec-Feld `prior_only_rounds`, OPTIONAL, Liste aus 1..5; fehlt es, keine =
+    /// Bestand, bitidentisch). Messknopf, `PREREG_entity_g4_experiment_plan.md` par.11d Nr. 7 (3).
+    pub prior_only_rounds: [bool; 5],
     /// Runde-5-Schalter DIESER SEITE (`PREREG_r5_net_vs_solver.md` par.2):
     /// `true` = Bestand, der Netzpfad uebergibt die Drafting-Entscheidung in
     /// Runde 5 an den Expectiminimax-Loeser (`round5::choose_action`); `false`
@@ -721,6 +725,7 @@ impl SearchConfig {
             world_check_worlds: WORLD_CHECK_WORLDS_DEFAULT,
             world_check_sims_frac: WORLD_CHECK_SIMS_FRAC_DEFAULT,
             world_check_node_kinds: None,
+            prior_only_rounds: PRIOR_ONLY_ROUNDS_OFF,
             r5_net_solver: crate::round5::net_solver_enabled(),
             r5_solver_iterative: crate::round5::solver_iterative_env(),
             r5_solver_node_budget: crate::round5::node_budget(),
@@ -826,6 +831,8 @@ impl SearchConfig {
             "world_check_worlds",
             "world_check_sims_frac",
             "world_check_node_kinds",
+            // PREREG_entity_g4_experiment_plan.md par.11d Nr. 7 (3): Netz ohne Suche je Runde.
+            "prior_only_rounds",
             "r5_net_solver",
             "r5_solver_iterative",
             "r5_solver_node_budget",
@@ -1264,6 +1271,7 @@ impl SearchConfig {
                 Some(on)
             }
         };
+        let prior_only_rounds = parse_prior_only_rounds(path, obj.get("prior_only_rounds"))?;
         let r5_net_solver = spec_flag("r5_net_solver", crate::round5::net_solver_enabled())?;
         // Loeser-Bauform und -Budget je Seite (`PREREG_r5_net_vs_solver.md`
         // par.5a): OPTIONAL, fehlt das Feld, gilt der Env-Default -- dieselbe
@@ -1696,6 +1704,7 @@ impl SearchConfig {
             world_check_worlds,
             world_check_sims_frac,
             world_check_node_kinds,
+            prior_only_rounds,
             r5_net_solver,
             r5_solver_iterative,
             r5_solver_node_budget,
