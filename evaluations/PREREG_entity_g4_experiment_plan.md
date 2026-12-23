@@ -1195,6 +1195,9 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      **Leseregel:** Margin A minus B je Partie, gepoolt 80 Bloecke. z >= 2: die Suchzuege sind im Mittel besser, das
      Lernziel zeigt in die richtige Richtung. z <= -2: die Suche verschlechtert den Zug; dann kein weiteres Policy-Training
      auf diesen Zielen, Nutzer-Entscheid. Dazwischen: kein Nachweis, dass die Suche etwas lehrt, Nutzer-Entscheid.
+     **Wheel dafuer (2026-12-23, Engine-Stand `033b4753`, SHA-256 b83369b9...):** 589 Engine-Tests gruen, Drift gegen
+     `hv1_wega` GRUEN (`evaluations/artifacts/anchor_drift_hv1_wega_prior_only_20261223.json`), 10 Partien g3-b31s1 @400
+     (Seed 20269601, Form S ohne ST) auf altem und neuem Wheel gleich. Der Self-Play-Pfad ist nicht bitverglichen.
      Grenze: gemessen wird der Arena-Entscheid ohne Wurzelrauschen, nicht das Erzeugungsziel, und nur das Mittel ueber
      alle Zuege. Kein Elo-Eintrag.
 8. **Rueckblick: hat das g3-Training die Luecke aufgenommen? (registriert 2026-12-20 VOR dem Lauf; Skill Schritt 1b Nr.

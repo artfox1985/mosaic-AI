@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W festgelegt (par.4b: Schwelle aus Schattenlauf W0, W2 gleiche Wanduhr), W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast W: Schattenlauf W0, dann Kostensonde und W2-Arena (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W: Schattenlauf W0 gemessen, Kipprate 13,9 Prozent, Schwellenregel versagt woertlich (par.4b); W2 und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
+<!-- OFFEN: Ast W: Schwelle, Nutzer-Entscheid offen, dann Kostensonde und W2-Arena (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -113,6 +113,18 @@ Suchform sind heute andere.
   `tools/probes/world_check_cost_probe.py`). Je Seed 200 Paare @400, Block 5, gepoolt 80 Bloecke, Margin B minus A: z >= 2
   traegt, z <= -2 verliert, sonst kein Unterschied nachgewiesen und Ast W bleibt aus. Dazu die sechs Standard-Kennzahlen,
   Anteil ausgeloester und gekippter Suchen, Wanduhr. W1 (Zusatzbudget obendrauf) nur, wenn W2 traegt und der Preis offen ist.
+
+**ERGEBNIS W0 (2026-12-23, `evaluations/artifacts/world_check_w0_g3-b31.json`).** Grundmenge gepruefte Drafting-Suchen (zwei
+besuchte Finalisten), 200 Partien, n 28.208, Einheit Anteil gekippt: gesamt 0,139; main 0,136 (18.354), moon_order 0,167
+(4.404), rotation 0,112 (3.200), stack_sub 0,148 (2.244), slot_only 2 von 6. Alle Knotenarten bleiben (ueber 5 Prozent). Beide
+Seiten sind derselbe Spieler, die Partien eines Paares also vermutlich gleich; das wirksame n ist dann die Haelfte
+(HERLEITUNG aus durchweg geraden Zaehlungen), die Raten aendert das nicht.
+- **Die Schwellenregel versagt woertlich:** kumuliert gelesen gibt sie x = 0,62474, ausgeloest wuerden 99,99 Prozent der
+  Suchen. Grund: schon die Gesamtrate liegt ueber 5 Prozent. Der Zweck "nur knappe Wurzeln" ist damit verfehlt.
+- **Kipprate je Zehntel von Delta q** (je n 2.820): 0,474 / 0,352 / 0,238 / 0,157 / 0,093 / 0,043 / 0,026 / 0,008 / 0,001 /
+  0,001. Oertlich faellt sie zwischen dem fuenften und sechsten Zehntel unter 5 Prozent, bei Delta q 0,0135.
+- **VORSCHLAG des Koordinators (nach Ansicht von W0, vor Kostensonde und W2):** Schwelle 0,0135. Ausgeloest wuerde rund die
+  Haelfte der Suchen, erfasst waeren 3.704 von 3.922 Kippfaellen (94 Prozent). Nutzer-Entscheid offen.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 
