@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel seit 2026-12-23 (par.6): liegt ein Trainings-Arm nach zwei Seeds bei 2 <= abs(z) < 3, entscheidet ein dritter Seed; nicht rueckwirkend. Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 ebenso: +0,75 [-1,18; +2,68] (par.5b); indirekte Lesungen ueberzeichneten beide Seed-Abstaende. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel seit 2026-12-23 (par.6): ein Trainings-Arm mit 2 <= abs(z) < 3 nach zwei Seeds ist "knapp"; dritter Seed nur nach Rueckfrage mit Nutzen gegen Rechenzeit; nicht rueckwirkend. Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 ebenso: +0,75 [-1,18; +2,68] (par.5b); indirekte Lesungen ueberzeichneten beide Seed-Abstaende. -->
 <!-- OFFEN: keine -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
@@ -226,8 +226,13 @@ par.2) und waere damit eine unsichere Zahl in jedem Urteil. Stattdessen eine Han
 `docs/working_rules.md`, Abschnitt "Dritter Seed bei knappem Ergebnis".
 
 - **Regel:** ein Trainings-Arm mit gepooltem z ueber zwei Seeds (80 Bloecke) von 2 <= |z| < 3 gilt als KNAPP und ist noch kein
-  Urteil. Dann entscheidet ein dritter Trainings-Seed: gepoolt ueber drei Seeds (120 Bloecke) gilt die alte Schwelle |z| >= 2.
+  Urteil. Ein dritter Trainings-Seed laeuft nur nach Rueckfrage (naechster Punkt); gepoolt ueber drei Seeds (120 Bloecke) gilt
+  dann die alte Schwelle |z| >= 2.
   Unter 2 bleibt es bei "kein Unterschied nachgewiesen", ab 3 gilt das Urteil sofort.
+- **Praezisiert am selben Tag (Nutzer):** *"3 seed immer nach rückfrage mit dem nutze unter berücksichtigung ist es die
+  rechenzeit wert, gibt es etwas besseres was wir mit der rechenzeit machen können"*; Grund: *"wie wir gesehen haben sind die
+  generationen unsere größten treiber"*. Also kein Automatismus; ohne dritten Seed bleibt "knapp" stehen und der Nutzer
+  entscheidet ueber die Uebernahme.
 - **Woher die 3 kommt:** Setzung des Koordinators, nicht gemessen. Einordnung an par.3: alle fuenf nach zwei Seeds
   registrierten Urteile mit |z| zwischen 2 und 3 (t5, t6, t9, t13, t17) laegen in diesem Bereich; t17 ist damals mit einem
   dritten Seed nachgespielt worden und hielt (t17 + t18, z +3,34).

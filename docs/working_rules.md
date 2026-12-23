@@ -124,9 +124,15 @@ Punkt abliest, sind in diese Richtung verzerrt, und die Blockzahl ist je Lauf ei
 
 ### Dritter Seed bei knappem Ergebnis (Nutzer-Entscheid 2026-12-23)
 
-**Liegt ein Trainings-Arm nach zwei Seeds gepoolt bei 2 <= |z| < 3, ist das noch kein Urteil: erst ein dritter
-Trainings-Seed entscheidet** (gepoolt ueber drei Seeds, Schwelle wieder |z| >= 2). Unter 2 bleibt es bei "kein Unterschied
-nachgewiesen", ab 3 gilt das Urteil sofort. Grund: Trainings-Seeds streuen, und genau die knappen Urteile kippen, wenn man
+**Liegt ein Trainings-Arm nach zwei Seeds gepoolt bei 2 <= |z| < 3, heisst das Ergebnis "knapp". Ein dritter Trainings-Seed
+laeuft NIE automatisch, nur nach Rueckfrage beim Nutzer** (praezisiert am selben Tag). Die Vorlage beantwortet drei Fragen:
+1. Was bringt der Faktor (Punkte je Partie mit CI, Folge fuer die naechste Generation), wenn er echt ist?
+2. Was kostet der Seed (Stunden GPU und CPU, aus gemessenen Laufzeiten)?
+3. Was liesse sich mit derselben Rechenzeit Besseres machen? Massstab ist die naechste Generation: Generationen sind
+   bisher der groesste Treiber (Nutzer 2026-12-23).
+
+Ohne dritten Seed bleibt "knapp" stehen, und der Nutzer entscheidet ueber die Uebernahme. Mit ihm gilt gepoolt ueber drei
+Seeds wieder |z| >= 2. Unter 2 bleibt es bei "kein Unterschied nachgewiesen", ab 3 gilt das Urteil sofort. Grund: Trainings-Seeds streuen, und genau die knappen Urteile kippen, wenn man
 das mitrechnet. Die 3 ist gesetzt, nicht gemessen. Gilt nicht rueckwirkend, nicht fuer Arenen mit demselben Netz auf beiden
 Seiten (Suchknoepfe) und nicht fuer Kontraste mit eigener bestaetigter Leseregel. Herleitung:
 `evaluations/PREREG_arena_seed_variance.md` par.6.

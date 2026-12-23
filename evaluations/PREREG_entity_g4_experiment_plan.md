@@ -1499,7 +1499,7 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
 
 **Leseregel der Arenen** (alle Aeste ausser Nr. 4 und 6): gepaart, je Seed 200 Paare @400, Blockgroesse 5, gepoolt 80 Bloecke,
 Margin je Partie. z >= 2 traegt, z <= -2 verliert, dazwischen "kein Unterschied nachgewiesen"; **knapp, also 2 <= |z| < 3:
-erst ein dritter Seed entscheidet** (Nutzer 2026-12-23, `PREREG_arena_seed_variance.md` par.6). Beide Seiten spielen dieselbe
+Ergebnis "knapp", dritter Seed nur nach Rueckfrage mit Nutzen gegen Rechenzeit** (Nutzer 2026-12-23, `PREREG_arena_seed_variance.md` par.6). Beide Seiten spielen dieselbe
 Spec, Suchform S ohne ST (`PREREG_entity_generation_cost.md` par.2c). Dazu die sechs Standard-Kennzahlen je Seite.
 
 **Reihenfolge:** Netz-Audit, dann g4-b01, g4-b02 und g4-b14 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C und Ausflug nach dem
