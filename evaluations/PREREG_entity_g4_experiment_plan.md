@@ -840,6 +840,12 @@ H2 auf beiden Seiten, S nur auf Seite B, t108/t109, je Seed 200 Paare = 400 Part
 g3-b30: 10,61 gegen 10,80 s je Partie, Faktor 1,02 (S auf EINER Seite, 20 Partien je Lauf, Arena-Form). Der
 Entscheid gilt auch fuer die Arena-Specs; `models/g3-b30s1_st.spec.json` und `g3-b30s2_st.spec.json` tragen
 `two_pass_symmetric` 1 (Zeile 37, geprueft).
+- **NACHTRAG 2026-12-23: die g4-Arenen und das g4-Gating laufen OHNE ST** (Arm S: Basis-Spec plus `two_pass_symmetric` 1,
+  `single_pass_other_val` 0, ohne `tiling_leaf_enumeration`/`tiling_leaf_round5`; am g3-b31 liegt sie als
+  `models/g3-b31s1_s.spec.json`, fuer s2 nur als Arena-Kopie unter `evaluations/artifacts/g3_b31st_specs/`; die g4-Netze
+  brauchen ihre eigene S-Spec). Grund: gepaarte Arena ST+S gegen S am g3-b31, gepoolt 80 Bloecke -0,44 je
+  Partie, z -0,79, kein Spielnachweis (`PREREG_entity_generation_cost.md` par.2c, Zusatz Spielform). Die Erzeugung von
+  g4 bleibt mit ST (beide Seeds dasselbe Rezept); ob ST in der Erzeugung bleibt, entscheidet dort par.14.
 - **Was damit wegfaellt:** der Einpass-Teil, die zweite Spec, der zweite Self-Play-Lauf je Art und die Frage nach
   dem Pass-Modus der Labels JE TEIL. Fuer den ganzen Korpus gilt die Form des Sonden-Arms S aus par.4b:
   `MOSAIC_SINGLE_PASS_OTHER_VAL` 0 (S mit Einpass ist ein harter Spec-Fehler), Labels mit zwei Paessen ohne

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST (par.2c) vor Hebel 5 -->
-<!-- OFFEN: Arena ST gegen ohne ST (t112/t113) fahren (par.2c); Hebel 5 (top-k) bauen und messen, wartet auf Nutzer-Freigabe (par.2b Nr. 5); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunk Wuerfel und Ausflug in Vergleichsform fuer die Partienzahl bei gleicher Rechenzeit (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
+<!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST, Erzeugung entscheidet par.14 -->
+<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Probe-Chunk Wuerfel und Ausflug in Vergleichsform fuer die Partienzahl bei gleicher Rechenzeit (par.14); Vergleichskorpus erzeugen und als Zellen in den g4-Trainingsplan eintragen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -217,6 +217,49 @@ Runde 5) +0,52 (z 2,93, par.4i-h-5); eine gepaarte Arena desselben Netzes mit un
 - **Kosten (HERLEITUNG):** t108 11,26 s je Partie (4.502 s fuer 400 Partien, 14 Threads, S auf einer Seite); mit ST auf
   einer Seite aehnlich, rund 1,3 h je Seed, rund 2,5 h fuer beide, exklusiv auf der Hauptmaschine oder ein Seed auf der
   Zweitmaschine nach Seed 2. Laufzeit ins Artefakt.
+
+**ERGEBNIS par.2c (2026-12-23): ST traegt im Spiel NICHT, z -0,79.** Gelesen aus `per_pair_scores` von
+`evaluations/artifacts/g3_b31st_t11{2,3}_p2_g3-b31s{1,2}_STS_vs_g3-b31s{1,2}_S_s2026143{3,4}_fixed200.json`; Margin je Paar
+= (b_score - a_score) / 2, Bloecke zu 5 Paaren. Grundmenge je Seed 200 Paare = 400 Partien = 40 Bloecke; Einheit Punkte je
+Partie, ST+S (B) minus S (A).
+
+| | Margin B - A | SE (Block) | z | Siege B : A |
+| --- | --- | --- | --- | --- |
+| Seed 1 (t112, 40 Bloecke) | +0,20 | 0,80 | +0,25 | 213 : 187 |
+| Seed 2 (t113, 40 Bloecke) | -1,09 | 0,78 | -1,39 | 201 : 199 |
+| **gepoolt (80 Bloecke)** | **-0,44** | 0,56 | **-0,79** | 414 : 386 |
+
+95-%-KI gepoolt -1,54 bis +0,66. Nach der Leseregel oben: z < 2, kein Spielnachweis fuer ST; auch nicht z <= -2. Folge nach
+dem Zusatz Spielform: die g4-Arenen und das g4-Gating laufen ohne ST (Arm S); die GUI-Spec darf ST behalten. Fuer die
+ERZEUGUNG entscheidet par.14 (Nutzer 2026-12-23: *"Lass es mal drinnen. Wir haben eh noch andere self plays für weg c und
+Ausflug zu fahren. Wenn es nicht trägt, fällt es mal aus den arena spielen raus"*); Hebel 3 bis 5 ruhen bis dahin.
+
+Einordnung (Nutzer 2026-12-23, Vergleich mit dem Generationsschritt): der saubere Schritt g3-b01 (alle Planfaktoren aus,
+Rezept des Erzeugers) gegen den Erzeuger g2-b87 liegt bei +5,00 (SE 0,45, z +11,0; 160 Bloecke = 800 Paare, Punkte je Partie,
+selbst nachgerechnet aus `plan_t_t34`/`t42_p2_g3-b01sN_vs_g2-b87sN_*`; Specs beider Seiten Feld fuer Feld gleich, Seed 1 an den
+Arena-Kopien, Seed 2 an den Quell-Specs in `models/` geprueft). ST kostet in der Erzeugung 3,34 s je Partie (par.2b).
+
+**Sechs Kennzahlen** (je Seite gemittelt ueber beide Seeds, 400 Partien je Seite und Seed; aus `*_columns.json`, Felder
+`kennzahlen_mittel`; Plattenpunkte aus `*_plate_points.json`, `je_kriterium`; Differenz ST+S minus S):
+- Reihen: volle Zeilen 0,221 gegen 0,199 (-0,02), Zeilenfuellung 18,80 gegen 18,70 (-0,10), lange Reihen vollendet 3,03 gegen
+  3,03.
+- Spalten: volle 1,274 gegen 1,275, maximale Hoehe 5,83 gegen 5,81, >= 4 2,38 gegen 2,38, >= 3 3,38 gegen 3,36.
+- Strafleiste: 8,02 gegen 8,35 (+0,33 Strafpunkte bei ST).
+- Plattenpunkte je Kriterium (Punkte je Partie): Diagonale +0,14, Vertikale +0,18, Farbenreiche +0,01, Horizontale -0,14,
+  Eckplatten -0,19, Mehrfarbige -0,08, Aeussere -0,17, Spezialfelder -0,26 (Feldwert dort negativ, -8,62 gegen -8,88;
+  Vorzeichenkonvention des Werkzeugs nicht nachgeprueft). Summe Platten -0,17.
+- Eigene Punkte: S 69,34, ST+S 68,89.
+- Margin: siehe Tabelle.
+
+Kein Kennzahlen-Unterschied ist groesser als sein Rauschen auffaellig; das Bild ist "gleich stark" (HERLEITUNG ohne
+Einzeltests).
+
+**ST-Zaehler im Arena-Pfad** (Seite B, `*_st_counters.json`, je Seed 400 Partien): Ankunftsquote 0,160 / 0,159, Abschluesse je
+Suche 142 / 143, Argmax-Abweichung 0,24 / 0,22, Rueckfaelle Budget 1.332 / 1.278; Aufzaehlung 0,71 / 0,69 s und
+Abschluss-Bewertung 4,63 / 4,42 s je Partie (Summe ueber die Suchen der Partie, Thread-Zeit).
+
+**Laufzeit:** t112 4.253 s Wanduhr, 10,63 s je Partie; t113 4.272 s, 10,68 s je Partie; 14 Threads, sequential. t113 GEBREMST:
+ein Commit einer Parallelsitzung lief rund 3 s daneben (00:24:20 bis 00:24:23).
 
 ## par.3 Reihenfolge und Voraussetzung
 
