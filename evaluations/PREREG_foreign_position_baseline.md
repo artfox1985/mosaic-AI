@@ -1,0 +1,122 @@
+<!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde nicht gebaut; Leseregel par.6. -->
+<!-- OFFEN: Leseregel par.6 bestaetigen, wartet auf Nutzer; Sonde bauen (P-Stufen ueber den neuen Einstieg, par.5 Nr. 2); Laufzeit an 200 Stellungen messen; Lauf nach Nutzer-Freigabe -->
+# Basislinie: Fremdheitsaufschlag des Erzeugers g3-b31
+
+## par.1 Auftrag und Bezug
+
+Nutzer 2026-12-23 zu drei fachlichen Maengeln der heutigen Vielfalt (Wurzelrauschen, Weg C, Ausflug):
+*"dann lass uns dass angehen"* und *"ja, Basislinie auf g3-b31 vorregistrieren"*. Die drei Maengel:
+1. **Dosis:** unbekannt, wie viel Korpus ueberhaupt hinter einer Abweichung liegt.
+2. **Grobe Fehler:** keine Quelle liefert Stellungen nach einem echten Patzer.
+3. **Kein Nachweis fuer den Normalfall:** ob das Netz ohne temperierte Klasse auf fremden Stellungen schwach ist, ist
+   nicht gemessen. Die Entity-Linie spielt in allen g4-Klassen argmax ab Halbzug 1
+   (`models/entity_g4_generation.recipe.json` Zeile 13); die 2D-Linie hatte bis mindestens v32 eine temperierte
+   Klasse `value-tempc` (`PREREG_v25_window.md` par.17, `PREREG_v32_window.md`). Einen Entscheid, der sie fuer die
+   Entity-Linie streicht, habe ich nicht gefunden (kein Beleg gefunden, nicht "nie entschieden"). Grund fuer argmax
+   war der Spaltenbau (Messung 3-V, `PREREG_search_path_remeasurements.md`), eine Material-, keine Trainingsmessung.
+
+Diese Messung ist die **Basislinie** zur Robustheits-Messung des Trainings-Kontrasts
+(`PREREG_entity_deviation_excursion_benefit.md` par.10.8): dieselben Stufen und Messgroessen, aber EIN Netz, kein
+Training. Sie sagt, OB es ein Problem gibt; WOHER es kommt, sagt erst der Kontrast.
+
+## par.2 Was sie beantwortet und was nicht
+
+- Ja: wie gross der Fremdheitsaufschlag des heutigen Erzeugers ist, je Stufe, in einer Einheit, die sich gegen
+  einen Generationsschritt lesen laesst (par.6).
+- Ja (beschreibend): ob der Aufschlag ueber die Generationen waechst (g2-b90 gegen g3-b31 auf den Stufen, die fuer
+  beide fremd sind). Ein wachsender Aufschlag waere ein Zeichen fuer Verengung.
+- Nein: ob mehr Vielfalt den Aufschlag senkt. Das misst nur der Trainings-Kontrast.
+
+## par.3 Stufen und Zaehlung
+
+**Nr. 0, Dosis (aus Records allein, kein Netz):** Anteil der Drafting-Entscheide je Klasse, die hinter einer
+Abweichung liegen: nach der Weg-C-Stelle (`deviation.rel == 1`) oder in einer Ausflugspartie (`excursion_branch`).
+Sonde `tools/probes/deviation_dose_count.py`, g4-Korpus Seed 1 (Klassen policy, excursion, dice-v2-r1), Artefakt
+`evaluations/artifacts/g4_deviation_dose_s1.json`. Rein beschreibend; Vergleichsgroesse KataGo: 2,5 % der Stellungen
+werden abgezweigt (Wu 2019, Anhang D, am Paper gelesen 2026-12-23), dazu 5 % der Partien mit frueher Abzweigung.
+
+**ERGEBNIS Nr. 0 (2026-12-23, Artefakt `evaluations/artifacts/g4_deviation_dose_s1.json`, 1.364 s, ein Thread).**
+Grundmenge Drafting-Records (`state.phase == "drafting"`, ohne Startsetzung, `dice_place` mitgezaehlt), Einheit
+Records, CI Datei-Bootstrap 1.000 Ziehungen:
+
+| Klasse | Dateien | Partien | mit Abweichung | Drafting-Records | hinter Abweichung |
+| --- | --- | --- | --- | --- | --- |
+| policy (Weg C) | 1.100 | 11.000 | 10.882 | 1.689.821 | 75,6 % [75,2; 76,0] |
+| dice-v2-r1 (Weg C) | 200 | 2.000 | 1.975 | 304.802 | 75,8 % [74,8; 76,8] |
+| excursion | 704 | 7.040 (3.520 Haupt-, 3.520 Ausflugspartien) | 3.520 | 901.967 | 39,3 % [39,1; 39,6] |
+
+Lesart: die Dosis ist NICHT klein. In den Weg-C-Klassen liegen drei Viertel der Entscheide hinter der Abweichung,
+weil die Stelle meist frueh liegt (Rundenmasse 0,448 auf Runde 1). Die Aussage im Chat vom 2026-12-23 ("die Dosis
+ist klein") war damit falsch; Mangel 1 aus par.1 ist in dieser Form erledigt. Offen bleibt, wie FREMD diese Records
+sind: nach einer zahmen Abweichung spielen beide Seiten wieder ihr eigenes Spiel, die Folgestellungen koennen dem
+Netz schnell wieder vertraut sein. Das misst die Basislinie (F0 enthaelt deshalb nur Records VOR der Stelle) und
+die Vielfalts-Abnahme in `PREREG_deviation_diversity_rebuild.md` par.5 Nr. 6.
+
+**Stellungsstufen** (je 2.000 Drafting-Stellungen mit mehr als einer legalen Aktion, aus festen Dateien gezogen,
+festes Seed; Quellen und Bruecke wie `PREREG_entity_deviation_excursion_benefit.md` par.10.8 "Baufragen geklaert"):
+
+| Stufe | Quelle | fremd fuer g3-b31 | Zustand |
+| --- | --- | --- | --- |
+| F0 | g3-b31 selbst (`selfplay_g3-b31s1-policy_*`, nur Records VOR der Weg-C-Stelle) | nein | exakt |
+| F1 | g2-b90 (`selfplay_g2-b90s1-*`) | Vorgeneration | exakt |
+| F2 | g1-b58 (`selfplay_g1-b58-g3-*`) | schwaecherer Spieler | exakt |
+| F3 | Tessa v35-b16 (`selfplay_v35-b16-policy-s400-k12`) | andere Netzlinie | Bruecke |
+| P1, P3 | aus F0, danach 1 bzw. 3 gleichverteilte legale Zuege beider Seiten | nach grobem Fehler | exakt |
+
+**P-Stufen gehoeren hier hinein.** Aus der Leseregel des Trainings-Kontrasts sind sie genommen, weil sie W+ per
+Konstruktion bevorzugen (dort par.10.8 Nr. 5). In der Basislinie gibt es keinen W+-Arm; die Verzerrung entfaellt, und
+sie sind das einzige Instrument fuer Mangel 2. P5 entfaellt (Kosten, und nach 3 Zufallszuegen ist der Fehler schon
+grob; HERLEITUNG).
+
+## par.4 Ziel und Messgroessen
+
+- **Referenz:** Arena-Suche des Erzeugers g3-b31 mit 16-fachen Rezept-Sims (Bauform wie
+  `tools/probes/single_pass_target_quality_probe.py`), eine je Stellung. Gegenprobe Bruecke: F0 einmal exakt, einmal
+  ueber die Bruecke; die Differenz ist der Brueckenfehler.
+- Je Netz (g3-b31; beschreibend zusaetzlich g2-b90) und Stufe, Einheit Wert je Stellung:
+  - **Wertfehler:** Brier von `value_p` gegen die Referenz-Siegwahrscheinlichkeit.
+  - **Policy-Fehler:** KL(Referenz-Suchziel || Prior).
+  - **Zugwahl:** Anteil, in dem die Rezept-Suche des Netzes denselben Zug waehlt wie die Referenz.
+  - **Fremdheitsaufschlag:** Fehler in Stufe X minus Fehler in F0 (je Netz auf SEINER eigenen F0; fuer g2-b90 ist das
+    F1).
+- **Masstab Generationsschritt:** `D_gen` = Fehler(g2-b90 auf F0) minus Fehler(g3-b31 auf F0), je Messgroesse. Er
+  sagt, wie viel eine Generation Training an genau diesen Stellungen gebracht hat.
+- CI: Datei-Bootstrap (Datei der Herkunft), 1.000 Ziehungen.
+
+## par.5 Bau
+
+1. Neue Sonde `tools/probes/foreign_position_baseline.py`: Stellungsauswahl je Stufe, Zustand je Quelle (exakt oder
+   Bruecke `state_json_to_exact_json`), Referenzsuche (`net_search_root_report_states_json_batch`), Netzkoepfe
+   (`net_heads_states_json_batch`), Rezept-Suche je Netz, Auswertung; Fortschrittszaehler, laufzeit-Block.
+2. **P-Stufen-Generator: offen.** Gemeinsamer Baustein mit `PREREG_excursion_move_choice.md` par.4 Nr. 1
+   (Einstieg "Aktion auf Zustand anwenden"). **Erledigt 2026-12-23:** `apply_action_states_json_batch` ist gebaut;
+   die P-Stufen ziehen je Schritt eine Aktion gleichverteilt aus `valid_actions` des Folgezustands (Bau-Notiz:
+   endet das Drafting vorher, wird die Stellung verworfen und gezaehlt). Fruehere Lage: es gab keinen Python-Einstieg, der eine Aktion aus `valid_actions` anwendet
+   (`PREREG_entity_deviation_excursion_benefit.md` par.10.8 Baufrage Nr. 5). Zu pruefen, in dieser Reihenfolge: (a)
+   ein vorhandener Rust-Einstieg, der von einem Zustand aus Zufallszuege spielt; (b) ein kleiner neuer Einstieg in
+   einem eigenen Modul (`engine/src/random_walk.rs` o.ae.), dann mit Wheel-Bau und Anker-Invarianz; (c) die P-Stufen
+   streichen und Mangel 2 offen lassen. Entscheid vor dem Bau.
+3. Laufzeit vor dem Lauf an 200 Stellungen messen (`docs/measured_runtimes.md`). Hergeleitet aus par.10.8 Nr. 6: 6
+   Stufen x 2.000 plus 2.000 Brueckenkontrolle = 14.000 Referenzsuchen zu rund 0,42 s, rund 100 min; dazu die
+   Netzsuchen (2 Netze, einfache Sims). Nicht gemessen.
+
+## par.6 Leseregel (Vorschlag, nicht bestaetigt)
+
+Die Schwellen sind Setzungen; gelesen wird die CI. Entscheidend ist der Wertfehler, die Zugwahl wird mitgelesen.
+- **Problem gezeigt:** Aufschlag des Wertfehlers von g3-b31 groesser als `D_gen` mit CI ganz darueber, in mindestens
+  einer der Stufen F1 bis F3 ODER in P1. Lesart: fremd sein kostet mehr als eine Generation Training einbringt. Folge:
+  der Weg-C-Umbau (`PREREG_deviation_diversity_rebuild.md`) und eine Quelle fuer grobe Fehler bekommen Vorrang; der
+  Trainings-Kontrast laeuft mit dem umgebauten Weg C.
+- **Kein Problem gezeigt:** Aufschlag in allen Stufen kleiner als `D_gen` mit CI ganz darunter. Lesart: die heutige
+  Vielfalt reicht fuer diese Fremdheitsleiter; mehr Vielfalt ist Absicherung, kein Engpass.
+- **Unentschieden:** sonst. Bericht, kein Ausgang.
+- **Getrennt gelesen:** F-Stufen beantworten Mangel 3 (fremder Stil), P-Stufen Mangel 2 (grobe Fehler). Ein Problem
+  nur in P heisst: Stil ist abgedeckt, Fehler nicht.
+- F3 nur mit abgezogenem Brueckenfehler; ist er auf F0 signifikant und groesser als der F3-Aufschlag, wird F3 nur
+  berichtet (Regel wie par.10.8 der Weg-C-Prereg).
+- Beschreibend: Aufschlag g2-b90 gegen g3-b31 auf F3, P1, P3 (fuer beide fremd). Waechst er, ist das ein Hinweis auf
+  Verengung ueber die Generationen, kein Beleg.
+
+## par.7 Stand
+
+2026-12-23: vorregistriert. Dosis-Zaehlung (par.3 Nr. 0) gestartet; Sonde und P-Generator nicht gebaut.

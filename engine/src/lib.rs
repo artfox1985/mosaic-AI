@@ -68,6 +68,7 @@ mod perspective_invariance;
 pub mod tie_mirror;
 pub mod tiling_dup_stats;
 pub mod tiling_leaf_totals;
+pub mod apply_action_batch;
 pub mod tiling_enumeration;
 pub mod tiling_search;
 pub mod tiling_solver;
@@ -2757,6 +2758,37 @@ fn state_json_to_exact_json(state_json: String, seed: Option<u64>) -> PyResult<S
     Ok(crate::serialize::state_to_json_exact(&state, false).to_string())
 }
 
+/// Je Paar (exakter Zustand, Aktion als Dict wie `valid_actions`) der exakte Folgezustand oder
+/// `{"error": ...}` (`apply_action_batch`, `PREREG_excursion_move_choice.md` par.4 Nr. 1). Additiv.
+#[pyfunction]
+#[pyo3(signature = (states_json, actions_json, threads=0))]
+fn apply_action_states_json_batch(
+    states_json: Vec<String>,
+    actions_json: Vec<String>,
+    threads: usize,
+) -> PyResult<Vec<String>> {
+    use pyo3::exceptions::PyValueError;
+    use rayon::prelude::*;
+    if states_json.len() != actions_json.len() {
+        return Err(PyValueError::new_err("states_json und actions_json sind verschieden lang"));
+    }
+    let run = || -> Vec<String> {
+        states_json
+            .par_iter()
+            .zip(actions_json.par_iter())
+            .map(|(s, a)| crate::apply_action_batch::apply_action_exact_str(s, a))
+            .collect()
+    };
+    if threads == 0 {
+        return Ok(run());
+    }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .map_err(|e| PyValueError::new_err(format!("rayon-Pool: {e}")))?;
+    Ok(pool.install(run))
+}
+
 #[pyfunction]
 #[pyo3(signature = (state_json, player, k=8, seed=None))]
 fn tiling_candidates_json(
@@ -3304,6 +3336,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(stone_move_outcomes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(plate_completability_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_json_to_exact_json, m)?)?;
+    m.add_function(wrap_pyfunction!(apply_action_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_reset, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_dup_stats_json, m)?)?;

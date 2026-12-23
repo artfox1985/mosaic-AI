@@ -1,0 +1,102 @@
+<!-- STATUS: OFFEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg gebaut (par.4 Nr. 1), Sonde nicht; Leseregel par.5 bestaetigt 2026-12-23. -->
+<!-- OFFEN: Sonde bauen und Laufzeit an 50 Stellen messen; Lauf nach Nutzer-Freigabe; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
+# Ausflug: welche Zugwahl an der Diskrepanz-Stelle?
+
+## par.1 Auftrag und Ausgangslage
+
+Nutzer 2026-12-23 zur Aussage, der zahme Abweichzug passe zum Diskrepanz-Arm: *"messen, und gegebenenfalls auf
+unsere situation anpassen"*. Rolle des Ausflugs: Diskrepanz-Arm (`PREREG_entity_deviation_excursion_benefit.md`
+par.10.7).
+
+Geprueft im Code 2026-12-23:
+- **Stelle:** gewichtetes Reservoir mit einem Platz ueber die Partie, Gewicht Rundenprofil mal KL(Suchziel ||
+  Prior) (`engine/src/self_play/excursion.rs:358-372`, `game_loop.rs:492-530`); die KL kommt ohne Netzaufruf aus der
+  Suche (`net_drafting_policy.rs:285-289`). Im g4-Rezept nur in der Klasse `s1-excursion` an
+  (`models/entity_g4_generation.recipe.json`).
+- **Zug:** `deviation_best_action`, Suchzug ausgeschlossen, bis zu 6 Kandidaten gleichverteilt, gespielt der mit der
+  besten Netzbewertung des Folgezustands (`deviate.rs:297-341`); danach Einpass-Spec bis zum Ende.
+- **Record der Stelle** (eine Datei `selfplay_g3-b31s1-excursion_*` gelesen): erster Record der Ausflugspartie mit
+  `deviation.rel == 0`, `branch_kl`, `policy` (Suchziel), `root_child_q`, `played_action`, `valid_actions`,
+  `state_exact_fields`. Damit liegt der Zustand vor, die Alternativen lassen sich nachrechnen.
+
+## par.2 Was "besser" heisst (HERLEITUNG)
+
+Der Ausflug soll ein sauberes Wertziel fuer eine Stellung liefern, die das Netz falsch einschaetzt. Zwei Groessen
+am Folgezustand des Abweichzugs:
+- **Lernbarer Fehler (Ertrag):** wie weit das Netz dort von einer gruendlichen Suche abweicht. Viel Fehler = viel zu
+  lernen.
+- **Zugverlust (Preis):** wie viel schlechter der Abweichzug ist als der Suchzug, gemessen an derselben Suche. Ein
+  grober Fehler liefert zwar Fehler, gehoert aber zum Vielfalt-Arm (Weg C), nicht hierher.
+
+## par.3 Regeln und Messung
+
+**Grundmenge:** Ausflug-Abzweigstellen (`deviation.source == "excursion"`, `rel == 0`) der Klasse
+`selfplay_g3-b31s1-excursion` (g4-Korpus Seed 1, 704 Dateien), 1.000 Stellen gleichverteilt ueber Dateien, festes
+Seed. Einheit: Wert je Stelle.
+
+**Regeln je Stelle** (alle ohne den Suchzug):
+- R0: der gespielte Zug (`played_action`, heutige Regel, exakt aus dem Record).
+- R1: Ziehung aus dem Netz-Prior mit Temperatur 1 / 2 / unendlich zu 70 / 25 / 5 % (KataGo, Wu 2019 Anhang D,
+  gelesen 2026-12-23; wie `prior_temp` in `PREREG_deviation_diversity_rebuild.md` par.3).
+- R2: zweitbester Zug der Suche (hoechste Masse im Suchziel `policy` ausser dem Suchzug).
+- R3: gleichverteilt (nur Masstab).
+- S: der Suchzug selbst (Bezug fuer den Zugverlust).
+
+**Je Folgezustand** (5 je Stelle, also 5.000):
+- Referenz: Arena-Suche des Erzeugers g3-b31 mit 16-fachen Rezept-Sims (`net_search_root_report_states_json_batch`).
+- (a) Zugverlust = Referenz-Siegwahrscheinlichkeit(S-Kind) minus die des Regel-Kinds, aus Sicht des abweichenden
+  Spielers.
+- (b) Wertfehler = Brier von `value_p` des Netzes am Kind gegen die Referenz-Siegwahrscheinlichkeit
+  (`net_heads_states_json_batch`).
+- (c) Policy-Fehler = KL(Referenz-Suchziel || Prior) am Kind.
+- Rauschboden der Referenz: an 200 Kindern eine zweite Referenzsuche mit anderem Seed; die Brier-Differenz der beiden
+  ist der Anteil von (b), der Referenzrauschen ist.
+- Gepaart je Stelle: R1 - R0, R2 - R0 je Groesse; CI Datei-Bootstrap, 1.000 Ziehungen.
+- Beschreibend: Prior des Regel-Zugs, ob er unter den von der Suche besuchten Kindern ist, Runde.
+
+## par.4 Bau
+
+1. **Engine-Einstieg "Aktion auf Zustand anwenden"** (fehlt: unter den 69 Python-Funktionen in `engine/src/lib.rs`
+   ist keiner, der eine Aktion aus `valid_actions` auf einen gespeicherten Zustand anwendet; `PyGame` kennt nur
+   typisierte Zuege, `py.rs:440-600`). Bauvorschlag: eigenes Modul, eine Funktion
+   `apply_action_states_json_batch(states_json, actions_json) -> states_json` ueber `apply_chosen_action` (derselbe
+   Pfad wie die Erzeugung, `deviate.rs:328`), Zustand exakt rein und raus. Derselbe Einstieg baut die P-Stufen der
+   Basislinie (`PREREG_foreign_position_baseline.md` par.5 Nr. 2). Danach Wheel-Bau und Anker-Invarianz
+   (erwartet GRUEN, rein additiv, HERLEITUNG).
+   **GEBAUT 2026-12-23:** `engine/src/apply_action_batch.rs` (`apply_action_exact`, Aktion per Dict-Gleichheit
+   unter `drafting_actions`, Anwenden ueber `apply_chosen_action`, kein Weiterspielen), Python-Einstieg
+   `apply_action_states_json_batch(states_json, actions_json, threads=0)` in `lib.rs`. Vier Rust-Tests gruen
+   (Folgezustand gleich der direkten Anwendung fuer jede legale Aktion einer Startstellung, Ablehnung unbekannter
+   Aktion, Determinismus, Parse-Fehler), `cargo test --release --no-run` gruen. Wheel 9.449.532 Bytes, SHA-256
+   `50b5d66b...4eb7`, Kontrakt-Hash unveraendert `a1741081e1b02a96`. Anker-Drift gegen `hv1_wega` GRUEN
+   (`evaluations/artifacts/anchor_wega_drift_apply_action_20261223.json`). Bitgleich-Vergleich `bitcheck-s1-policy`
+   auf dem neuen Wheel gegen den Probe-Chunk: 10.282 von 10.282 Records gleich
+   (`evaluations/artifacts/g4_wheel_bitcheck_policy_apply_action.json`; 50 Partien, 334,5 s, threads 10).
+2. Sonde `tools/probes/excursion_move_choice.py`: Stellenauswahl, Regeln, Kinder ueber den Einstieg, Referenz,
+   Netzkoepfe, Auswertung; Fortschrittszaehler, laufzeit-Block.
+3. Kosten (HERLEITUNG aus 0,42 s je 16-fach-Referenz, `PREREG_entity_deviation_excursion_benefit.md` par.10.8
+   Nr. 6): 5.200 Referenzsuchen, rund 36 min. Vorher an 50 Stellen messen.
+
+## par.5 Leseregel (vom Nutzer bestaetigt 2026-12-23: "Leseregel bestätigen")
+
+Schwellen sind Setzungen; gelesen wird die CI.
+- **Eine Regel X (R1 oder R2) schlaegt R0**, wenn (b) bei X hoeher ist als bei R0 mit CI ganz ueber 0 UND der
+  mittlere Zugverlust (a) bei X um hoechstens 0,05 Siegwahrscheinlichkeit ueber R0 liegt (CI-Obergrenze der
+  Differenz). Erfuellen beide, gewinnt die mit dem hoeheren (b).
+- **R0 bleibt**, wenn keine Regel das erfuellt.
+- (c) wird mitgelesen und entscheidet nur bei Gleichstand in (b) (CI der Differenz X - X' schliesst 0 ein).
+- Ist der Rauschboden groesser als die Differenz in (b), gilt das Ergebnis als nicht aufgeloest: Bericht, kein
+  Ausgang.
+- R3 entscheidet nichts; es zeigt, wo der Zugverlust eines Zufallszugs liegt.
+
+## par.6 Anpassung, falls eine Regel gewinnt
+
+Knopf nur fuer den Ausflug, `MOSAIC_EXCURSION_PICK` (`best` = Default und Bestand, dazu `prior_temp` bzw.
+`search_second`), Weg C unberuehrt; Bauform wie `PREREG_deviation_diversity_rebuild.md` par.3/par.4 (eigenes
+Modul, Default bitgleich, Tests, Registry). Ob die neue Zugwahl dem Netz mehr bringt, entscheidet danach der
+Trainings-Kontrast (`PREREG_entity_deviation_excursion_benefit.md` par.10.6), nicht diese Messung: sie misst
+Ertrag und Preis des Materials, nicht den Lerneffekt.
+
+## par.7 Stand
+
+2026-12-23: vorregistriert, nichts gebaut.
