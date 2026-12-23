@@ -812,7 +812,7 @@ def main() -> int:
     out_path.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
     total = sum(dev.counts.values())
     print(f"Fertig: {c['games']} Partien, {c['records']} Records, {total} Abweichungen "
-          f"({dict(sorted(dev.counts.items()))}); Artefakt {out_path.relative_to(ROOT)}", flush=True)
+          f"({dict(sorted(dev.counts.items()))}); Artefakt {out_path}", flush=True)
     return 0
 
 

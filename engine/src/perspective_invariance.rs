@@ -31,8 +31,17 @@ mod tests {
     /// (`random_full_game_states`): Drafting zufaellig, Tiling ueber den
     /// Heuristik-Loeser.
     fn random_full_game_states(seed: u64) -> Vec<GameState> {
+        random_full_game_states_with(seed, false)
+    }
+
+    /// `nodes`: Teilzug-Knoten beider Spieler an (Form der g4-Erzeugung), sonst Bestand.
+    fn random_full_game_states_with(seed: u64, nodes: bool) -> Vec<GameState> {
         let mut rng = StdRng::seed_from_u64(seed);
         let mut game = Game { state: setup_new_game(["P1".into(), "P2".into()], 0, &mut rng) };
+        if nodes {
+            game.state.extended_action_nodes = [true, true];
+            game.state.stack_stop_node = [true, true];
+        }
         for p in game.state.players.iter_mut() {
             p.start_tile_pending = false;
         }
@@ -133,5 +142,41 @@ mod tests {
         assert_eq!(checked, 200, "Stellungen geprueft");
         assert!(control_differs >= 190, "Gegenprobe: nur {control_differs} von 200 Vektoren aendern sich");
         assert!(failures.is_empty(), "{} Abweichungen:\n{}", failures.len(), failures.join("\n"));
+    }
+
+    /// Eingang der g4-Netze (Breite 1127): loeserfrei mit Formel V2, dazu Zwischenstufen-Block,
+    /// Chip-Gedaechtnis und Buchung. Partien mit Teilzug-Knoten, damit offene Teilzuege vorkommen.
+    #[test]
+    fn g4_input_blocks_are_invariant_under_player_swap() {
+        use crate::chip_memory::chip_memory_values_direct;
+        use crate::feature_formula::FeatureFormula;
+        use crate::features::state_to_features_direct_no_solver_with_formula;
+        use crate::pending_stage::{pending_stage_values, EnvStage};
+        let blocks = |s: &GameState| {
+            [
+                ("Flach V2 loeserfrei", state_to_features_direct_no_solver_with_formula(s, FeatureFormula::V2)),
+                ("Zwischenstufe", pending_stage_values(s, EnvStage::from_state(s))),
+                ("Chip-Gedaechtnis", chip_memory_values_direct(s)),
+                ("Buchung", margin_booked_values_direct(s).to_vec()),
+            ]
+        };
+        let (mut checked, mut with_stage) = (0usize, 0usize);
+        let mut failures: Vec<String> = Vec::new();
+        for seed in 0..12u64 {
+            for (i, s) in random_full_game_states_with(20261223 + seed, true).iter().enumerate() {
+                let (a, b) = (blocks(s), blocks(&swap_perspective(s)));
+                assert_eq!(a.iter().map(|(_, v)| v.len()).sum::<usize>(), 1127, "Eingangsbreite");
+                checked += 1;
+                with_stage += usize::from(a[1].1.iter().any(|x| *x != 0.0));
+                for ((name, x), (_, y)) in a.iter().zip(&b) {
+                    if let Some((k, u, v)) = first_diff(x, y) {
+                        failures.push(format!("Seed {seed}, Zustand {i}: {name} Index {k}: {u} gegen {v}"));
+                    }
+                }
+            }
+        }
+        println!("Zustaende {checked}, davon mit offenem Teilzug {with_stage}");
+        assert!(with_stage >= 100, "nur {with_stage} von {checked} Zustaenden mit offenem Teilzug");
+        assert!(failures.is_empty(), "{} Abweichungen:\n{}", failures.len(), failures[..failures.len().min(20)].join("\n"));
     }
 }

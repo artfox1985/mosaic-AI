@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Erzeugung laeuft seit 2026-12-21 (par.11d Nr. 9); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, 8 Zellen zu je 2 Seeds (par.12), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Netz-Audit vor dem ersten Training (par.11d); Trainings nach par.12 bauen und fahren; Zeilenmaske fuer Weg-C- und Ausflug-Kontrast bauen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
+<!-- OFFEN: Trainings nach par.12 bauen und fahren; Zeilenmaske fuer Weg-C- und Ausflug-Kontrast bauen (par.12 Nr. 4 und 6); Plan S4 Such-Arenen, Umfang offen (par.5a); Dosisstufe D26 als g4-b14 fahren (par.11d Nr. 10); Netz-Audit vor dem ersten g4-Training fahren (Skill mosaic-generation-turnover Schritt 8) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1200,6 +1200,16 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      (Seed 20269601, Form S ohne ST) auf altem und neuem Wheel gleich. Der Self-Play-Pfad ist nicht bitverglichen.
      Grenze: gemessen wird der Arena-Entscheid ohne Wurzelrauschen, nicht das Erzeugungsziel, und nur das Mittel ueber
      alle Zuege. Kein Elo-Eintrag.
+     **ERGEBNIS (2026-12-23, t118/t119): die Suchzuege sind im Mittel klar besser.** Margin A minus B +31,99 +- 1,07 je Partie,
+     z +58, gepoolt 80 Bloecke (800 Partien); je Seed +31,58 und +32,40; kleinster Block +19,3. Siege 783 : 17. Nach der Leseregel
+     zeigt das Lernziel in die richtige Richtung. Kennzahlen je Brett, mit / ohne Suche (s1; s2): (1) im
+     Drafting vollgemachte Musterreihen 16,0 / 13,7; 15,9 / 13,9, Punkte der Platte
+     "Horizontale Reihen" 1,02 / 0,13; 0,80 / 0,17; (2) volle Spalten 1,49 / 0,75; 1,61 / 0,70; (3) Strafpunkte (`total_floor`) 6,7 / 10,7;
+     6,7 / 11,2; (4) Punkte je Wertungsplatte, wo aktiv: vertikale Reihen 12,1 / 6,3; 12,6 / 6,0, mehrfarbige Felder 5,0 / 3,1; 5,2 / 3,5,
+     Eckplatten 10,5 / 9,0; 10,7 / 9,1, Aeussere Felder 11,0 / 9,7; 11,0 / 9,7, uebrige in den Artefakten; (5) eigene Punkte 78,6 / 47,1; 78,3 / 45,9;
+     (6) Margin siehe oben. Der groesste Teil steckt in den Legepunkten (67,8 / 47,5; 67,7 / 47,3).
+     **Was das NICHT sagt:** wie viel der 32 Punkte ein Netz aufnehmen kann, und ob mehr Sims mehr braechten. Artefakte
+     `g3_b31prior_t118_*` und `g3_b31prior_t119_*`; Laufzeit GEBREMST (Korpus-Pruefungen und Cache-Bau daneben).
 8. **Rueckblick: hat das g3-Training die Luecke aufgenommen? (registriert 2026-12-20 VOR dem Lauf; Skill Schritt 1b Nr.
    6, Vorbild `PREREG_entity_g3_window.md` par.13.4 (c)).** Kette `tools/chains/entity_g4_absorption.ps1`,
    `net_search_divergence.py` auf dem g3-Val-Satz (`data/window_entity_g3_val.txt`, nicht trainiert), Klassen
@@ -1305,6 +1315,14 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    5,55 / 5,71 / 5,30 Steine, volle Spalten 1,16 / 1,10 / 1,14, volle Reihen 0,193 / 0,163 / 0,192. Volle Reihen liegen in allen drei
    Klassen unter Seed 1 (0,215 / 0,205 / 0,214; Halbbreite policy 0,006), dafuer mehr Ertrag auf Platte k3 (policy 5,59 gegen 5,10);
    Erzeuger ist ein anderes Netz (g3-b31s2), die Ursache ist nicht untersucht.
+   **Netz-Audit vor g4-b01 (Skill mosaic-generation-turnover Schritt 8; Definition der Pruefungen `PREREG_entity_search_generations.md`
+   Abschnitt "Pruefkanaele"), Stand der Teile:**
+   - **(3) Ziele: GRUEN.** `tools/probes/target_audit.py` auf 200 Partien aus `data/window_entity_g4_52k_train.txt`, 38.391 Records,
+     Umgebung des g4-Trainingsrezepts: 0 Abweichungen bei Endmarge, Ausgang, Buchung (1.912 Abrechnungen gegen die Engine) und
+     Policy-Zielen; alle Klassen der Stichprobe mit `policy_target_valid` wahr (`target_audit_g4.json`).
+   - **(4) Perspektive: GRUEN.** Der Bestandstest deckte nur die Grundbreite mit Formel V1. Neu
+     `perspective_invariance::tests::g4_input_blocks_are_invariant_under_player_swap`: alle vier Bloecke der Breite 1127 (loeserfrei
+     V2, Zwischenstufe, Chip-Gedaechtnis, Buchung) bitgleich nach Spielertausch auf 2.311 Stellungen, davon 552 mit offenem Teilzug.
    **Fenster gebaut (2026-12-23):** `tools/build_window_entity_g4.py`, 5.200 Dateien (4.000 Erzeuger, 1.200 Altbestand), halbes
    Fenster 2.600 in gleicher Mischung, Val 100 Dateien, enthalten in beiden; `MOSAIC_VAL_POOL` steht im Rezept.
    **Gegenprobe zum Schalter `prior_only_rounds` (2026-12-23):** 300 zufaellige Drafting-Records aus 10 g3-b31s1-policy-Dateien,
