@@ -100,6 +100,8 @@ class CostProbe(unittest.TestCase):
         import world_check_cost_probe as wc
         self.assertEqual(wc.smallest_f(1.0, {1.4: 1.3, 1.0: 0.8, 1.2: 1.0}), 1.2)
         self.assertIsNone(wc.smallest_f(2.0, {1.0: 1.0}))
+        self.assertAlmostEqual(wc.interpolated_f(1.5, {1.0: 1.0, 1.8: 2.0, 1.4: 1.4}), 1.4 + 0.4 / 6)
+        self.assertIsNone(wc.interpolated_f(3.0, {1.0: 1.0, 1.4: 1.4}))
         b = wc.base_spec({"node_kind_net_sims": {"main": 565}, "r5_net_sims": 400, "world_check": 1,
                           "world_check_delta_q": 0.02}, 1.5)
         self.assertEqual(b, {"node_kind_net_sims": {"main": 848}, "r5_net_sims": 600,

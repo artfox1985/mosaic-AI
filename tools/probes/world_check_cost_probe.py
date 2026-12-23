@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import sys
 import time
 
@@ -51,6 +52,41 @@ def smallest_f(mean_w1: float, mean_base: dict[float, float]) -> float | None:
     return next((f for f in sorted(mean_base) if mean_base[f] >= mean_w1), None)
 
 
+def interpolated_f(cost_w1: float, cost_base: dict[float, float]) -> float | None:
+    """f mit Kosten(Basis mal f) = Kosten(W1), linear zwischen den Gitterpunkten; None ausserhalb des Gitters."""
+    points = sorted(cost_base.items())
+    for (f0, c0), (f1, c1) in zip(points, points[1:]):
+        if c0 <= cost_w1 <= c1:
+            return f0 + (f1 - f0) * (cost_w1 - c0) / (c1 - c0) if c1 > c0 else f0
+    return None
+
+
+def cpu_seconds_per_block(mr, positions, model, paths, specs, block: int, label: str) -> dict[str, list[float]]:
+    """CPU-Sekunden je Arm und Block, EIN Thread, Arme je Block direkt nacheinander (Reihenfolge wechselt je Block).
+
+    Anlass 2026-12-23: die Wanduhr mit 14 Threads streute bei gleicher Einstellung um Faktor 2 bis 3. Das Laden des
+    Netzes je Aufruf (gemessen am leeren Aufruf) wird abgezogen, sonst zoege es alle Verhaeltnisse gegen 1."""
+    keys = list(specs)
+
+    def cpu_call(part, key) -> float:
+        seeds = [sp.SEARCH_SEED_BASE + p["net_seed"] * 100000 + p["pos_index"] for p in part]
+        t0 = time.process_time()
+        mr.net_search_root_report_states_json_batch([p["state_json"] for p in part], model, specs[key][1], 1.5, seeds,
+                                                    paths[key], 1)
+        return time.process_time() - t0
+
+    cpu_call(positions[:1], keys[0])
+    load_s = sum(cpu_call([], keys[0]) for _ in range(5)) / 5
+    out: dict[str, list[float]] = {k: [] for k in keys}
+    for b, start in enumerate(range(0, len(positions), block)):
+        shift = b % len(keys)
+        for key in keys[shift:] + keys[:shift]:
+            out[key].append(cpu_call(positions[start:start + block], key) - load_s)
+        print(f"[{label}] Block {b + 1}: " + ", ".join(f"{k} {out[k][-1]:.2f}" for k in keys) + f" CPU-s (Laden {load_s:.2f})",
+              flush=True)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--w1-spec", required=True, help="Pfadmuster der W1-Spec mit {seed}")
@@ -70,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--chunk", type=int, default=600)
     ap.add_argument("--nominal-sims", type=int, default=400)
     ap.add_argument("--note-throttled", action="store_true", help="Laufzeit als GEBREMST (Nebenlast) markieren")
+    ap.add_argument("--cpu-block", type=int, default=None,
+                    help="CPU-Zeit statt Wanduhr: ein Thread, Arme je Block von N Stellungen abwechselnd (robust neben Last)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
@@ -104,6 +142,17 @@ def main(argv: list[str] | None = None) -> int:
             with open(paths[key], "w", encoding="utf-8") as fh:
                 json.dump(spec, fh, indent=2)
         keys = list(specs)
+        if args.cpu_block:
+            random.Random(net_seed).shuffle(positions)
+            cost = cpu_seconds_per_block(mr, positions, model, paths, specs, args.cpu_block, f"s{net_seed}")
+            total = {k: sum(v) for k, v in cost.items()}
+            f_seed = interpolated_f(total["W1"], {f: total[f"B{f:.1f}"] for f in grid})
+            chosen[f"s{net_seed}"] = f_seed
+            per_seed[f"s{net_seed}"] = {
+                "n_positions": len(positions), "auswahl": stats, "cpu_s_je_block": {k: [round(x, 3) for x in v] for k, v in cost.items()},
+                "cpu_s_je_suche": {k: round(v / len(positions), 5) for k, v in total.items()}, "f_interpoliert": f_seed,
+                "model": model.replace("\\", "/")}
+            continue
         times = {k: [] for k in keys}
         for rep in range(args.reps):
             for key in (keys if rep % 2 == 0 else list(reversed(keys))):
@@ -127,13 +176,14 @@ def main(argv: list[str] | None = None) -> int:
     artifact = {
         "prereg": PREREG,
         "grundmenge": "Drafting-Entscheide mit >= 2 legalen Aktionen aus selfplay_<args.corpus> (Auswahl select_positions); "
-                      "Einheit s Wanduhr je Suche",
+                      + ("Einheit CPU-s je Suche, ein Thread" if args.cpu_block else "Einheit s Wanduhr je Suche"),
         "args": vars(args),
-        "regel_f": "kleinstes f im Gitter mit Wanduhr(Basis, Budgets mal f) >= Wanduhr(W1), je Netz-Seed; "
+        "regel_f": "f linear interpoliert, CPU-s(Basis mal f) = CPU-s(W1), je Netz-Seed; gewaehlt der groessere Wert" if args.cpu_block else
+                   "kleinstes f im Gitter mit Wanduhr(Basis, Budgets mal f) >= Wanduhr(W1), je Netz-Seed; "
                    "gewaehlt der groessere Wert fuer beide Seeds",
         "ergebnis_je_netz_seed": per_seed, "f_je_netz_seed": chosen, "f_gewaehlt": f_final,
         "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(time.process_time() - cpu_start, 1),
-                     "threads": args.threads, "s_je_partie": None, "gebremst": bool(args.note_throttled)},
+                     "threads": 1 if args.cpu_block else args.threads, "s_je_partie": None, "gebremst": bool(args.note_throttled)},
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:

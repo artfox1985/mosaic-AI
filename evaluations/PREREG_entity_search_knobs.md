@@ -130,6 +130,13 @@ Seiten sind derselbe Spieler, die Partien eines Paares also vermutlich gleich; d
   (*"brauchst mich nicht nach entscheidungen fragen"*). Die Regel heisst damit: hoechstes Delta q, bis zu dem die OERTLICHE
   Kipprate je Zehntel mindestens 5 Prozent betraegt. Sie ist nach Ansicht von W0 gewaehlt; W0 dient nur der Kalibrierung,
   das Verdikt kommt aus W2 mit neuen Partien. Umkehrbar bis zum Start von W2.
+- **Kostensonde, erster Lauf 2026-12-23: UNBRAUCHBAR, f NICHT uebernommen.** Exklusiv, 14 Threads, je Netz-Seed 300 Stellungen,
+  3 Wiederholungen, 890 s (`evaluations/artifacts/world_check_w2_cost.json`; das Feld `f_gewaehlt` 1,7 nicht verwenden).
+  Dieselbe Einstellung streute um Faktor 1,5 bis 3 (Seed 1, Basis mal 1,4: 10,0 / 25,4 / 23,8 s), und die Kosten steigen im
+  Gitter nicht einmal monoton. Ursache nicht geklaert; Vermutung: 14 Threads auf 6 Kernen mit je zwei Rechenfaeden.
+  **Verfahren geaendert, bevor ein brauchbares f vorlag:** `--cpu-block`, CPU-Zeit mit EINEM Thread, die Arme je Block
+  abwechselnd an denselben Stellungen, f linear interpoliert, der groessere Wert beider Netz-Seeds. Der Rauchtest neben der
+  Arena streute ebenfalls stark; der Lauf gehoert deshalb in eine Pause ohne Arena.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 
