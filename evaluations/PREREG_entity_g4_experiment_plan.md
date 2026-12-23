@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), g4-b01 trainiert, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Abnahme-Arena g4-b01 gegen g3-b31 (par.12); g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen neben Ast W, Umfang offen (par.5a); Netz-Audit Teile (5) und (6) nach g4-b01 (par.11d); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
+<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen neben Ast W, Umfang offen (par.5a); Netz-Audit Teile (5) und (6) nach g4-b01 (par.11d); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1504,6 +1504,40 @@ Spec, Suchform S ohne ST (`PREREG_entity_generation_cost.md` par.2c). Dazu die s
 
 **Reihenfolge:** Netz-Audit, dann g4-b01, g4-b02 und g4-b14 (kein Bau noetig), dann g4-b04 und g4-b05, dann Weg C und Ausflug nach dem
 Bau der Masken, zuletzt g4-b08 und g4-b09, sobald der Vergleichskorpus liegt.
+
+### par.12a ERGEBNIS g4-b01 gegen g3-b31 (2026-12-23): die Grundzelle traegt, z +18,6
+
+Gelesen aus `per_pair_scores` von `evaluations/artifacts/g4_b01_t12{0,1}_p2_g4-b01s{1,2}_vs_g3-b31s{1,2}_s2026147{6,7}_fixed200.json`.
+Grundmenge je Seed 200 Paare = 400 Partien = 40 Bloecke, Einheit Punkte je Partie, g4-b01 minus g3-b31. Beide Seiten dieselbe
+Spec (Form S ohne ST, Feld fuer Feld gleich), @400.
+
+| | Margin | SE (Block) | z | Siege g4 : g3 |
+| --- | --- | --- | --- | --- |
+| Seed 1 (t120) | +11,34 | 0,83 | +13,6 | 302 : 98 |
+| Seed 2 (t121) | +12,89 | 1,00 | +12,9 | 294 : 106 |
+| **gepoolt (80 Bloecke)** | **+12,11** | 0,65 | **+18,6** | 596 : 204 (74,5 %) |
+
+Nach der Leseregel oben: traegt; kein dritter Seed noetig (z weit ueber 3). **Was der Schritt NICHT trennt:** g4-b01
+enthaelt neue Daten UND den Zwischenstufen-Block im Eingang; dazu spielen beide Seiten im selben Weltmodell, eine
+Aussage gegen Tessa ist das nicht.
+
+**Sechs Kennzahlen** (Mittel beider Seeds, 400 Bretter je Seite und Seed; g4-b01 / g3-b31; z auf Block-Ebene, wo genannt):
+1. Reihen: volle Zeilen 0,28 / 0,12, Zeilenfuellung 19,33 / 18,10, lange Reihen vollendet 3,04 / 3,00; im Drafting
+   vollgemachte Musterreihen +0,43 (z +5,7).
+2. Spalten: volle 1,42 / 1,13 (+0,29, z +9,2), maximale Hoehe 5,89 / 5,76, >= 4 2,45 / 2,30, >= 3 3,48 / 3,24.
+3. Strafleiste: 8,92 / 9,12 Strafpunkte, kein Unterschied nachgewiesen (z -0,6). Rundenstrafe in R1 kleiner (-0,59).
+4. Wertungsplatten zusammen +2,79. Je Kriterium, nur Partien mit diesem Kriterium: Vertikale +2,98, Mehrfarbige +1,12,
+   Spezialfelder +1,10, Eckplatten +1,03, Horizontale +0,61, Aeussere +0,47, Diagonale +0,26, Farbenreiche +0,02.
+5. Eigene Punkte: 73,12 / 61,00.
+6. Margin: Tabelle.
+
+**Woher:** Legepunkte +7,49 (z +15,0), Platten +2,79, Kuppel-Boni +1,83 (z +14,3), Strafen +0,07 (unaufgeloest). Rundensaldo
+ohne Endwertung R1 bis R5: +1,01 / +1,41 / +1,40 / +3,54 / +1,96; der Schwerpunkt liegt in Runde 4.
+
+**Laufzeit, GEBREMST:** t120 4.180,8 s, t121 4.043,6 s (14 Threads; daneben Training auf der GPU, bei t120 auch Tests). Ketten-
+Laufzeit von g4-b01 Seed 2 (A1, Stufe 1, Stufe 2, Export, Paritaet): 6.153 s; das Feld `gebremst` false in
+`g4_b01_chain_laufzeit.json` ist falsch, t120 lief daneben. Paritaet Seed 2 BESTANDEN (groesste Abweichung 1,7e-4, 600
+Zustaende).
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am

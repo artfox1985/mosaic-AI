@@ -23,7 +23,7 @@ Punkt am offenen Rand. Die Stufen 0,15 / 0,3 / 0,5 sind die gemessenen Punkte de
 
 | Zelle | R1 | R2 | R3 | R4 | R5 | Frage |
 | --- | --- | --- | --- | --- | --- | --- |
-| g4-b01 | 0,3 | 0,3 | 0,3 | 0,3 | 0,3 | Bezug, laeuft ohnehin |
+| g4-b01 | 0,3 | 0,3 | 0,3 | 0,3 | 0,3 | Bezug, trainiert und abgenommen (`PREREG_entity_g4_experiment_plan.md` par.12a) |
 | g4-b10 | 0,15 | 0,15 | 0,3 | 0,3 | 0,3 | frueh weniger Ausgang |
 | g4-b11 | 0,3 | 0,3 | 0,3 | 0,5 | 0,5 | spaet mehr Ausgang |
 | g4-b12 | 0,15 | 0,15 | 0,3 | 0,5 | 0,5 | beides |
