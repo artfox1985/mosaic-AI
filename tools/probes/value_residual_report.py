@@ -99,7 +99,9 @@ VAL_LIST = "data/window_entity_g1_k12_val.txt"
 # Val-Saetze (Nutzer 2026-12-03, Zielvergleich (a) der Pruefkanaele): "tessa" = fester externer Satz, Pruefhaelfte
 # (75 von 150 Dateien); "g2" = Val-Split von g2-b01 (40 Erzeuger-Partien von g1-b58, alle Dateien), auf dem das
 # TRAININGSZIEL von g2 entsteht (root_q aus der Suche von g1-b58).
-VAL_SETS = {"tessa": (VAL_LIST, "halves", 75), "g2": ("data/window_entity_g2_val.txt", "all", 40)}
+VAL_SETS = {"tessa": (VAL_LIST, "halves", 75), "g2": ("data/window_entity_g2_val.txt", "all", 40),
+            # "g4" = Val-Split des g4-Fensters (100 Erzeuger-Partien-Dateien von g3-b31, 50 je Seed)
+            "g4": ("data/window_entity_g4_val.txt", "all", 100)}
 # Zielvergleich: Seite der zerlegten Kreuzentropie wie im Training (corpus_dataset.prepare_margin_side_mix):
 # t = lambda * Ausgang + (1 - lambda) * p_root mit p_root = (root_q + 1) / 2, lambda = 1 ohne root_q.
 TARGET_LAMBDA_BY_ROUND = (0.3, 0.3, 0.3, 0.3, 0.3)  # g1-b58 und g2-b01 (Rezepte lam03 / entity_g2_train)
@@ -122,7 +124,25 @@ NETS = {
                    "a1": False},
     "g2-b01s2": {**G2_TRAIN, "manifest": "models/manifest_train_g2-b01s2_p_*.json",
                  "spec": "models/g2-b01s2.spec.json"},
+    # Erzeuger des g4-Fensters (Netz-Audit vor g4-b01)
+    "g3-b31s1": {"manifest": "models/manifest_train_g3-b31s1_p_*.json", "recipe": "models/entity_g3_train.recipe.json",
+                 "recipe_class": "b31", "spec": "models/g3-b31s1.spec.json", "expected_input_size": 828},
+    "g3-b31s2": {"manifest": "models/manifest_train_g3-b31s2_p_*.json", "recipe": "models/entity_g3_train.recipe.json",
+                 "recipe_class": "b31", "spec": "models/g3-b31s2.spec.json", "expected_input_size": 828},
 }
+
+
+def model_column_positions(cols: list, input_size: int) -> list:
+    """Stelle jeder Bestandsspalte im Flachvektor des Netzes: bei einem Netz ohne Loeser-Werte ruecken die Spalten
+    hinter den gestrichenen auf. Eine gestrichene Spalte, die der Bericht braucht, bricht ab."""
+    from neural_net import SOLVER_INPUT_INDICES, is_solver_free_width
+    if not is_solver_free_width(input_size):
+        return list(cols)
+    dropped = sorted(SOLVER_INPUT_INDICES)
+    lost = sorted(set(cols) & set(dropped))
+    if lost:
+        raise SystemExit(f"ABBRUCH: benoetigte Spalten {lost[:5]} fehlen im loeserfreien Eingang")
+    return [c - sum(1 for d in dropped if d < c) for c in cols]
 
 
 def resolve_manifest(pattern: str) -> str:
@@ -485,7 +505,7 @@ def conspicuous_list(assessed: dict) -> list:
 # ---------------------------------------------------------------------------
 
 def eval_net(version: str, part_out: str, device_name: str | None, batch_size: int,
-             cross_round_open: bool = False, val_set: str = "tessa") -> int:
+             cross_round_open: bool = False, val_set: str = "tessa", build_val_cache: bool = False) -> int:
     t0, c0 = time.monotonic(), time.process_time()
     spec = dict(NETS[version])
     spec["manifest"] = resolve_manifest(spec["manifest"])
@@ -525,7 +545,7 @@ def eval_net(version: str, part_out: str, device_name: str | None, batch_size: i
                                          value_target_variant=st["value_target_variant"],
                                          encoder="2d")
     val_cache = Path(DATA_DIR) / f".cache_{wk.key}.h5"
-    if len(wk.files) != len(val_files) or not val_cache.exists():
+    if len(wk.files) != len(val_files) or not (val_cache.exists() or build_val_cache):
         raise SystemExit(f"ABBRUCH: Val-Cache {val_cache.name} fehlt oder Dateien ausgeschlossen")
     dsv = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                        value_target_variant=st["value_target_variant"], encoder="2d")
@@ -561,7 +581,7 @@ def eval_net(version: str, part_out: str, device_name: str | None, batch_size: i
     flat_cols = np.zeros((rows.size, max(cols) + 1), dtype=np.float32)  # nur `cols` belegt
     t_f = time.monotonic()
     n_b = (rows.size + batch_size - 1) // batch_size
-    col_t = torch.as_tensor(cols, dtype=torch.long)
+    col_t = torch.as_tensor(model_column_positions(cols, int(model.input_size)), dtype=torch.long)
     with torch.no_grad():
         for bi, a in enumerate(range(0, rows.size, batch_size)):
             idx = torch.as_tensor(rows[a:a + batch_size], dtype=torch.long)
@@ -662,15 +682,16 @@ def main() -> int:
     ap.add_argument("--val-set", default="tessa", choices=sorted(VAL_SETS),
                     help="tessa = Pruefhaelfte des festen Tessa-Val-Satzes (Bestand); g2 = Val-Split von g2-b01 "
                          "(40 Erzeuger-Partien, Zielvergleich auf den Trainingszielen von g2)")
+    ap.add_argument("--build-val-cache", action="store_true", help="fehlenden Val-Cache bauen statt abbrechen")
     ap.add_argument("--eval-one", default=None, help="intern: Unterprozess fuer ein Netz")
     ap.add_argument("--part-out", default=None)
     args = ap.parse_args()
     if args.eval_one:
         return eval_net(args.eval_one, args.part_out, args.device, args.batch_size, args.cross_round_open,
-                        args.val_set)
+                        args.val_set, args.build_val_cache)
 
     t0, c0 = time.monotonic(), time.process_time()
-    suffix = ("_cross" if args.cross_round_open else "") + ("_g2val" if args.val_set == "g2" else "")
+    suffix = ("_cross" if args.cross_round_open else "") + ("" if args.val_set == "tessa" else f"_{args.val_set}val")
     out_path = Path(args.out or f"evaluations/artifacts/value_residual_report_{args.net}{suffix}.json")
     print(f"== value_residual_report ({PREREG}) Netz {args.net}, Start {datetime.now():%Y-%m-%d %H:%M:%S}",
           flush=True)
@@ -703,7 +724,7 @@ def main() -> int:
         "grundmenge": ("Pruefhaelfte des Tessa-Val-Satzes (data/window_entity_g1_k12_val.txt, 75 von 150 "
                        "Dateien, Zuordnung per Seed 20261201 wie tools/probes/round_block_probe.py), Zeilen "
                        if args.val_set == "tessa" else
-                       "Val-Split von g2-b01 (data/window_entity_g2_val.txt, alle 40 Dateien), Zeilen ") +
+                       f"Val-Split {args.val_set} ({VAL_SETS[args.val_set][0]}, alle {nf} Dateien), Zeilen ") +
                       "mit wdl_outcome >= 0 UND value_weights > 0 UND M* endlich, Runde 1-5; je Gruppe die "
                       "Zustaende mit diesem Merkmalswert aus Sicht des Spielers am Zug (Ego)",
         "einheit": {"err_u": "E[u] - u(M*) je Zustand, Einheit u in (-0,5; 0,5) mit u(x) = sigmoid(K x) - 0,5, "
@@ -780,6 +801,8 @@ def ensure_part(net: str, args, suffix: str, reuse: bool) -> dict:
         if args.cross_round_open:
             cmd += ["--cross-round-open"]
         cmd += ["--val-set", args.val_set]
+        if args.build_val_cache:
+            cmd += ["--build-val-cache"]
         env = {k: val for k, val in os.environ.items() if not k.startswith("MOSAIC_")}
         rc = subprocess.call(cmd, env=env, cwd=str(_ROOT))
         if rc != 0:

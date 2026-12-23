@@ -55,6 +55,7 @@ import numpy as np
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_ROOT / "tools"))
+sys.path.insert(0, str(_ROOT / "engine" / "py"))
 
 # ── Schwellen der Kennzeichnung: SETZUNGEN, nicht gemessen ─────────────────────
 # Sie entscheiden nur, welche Spalte ein Flag bekommt; die Rohgroessen stehen
@@ -72,6 +73,7 @@ QUANTILES = (0.01, 0.5, 0.99)
 BASE_WIDTH = 888            # features.rs:18 INPUT_SIZE
 SUPPLY_DEMAND_VALUES = 48   # supply_demand.rs:100 (2 x 6 x 4), Offset 888 (supply_demand.rs:110)
 CHIP_MEMORY_VALUES = 30     # chip_memory.rs:83 (2 x 15 Chip-Arten)
+PENDING_STAGE_VALUES = 299  # pending_stage.rs (Test gegen engine/py/pending_stage_features.py)
 MARGIN_BOOKED_VALUES = 2    # margin_booked.rs:116
 # Reihenfolge der Anhaenge: Basis, E4, Chip-Gedaechtnis, Buchung
 # (neural_net.py:162-168 state_to_tensor_rust; chip_memory.rs:48, margin_booked.rs:87).
@@ -353,32 +355,65 @@ def _margin_booked_columns() -> list[tuple[str, str, str]]:
             ("B Buchung", "gegner_booked_deduction", "/100")]
 
 
+def _pending_stage_columns() -> list[tuple[str, str, str]]:
+    """g4, pending_stage.rs Modulkopf "Layout": 299 Werte, ausserhalb einer offenen Stufe alle 0."""
+    s = "Z Zwischenstufe"
+    cells = [f"sp{c}_{k}" for c in range(4) for k in (*COLORS, "wild", "spezial")]
+    cols = [(s, f"flag_{n}", "0/1") for n in ("stapelwahl", "rotation_auslage", "rotation_stapel", "rueckgabe", "mond")]
+    cols += [(s, f"platte_{c}", "0/1") for c in cells]
+    cols += [(s, f"slot{r}{c}", "0/1") for r in range(3) for c in range(3)]
+    cols += [(s, f"rest{k}_{c}", "0/1") for k in range(3) for c in cells]
+    cols += [(s, "rest_laenge", "/18")]
+    cols += [(s, f"mond_fabrik{f}", "0/1") for f in range(1, 5)]
+    cols += [(s, f"mond_rest_{c}", "/4") for c in COLORS]
+    cols += [(s, f"mond_gewaehlt{k}_{c}", "0/1") for k in range(3) for c in COLORS]
+    cols += [(s, f"gezogen{k}_{c}", "0/1") for k in range(4) for c in cells]
+    cols += [(s, f"gezogen_maske{t}", "0/1") for t in range(18)]
+    cols += [(s, f"bekannt_gezogen_maske{t}", "0/1") for t in range(18)]
+    assert len(cols) == PENDING_STAGE_VALUES, len(cols)
+    return cols
+
+
+def solver_free_column_map(width: int) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """Breite OHNE die 92 Loeser-Werte: Spalten der Bestandsbreite, dann dieselben Stellen gestrichen wie der Encoder
+    (`neural_net.drop_solver_values`). Ohne das hiesse jede Spalte hinter der ersten gestrichenen falsch."""
+    from neural_net import SOLVER_INPUT_VALUES, drop_solver_values
+    cols, notes = flat_column_map(width + SOLVER_INPUT_VALUES)
+    return drop_solver_values(cols), notes + [f"Breite {width} ohne Loeser-Werte, Spaltennamen aus {width + SOLVER_INPUT_VALUES}"]
+
+
 def flat_column_map(width: int) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Spaltenliste [(Abschnitt, Kurzname, Normierung)] fuer eine Flach-Breite.
 
-    Unterstuetzt: 888 + {0, 48 (E4)} + {0, 30 (Chip)} + {0, 2 (Buchung)}, also
-    888, 890, 918, 920, 936, 938, 966, 968. Jede andere Breite (z.B. mit dem
-    Zwischenstufen-Block, pending_stage.rs) bekommt den Basisvertrag und dahinter
-    "unklar"-Spalten, statt zu raten. Zweiter Rueckgabewert: Hinweise dazu.
+    Unterstuetzt: 888 + {0, 48 (E4)} + {0, 299 (Zwischenstufe)} + {0, 30 (Chip)} + {0, 2 (Buchung)}, dazu dieselben
+    Breiten ohne die 92 Loeser-Werte (`solver_free_column_map`; g3-b31 828, g4 1127). Jede andere Breite bekommt den
+    Basisvertrag und dahinter "unklar"-Spalten, statt zu raten. Zweiter Rueckgabewert: Hinweise dazu.
     """
+    from neural_net import is_solver_free_width
+    if is_solver_free_width(width):
+        return solver_free_column_map(width)
     cols = _base_columns()
     notes: list[str] = []
     extra = width - BASE_WIDTH
     combo = None
     for e4 in (0, 1):
-        for chip in (0, 1):
-            for booked in (0, 1):
-                if e4 * SUPPLY_DEMAND_VALUES + chip * CHIP_MEMORY_VALUES + booked * MARGIN_BOOKED_VALUES == extra:
-                    combo = (e4, chip, booked)
+        for pending in (0, 1):
+            for chip in (0, 1):
+                for booked in (0, 1):
+                    if (e4 * SUPPLY_DEMAND_VALUES + pending * PENDING_STAGE_VALUES + chip * CHIP_MEMORY_VALUES
+                            + booked * MARGIN_BOOKED_VALUES) == extra:
+                        combo = (e4, pending, chip, booked)
     if combo is None:
         if width < BASE_WIDTH:
             raise ValueError(f"Breite {width} < Basisvertrag {BASE_WIDTH}: nicht zuordenbar")
         notes.append(f"Breite {width} ist keine bekannte Kombination; Spalten ab {BASE_WIDTH} als 'unklar'")
         cols += [("?? unklar", f"col_{i}", "unklar") for i in range(BASE_WIDTH, width)]
     else:
-        e4, chip, booked = combo
+        e4, pending, chip, booked = combo
         if e4:
             cols += _supply_demand_columns()
+        if pending:
+            cols += _pending_stage_columns()
         if chip:
             cols += _chip_memory_columns()
         if booked:
