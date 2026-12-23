@@ -1345,7 +1345,11 @@ Zwischenstufen-Block im Eingang (`MOSAIC_PENDING_STAGE_FEATURES` 1, Breite 1127,
 `PREREG_entity_input_sight_gaps.md` par.7d). Der Schritt g4-b01 gegen g3-b31 enthaelt also Daten UND diesen Eingang.
 **Gebaut 2026-12-23, nicht gelaufen:** Rezept `models/entity_g4_train.recipe.json` (Klassen b01, b02), Kette
 `tools/chains/entity_g4_train.ps1` mit `entity_block_stages.ps1` (aus der g3-b31-Kette zurueckgeholt), Val-Eintrag
-`tools/set_recipe_val_pool.py`. **Fensterbauer korrigiert:** `tools/build_window_entity_g4.py` zaehlt jetzt in der Reihenfolge
+`tools/set_recipe_val_pool.py`. **Rauchtest der ganzen Stufenfolge (2026-12-23, 32 Dateien Seed 1, 1 Epoche, KEIN Messwert):** Warmstart 828 -> 1127 (299
+Nullspalten ab Spalte 826), Bloecke, Export durchgelaufen. Die Paritaets-Sonde brach zuerst ab, weil sie den
+Zwischenstufen-Block nicht kannte; ergaenzt in `tools/probes/entity_native_margin_parity.py`. Danach BESTANDEN: groesste
+Abweichung nativ gegen PyTorch 7,6e-5 (Policy-Logit, 600 Zustaende), Gegenprobe g3-b31s1 9,2e-5, ebenfalls bestanden.
+**Fensterbauer korrigiert:** `tools/build_window_entity_g4.py` zaehlt jetzt in der Reihenfolge
 der Erzeugung statt nach dem g-Suffix (ein fortgesetzter Lauf beginnt wieder bei g10) und laesst ueberzaehlige Dateien
 draussen (Ausflug Seed 1: 4 Dateien), Test `tools/tests/test_build_window_entity_g4.py`. Der Val-Seed 20261220 bleibt:
 ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die Auswertung.

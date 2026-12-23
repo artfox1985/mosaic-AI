@@ -96,15 +96,16 @@ def max_abs(a, b) -> float:
 
 def widen_features(feats: np.ndarray, states: list, n_planes_values: int, input_size: int) -> np.ndarray:
     """Haengt an die Basis-Merkmale (Planes + 888 Flachwerte) die Zusatzbloecke an, die ein Netz der
-    Breite `input_size` erwartet: Chip-Gedaechtnis (Ast C), dann offene Rundenabrechnung
+    Breite `input_size` erwartet: Zwischenstufen-Block (g4, 299 Werte), Chip-Gedaechtnis (Ast C), dann offene Rundenabrechnung
     (`MOSAIC_MARGIN_NOW_BOOKED`), in der Reihenfolge der Python-Bauer
-    (`chip_memory_features.append_chip_memory`, `margin_booked_features.append_margin_booked`). E4-Breiten
+    (`pending_stage_features.append_pending_stage`, `chip_memory_features.append_chip_memory`, `margin_booked_features.append_margin_booked`). E4-Breiten
     (936 ff.) sind hier nicht vorgesehen: Abbruch."""
     base_flat = feats.shape[1] - n_planes_values
     if input_size == base_flat:
         return feats
     from chip_memory_features import append_chip_memory
     from margin_booked_features import append_margin_booked, width_without_margin_booked
+    from pending_stage_features import append_pending_stage, width_without_pending_stage
     from neural_net import SOLVER_INPUT_VALUES, drop_solver_values, is_solver_free_width
     # S4-Variante (PREREG_entity_net_tiling.md par.4i-f, g3-b14): erst in der Bestandsbreite desselben
     # Layouts aufbauen, dann die 92 Loeser-Werte streichen, wie der Python-Encoder es tut.
@@ -116,11 +117,12 @@ def widen_features(feats: np.ndarray, states: list, n_planes_values: int, input_
                 for row in wide]
         return np.stack(rows)
     no_booking = width_without_margin_booked(input_size)
-    if no_booking not in (base_flat, base_flat + 30):
+    if width_without_pending_stage(no_booking) not in (base_flat, base_flat + 30):
         raise SystemExit(f"ABBRUCH: Breite {input_size} wird von der Sonde nicht unterstuetzt (Basis {base_flat})")
     rows = []
     for row, st in zip(feats, states):
         flat = list(row[n_planes_values:])
+        flat = append_pending_stage(flat, st, input_size)
         flat = append_chip_memory(flat, st, no_booking)
         flat = append_margin_booked(flat, st, input_size)
         if len(flat) != input_size:
