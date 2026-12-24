@@ -127,5 +127,36 @@ class ApplyTests(unittest.TestCase):
             self.assertTrue(torch.equal(base, train(empty)))
 
 
+class BlockProbeMaskTests(unittest.TestCase):
+    """Die Block-Sonde nimmt die Maske aus dem Manifest des Rumpfs; Rezept und Manifest muessen sich einig sein."""
+
+    ARGS = {"value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3", "margin_value_subsample_q": 0.25, "lr": 5e-05,
+            "lr_t_max": 12, "value_target_variant": "nortv", "margin_target": "rest", "epochs": 4}
+
+    def _settings(self, recipe_mask, manifest_mask):
+        import json
+        sys.path.insert(0, os.path.join(_ROOT, "tools", "probes"))
+        sys.path.insert(0, os.path.join(_ROOT, "tools"))
+        from round_block_probe import recipe_settings
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "r.json")
+            cls = {"description": "x", **({"row_mask": recipe_mask} if recipe_mask else {})}
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"recipe_version": 1, "tool": "train", "description": "x", "common": self.ARGS,
+                           "env": {}, "classes": {"c": cls}}, f)
+            cli = {"row_mask": manifest_mask, "row_mask_sha256": "ab"} if manifest_mask else {}
+            return recipe_settings(path, "c", {"cli_args": cli})
+
+    def test_mask_comes_from_manifest(self):
+        st = self._settings("data/m.npy", "data/m.npy")
+        self.assertEqual((st["row_mask"], st["row_mask_sha256"]), ("data/m.npy", "ab"))
+        self.assertNotIn("row_mask", self._settings(None, None))
+
+    def test_disagreement_aborts(self):
+        for pair in (("data/m.npy", None), (None, "data/m.npy"), ("data/a.npy", "data/b.npy")):
+            with self.assertRaises(SystemExit):
+                self._settings(*pair)
+
+
 if __name__ == "__main__":
     unittest.main()

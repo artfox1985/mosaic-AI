@@ -797,6 +797,10 @@ def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None, base_epo
     for k, v in renv.items():
         if str(menv.get(k)) != str(v):
             problems.append(f"env {k}: Rezept {v!r}, Manifest {menv.get(k)!r}")
+    # Zeilenmaske (g4-b06/b07/b15/b16): Quelle ist das Manifest, damit Rumpf und Bloecke dieselbe tragen
+    masks = [str(m).replace("\\", "/") if m else None for m in (rargs.get("row_mask"), cli.get("row_mask"))]
+    if masks[0] != masks[1]:
+        problems.append(f"row_mask: Rezept {masks[0]!r}, Manifest {masks[1]!r}")
     if problems:
         raise SystemExit("ABBRUCH: Rezept und Trainings-Manifest des Checkpoints weichen ab:\n   "
                          + "\n   ".join(problems))
@@ -804,6 +808,8 @@ def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None, base_epo
         st["lr"] = float(block_lr)
     st["value_weight"] = cli.get("value_weight")
     st["train_seed"] = cli.get("seed")
+    if masks[1]:  # ohne Maske kein Feld (Bestand)
+        st.update({"row_mask": masks[1], "row_mask_sha256": cli.get("row_mask_sha256")})
     return st
 
 
@@ -1162,6 +1168,11 @@ def main() -> int:
                                       cache_file=st["cache_file"])
     if getattr(ds, "margin_eff_final", None) is None:
         raise SystemExit("ABBRUCH: Trainings-Datensatz ohne margin_eff_final")
+    if st.get("row_mask"):
+        from row_mask import apply_row_mask, file_sha256
+        if file_sha256(st["row_mask"]) != st["row_mask_sha256"]:
+            raise SystemExit(f"ABBRUCH: {st['row_mask']} ist nicht die Maske des Rumpfs (SHA-256)")
+        print(f"   {apply_row_mask(ds, st['row_mask'])}", flush=True)
     root_q_frac = ds.prepare_margin_side_mix(st["value_target_lambda_by_round"])
     n_rows = len(ds)
     rounds = ds.rounds.view(-1).long()

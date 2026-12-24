@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1350,7 +1350,8 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      Breite 828 hat die neuen Abschnitte nicht). Artefakte `input_block_ablation_g4-b01s{1,2}.json`.
    - **(6) Ueberschaetzung bei vielen offenen eigenen Kriterien in Runde 3: am g4-Netz nicht mehr da.** Zelle R3 x Ego 10+ (n 4.895
      Zustaende, err_u in U-Einheiten): g3-b31 +0,007 / +0,002, g4-b01 -0,003 / -0,019, alle KI mit 0 (g2-b01 +0,029 / +0,025, dort auf
-     dem Tessa-Val-Satz, also nur dem Vorzeichen nach vergleichbar).
+     dem Tessa-Val-Satz, also nur dem Vorzeichen nach vergleichbar). Die Nachbarzelle Ego 9 (n 5.266) liegt dafuer
+     unter 0: -0,035 / -0,047 (KI ohne 0; g3-b31 -0,023 / -0,023, KI mit 0), Ursache nicht untersucht.
    - **Residuen-Vergleich g4-b01 gegen g3-b31** (derselbe Bericht wie (2), 191.271 Zustaende, P(Sieg) minus Ausgang): gesamt -0,002 / -0,002
      (KI mit 0) statt +0,011 / +0,005; je Runde 1 bis 5 s1 +0,007 / -0,008 / +0,006 / +0,002 / -0,015, s2 +0,007 / +0,003 / -0,008 /
      +0,003 / -0,013. Die gemeinsame Ueberschaetzung in Runde 3 und 4 ist weg; neu in beiden Seeds gleich ist eine leichte
@@ -1499,7 +1500,13 @@ Das sind elf feste Zellen (22 Trainings); g4-b03 ist entfallen.
    schreibt beide Arme je Kontrast, `engine/py/row_mask.py` faltet sie in Policy- und Wertgewicht; Schalter `--row-mask` in
    `train.py`. Beleg "aus heisst bitgleich" (2026-12-23, 28 Dateien, 56.263 Zeilen, 1 Epoche, Seed 1, 69 Tensoren): zwei
    Laeufe vor dem Einbau und einer danach ohne Maske gleiche SHA-256; mit einer Zufallsmaske (8.000 Zeilen) andere Gewichte.
-   Die Block-Sonde ist noch nicht eingehaengt. Praezisierung der Spezifikation: der Kontroll-Arm wird nicht nur je Runde, sondern je Runde x Policy-Zeile x
+   **Block-Sonde eingehaengt 2026-12-24:** `round_block_probe.py` liest Maske und SHA-256 aus dem Manifest des Rumpfs; weichen Rezept
+   und Manifest ab, bricht sie ab. Beleg am Testkorpus (28 Dateien, 56.263 Zeilen): ohne Maske Gewichte bitgleich zum Stand vorher
+   (86 Tensoren), mit der Zufallsmaske 39.230 statt 45.718 Blockzeilen.
+   **Masken gebaut 2026-12-24** (`data/row_masks_g4_52k`, 9.880.549 Trainingszeilen, 5.100 Dateien, Einheit Zeilen auf Gewicht 0, in beiden
+   Armen eines Kontrasts gleich viele): Weg C 691.559 (7,0 Prozent; mit Policy-Gewicht 643.638, mit Wertgewicht 650.273), Ausflug 1.306.269
+   (13,2 Prozent; 937.290 / 1.306.269).
+   Praezisierung der Spezifikation: der Kontroll-Arm wird nicht nur je Runde, sondern je Runde x Policy-Zeile x
    Wertzeile gezogen (Seed 20261223, beide Trainings-Seeds dieselbe Maske). Grund: bei Ziehung nur je Runde verloren die Arme
    im Probelauf 5.340 gegen 4.444 Policy-Zeilen (42 Dateien, 81.681 Zeilen), der Kontrast haette also auch die Datenmenge
    gemessen; geschichtet sind beide gleich. Zeilen vor dem Abzweig und Zeilen ohne Entscheid zwischen dem 20. und 21. Entscheid:

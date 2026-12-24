@@ -685,3 +685,4 @@ Planungszahl v34-Erzeugung (HERLEITUNG aus v33 12,99 h, E1 -39,4 %, R5-Netz +11,
 | Ast W W2, g3-b31 @659 gegen g3-b31 @400 mit Zusatzwelten (t116/t117, `entity_g4_world_check_w2.ps1`, 200 Paare), HAUPTMASCHINE, GEBREMST (Training auf der GPU) | 2 x 400 Partien | 14 | **5.549 s / 5.872 s** (13,9 / 14,7 s je Partie) | `g4_wcheck_t11{6,7}_*_fixed200.json`, 2026-12-24 |
 | Epochenstaende auf dem g4-Val-Satz (`checkpoint_val_eval.py`, 8 Checkpoints), GEBREMST (Arena, Cache-Bau) | 195.091 Zustaende je Netz | GPU | **197 s / 178 s** | `teacher_decay_g4-b02s{1,2}.json`, 2026-12-24 |
 | Eingangs-Ablation (`input_block_ablation.py`, 22 Abschnitte), GEBREMST (Arena, Cache-Bau) | 195.091 Zustaende | GPU | **54 s** je Netz | `input_block_ablation_g4-b01s{1,2}.json`, 2026-12-24 |
+| Zeilenmasken g4 (`build_row_masks.py --workers 3`), GEBREMST (Arena, Training) | 5.100 Dateien, 9,88 Mio Zeilen | 3 Prozesse | **2.513 s** | `data/row_masks_g4_52k/row_masks.json`, 2026-12-24 |
