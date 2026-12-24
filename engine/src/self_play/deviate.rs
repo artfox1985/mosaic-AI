@@ -91,6 +91,62 @@ pub(crate) fn deviate_candidates() -> usize {
     })
 }
 
+/// Distinguisher fuer den Strom des NEUZIEHENS der Weg-C-Stelle
+/// (`PREREG_deviation_diversity_rebuild.md` par.3, Knopf 1). Eigener Strom,
+/// damit eine Partie, deren erste Stelle genug Auswahl hat, mit aktivem Knopf
+/// bitgleich zum Bestand bleibt: der Strom von [`deviation_site`] wird nicht
+/// weiter verbraucht.
+pub(super) const DEVIATE_REDRAW_DISTINGUISHER: u64 = 0x0DE7_4ED4_A3C0_0001;
+
+/// Gueltigkeitspruefung von `MOSAIC_DEVIATE_MIN_LEGAL` -- `None` = ungueltig.
+/// Ganzzahl `>= 0`; 0 = aus.
+pub(super) fn sanitize_deviate_min_legal(raw: f64) -> Option<usize> {
+    (raw.is_finite() && raw >= 0.0 && raw.fract() == 0.0).then(|| raw as usize)
+}
+
+/// Mindestzahl an Optionen EINSCHLIESSLICH des Suchzugs, die eine Weg-C-Stelle
+/// braucht (`MOSAIC_DEVIATE_MIN_LEGAL`, Default 0 = aus = Bestand).
+/// `PREREG_deviation_diversity_rebuild.md` par.3: an einer Zweierwahl ist der
+/// Abweichzug erzwungen (eine einzige Alternative, nichts zu ziehen und nichts
+/// zu filtern); mit Schwelle 3 wird die Stelle dort verworfen und weiter hinten
+/// in derselben Runde neu gezogen ([`redraw_index`]). Gilt NUR fuer Weg C, der
+/// Ausflug bleibt unberuehrt. Ungueltig -> 0 mit EINMALIGER Warnung.
+pub(crate) fn deviate_min_legal() -> usize {
+    static CELL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *CELL.get_or_init(|| {
+        let raw = crate::net_mcts::read_f64_env("MOSAIC_DEVIATE_MIN_LEGAL", 0.0);
+        sanitize_deviate_min_legal(raw).unwrap_or_else(|| {
+            eprintln!(
+                "⚠️  MOSAIC_DEVIATE_MIN_LEGAL={raw} ist keine Ganzzahl >= 0 -- Neuziehen bleibt AUS (0)."
+            );
+            0
+        })
+    })
+}
+
+/// Ob die getroffene Weg-C-Stelle verworfen wird: zu wenig Optionen
+/// (`pool_len` Alternativen plus Suchzug) fuer die Schwelle `min_legal`.
+/// `min_legal == 0` ist immer `false` (Knopf aus).
+pub(super) fn deviation_needs_redraw(min_legal: usize, pool_len: usize) -> bool {
+    min_legal > 0 && pool_len + 1 < min_legal
+}
+
+/// Neuer Index der Weg-C-Stelle in DERSELBEN Runde nach dem `k`-ten Verwerfen
+/// (k ab 1): aktueller Index plus Y, Y geometrisch auf {1, 2, ...} mit
+/// `DEVIATE_DECAY[runde]`. Wegen der Gedaechtnislosigkeit der geometrischen
+/// Verteilung ist das genau die Bestandsziehung des Index, bedingt auf
+/// "groesser als der verworfene" (HERLEITUNG, par.3). Immer echt groesser; endet
+/// die Runde vorher, weicht die Partie nicht ab. Reine Funktion von
+/// `(game_seed, k, round, current_index)`.
+pub(super) fn redraw_index(game_seed: u64, k: u64, round: u32, current_index: u64) -> u64 {
+    let mut rng = StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
+        game_seed ^ DEVIATE_REDRAW_DISTINGUISHER,
+        k,
+    ));
+    let decay = DEVIATE_DECAY[(round.clamp(1, 5) - 1) as usize];
+    current_index.saturating_add(deviation_index_in_round(decay, &mut rng))
+}
+
 /// Rundenmassen der Abweichungsstelle (`PREREG_start_position_seeding.md`
 /// par.9h): Rundenprofil mal gemessene Aktionsmasse der Runde, normiert auf
 /// Summe 1. Index 0 = Runde 1.

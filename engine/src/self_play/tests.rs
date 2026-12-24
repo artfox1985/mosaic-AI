@@ -2342,6 +2342,66 @@ fn deviate_env_sanitizers_reject_nonsense_and_keep_valid_values() {
     assert_eq!(sanitize_deviate_candidates(f64::NAN), None);
 }
 
+/// `PREREG_deviation_diversity_rebuild.md` par.4, Tests (a) und (b): das
+/// Neuziehen der Weg-C-Stelle an Zweierwahlen (`MOSAIC_DEVIATE_MIN_LEGAL`).
+/// Knopf aus verwirft nie; Schwelle 3 verwirft genau die Stellen mit hoechstens
+/// einer Alternative zum Suchzug.
+#[test]
+fn deviation_redraw_rule_follows_the_threshold() {
+    assert_eq!(sanitize_deviate_min_legal(0.0), Some(0));
+    assert_eq!(sanitize_deviate_min_legal(3.0), Some(3));
+    assert_eq!(sanitize_deviate_min_legal(2.5), None);
+    assert_eq!(sanitize_deviate_min_legal(-1.0), None);
+    assert_eq!(sanitize_deviate_min_legal(f64::NAN), None);
+    for pool_len in 0..50 {
+        assert!(!deviation_needs_redraw(0, pool_len), "Knopf aus darf nie verwerfen");
+    }
+    assert!(deviation_needs_redraw(3, 0), "keine Alternative: verwerfen");
+    assert!(deviation_needs_redraw(3, 1), "Zweierwahl: verwerfen");
+    assert!(!deviation_needs_redraw(3, 2), "zwei Alternativen: abweichen");
+    assert!(!deviation_needs_redraw(3, 40));
+}
+
+/// Test (a): `redraw_index` ist deterministisch je `(seed, k)`, immer echt
+/// groesser als der verworfene Index, und der Zuwachs folgt der Bestandsziehung
+/// des Index (geometrisch, Mittel 1 / (1 - exp(-decay))).
+#[test]
+fn deviation_redraw_index_is_deterministic_larger_and_geometric() {
+    assert_eq!(redraw_index(4711, 1, 2, 9), redraw_index(4711, 1, 2, 9));
+    let n = 20_000u64;
+    let mut sum = 0u64;
+    let mut differs = 0u64;
+    for seed in 0..n {
+        let i = redraw_index(seed, 1, 2, 9);
+        assert!(i > 9, "Index muss echt wachsen, war {i}");
+        sum += i - 9;
+        if redraw_index(seed, 2, 2, 9) != i {
+            differs += 1;
+        }
+    }
+    let mean = sum as f64 / n as f64;
+    let expected = 1.0 / (1.0 - (-DEVIATE_DECAY[1]).exp());
+    assert!((mean - expected).abs() < 0.05 * expected, "Mittel {mean} gegen {expected}");
+    assert!(differs > n / 2, "k muss den Strom wechseln ({differs} von {n})");
+}
+
+/// Record-Feld `redraws`: fehlt bei `None` (Bestand byte-gleich), steht bei aktivem Knopf.
+#[test]
+fn deviation_field_writes_redraws_only_when_set() {
+    let mut dev = DeviationSite {
+        source: "wegc",
+        site: BranchSite { move_number: 17, round: 2, round_index: 5 },
+        player: 1,
+        record_index: 3,
+        redraws: None,
+    };
+    assert!(deviation_field(&dev, 0).get("redraws").is_none());
+    dev.redraws = Some(0);
+    assert_eq!(deviation_field(&dev, 0)["redraws"], 0);
+    dev.redraws = Some(2);
+    assert_eq!(deviation_field(&dev, 3)["redraws"], 2);
+}
+
 /// Test (3) der Auftragsliste: die Kandidatenziehung waehlt AUS den
 /// legalen Aktionen (keine erfundenen, keine doppelten) und gibt bei
 /// weniger legalen Aktionen als gewuenscht ALLE zurueck. Reine Funktion,
@@ -2814,6 +2874,7 @@ fn branch_kl_is_stamped_only_on_the_first_record_and_only_when_set() {
             site: BranchSite { move_number: 17, round: 2, round_index: 5 },
             player: 1,
             record_index: 3,
+            redraws: None,
         };
         let rels: Vec<i64> = (0..6).map(|i| deviation_field(&dev, i)["rel"].as_i64().unwrap()).collect();
         assert_eq!(rels, vec![-1, -1, -1, 0, 1, 1]);

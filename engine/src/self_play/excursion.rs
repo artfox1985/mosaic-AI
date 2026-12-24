@@ -212,6 +212,10 @@ pub(super) struct DeviationSite {
     pub(super) site: BranchSite,
     pub(super) player: usize,
     pub(super) record_index: usize,
+    /// Zahl der Neuziehungen der Weg-C-Stelle (`MOSAIC_DEVIATE_MIN_LEGAL`);
+    /// `None` bei Knopf aus und beim Ausflug, dann fehlt das Feld im Record
+    /// (Bestand byte-gleich).
+    pub(super) redraws: Option<u32>,
 }
 
 /// Record-Feld `deviation` fuer den Record mit Index `i` (K3, par.9). `rel`:
@@ -222,14 +226,18 @@ pub(super) fn deviation_field(dev: &DeviationSite, i: usize) -> Value {
         std::cmp::Ordering::Equal => 0,
         std::cmp::Ordering::Greater => 1,
     };
-    json!({
+    let mut v = json!({
         "source": dev.source,
         "move": dev.site.move_number,
         "round": dev.site.round,
         "index": dev.site.round_index,
         "player": dev.player,
         "rel": rel,
-    })
+    });
+    if let Some(n) = dev.redraws {
+        v["redraws"] = json!(n);
+    }
+    v
 }
 
 /// Record-Feld `excursion_branch` auf JEDEM Record einer Ausflugspartie (K3,

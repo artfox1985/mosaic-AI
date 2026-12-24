@@ -135,8 +135,11 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
     // (`MOSAIC_DEVIATE_PROB=0`) liefert `deviation_site` `None`, OHNE eine
     // einzige Zufallszahl zu ziehen -- weder der Partie-RNG noch ein
     // abgeleiteter Strom wird beruehrt.
-    let deviate_at: Option<(u32, u64)> =
+    let mut deviate_at: Option<(u32, u64)> =
         cfg.deviate_net.and_then(|_| deviation_site(cfg.game_seed, deviate_prob()));
+    // Neuziehen der Weg-C-Stelle an Zweierwahlen (`MOSAIC_DEVIATE_MIN_LEGAL`,
+    // `PREREG_deviation_diversity_rebuild.md` par.3): Zahl der Verwerfungen.
+    let mut deviate_redraws: u32 = 0;
     // Weg B (`PREREG_start_position_seeding.md` par.9f): ob DIESE Partie
     // ueberhaupt einen Ausflug-Kandidaten sammelt. Nur der Netz-Self-Play
     // setzt `excursion_branch`; bei `None` wird `excursion_gate` gar nicht
@@ -427,7 +430,15 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             };
                             let pool_len =
                                 dev_actions.iter().filter(|a| *a != dev_exclude).count();
-                            if let Some(a) = deviation_best_action(
+                            let min_legal = if quelle == "wegc" { deviate_min_legal() } else { 0 };
+                            if deviation_needs_redraw(min_legal, pool_len) {
+                                deviate_redraws += 1;
+                                let round = game.state.round_number;
+                                deviate_at = Some((
+                                    round,
+                                    redraw_index(cfg.game_seed, u64::from(deviate_redraws), round, round_move_index),
+                                ));
+                            } else if let Some(a) = deviation_best_action(
                                 net,
                                 &game.state,
                                 dev_actions,
@@ -454,6 +465,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                                         },
                                         player,
                                         record_index: records.len(),
+                                        redraws: (min_legal > 0).then_some(deviate_redraws),
                                     });
                                 }
                                 // Zuordnung als Log-Zeile, nicht als

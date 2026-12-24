@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu ihrem Trainings-Kontrast; er laeuft in g4 als g4-b06/b07 (Weg C) und g4-b15/b16 (Ausflug), Leseregel bestaetigt (PREREG_entity_g4_experiment_plan.md par.12). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug als g4-b06/b07 und g4-b15/b16 (PREREG_entity_g4_experiment_plan.md par.12 Nr. 4, 6, 7); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C als Vielfalt-Arm: Bauform-Entscheide in PREREG_deviation_diversity_rebuild.md par.7 (par.10.7); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert); Wuerfel-Klasse als dritte Vielfalt-Klasse pruefen (par.10.9) -->
+<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug als g4-b06/b07 und g4-b15/b16 (PREREG_entity_g4_experiment_plan.md par.12 Nr. 4, 6, 7); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C bauen und eigene g4-Policy-Klasse damit neu erzeugen, Kontrast darauf (PREREG_deviation_diversity_rebuild.md par.8); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert); Wuerfel-Klasse als dritte Vielfalt-Klasse pruefen (par.10.9) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1135,6 +1135,10 @@ für vielfalt."* Damit:
   ist vorregistriert in `PREREG_deviation_diversity_rebuild.md` (2026-12-22); feste Vorgabe daraus: an Stellen unter
   3 legalen Aktionen neu ziehen (par.7b der Kartierung: rund 25 % der heutigen Stellen sind Zweierwahlen, fast immer
   die Mondwahl).
+- **Nachtrag 2026-12-24:** der Rollen-Entscheid bleibt. Die Basislinie zeigt keinen Vielfalt-Mangel, trotzdem soll der
+  UMGEBAUTE Weg C geprueft werden (Nutzer: *"wir wollten ja den umgebauten weg c überprüfen"*). Weil g4-b06/b07 nur
+  Zeilen im fertigen Korpus maskieren, braucht das eine eigene Neuerzeugung der Policy-Klasse mit dem umgebauten
+  Weg C (`PREREG_deviation_diversity_rebuild.md` par.8).
 - **Kosten sind zugelassen.** Vielfalt darf Punkte in der Partie kosten; der Nutzen soll ueber das Lernen aus dem
   Ausgang solcher Partien kommen. Gemessen wird er nicht in der Arena allein, sondern an fremden Stellungen
   (par.10.8).

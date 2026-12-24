@@ -1178,6 +1178,11 @@ fn engine_config_json() -> String {
         // Absicht des Aufrufers. Reihenfolge also: Variable setzen, dann lesen.
         "stack_draw_research": crate::self_play::stack_draw_research(),
         "stack_draw_reservation": crate::self_play::stack_draw_reservation(),
+        // Weg C, Neuziehen an Zweierwahlen (`PREREG_deviation_diversity_rebuild.md`
+        // par.3): aufgeloester Wert von `MOSAIC_DEVIATE_MIN_LEGAL`, damit ein Rezept
+        // per `expect_engine_config` abbricht, wenn ein Wheel ohne den Knopf die
+        // Variable still uebergehen wuerde. Gleiche OnceLock-Reihenfolge wie oben.
+        "deviate_min_legal": crate::self_play::deviate_min_legal(),
         "determinize_root_hidden_info": DETERMINIZE_ROOT_HIDDEN_INFO,
         "round_transition_sampling": ROUND_TRANSITION_SAMPLING,
         "policy_mass_cutoff": POLICY_MASS_CUTOFF,

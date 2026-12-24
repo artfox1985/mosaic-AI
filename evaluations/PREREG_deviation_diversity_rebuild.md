@@ -1,6 +1,6 @@
-<!-- STATUS: OFFEN | Frage: Wie wird Weg C zum Vielfalt-Arm umgebaut (Neuziehen an Zweierwahlen, Abweichzug aus dem Prior mit KataGo-Temperatur statt Bestwert), und erzeugt der Umbau messbar fremdere Stellungen? | Beleg: vorregistriert 2026-12-22, umgestellt 2026-12-23 (Nutzer "Ja, Prereg so umstellen"), nichts gebaut; Bauform par.3, Abnahme par.5, Leseregel par.6. -->
-<!-- OFFEN: Restentscheide aus par.7 (wartet auf Nutzer); Knoepfe bauen samt Tests und Registry-Eintrag (par.3, par.4); Abnahme am eigenen Chunk (par.5); Anker-Invarianz nach dem Wheel-Bau (par.4); Aufnahme ins Rezept nur, wenn Weg C den Kontrast besteht (par.6) -->
-# Weg C als Vielfalt-Arm: Neuziehen an Zweierwahlen und Abweichzug aus dem Prior
+<!-- STATUS: OFFEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: vorregistriert 2026-12-22; 2026-12-24: Prior-Ziehung gestrichen, weil sie seltener-gleich dem Suchzug zieht, die heutige Zugwahl dagegen selten (par.8); gebaut wird nur das Neuziehen, danach eigene g4-Policy-Klasse fuer den Kontrast. -->
+<!-- OFFEN: Knopf MOSAIC_DEVIATE_MIN_LEGAL bauen samt Tests und Registry-Eintrag (par.3, par.4); Wheel und Anker-Invarianz nach Maschinen-Freigabe (par.4); Abnahme am eigenen Chunk in Form compare-s1-policy (par.5); Rust-Tests laufen lassen; Neuerzeugung der Policy-Klasse mit umgebautem Weg C, Umfang mit der g4-Planung abstimmen (par.8) -->
+# Weg C umbauen: Neuziehen an Zweierwahlen (Prior-Ziehung gestrichen 2026-12-24)
 
 ## par.1 Auftrag und Bezug
 
@@ -58,7 +58,13 @@ der die Spalte zerstoert (`PREREG_start_position_seeding.md` par.9c, Punkt 3 und
 2026-12-22 im Chat, der Filter stamme aus dem Wunsch, Weg C "billig" zu halten, war ungenau.
 **AlphaZero:** nicht nachgelesen; keine Aussage.
 
-**Folgerung fuer den Vielfalt-Arm (HERLEITUNG):** K-a filtert auf den Zug, den das Netz am besten findet, also auf
+**KORREKTUR 2026-12-24 (gemessen, par.8):** die folgende Herleitung ist falsch. "Bester von 6" zieht die Kandidaten
+gleichverteilt ueber die legalen Zuege (`deviate.rs:241-256`, ohne Prior) und filtert nur auf den besten Folgewert
+UNTER ihnen; der gespielte Zug ist deshalb selten (Median -log p 3,53 nats, 42 % unter 1 % Prior), die Prior-Ziehung
+mit KataGo-Temperatur dagegen gewoehnlich (1,64 nats, gewoehnlicher als der Suchzug mit 1,87). Knopf 2 ist
+gestrichen.
+
+**Folgerung fuer den Vielfalt-Arm (HERLEITUNG, ueberholt, siehe Korrektur):** K-a filtert auf den Zug, den das Netz am besten findet, also auf
 eine Stellung, die das Netz kennt. Fuer "Stellungen, die das Netz nicht erreicht" passt die Zugwahl von K-b:
 Ziehen aus der Policy mit Temperatur, ein Anteil gleichverteilt. Die Stelle bleibt K-a-artig (eine Abweichung je
 Partie, Partie laeuft zu Ende), weil das Ziel der ganze fremde Rest der Partie ist und nicht ein einzelnes
@@ -66,7 +72,8 @@ Policy-Ziel.
 
 ## par.3 Bauform
 
-Zwei Knoepfe, beide Default aus (Bestand bitgleich), nur fuer die Quelle Weg C; der Ausflug bleibt unberuehrt.
+Ein Knopf, Default aus (Bestand bitgleich), nur fuer die Quelle Weg C; der Ausflug bleibt unberuehrt. Knopf 2 ist
+am 2026-12-24 gestrichen (par.8) und steht hier nur noch als Bauvorschlag, der nicht gebaut wird.
 
 **Knopf 1, Neuziehen: `MOSAIC_DEVIATE_MIN_LEGAL`** (ganzzahlig, Default 0 = aus, Rezeptwert 3).
 - Eine Weg-C-Stelle braucht `pool_len + 1 >= MIN_LEGAL` Optionen einschliesslich Suchzug (`pool_len` wie
@@ -78,7 +85,7 @@ Zwei Knoepfe, beide Default aus (Bestand bitgleich), nur fuer die Quelle Weg C; 
 - Eigener Strom `derive_search_seed(game_seed ^ DEVIATE_REDRAW_DISTINGUISHER, k)`, k = Nummer des Neuziehens. Folge:
   jede Partie, deren erste Stelle genug Auswahl hat, ist mit Knopf 1 allein bitgleich zum Bestand.
 
-**Knopf 2, Zugwahl: `MOSAIC_DEVIATE_PICK`** (`best` = Default und Bestand, `prior_temp` = neu).
+**Knopf 2, Zugwahl (GESTRICHEN 2026-12-24, nicht gebaut): `MOSAIC_DEVIATE_PICK`** (`best` = Default und Bestand, `prior_temp` = neu).
 - `prior_temp`: an der Stelle EIN Vorwaertspass fuer den Prior p ueber die legalen Aktionen (bzw. die
   zusammengefasste Wuerfel-Liste, Prior der Plattenkante als Summe ihrer Aktionen). Der Suchzug wird entfernt, p
   auf den Rest renormiert. Temperatur T gezogen: 1 mit 70 %, 2 mit 25 %, unendlich (gleichverteilt) mit 5 %
@@ -88,9 +95,8 @@ Zwei Knoepfe, beide Default aus (Bestand bitgleich), nur fuer die Quelle Weg C; 
 - Keine Netzbewertung der Folgezustaende mehr (spart die 6 Bewertungen, kostet einen Vorwaertspass).
 
 **Record:** `deviation` (`source`, `move`, `round`, `index`, `player`, `rel`; `excursion.rs:219-233`, auf jedem
-Record, `game_loop.rs:1103-1104`) bekommt bei aktiven Knoepfen `redraws` (Zahl der Neuziehungen) sowie bei
-`prior_temp` `pick_temp` (gezogene Temperatur, `inf` als Zeichenkette) und `pick_prior` (Prior des gespielten Zugs
-vor dem Entfernen des Suchzugs). Bei Default fehlen alle drei, Record byte-gleich. UNGEPRUEFT: ob ein Python-Leser
+Record, `game_loop.rs:1103-1104`) bekommt bei aktivem Knopf 1 `redraws` (Zahl der Neuziehungen). Bei Default fehlt das Feld, Record byte-gleich
+(die Felder `pick_temp` und `pick_prior` fuer Knopf 2 entfallen mit ihm). UNGEPRUEFT: ob ein Python-Leser
 an unbekannten Schluesseln in `deviation` scheitert (`tools/tests/test_g2_record_fields_tolerated.py`).
 
 **Bewusst NICHT:** mehrere Abweichungen je Partie; eine K-b-artige Seitensuche (das deckt der Ausflug ab); eine
@@ -98,61 +104,57 @@ andere Rundenmasse.
 
 ## par.4 Bau (Regeln aus CLAUDE.md)
 
-- Logik in `engine/src/self_play/deviate.rs`: reine Funktionen `redraw_index` und `prior_temp_pick` (isoliert
-  testbar, Prior als Eingabe); in `game_loop.rs` nur die Aufrufe an der Einsatzstelle (Abschnitt
+- Logik in `engine/src/self_play/deviate.rs`: reine Funktion `redraw_index` (isoliert testbar); in `game_loop.rs` nur die Aufrufe an der Einsatzstelle (Abschnitt
   "Ausfuehrungsdateien wachsen nicht mit jedem Arm").
-- Prior an der Stelle: Einstieg fuer einen einzelnen Vorwaertspass mit Prior im Rust-Pfad suchen, bevor einer gebaut
-  wird; UNGEPRUEFT, welcher es ist.
-- Tests: (a) `redraw_index` deterministisch, immer groesser; (b) Default beider Knoepfe: keine Zusatz-Zufallszahl,
+- Tests: (a) `redraw_index` deterministisch, immer groesser; (b) Default: keine Zusatz-Zufallszahl,
   Partie bitgleich; (c) Knopf 1 allein an einer Stelle mit genug Auswahl: bitgleich; (d) Knopf 1 an einer
-  Zweierwahl: keine Abweichung dort; (e) Wuerfel-Knoten: zusammengefasste Liste; (f) `prior_temp_pick` mit festem
-  Prior und Seed: Suchzug nie gewaehlt, Haeufigkeiten bei T = 1 proportional zu p (Chi-Quadrat auf 10.000
-  Ziehungen), bei T = unendlich gleichverteilt.
+  Zweierwahl: keine Abweichung dort; (e) Wuerfel-Knoten: zusammengefasste Liste; (f) Ausflug unberuehrt (Knopf wirkt
+  nur fuer die Quelle Weg C).
 - Registry-Eintraege in `engine/src/knob_registry.rs` und `docs/knobs.md`.
 - Nach dem Wheel-Bau Anker-Invarianz (`/mosaic-anchor-invariance`), erwartet GRUEN, weil der Anker kein Weg C spielt
   (HERLEITUNG); `cargo test --release --no-run` vor dem Push.
 
 ## par.5 Abnahme (vor jeder Aufnahme in ein Rezept)
 
-Eigener Chunk: 200 Partien Klasse policy mit dem Erzeuger der naechsten Generation, gleiche Seeds, drei Laeufe:
-B = Bestand, N = nur Knopf 1, V = Knopf 1 und Knopf 2 (`prior_temp`). Grundmenge der Chunk, Einheit Partien bzw.
+Eigener Chunk: 200 Partien Klasse policy mit dem Erzeuger der naechsten Generation, gleiche Seeds, zwei Laeufe:
+B = Bestand, N = Knopf 1 (Schwelle 3); der Lauf V entfaellt mit Knopf 2. Form der Partien wie die Klasse `compare-s1-policy` in
+`models/entity_g4_compare_generation.recipe.json` (g3-b31s1, S ohne ST, Seeds ab 20400000), einziger Unterschied
+`MOSAIC_DEVIATE_MIN_LEGAL` 3 (Entscheid zur Neuerzeugung, `PREREG_entity_g4_experiment_plan.md` par.12e). Damit ist
+B zugleich ein Ausschnitt von `data/compare_g4_nost` und Nr. 2 dagegen pruefbar. Grundmenge der Chunk, Einheit Partien bzw.
 Weg-C-Stellen.
 
 **Bauform-Pruefungen:**
-1. In N und V keine Stelle mit `pool_len + 1 < 3` (`tools/probes/wegc_forced_site_count.py`; an Wuerfel-Knoten gegen
+1. In N keine Stelle mit `pool_len + 1 < 3` (`tools/probes/wegc_forced_site_count.py`; an Wuerfel-Knoten gegen
    `pool_len` aus der `[deviate]`-Zeile, weil `valid_actions` dort unzusammengefasst ist).
 2. N gegen B: jede Partie, deren erste Stelle in B genug Auswahl hatte, Record fuer Record gleich (erwartet rund
    74 %, HERLEITUNG aus 25,9 %).
-3. V: in keiner Partie ist der Abweichzug der Suchzug.
-4. Kartierungssonde (`search_prior_divergence_map.annotate_games`) liest N und V fehlerfrei.
+3. N: in keiner Partie ist der Abweichzug der Suchzug.
+4. Kartierungssonde (`search_prior_divergence_map.annotate_games`) liest N fehlerfrei.
 
-**Vielfaltsmass (neu, Nutzer 2026-12-23):** gefragt ist, ob V Stellungen erzeugt, die weiter vom eigenen Spiel
-weg liegen als N. Zwei Groessen je Abweichung, V gegen N gepaart nach Seed:
-5. **Seltenheit des Abweichzugs:** `-log p` des gespielten Zugs unter dem Prior des abweichenden Netzes (in V aus
-   `pick_prior`, in N mit einem Vorwaertspass nachgerechnet).
+**Vielfaltsmass (Nutzer 2026-12-23), seit 2026-12-24 beschreibend:** N gegen B, gepaart nach Seed, nur an den
+Partien, deren Stelle in B eine Zweierwahl war (dort unterscheiden sich die Laeufe):
+5. **Seltenheit des Abweichzugs:** `-log p` des gespielten Zugs unter dem Prior des abweichenden Netzes (mit einem
+   Vorwaertspass nachgerechnet, `net_glance_states_json_batch`).
 6. **Fremdheit danach:** Netzfehler auf den Stellungen der folgenden Halbzuege bis Rundenende gegen den der
    gleichen Indizes ohne Abweichung, gemessen wie Diag-1 (`tools/probes/deviation_novelty.py`, Brier des Werts gegen
    den Ausgang, Kreuzentropie Prior gegen Suchziel). Ein hoeherer Fehler heisst: das Netz kennt diese Stellungen
    schlechter.
 
-**Beschreibend:** Partien ohne Abweichung je Lauf, Lage der Stellen nach Runde und Index, Kosten je Partie
+**Beschreibend ausserdem:** Partien ohne Abweichung je Lauf, Lage der Stellen nach Runde und Index, Kosten je Partie
 (Margin der abweichenden Seite, Diag-2-Bauform) und die sechs Standard-Kennzahlen je Lauf.
 
 ## par.6 Leseregel der Abnahme
 
 Die Schwellen sind Setzungen; gelesen wird die CI (Datei-Bootstrap, Datei der Herkunft).
 - Nr. 1 bis 4 ohne Ausnahme: Bauform abgenommen. Sonst Baufehler, zurueck an den Bau, kein Rezept.
-- **Vielfalt gezeigt:** Nr. 5 in V hoeher als in N mit CI ganz ueber 0 UND Nr. 6 in V hoeher als in N mit CI ganz
-  ueber 0 in mindestens einer der beiden Fehlergroessen. Dann geht V (beide Knoepfe) als Vielfalt-Arm in den
-  Trainings-Kontrast.
-- **Nur seltener, nicht fremder:** Nr. 5 hoeher, Nr. 6 schliesst 0 ein: Bericht an den Nutzer; Vorschlag dann N
-  (nur Knopf 1), weil ein seltenerer Zug ohne fremdere Folgestellungen keinen Vielfaltsgewinn belegt.
+- Nr. 1 bis 4 bestanden: N geht als umgebauter Weg C in die Neuerzeugung. Nr. 5 und 6 entscheiden nichts mehr
+  (die Wahl zwischen N und V entfaellt), sie werden berichtet.
 - Kosten entscheiden nichts (Nutzer: Vielfalt darf kosten). Ausnahme: Partien ohne Abweichung ueber 10 % in N oder V
   geht als Befund an den Nutzer (Rundenmasse faktisch verschoben).
 - Aufnahme ins Rezept einer Generation nur, wenn Weg C den Trainings-Kontrast besteht (`PREREG_entity_deviation_excursion_benefit.md`
-  par.10.6); faellt Weg C, werden beide Knoepfe nach "Rueckbau gehoert zum Verdikt" entfernt.
+  par.10.6); faellt Weg C, wird der Knopf nach "Rueckbau gehoert zum Verdikt" entfernt.
 
-## par.7 Offene Restentscheide (wartet auf Nutzer)
+## par.7 Restentscheide (alle entschieden 2026-12-24, par.8)
 
 1. **Schwelle 3 (Vorschlag) oder hoeher?** 3 heisst mindestens zwei Alternativen. Mit `prior_temp` haengt die Wahl
    nicht mehr an 6 Kandidaten; eine hoehere Schwelle verschiebt nur mehr Stellen (11,9 % haben heute 2 bis 5
@@ -167,3 +169,48 @@ Die Schwellen sind Setzungen; gelesen wird die CI (Datei-Bootstrap, Datei der He
 
 2026-12-22: vorregistriert, nichts gebaut. 2026-12-23: Zugwahl auf `prior_temp` umgestellt, KataGo-Abgleich
 (par.2b), Vielfaltsmass und Leseregel ergaenzt; nichts gebaut.
+
+**2026-12-24, zuerst zurueckgestellt** (Nutzer: *"ja, so zurückstellen"*), mit diesen Gruenden:
+- Die Basislinie (`PREREG_foreign_position_baseline.md` par.7) zeigt keinen Vielfalt-Mangel: fremde Stellungen und
+  Stellungen nach groben Fehlern kosten g3-b31 ueberall weniger Wertfehler als ein Generationsschritt (F1 knapp
+  unentschieden).
+- Die Ausflug-Messung (`PREREG_excursion_move_choice.md` par.7) fand an Diskrepanz-Stellen fuer den Bestwert-Zug mehr
+  lernbaren Fehler als fuer die Prior-Ziehung mit KataGo-Temperatur. Andere Stellen und ein anderes Mass als die
+  Vielfalt hier, also ein Hinweis gegen `prior_temp`, kein Beleg.
+- Damit faellt der Grund aus par.7 Nr. 3 weg, vor dem Kontrast zu bauen: der Kontrast g4-b06/b07 prueft Weg C in
+  der HEUTIGEN Bauform.
+
+**Am selben Tag umentschieden** (Nutzer, zur Folge "der Kontrast prueft dann den alten Weg C": *"das bringt dann
+wenig. wir wollten ja den umgebauten weg c überprüfen"*, dann fuer die eigene Neuerzeugung in g4: *"die nehmen wir,
+weil dann haben wir mehr material für die dosistests"*). Grund der Umkehr: g4-b06/b07 erzeugen keine Partien, sie
+maskieren Zeilen im fertigen g4-Korpus, und dessen Weg-C-Abweichungen stammen vom alten Weg C
+(`PREREG_entity_g4_experiment_plan.md` par.12 Nr. 4, Zellentabelle). Den umgebauten Weg C prueft nur ein neu
+erzeugter Korpus. Damit gilt:
+- par.7 Nr. 3 entschieden: vor dem Kontrast bauen und abnehmen (par.4, par.5).
+- Danach eine eigene Policy-Klasse mit dem in par.6 gewaehlten Arm (N oder V) neu erzeugen; die Basislinie und die
+  Ausflug-Messung bleiben als Hinweis stehen, dass der Mangel klein ist und `prior_temp` an Diskrepanz-Stellen
+  weniger lernbaren Fehler lieferte. (Die Wahl V oder N ist seit der Streichung von Knopf 2 hinfaellig, siehe unten.)
+- Umfang, Seeds und Maschine der Neuerzeugung legt die g4-Planung fest; der zusaetzliche Korpus soll auch den
+  Dosistests dienen (Nutzer). Planungsgroesse (HERLEITUNG aus dem Probe-Chunk, 8,3 s je Policy-Partie, 10 Threads,
+  Hauptmaschine): 11.000 Partien je Seed rund 25 h.
+
+**2026-12-24, Prior-Ziehung gestrichen** (Nutzer zur Temperatur-Mischung: *"das ist nur leicht anders als zum
+prior"*, dann *"ja, Knopf 2 streichen und nur Neuziehen bauen"*). Beleg, ausgewertet aus den Zeilen von
+`excursion_move_choice_remote.json` (`PREREG_excursion_move_choice.md` par.7): Grundmenge 1.000 Ausflug-
+Abzweigstellen, Einheit -log p des gewaehlten Zugs unter dem Prior des Erzeugers (nats).
+
+| Regel | n | Median | Mittel | Anteil p < 1 % |
+| --- | --- | --- | --- | --- |
+| Suchzug | 998 | 1,87 | 2,17 | 5 % |
+| bester von 6 (heute, Weg C und Ausflug) | 966 | 3,53 | 5,55 | 42 % |
+| Prior mit KataGo-Temperatur 70/25/5 | 998 | 1,64 | 2,23 | 8 % |
+| zweitbester Suchzug | 998 | 1,89 | 2,16 | 7 % |
+| gleichverteilt | 998 | 4,50 | 6,01 | 49 % |
+
+Gemessen an Diskrepanz-Stellen, nicht an Weg-C-Stellen; die Kandidatenziehung ist an beiden dieselbe Funktion
+(`deviation_best_action`, `game_loop.rs:430`). Folge: die heutige Zugwahl ist schon selten, nur an Zweierwahlen
+erzwungen. Damit:
+- par.7 Nr. 1: **Schwelle 3** (Vorschlag uebernommen mit dem Bau-Auftrag).
+- par.7 Nr. 2: entfaellt mit Knopf 2.
+- Eine noch seltenere Zugwahl gaebe es nur Richtung gleichverteilt (Zugverlust 0,050 gegen 0,018 Siegw.,
+  `PREREG_excursion_move_choice.md` par.7); bleibt Idee, kein Knopf.
