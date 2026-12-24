@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
+<!-- OFFEN: Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1579,6 +1579,35 @@ ohne Endwertung R1 bis R5: +1,01 / +1,41 / +1,40 / +3,54 / +1,96; der Schwerpunk
 Laufzeit von g4-b01 Seed 2 (A1, Stufe 1, Stufe 2, Export, Paritaet): 6.153 s; das Feld `gebremst` false in
 `g4_b01_chain_laufzeit.json` ist falsch, t120 lief daneben. Paritaet Seed 2 BESTANDEN (groesste Abweichung 1,7e-4, 600
 Zustaende).
+
+### par.12b ERGEBNIS g4-b02 gegen g4-b01 (2026-12-24): 8 statt 4 Epochen, kein Unterschied nachgewiesen, z +1,3
+
+Gelesen aus `per_pair_scores` von `evaluations/artifacts/g4_b02_t12{2,3}_p2_g4-b02s{1,2}_vs_g4-b01s{1,2}_s2026147{8,9}_fixed200.json`.
+Grundmenge je Seed 200 Paare = 400 Partien = 40 Bloecke, Einheit Punkte je Partie, g4-b02 minus g4-b01. Beide Seiten dieselbe Spec
+(Form S ohne ST), @400.
+
+| | Margin | SE (Block) | z | Siege b02 : b01 |
+| --- | --- | --- | --- | --- |
+| Seed 1 (t122) | +1,22 | 0,87 | +1,4 | 213 : 187 |
+| Seed 2 (t123) | +0,57 | 1,02 | +0,6 | 212 : 188 |
+| **gepoolt (80 Bloecke)** | **+0,89** | 0,67 | **+1,3** | 425 : 375 (53,1 %) |
+
+Nach der Leseregel: kein Unterschied nachgewiesen. Das ist kein Beleg fuer Gleichheit: das 95-Prozent-Intervall reicht von rund -0,4 bis
++2,2 Punkten. **Folge:** die uebrigen Zellen bleiben beim Lernplan der Grundzelle (4 Epochen); doppelte Rumpfzeit fuer hoechstens rund zwei
+Punkte. Offline war Epoche 8 in beiden Seeds der beste Stand (Nr. 1 oben), der Vorsprung im Brier (R3 bis R5 0,0005 bis 0,0013 gegen Epoche 4
+DESSELBEN Laufs) uebersetzt sich nicht in einen nachweisbaren Punktevorsprung.
+
+**Sechs Kennzahlen** (Mittel beider Seeds, 400 Bretter je Seite und Seed; g4-b02 / g4-b01; z wo gerechnet):
+1. Reihen: volle Zeilen 0,26 / 0,24, Zeilenfuellung 18,81 / 18,88, lange Reihen vollendet 2,98 / 2,98.
+2. Spalten: volle 1,29 / 1,28, maximale Hoehe 5,83 / 5,83, >= 4 2,36 / 2,35, >= 3 3,40 / 3,43.
+3. Strafleiste: 8,52 / 8,97 Strafpunkte (-0,45, z -1,6).
+4. Wertungsplatten zusammen +0,29 (z +1,1); je Kriterium alle |z| <= 1,5: Mehrfarbige +0,53, Spezialfelder +0,18, Farbenreiche +0,13,
+   Eckplatten +0,12, Aeussere +0,03, Diagonale -0,04, Vertikale -0,05, Horizontale -0,13.
+5. Eigene Punkte: 70,38 / 69,49.
+6. Margin: Tabelle. Rundensaldo ohne Endwertung R1 bis R5: +0,20 / +0,34 / -0,16 / +0,09 / +0,14.
+
+**Laufzeit, GEBREMST:** t122 4.120 s, t123 4.717 s (14 Threads, Training und Auswertungen daneben). Paritaet beider Seeds BESTANDEN (groesste
+Abweichung 2,0e-4). Training der Zelle: Kettenstueck ab dem fortgesetzten Rumpf Seed 1 bis Ende Seed 2 29.742 s, neben Arenen (das Feld `gebremst` false in `g4_b02_chain_laufzeit.json` ist falsch).
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am

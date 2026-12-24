@@ -46,5 +46,8 @@ Ausgang und widerlegt den Hebel nicht.
 
 ## par.4 Reihenfolge
 
+**Stand 2026-12-24:** g4-b02 gewinnt nicht nachweisbar (+0,89 Punkte je Partie, z +1,3, `PREREG_entity_g4_experiment_plan.md`
+par.12b); der Sweep laeuft damit auf der Grundzelle g4-b01 mit 4 Epochen.
+
 Nach g4-b01 und g4-b02. Gewinnt der Lernplan g4-b02, haengt das beste lambda moeglicherweise an der Epochenzahl; ob der Sweep
 dann im neuen Rezept laeuft, wird vor seinem Start festgelegt.
