@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
+<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1633,6 +1633,24 @@ erklaeren. Je bezahltem Stapelzug in Runde 1 fehlen am Ende 0,66 Punkte (SE 0,05
 
 **Pruefung nach g4 vorgezogen (Nutzer 2026-12-24: *"warum erst g5?"*, *"Ja, jetzt"*):** `PREREG_entity_round1_search_depth.md`, 16-fache Suche in
 Runde 1 gegen die normale. Kein Handwert als Belohnung fuer kurze Reihen.
+
+### par.12d Standort gegen die eingefrorene Tessa (registriert 2026-12-24 VOR dem Lauf, zweite Maschine)
+
+**Frage:** haelt der Schritt g3-b31 -> g4-b01 (+12,11 im direkten Vergleich, par.12a) auch gegen einen fremden Gegner? Fehler, die beide
+Entity-Netze teilen, sieht der direkte Vergleich nicht. Nebennutzen: g4-b01 und `g3-b31sN_S` bekommen ueber `v35-b16_frozen` eine Verbindung zur
+Leiter; bisher haben beide keine Kante zum Anker. Der Lagebericht zum Ziel Elo 2000 braucht die Zahl.
+
+**Aufbau** wie t106/t107 (`PREREG_entity_net_tiling.md` par.4i-h-11): Referee gegen `models/frozen_champions/v35-b16` mit eigenem Wheel, je Lauf 200
+Seeds in beiden Sitzordnungen = 400 Partien @400, Block 5 Seeds. Alle vier Netze spielen dieselbe Spec (Form S ohne ST). t132 g4-b01s1 und t134
+g3-b31s1 auf Seeds 20264401-20264600, t133 g4-b01s2 und t135 g3-b31s2 auf 20264601-20264800, die Differenz ist also je Seed gepaart.
+Kette `tools/chains/entity_g4_frozen_tessa.ps1`, Anweisung `tools/chains/entity_g4_frozen_tessa_remote.md`.
+
+**Leseregel** (Einheit Punkte je Partie, 80 Bloecke): D = (g4-b01 minus Tessa) minus (g3-b31 minus Tessa), gepaart je Block.
+- z(D) >= 2: der Generationsschritt haelt gegen einen fremden Gegner; berichtet wird auch das Verhaeltnis D / 12,11 ohne eigene Schwelle.
+- z(D) <= -2: g4-b01 ist gegen Tessa schwaecher als sein Vorgaenger; Befund an den Nutzer, bevor weitere Zellen auf b01 aufsetzen.
+- dazwischen: kein Zuwachs gegen Tessa nachgewiesen.
+Die Hoehe ist mit g3-b30 (t106/t107, dort +16,85 fuer Seed 2) nicht direkt vergleichbar, dessen Spec war eine andere. Dazu die sechs
+Standard-Kennzahlen je Seite und die Elo-Kanten. Rauchtest auf der Hauptmaschine: 2 Partien, Golden 10/10, externe Startsetzung an.
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
