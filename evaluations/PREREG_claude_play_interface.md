@@ -1,4 +1,5 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Was zeigt eigenes Spiel gegen das Champion-Netz, das die Arenen nicht zeigen? | Beleg: 12 Partien, zuletzt g11/g12 gegen v35-b10 @400: 48:54 und 30:38 (par.14a). Wie g09/g10: Null-Klammer in Runde 2 und 3-5 leere Spezialfelder, aber nur 8 statt 25-28 Stapelzuege. Endwertung kippt g11 (54:45 vor ihr). Keine Siegquote (par.8.8). -->
+<!-- STATUS: OFFEN | Frage: Gewinnt Claude (Opus) gepaarte Partien gegen das Entity-Netz g4-b01, und was zeigt eigenes Spiel, das die Arenen nicht zeigen? | Beleg: par.15 registriert (gepaart, gleicher Seed, Sieg nur bei beiden Brettern, Ende bei 3 gezaehlten Siegen; Gegner mit ST). Vorher 12 Einzelpartien gegen aeltere Netze, zuletzt g11/g12 gegen v35-b10 48:54 und 30:38 (par.14a). -->
+<!-- OFFEN: Paare gegen g4-b01 bis 3 gezaehlte Siege spielen; par.15 auswerten -->
 
 # Vorregistrierung: Temporaeres Spiel-Interface Claude gegen Netz (Nutzer-Auftrag 2026-09-06)
 
@@ -1672,3 +1673,81 @@ kein `laufzeit`-Block im Artefakt (die Partien sind kein automatischer Messlauf;
 Stapelzuege durch Claude (Werkzeug-Befund 2); keine Siegquote und keine Staerkeaussage (n = 2, wechselnde Platten, Last durch die
 Kette); die Kennzahlen 1a bis 3b sind von Hand aus `game.log` und Endbrett gezaehlt, nicht mit einem Werkzeug, und nur ueber die
 Punktesummen gegengerechnet (oben); ob b10 die Endwertung gezielt einpreist, folgt aus zwei Partien nicht.
+
+## par.15 GEPAARTE PARTIEN GEGEN DAS ENTITY-NETZ g4-b01 (registriert 2026-12-24, VOR der ersten Partie)
+
+**Nutzer-Auftrag 2026-12-24, woertlich:** *"mach eine opus subsitzung auf. diese soll gegen den agent (g4-b01)
+spielen. regeln sind aehnlich wie in der arena. ein sieg zaehlt nur wenn auf beiden brettern gewonnen wird. das
+experiment ist zu ende sobald ein spieler 3x gewinnt"*. Nachtrag desselben Tages zur Suchform: *"mit st."*
+
+### Regeln
+
+- **Paar:** zwei Bretter, derselbe Seed, vertauschte Sitze. Brett A: Claude ist Spieler 0, Brett B: Claude ist
+  Spieler 1; auf beiden beginnt Spieler 0.
+- **Zaehlweise:** ein Sieg zaehlt nur, wenn eine Seite BEIDE Bretter gewinnt (hoeherer Endstand). 1:1 oder ein
+  Gleichstand auf einem Brett: das Paar zaehlt fuer niemanden, das naechste Paar nimmt den naechsten Seed. Ein
+  Gleichstand der Punkte gilt hier als Gleichstand; der Startspieler-Entscheid des Handbuchs wird nicht angewandt.
+- **Ende:** sobald eine Seite 3 gezaehlte Siege hat. Kein Abbruch vorher, kein Nachspielen, keine Partie verworfen,
+  ausser bei nachgewiesenem Werkzeugfehler (dann hier begruendet und das ganze Paar mit dem naechsten Seed ersetzt).
+- **Seeds, feste Liste in dieser Reihenfolge:** 20261224001 bis 20261224012, bei Bedarf fortlaufend weiter. Vor der
+  Registrierung gegreppt (Baum und `evaluations/artifacts/**/*.json`): kein Treffer.
+- **Partieordner:** `evaluations/artifacts/claude_play/g4p<Paar>a` und `g4p<Paar>b`.
+
+### Gegner
+
+Modell `models/alphazero_g4-b01s1_leafeu.onnx`, c_puct 1,5, native Entity-Inferenz. Spec
+`evaluations/artifacts/claude_play/g4-b01s1_st.spec.json` = `models/g4-b01s1.spec.json` plus
+`tiling_leaf_enumeration` 1 und `tiling_leaf_round5` 1 (**ST an**, dieselben zwei Felder, die die GUI-Spec gegen die
+Arena-Spec traegt, `docs/promotion_checklist.md`). Basis 400 Sims, je Knotenart nach der Spec wie in der Arena:
+Hauptentscheid 565, Drehung 64, Mondreihenfolge 96, Stapel-Teilzug 200, nur Slotwahl 400, Runde 5 400.
+Die Abnahme von g4-b01 (Commit `493e6432`) lief OHNE ST; der Gegner hier ist also nicht genau der dort gemessene.
+
+### Wer spielt, und mit welcher Sicht
+
+- Jedes Brett spielt ein eigener, frischer Subagent (Modell Opus), der vom anderen Brett, vom Seed und von frueheren
+  Paaren nichts erfaehrt ausser allgemeinen Strategielehren. Diese Lehren werden unten je Paar festgehalten. Grund: das
+  zweite Brett teilt verdeckte Reihenfolgen mit dem ersten, das Netz hat kein Gedaechtnis.
+- Verboten: Netz- und Suchbewertungen, Hinweise, Loeser-Vorschlaege, Probespielen auf Kopien, Lesen von `.engine.log`
+  und `.state_exact.json`. Erlaubt: Fensteranzeige, legale Zuege, `game.log`, Handbuch, eigene Rechnung.
+- Der "Rundenschaetzer" (`estimated_score`, exakter Tiling-Loeser) steht nicht mehr im Fenster. par.11c zaehlte ihn als
+  Rechenhilfe; nach den Regeln dieses Absatzes ist er ein Loeserwert.
+- `chips <reihe> [i,j,..]` waehlt die Plaettchen jetzt selbst (par.9 P.13b), wie es das Netz auch darf.
+
+### Werkzeug-Befunde vor der ersten Partie (alle an `tools/claude_play.py`, kein Engine-Bau)
+
+1. **Seiten-Felder der Spec kamen nicht an.** Bis hierher nur der Env-Weg; jetzt `PyGame.load_search_spec` nach jedem
+   Neuaufbau (`attach_opponent`), Muster `server.py::_attach_champion_spec`.
+2. **Auch mit geladener Spec spielte jeder Knoten mit dem uebergebenen Wert (400):** `py.rs::ai_drafting_net_step` rechnet
+   `node_kind_net_sims` und `r5_net_sims` nicht ein, die Arena tut es (`sim_budget.rs::round_adjusted_base_sims`). Jetzt
+   rechnet `champion_gui_spec.arena_sims` das Budget je Knoten; das Manifest zaehlt die Entscheide je Knotenart und
+   Sims (`opponent_decisions`). Auf Nutzer-Auftrag vom selben Tag ("die gui auf den hauptentscheid anpassen") nutzt
+   `server.py` dieselbe Funktion, nur fuer den Champion auf der vollen Stufe (400); die Stufen 60 und 150 bleiben.
+3. **Der Replayer bricht am ersten Stapelzug eines Entity-Netzes ab** (`tools/analyze_game_log.py` kennt die Zeile "hoert auf
+   zu ziehen" nicht). Partien ab hier werden aus einem exakten Schnappschuss `.state_exact.json` wiederhergestellt. Der
+   Replayer selbst ist nicht geaendert, `g4p*`-Logs laufen dort also nicht durch.
+4. Ein erzwungener Pass stand nicht in der Zugliste (`can_pass`); jetzt wird er angezeigt.
+
+5. `save_manifest` fing nur `PermissionError`; in der Rauchprobe brach ein Aufruf mit `OSError 22` ab. Jetzt jeder `OSError`,
+   sechs Versuche. Die abgebrochene Rauchpartie lief danach aus dem Schnappschuss ohne Verlust weiter.
+
+**Belege vor dem Start:** zwei ganze Rauchpartien eines Zufallsspielers gegen g4-b01 mit ST (Scratchpad, nicht Teil des
+Experiments), jeder Zug mit Neuaufbau, beide bis zur Endwertung, inklusive Netz-Stapelzuegen; `opponent_decisions` zeigt dort
+main@565, rotation@64, moon_order@96, stack_sub@200, slot_only@400, r5@400. Native Inferenz: Startmeldung "nativer Pfad
+aktiv" je Prozess. ST: 6 Stellungen mit hoechstens 3 Resten (Steine plus Chips) vor dem Rundenende, gleicher Such-Seed, 565 Sims:
+Wurzelwerte mit und ohne ST in allen 6 verschieden (bis 2,0 Prozentpunkte); in 4 frueheren Stellungen (5 bis 9 Reststeine)
+bitgleich, dort erreicht der Suchbaum das Rundenende offenbar nicht (Deutung). GUI: Testpartie ueber den Server, volle Stufe
+565 Sims im Hauptentscheid, Stufe "medium" weiter 60.
+
+**Bekannte Rest-Unterschiede zur Arena-Form:** die Startsetzung des Netzes liest nur Env-Felder
+(`py.rs::ai_start_tile_json`), also ohne ST und ohne die uebrigen Seiten-Felder, aber mit 565 Sims; die Teilzug-Knoten sind
+nur auf der Netz-Seite an, in der Arena auf beiden; Such- und Nachfuell-RNG werden je Aufruf aus Seed und
+Schnappschusszahl neu gesetzt.
+
+### Was daraus NICHT folgt
+
+Kein Elo-Knoten, keine Staerkeaussage ueber g4-b01 jenseits dieser wenigen Partien, keine Champion- oder
+Generatorentscheidung, kein Trainingsmaterial. Die Zaehlweise (beide Bretter) macht Paare ohne Wertung haeufig, die Zahl
+der Paare ist klein und vom Verlauf abhaengig (Stoppregel). Die Partien laufen neben Training und Sonden; die Zuege haengen
+nicht davon ab (Suche sim-budgetiert, Loeser aus), die Laufzeiten sind GEBREMST.
+
+### Ergebnis (leer bis zum ersten Paar)

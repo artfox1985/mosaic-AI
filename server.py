@@ -277,6 +277,27 @@ def _apply_champion_spec_env(name: str) -> None:
               + ", ".join(bericht["unbekannt"]))
 
 
+# Volle Staerke der GUI ("expert"/_default): ab dieser Basis gilt die Sims-Zuteilung der Arena.
+ARENA_BASE_SIMS = 400
+
+
+def _champion_spec_for_sims() -> dict | None:
+    """Spec des Champions, wenn die laufende Partie ihn mit voller Staerke spielt; sonst None.
+
+    Nutzer 2026-12-24 ("die gui auf den hauptentscheid anpassen"): die GUI sucht mit denselben Sims
+    je Knotenart wie die Arena (Hauptentscheid 565) statt pauschal 400. Die schwaecheren Stufen
+    (60/150 Sims) behalten ihren eigenen Wert, sonst waeren sie keine schwaecheren Stufen mehr."""
+    if _CHAMPION_SIDE_SPEC_PATH is None or _ai_model != _CHAMPION_MODEL or _ai_sims != ARENA_BASE_SIMS:
+        return None
+    return _json.loads(_CHAMPION_SIDE_SPEC_PATH.read_text(encoding="utf-8"))
+
+
+def _net_step_sims() -> int:
+    """Sims des anstehenden Netz-Entscheids (auch fuer die Analyse-Anzeige derselben Stellung)."""
+    spec = _champion_spec_for_sims()
+    return _ai_sims if spec is None else _cgs.arena_sims(_rust_state(), spec, _ai_sims)
+
+
 # Pfad der Champion-Spec, wenn sie Seiten-Felder traegt (sonst None = Env-Weg wie bisher).
 _CHAMPION_SIDE_SPEC_PATH = None
 _apply_champion_spec_env(_CHAMPION_MODEL)
@@ -1973,7 +1994,7 @@ def ai_move():
     try:
         if _ai_model is not None:
             # Netz-Modus: kein Text-Trace (anders als Heuristik), dafür Priors+PUCT-Stats im debug-Dict.
-            res = _json.loads(_rust.ai_step_net_json(_ai_sims, _ai_c_puct, True))
+            res = _json.loads(_rust.ai_step_net_json(_net_step_sims(), _ai_c_puct, True))
         else:
             # KI-Drafting-Zug immer geloggt ausführen → Trace für den Debugger-Button.
             res = _json.loads(_rust.ai_step_json(_ai_sims, True))
@@ -2019,7 +2040,10 @@ def ai_start_tile():
         # Noch nicht die KI dran (Nicht-Startspieler zuerst) → warten.
         return jsonify({"ok": True, "state": _rust_view_state(), "skipped": True})
     try:
-        res = _json.loads(_rust.ai_start_tile_json(_ai_player))
+        spec = _champion_spec_for_sims()
+        # Ohne Champion-Spec bleibt es beim Default der Engine (300 Sims).
+        res = _json.loads(_rust.ai_start_tile_json(_ai_player) if spec is None else
+                          _rust.ai_start_tile_json(_ai_player, _cgs.arena_start_sims(spec, _ai_sims)))
     except Exception as e:
         return jsonify(err(str(e)))
     _flush_game_log()
@@ -2151,7 +2175,7 @@ def ai_debug():
         return e
     if _ai_model is not None:
         analysis = _calibrate_display_win_prob(
-            _json.loads(_rust.ai_debug_net_json(_ai_sims, _ai_c_puct)))
+            _json.loads(_rust.ai_debug_net_json(_net_step_sims(), _ai_c_puct)))
     else:
         analysis = _json.loads(_rust.ai_debug_json(_ai_sims))
     if not isinstance(analysis, dict):

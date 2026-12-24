@@ -73,6 +73,34 @@ class FindSpecTest(unittest.TestCase):
         self.assertEqual(cgs.unwired_in_gui(spec), [], "g3-b18s2 traegt kein nicht verdrahtetes Feld")
 
 
+class ArenaSimsTest(unittest.TestCase):
+    """Sims je Knotenart wie `sim_budget.rs::round_adjusted_base_sims`."""
+
+    SPEC = {"node_kind_net_sims": {"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 401},
+            "r5_net_sims": 402, "r5_net_solver": 0}
+
+    def sims(self, spec=None, rnd=1, phase="drafting", **state):
+        return cgs.arena_sims({"phase": phase, "round": rnd, **state}, self.SPEC if spec is None else spec, 400)
+
+    def test_each_node_kind(self):
+        dome, peek, stone = {"type": "dome_display"}, {"type": "dome_stack_peek"}, {"type": "stone"}
+        self.assertEqual(self.sims(valid_moves=[stone, dome]), 565)
+        self.assertEqual(self.sims(valid_moves=[dome, peek]), 565)
+        self.assertEqual(self.sims(valid_moves=[dome, dome]), 401)
+        self.assertEqual(self.sims(valid_moves=[peek], pending_stack_draw=[{"id": 1}]), 200)
+        self.assertEqual(self.sims(valid_moves=[stone], pending_stage={"dome_choice": {"x": 1}}), 64)
+        self.assertEqual(self.sims(valid_moves=[], pending_stage={"moon_order": {"x": 1}}), 96)
+        self.assertEqual(self.sims(valid_moves=[], pending_stage={"return_order": {"x": 1}}), 200)
+
+    def test_round_five_other_phase_and_plain_spec(self):
+        self.assertEqual(self.sims(rnd=5), 402)
+        self.assertEqual(self.sims(phase="tiling"), 400)
+        self.assertEqual(self.sims(spec={}), 400)
+        self.assertEqual(self.sims(spec={}, rnd=5), 400)
+        self.assertEqual(cgs.arena_start_sims(self.SPEC, 400), 565)
+        self.assertEqual(cgs.arena_start_sims({}, 400), 400)
+
+
 class PlattDumpTest(unittest.TestCase):
     def test_fit_recovers_calibrated_and_overconfident_curves(self):
         import numpy as np

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Spiel-Interface Claude gegen Netz (PREREG_claude_play_interface.md, Nutzer-Auftrag 2026-09-06).
 
-Jeder Zug ist ein eigener Prozess: der Zustand wird bei jedem Aufruf aus dem Maschinen-Log
+Jeder Zug ist ein eigener Prozess: der Zustand wird bei jedem Aufruf aus `.state_exact.json`
+wiederhergestellt (Partien vor 2026-12-24: per Replay). Das Maschinen-Log
 `.engine.log` (Server-Format wie `static/log/game_*.log`, inklusive Kopfzeilen und der
 `#a`-Maschinenzeilen) per `tools/analyze_game_log.Replayer` rekonstruiert, damit jede Partie
 mit den vorhandenen Sonden auswertbar bleibt (par.3.1). Claude sieht genau das, was
@@ -17,7 +18,8 @@ sichtbar, der sie auch erstellt"):
   `game.log`     die Lesefassung fuer Claude: jede Zeile, die NICHT mit "#" beginnt. Das ist
                  dieselbe Filterung, die die Web-Anzeige macht (serialize.rs::state_to_json).
 
-Wer die Partie liest, liest `game.log`. `.engine.log` ist Maschinenstand, kein Spielerwissen.
+Wer die Partie liest, liest `game.log`. `.engine.log` und `.state_exact.json` (exakter Zustand, aus
+dem jeder Aufruf die Partie wiederherstellt) sind Maschinenstand, kein Spielerwissen.
 
 Aufrufe (Projektordner; Netz-Zuege sind CPU-Auftraege -> NICHT neben einer Arena oder Sonde):
     python -X utf8 tools/claude_play.py new --game g01 --seed 20260906 --first-player 0
@@ -68,7 +70,9 @@ Zugnotation (par.3.3), Farben blau gelb rot schwarz tuerkis (auch B G R S T):
     pass
     -- Tiling-Phase (Claude am Zug): --
     tile <reihe> <r> <c>        Stein aus Musterreihe <reihe> auf Rasterzelle (r, c) (r = Reihe der Zeile)
-    chips <reihe>               Reihe mit Bonuschips vollenden (Engine-Auswahl)
+    chips <reihe> [i,j,...]     Reihe mit Bonuschips vollenden; optional die Chips selbst waehlen
+                                (Positionen in der eigenen Chipliste ab 0; ohne Angabe waehlt
+                                die Engine die ersten passenden)
     floor <reihe>               unplatzierbare Reihe raeumen
     done                        Tiling beenden (danach zieht das Netz weiter)
 """
@@ -88,6 +92,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
 GAMES_DIR = REPO / "evaluations" / "artifacts" / "claude_play"
+# "end" = nach Runde 5, "final" = nach der Endwertung (serialize.rs, Phase::End / Phase::Final).
+END_PHASES = ("end", "final")
 COLORS = {"blau": "B", "gelb": "G", "rot": "R", "schwarz": "S", "türkis": "T", "bunt": "*"}
 COLOR_IN = {"b": "blau", "blau": "blau", "g": "gelb", "gelb": "gelb", "r": "rot", "rot": "rot",
             "s": "schwarz", "schwarz": "schwarz", "t": "türkis", "tuerkis": "türkis", "türkis": "türkis"}
@@ -97,6 +103,7 @@ COLOR_IN = {"b": "blau", "blau": "blau", "g": "gelb", "gelb": "gelb", "r": "rot"
 # und lag in beiden zwoelf Felder hinter `net_mcts.rs::KNOWN_FIELDS`
 # (par.8h Fund 6). Der Name bleibt re-exportiert, `tools/oracle_metrics.py`
 # hat ihn frueher von hier bezogen.
+from champion_gui_spec import arena_sims, arena_start_sims, node_kind
 from spec_env import SPEC_TO_ENV  # noqa: F401 -- Re-Export fuer Altaufrufer
 
 
@@ -131,7 +138,7 @@ def save_manifest(name: str, m: dict) -> None:
         try:
             path.write_text(payload, encoding="utf-8", newline="\n")
             return
-        except PermissionError:
+        except OSError:   # PermissionError (OneDrive) und EINVAL (Rauchprobe 2026-12-24)
             if attempt == 5:
                 raise
             time.sleep(0.5)
@@ -157,8 +164,29 @@ def resolve_model(name: str) -> Path:
 # ---------------------------------------------------------------- Engine laden / Zustand aufbauen
 def engine(m: dict):
     apply_spec_env(REPO / m["spec"])
+    from champion_gui_spec import apply_entity_runtime_env
+    apply_entity_runtime_env(load_spec(m))   # native Entity-Inferenz wie in den Arenen
     import mosaic_rust as mr  # noqa: WPS433 (nach dem Env-Setzen)
     return mr
+
+
+def load_spec(m: dict) -> dict:
+    return json.loads((REPO / m["spec"]).read_text(encoding="utf-8"))
+
+
+def attach_opponent(m: dict, g) -> None:
+    """Netz und Spec des Gegners in die Partie laden, nach JEDEM Neuaufbau (jeder Zug ist ein Prozess).
+
+    Seiten-Felder eines Entity-Netzes (`two_pass_symmetric`, `node_kind_net_sims`, ...) haben keinen
+    Env-Knopf; sie erreichen die Suche nur ueber `PyGame.load_search_spec` (Muster:
+    `server.py::_attach_champion_spec`). Ohne Seiten-Felder bleibt es beim Env-Weg.
+    Scheitert das Laden, bricht der Aufruf ab, statt gegen einen anderen Agenten zu spielen."""
+    if m["opponent"] == "heuristic":
+        return
+    g.load_net(str(REPO / m["model_path"]))
+    from champion_gui_spec import needs_side_spec
+    if needs_side_spec(load_spec(m)):
+        g.load_search_spec(str(REPO / m["spec"]))
 
 
 # Schalter fuer die Umgehung unten, seit 2026-10-08 AUS: der Replayer leitet die
@@ -235,8 +263,20 @@ def normalize_moon_hints(log_path: Path) -> int:
 
 
 def rebuild_game(name: str, m: dict):
-    """PyGame aus dem Log rekonstruieren (Replayer), Netz laden, (g, log_len) zurueckgeben."""
+    """PyGame wiederherstellen, Netz und Spec laden, (Modul, g) zurueckgeben.
+
+    Seit 2026-12-24 aus dem exakten Schnappschuss (`snapshot_path`); Partien davor haben keinen und
+    laufen weiter ueber den Replayer. Grund: der Replayer kennt den Stopp-Teilzug der Entity-Netze
+    nicht ("hoert auf zu ziehen", K2) und brach nach dem ersten Stapelzug des Netzes ab."""
     mr = engine(m)
+    snap = snapshot_path(name)
+    if snap.exists():
+        # RNG der neuen Instanz (Turm-Nachfuellung, Such-Seeds): je Aufruf anders, aber
+        # reproduzierbar aus Partie-Seed und Zahl der Schnappschuesse.
+        g = mr.PyGame.from_state_json_exact(
+            snap.read_text(encoding="utf-8"), (int(m["seed"]) * 1_000_003 + int(m.get("snapshots", 0))) % 2**63)
+        attach_opponent(m, g)
+        return mr, g
     import analyze_game_log as agl
     log_path = engine_log_path(name)
     if NORMALIZE_MOON_HINTS_BEFORE_REPLAY:
@@ -254,12 +294,32 @@ def rebuild_game(name: str, m: dict):
     tp = m.get("trailing_pass")
     if tp is not None and not m.get("engine_logs_pass", False)             and json.loads(g.state_json()).get("phase") == "drafting" and g.current_player() == tp:
         g.apply_pass()
-    if m["opponent"] != "heuristic":
-        g.load_net(str(REPO / m["model_path"]))
+    attach_opponent(m, g)
     return mr, g
 
 
-def append_log(name: str, g, since: int) -> int:
+def snapshot_path(name: str) -> Path:
+    """Exakter Zustand der Partie. Maschinenstand wie `.engine.log`: enthaelt Beutel- und
+    Stapelreihenfolge und die Vorderseiten verdeckter Platten, ist also KEIN Spielerwissen."""
+    return game_dir(name) / ".state_exact.json"
+
+
+def write_snapshot(name: str, g) -> None:
+    """Schnappschuss ersetzen (erst Nebendatei, dann umbenennen, damit nie ein halber Stand liegt)."""
+    path = snapshot_path(name)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(g.state_json_exact(), encoding="utf-8", newline="\n")
+    for attempt in range(6):
+        try:
+            os.replace(tmp, path)
+            return
+        except OSError:   # siehe `save_manifest`
+            if attempt == 5:
+                raise
+            time.sleep(0.5)
+
+
+def append_log(name: str, g, since: int, m: dict | None = None) -> int:
     """Neue Log-Zeilen wegschreiben -- VOLL nach `.engine.log`, gefiltert nach `game.log`.
 
     Die Filterung ist dieselbe wie in der Web-Anzeige (serialize.rs::state_to_json):
@@ -283,6 +343,10 @@ def append_log(name: str, g, since: int) -> int:
                 with open(game_dir(name) / "game.log", "a", encoding="utf-8", newline="\n") as fh:
                     for e in visible:
                         fh.write(f"{e}\n")
+    if m is not None and (snapshot_path(name).exists() or m.get("snapshots") is not None):
+        m["snapshots"] = int(m.get("snapshots") or 0) + 1
+        write_snapshot(name, g)
+        save_manifest(name, m)
     return g.log_len()
 
 
@@ -304,6 +368,7 @@ def ai_lines(g, seen: int) -> tuple[list[str], int]:
 
 def drive_ai(name: str, m: dict, g, since: int, out: list[str]) -> int:
     ai = m["ai_player"]
+    spec = load_spec(m)
     seen = since
     for _ in range(400):
         st = json.loads(g.state_json())
@@ -315,29 +380,34 @@ def drive_ai(name: str, m: dict, g, since: int, out: list[str]) -> int:
                 m["result"] = {"scores": list(g.scores()), "end_scoring": res.get("end_scoring")}
                 save_manifest(name, m)
                 out.append(f"SPIELENDE: Punkte {g.scores()} (Claude = Spieler {m['me']})")
-            return append_log(name, g, since)
+            return append_log(name, g, since, m)
         pend = [v for v in st.get("valid_moves", []) if v.get("type") == "start_tile_pending"]
         if pend:
             if pend[0]["player"] == ai:
-                json.loads(g.ai_start_tile_json(ai))
+                json.loads(g.ai_start_tile_json(ai, arena_start_sims(spec, m["sims"])))
                 lines, seen = ai_lines(g, seen)
                 out.extend(lines)
                 continue
-            return append_log(name, g, since)
+            return append_log(name, g, since, m)
         if phase in ("drafting", "tiling") and g.current_player() == ai:
             if m["opponent"] == "heuristic":
                 res = json.loads(g.ai_step_json(m["sims"], True))
             else:
-                res = json.loads(g.ai_step_net_json(m["sims"], m["c_puct"], True))
+                sims = arena_sims(st, spec, m["sims"])
+                res = json.loads(g.ai_step_net_json(sims, m["c_puct"], True))
+                if phase == "drafting":   # Beleg im Manifest: Entscheide je Knotenart und Sims
+                    used = m.setdefault("opponent_decisions", {})
+                    key = f"{'r5_' if st.get('round') == 5 else ''}{node_kind(st)}@{(res.get('debug') or {}).get('simulations', sims)}"
+                    used[key] = used.get(key, 0) + 1
             if not res.get("applied"):
                 out.append(f"KI konnte nicht ziehen: {res.get('reason')}")
-                return append_log(name, g, since)
+                return append_log(name, g, since, m)
             m["trailing_pass"] = None; m["engine_logs_pass"] = True
             save_manifest(name, m)
             lines, seen = ai_lines(g, seen)
             out.extend(lines)
             continue
-        return append_log(name, g, since)
+        return append_log(name, g, since, m)
     raise SystemExit("drive_ai: Schleifendeckel erreicht")
 
 
@@ -794,7 +864,7 @@ def stack_lines(st: dict, m: dict) -> list[str]:
     L.append(head)
 
     view = st.get("dome_pool_view") or {}
-    if view and st.get("current_player") == m["me"] and st.get("phase") != "end":
+    if view and st.get("current_player") == m["me"] and st.get("phase") not in END_PHASES:
         parts = []
         prefix = view.get("unknown_prefix") or 0
         if prefix:
@@ -835,7 +905,7 @@ def render(st: dict, m: dict, tiles_catalog: dict) -> str:
     L.append(f"Grosse Fabrik: Sonne {colors_str(lf.get('sun', []))} | Mond {colors_str(lf.get('moon', []))}{' | Startmarker' if lf.get('marker') else ''}")
     for pi, pl in enumerate(st.get("players", [])):
         tag = "CLAUDE" if pi == me else "KI"
-        L.append(f"--- Spieler {pi} {tag} ({pl.get('name')}): {pl.get('score')} Punkte, Rundenschaetzer {pl.get('estimated_score')}{' | Startmarker' if pl.get('marker') else ''}")
+        L.append(f"--- Spieler {pi} {tag} ({pl.get('name')}): {pl.get('score')} Punkte{' | Startmarker' if pl.get('marker') else ''}")
         rows = []
         for row in pl.get("pattern_lines", []):
             k = len(row.get("tiles") or [])
@@ -843,7 +913,7 @@ def render(st: dict, m: dict, tiles_catalog: dict) -> str:
         L.append("    Musterreihen " + " ".join(rows) + f" | Strafleiste {colors_str(pl.get('floor', []))} | Chips {' '.join(colors_str(c['colors']) for c in pl.get('bonus_chips', [])) or '-'}")
         L.append("    Raster (gross = belegt, klein = Farbe der freien Zelle, * wild, # Spezial leer, @ Spezial gefuellt, . ohne Platte)")
         L.extend(grid_lines(pl.get("dome_grid") or []))
-        if pi == me and st.get("phase") != "end":
+        if pi == me and st.get("phase") not in END_PHASES:
             L.append(duty_line(st, pl))
             L.append("    Reihen-Ziele (was jede Musterreihe in ihrer Kuppelzeile noch aufnehmen kann):")
             L.extend("      " + s for s in row_targets(pl))
@@ -851,7 +921,7 @@ def render(st: dict, m: dict, tiles_catalog: dict) -> str:
             if sp_lines:
                 L.append("    Spezialfelder (frei, sobald die 3 anderen Zellen IHRER Platte belegt sind):")
                 L.extend("      " + s for s in sp_lines)
-    if st.get("phase") != "end":
+    if st.get("phase") not in END_PHASES:
         crit = criteria_lines(st, m, tiles_catalog)
         if crit:
             L.append("Wertungsplatten-Stand (reine Brett-Arithmetik):")
@@ -910,7 +980,8 @@ def row_free_capacity(st: dict, m: dict) -> dict:
 def legal_moves_text(st: dict, m: dict) -> str:
     vm = st.get("valid_moves") or []
     if not vm:
-        return ""
+        # Der erzwungene Pass steht nicht in `valid_moves`, nur in `can_pass`.
+        return "Legale Zuege:\n  pass   (kein anderer Zug moeglich)" if st.get("can_pass") else ""
     L = ["Legale Zuege:"]
     stones = [v for v in vm if v["type"] == "stone"]
     # 2026-09-11: Zielreihen je (Quelle, Farbe) ZUSAMMENFASSEN statt eine Zeile je
@@ -976,7 +1047,7 @@ def tiling_text(st: dict, g, m: dict) -> str:
     unpl = [u for u in json.loads(g.unplaceable_json()) if u["player"] == me]
     L = ["Tiling (Claude): volle Reihen " + (", ".join(f"R{r['ri']}" for r in rows) or "keine")
          + (" | unplatzierbar: " + ", ".join(f"R{u['pattern_row']} ({u['color']})" for u in unpl) if unpl else "")]
-    L.append("  tile <reihe> <r> <c> | chips <reihe> | floor <reihe> | done")
+    L.append("  tile <reihe> <r> <c> | chips <reihe> [i,j,..] | floor <reihe> | done")
     return "\n".join(L)
 
 
@@ -1104,7 +1175,10 @@ def apply_move(g, m: dict, text: str) -> str:
         pts = g.apply_tiling(me, row, r // 2, c // 2, (r % 2) * 2 + (c % 2))
         return f"Claude: Stein aus R{row} auf ({r},{c}), +{pts} Punkte"
     if cmd == "chips":
-        g.apply_tiling_chips(me, int(parts[1]))
+        if len(parts) > 2:
+            g.apply_tiling_chips_with(me, int(parts[1]), [int(x) for x in parts[2].split(",") if x])
+        else:
+            g.apply_tiling_chips(me, int(parts[1]))
         return f"Claude: R{parts[1]} mit Chips vollendet"
     if cmd == "floor":
         g.move_row_to_floor(me, int(parts[1]))
@@ -1151,14 +1225,13 @@ def cmd_new(a) -> int:
     m = {"game": name, "seed": a.seed, "first_player": a.first_player, "me": me, "ai_player": ai,
          "names": names, "opponent": opponent, "model_path": model_path, "spec": spec,
          "sims": a.sims, "c_puct": 1.5, "prereg": "PREREG_claude_play_interface.md",
-         "started": dt.datetime.now().isoformat(timespec="seconds"), "moves_claude": 0}
+         "started": dt.datetime.now().isoformat(timespec="seconds"), "moves_claude": 0, "snapshots": 0}
     mr = engine(m)
     cfg = json.loads(mr.engine_config_json())
     m["engine"] = {"input_size": cfg.get("input_size"), "contract_hash": cfg.get("contract_hash")}
     d.mkdir(parents=True)
     g = mr.PyGame((names[0], names[1]), a.first_player, a.seed)
-    if model_path:
-        g.load_net(str(REPO / model_path))
+    attach_opponent(m, g)
     meta = {"timestamp": dt.datetime.now().strftime("%Y%m%d_%H%M%S"), "seed": g.seed(), "players": names,
             "first_player": a.first_player, "ai_enabled": True, "ai_player": ai,
             "ai_model": opponent, "ai_sims": a.sims, "teacher_level": 0, "teacher_sims": None,
@@ -1188,7 +1261,7 @@ def show(name: str, m: dict, mr, g) -> int:
         print(legal_moves_text(st, m))
     if st.get("phase") == "tiling" and g.current_player() == m["me"]:
         print(tiling_text(st, g, m))
-    if st.get("phase") == "end":
+    if st.get("phase") in END_PHASES:
         print(f"SPIELENDE. Punkte {g.scores()} (Claude = Spieler {m['me']}); Ergebnis im Manifest.")
     return 0
 
@@ -1213,7 +1286,7 @@ def cmd_move(a) -> int:
         m["moves_claude"] = m.get("moves_claude", 0) + 1
     m["trailing_pass"] = None; m["engine_logs_pass"] = True
     save_manifest(a.game, m)
-    since = append_log(a.game, g, since)
+    since = append_log(a.game, g, since, m)
     drive_ai(a.game, m, g, since, out)
     print("\n".join(out))
     print()

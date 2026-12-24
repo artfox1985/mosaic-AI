@@ -120,6 +120,40 @@ def needs_side_spec(spec: dict) -> bool:
     return bool(side_fields(spec))
 
 
+def node_kind(st: dict) -> str:
+    """Knotenart der Stellung, dieselbe Zuordnung wie `net_mcts/node_sims_diag.rs::node_kind_of`,
+    abgelesen am Zustands-JSON (`state_json`). Gemischte Zugarten: Hauptentscheid."""
+    stage = st.get("pending_stage") or {}
+    if stage.get("dome_choice"):
+        return "rotation"
+    if stage.get("moon_order"):
+        return "moon_order"
+    if stage.get("return_order") or st.get("pending_stack_draw"):
+        return "stack_sub"
+    types = {v.get("type") for v in st.get("valid_moves") or []}
+    return "slot_only" if types == {"dome_display"} else "main"
+
+
+def arena_sims(st: dict, spec: dict, base_sims: int) -> int:
+    """Sims dieses Netz-Entscheids wie in der Arena (`sim_budget.rs::round_adjusted_base_sims`):
+    Runde 1-4 nach Knotenart (`node_kind_net_sims`), Runde 5 `r5_net_sims`, sonst `base_sims`.
+
+    Noetig, weil die Einstiege `ai_step_net_json`/`ai_debug_net_json` (py.rs) diese Spec-Felder
+    NICHT einrechnen; dort spielte jeder Knoten mit dem uebergebenen Wert."""
+    if st.get("phase") != "drafting":
+        return base_sims
+    if (st.get("round") or 1) <= 4:
+        return int((spec.get("node_kind_net_sims") or {}).get(node_kind(st), base_sims))
+    if spec.get("r5_net_solver") == 0 and spec.get("r5_net_sims"):
+        return int(spec["r5_net_sims"])
+    return base_sims
+
+
+def arena_start_sims(spec: dict, base_sims: int) -> int:
+    """Startsetzung wie `sim_budget.rs::start_placement_base_sims`: `main` der Spec, sonst Basis."""
+    return int((spec.get("node_kind_net_sims") or {}).get("main", base_sims))
+
+
 def apply_entity_runtime_env(spec: dict, environ=None) -> list[str]:
     """Native Entity-Inferenz anschalten (wie die Arenen), nur fuer einen Champion mit
     Seiten-Feldern und nur, wo der Nutzer den Knopf nicht selbst gesetzt hat."""
