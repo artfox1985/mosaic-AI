@@ -20,9 +20,8 @@ from pathlib import Path
 import numpy as np
 
 _ROOT = Path(__file__).resolve().parents[2]
-for _p in (str(_ROOT), str(_ROOT / "engine" / "py"), str(_ROOT / "tools"), str(_ROOT / "tools" / "probes")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+for _p in (_ROOT, _ROOT / "engine" / "py", _ROOT / "tools", _ROOT / "tools" / "probes"):
+    sys.path.insert(0, str(_p))
 
 import line_completion_probe as lcp  # noqa: E402
 

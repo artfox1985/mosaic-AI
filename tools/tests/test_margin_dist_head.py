@@ -433,7 +433,8 @@ class ValueSubsample(unittest.TestCase):
     def test_policy_loss_does_not_see_the_mask(self):
         """Die Maske wirkt nur im Margin-Zweig: `value_sub` kommt in train_losses.py nur beim
         Abtrennen und beim Margin-Gewicht `_rw_m` vor, nie im Policy-Gewicht `w` oder in
-        `rw` (Punkte, Gegnerpunkte); train.py reicht sie nur durch."""
+        `rw` (Punkte, Gegnerpunkte); train.py reicht sie nur durch. Einzige Zeile mit beiden: der Aufruf
+        von `add_line_parts_term` (g4-b19), der sie als getrennte Argumente uebergibt."""
         import re
         train = (REPO / "train.py").read_text(encoding="utf-8")
         losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
@@ -450,7 +451,7 @@ class ValueSubsample(unittest.TestCase):
         self.assertNotIn("rw = rw * value_sub", losses)
         self.assertNotIn("rw = rw * s_value_sub", train)
         for ln in train.splitlines():
-            if "s_value_sub" in ln:
+            if "s_value_sub" in ln and ln.strip() != "rw, s_value_sub)":
                 self.assertNotIn("rw", ln.replace("s_value_sub", ""), ln)
 
 

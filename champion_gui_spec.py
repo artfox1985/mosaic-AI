@@ -46,6 +46,7 @@ SIDE_FIELDS = (
     "leaf_value_round_scale",
     "two_pass_symmetric",
     "two_pass_max_depth",
+    "prior_only_rounds",
 )
 
 # Seiten-Felder, die `py.rs::ai_tiling_step` NICHT liest (nur S0 ist verdrahtet). Wert ist der
@@ -56,6 +57,9 @@ GUI_UNWIRED = {
     "round5_tiling_enumeration": lambda v: bool(v),
     # S3 (PREREG_entity_net_tiling.md par.4i-h-7): geparst, aber von keinem Spielpfad gelesen.
     "chip_policy_prior": lambda v: bool(v),
+    # Netz ohne Suche (g4-Plan par.11d Nr. 7): greift in `net_search_drafting_action` (Arena, Self-Play),
+    # die GUI sucht ueber `net_search_with_tree` (py.rs).
+    "prior_only_rounds": lambda v: bool(v),
 }
 
 # Endungen, die der Modellname traegt, die Spec-Datei aber nicht (Export-Varianten).

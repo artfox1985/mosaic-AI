@@ -189,7 +189,8 @@ def main(argv=None) -> int:
     gruen = (not div0 and not forced_in_N and not eq_fail and not redraw_missing
              and out["nr4_annotate_games"] == "fehlerfrei" and len(R) == len(B))
     out["bauform_abgenommen"] = gruen
-    out["laufzeit"] = {"wanduhr_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time(), 1), "threads": 1}
+    out["laufzeit"] = {"wanduhr_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time(), 1), "threads": 1,
+                       "s_je_partie": None}
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: out[k] for k in out if k.startswith("nr") or k in ("bauform_abgenommen",)},
                      ensure_ascii=False)[:2000], flush=True)

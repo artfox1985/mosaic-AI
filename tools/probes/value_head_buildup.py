@@ -401,7 +401,7 @@ def eval_part(net: str, set_name: str, part_out: str, batch_size: int) -> int:
             "val_files": [os.path.basename(f) for f in val_files], "alignment": align,
             "laufzeit": {"wanduhr_s": round(time.monotonic() - t0, 1),
                          "cpu_s": round(time.process_time() - c0, 1), "threads": THREADS,
-                         "device": device.type}}
+                         "s_je_partie": None, "device": device.type}}
     Path(part_out).parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(part_out, meta=json.dumps(meta), **out)
     print(f"   [{net}/{set_name}] {n} Rundenenden geschrieben ({time.monotonic() - t0:.0f} s)", flush=True)

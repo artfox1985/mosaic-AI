@@ -267,7 +267,7 @@ def main() -> int:
     result = {"prereg": "evaluations/PREREG_tiling_choice_exploration.md", "config": config, "seen": len(rows), "skips": skips,
               "summary": summary, "playouts": playouts, "position_seconds_sum": round(sum(r["seconds"] for r in played), 1),
               "verdict": verdict((d["mean"], *d["ci95"]), tie["ci95"][0]) if d and tie else None,
-              "laufzeit": {"wanduhr_s": round(time.time() - t0, 1), "threads": a.workers, "gebremst": a.throttled,
+              "laufzeit": {"wanduhr_s": round(time.time() - t0, 1), "cpu_s": None, "threads": a.workers, "gebremst": a.throttled,
                            "s_je_partie": round((time.time() - t0) / max(1, playouts), 3)}}
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1, ensure_ascii=False)
