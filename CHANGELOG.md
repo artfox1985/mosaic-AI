@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased -- due: v2.0.0 (version still reads 1.1.0 until the next wheel build)
+
+Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"): the game itself changed since
+`v1.1-alpha35`.
+
+### Rules (major)
+- Drawing dome tiles from the stack: "stop" is now a move of its own, and the faces of the drawn tiles become visible
+  only after it (`0ae4e120`).
+- The opponent sees only the types of drawn tiles, not their designs; the browser view is now per seat (`bdadd7e5`,
+  `359eac5f`), and the search no longer knows the designs in the opponent's returned block (`3878bc3f`).
+- Large factory: the single-colour fill stands only if bag and tower together cannot supply two colours (`13013813`).
+- Moon move: a partial take from a single source is rejected if the colour also lies on top elsewhere (`dfe62c11`).
+
+### Network contract (minor on its own)
+- Action space 414 -> 467, contract hash `6ef829e564c58bd5` -> `a1741081e1b02a96`.
+
+### Search (minor on its own)
+- Determinisation draws the top stack tile uniformly among its type and reshuffles the rest (`8f08374b`).
+- The solver preview outside the tiling phase ignores the row lock of the previous round (`1321c799`).
+
+The list covers rules, contract and the search fixes found while checking the rules; it is not a full log of the
+search work since the last release.
+
 ## v1.1-alpha35 (2026-10-09) -- final release, champion "Tessa" (`v35-b16`)
 
 Compiled from the commit subjects between `v1.0-alpha31` and `HEAD`

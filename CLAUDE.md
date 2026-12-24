@@ -233,6 +233,29 @@ zuruecknehmen. Praezedenz ist die R5-Fix-Grenze, ueber die nie gemischt wird.
 
 **Der Ablauf dazu: `/mosaic-anchor-invariance`.**
 
+## Versionsnummer der Engine: wann und wie gebumpt wird (Nutzer-Anweisung 2026-12-24)
+
+Die Version (`X.Y.Z`) sagt, ob zwei Staende DASSELBE SPIEL und DENSELBEN Netz-Vertrag haben. Einzelne Wheels
+unterscheidet weiter die SHA-256, nicht die Version.
+
+| Stufe | Ausloeser seit dem letzten Release |
+| --- | --- |
+| **X** (Major) | Spielregel-Verhalten aendert sich: erlaubte Zuege, Ziehen und Nachfuellen, Wertung, oder was ein Spieler sehen darf |
+| **Y** (Minor) | Regeln gleich, aber der Vertragshash (Ein-/Ausgabe des Netzes) oder das Default-Verhalten der Suche aendert sich |
+| **Z** (Patch) | gleiches Spiel, gleicher Vertrag, gleiche Zuege: Tempo, Umbau, Fehler ausserhalb des Spielpfads |
+
+- **Einmal je Release-Abstand:** gebumpt wird bei der ersten Aenderung einer Stufe seit dem letzten Release-Tag
+  (`git describe --tags --match "v*"`); weitere Aenderungen derselben oder einer niedrigeren Stufe bumpen nicht noch
+  einmal, eine hoehere Stufe hebt an.
+- **Im selben Zug** kommt eine Zeile in `CHANGELOG.md`, Abschnitt "Unreleased" (englisch), mit Commit-Hash.
+- **Wo:** `engine/Cargo.toml` UND `engine/pyproject.toml` (maturin liest die eine, `CARGO_PKG_VERSION` die andere),
+  dazu `engine/Cargo.lock`. Dann Wheel bauen und Anker pruefen (`/mosaic-anchor-invariance`).
+- **Wann:** zusammen mit dem naechsten Wheel-Bau, nie mitten in einer Messreihe: die Version steht im Dateinamen des
+  Wheels, laufende Anleitungen und Vergleiche haengen daran. Bis dahin steht der faellige Bump unter "Unreleased".
+- **Eingefrorene Artefakte** behalten Wheel und Version ihres Einfriertags.
+- **Release-Name:** `Mosaic-AI_v<X.Y>-alpha<Generation>` baut `tools/build_release.py` aus `engine/pyproject.toml`;
+  vor dem Release prueft man "Unreleased" gegen die Tabelle und gibt dem Abschnitt Version und Datum.
+
 ## Push scheitert am pre-push-Hook: examples/ und benches/ (wiederkehrend)
 
 Der pre-push-Hook laeuft `cargo test --release`, und das kompiliert **auch
