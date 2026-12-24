@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
+<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1634,6 +1634,11 @@ erklaeren. Je bezahltem Stapelzug in Runde 1 fehlen am Ende 0,66 Punkte (SE 0,05
 
 **Pruefung nach g4 vorgezogen (Nutzer 2026-12-24: *"warum erst g5?"*, *"Ja, jetzt"*):** `PREREG_entity_round1_search_depth.md`, 16-fache Suche in
 Runde 1 gegen die normale. Kein Handwert als Belohnung fuer kurze Reihen.
+
+**Ergebnis 2026-12-24** (dort par.7): die tiefe Suche macht in Runde 1 mehr Reihen fertig (+0,48, z +16,6) und gewinnt +3,78 Punkte je Partie
+(z +6,1, 80 Bloecke), gut ein Viertel davon in Runde 1, die Haelfte in Runde 2 und 3. Die punktarme Eroeffnung ist also zum Teil ein Suchfehler. Ein
+Trainings-Arm mit tieferen Zielen in Runde 1 ist damit zulaessig, aber teuer (HERLEITUNG dort: rund 30 Stunden fuer 5.000 Partien bei 16-facher
+Tiefe); Nutzer-Entscheid.
 
 ### par.12d Standort gegen die eingefrorene Tessa (registriert 2026-12-24 VOR dem Lauf, zweite Maschine)
 

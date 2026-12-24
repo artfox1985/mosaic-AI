@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Macht eine 16-fach tiefere Suche in Runde 1 bei g4-b01 mehr Reihen fertig, und gewinnt sie damit Punkte? | Beleg: vorregistriert 2026-12-24 vor dem Hauptlauf (Nutzer "Ja, jetzt"); gepaarte Arena desselben Netzes, 6.400 gegen 400 Sims nur in Runde 1, 80 Bloecke; Leseregel par.4. -->
-<!-- OFFEN: Arenen t130 und t131 fahren und nach par.4 auswerten -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Macht eine 16-fach tiefere Suche in Runde 1 bei g4-b01 mehr Reihen fertig, und gewinnt sie damit Punkte? | Beleg: JA, beides (par.7): +0,48 fertige Musterreihen in Runde 1 (z +16,6) und +3,78 Punkte je Partie (z +6,1, 80 Bloecke, 800 Partien), beide Seeds einzeln ueber z +4. Rund die Haelfte des Gewinns faellt erst in Runde 2 und 3 an. Ob daraus ein Trainings-Arm wird, ist ein Nutzer-Entscheid im g4-Plan (par.12c dort). -->
+<!-- OFFEN: keine -->
 # Tiefere Suche in Runde 1: ist die punktarme Eroeffnung ein Suchfehler?
 
 ## par.1 Anlass
@@ -55,3 +55,43 @@ Margin z <= -2 wird als eigener Befund berichtet (tiefere Suche verliert).
 
 2026-12-24: Rauchtest 5 Paare (Seed 20269901, 267 s, 10 Threads, GEBREMST durch GPU-Training und Dateikopie), Mechanik laeuft durch;
 `arena_round_breakdown.py` bricht bei EINEM Block beim Drucken ab (keine SE), bei 40 Bloecken nicht. Die Partien des Rauchtests zaehlen nicht.
+
+## par.7 Ergebnis (2026-12-24)
+
+Artefakte `evaluations/artifacts/r1_depth_t13{0,1}_g4-b01s{1,2}_s2026149{0,1}_{fixed200,rounds,columns,plate_points}.json`. A = 6.400 Sims in
+Runde 1, B = 400, sonst gleich. Margin = (a_score - b_score) / 2 je Paar, SE ueber Bloecke zu 5 Paaren.
+
+| Lauf | Siege A:B | Punkte A / B | Margin je Partie | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- | --- |
+| t130, Seed 1 | 238:162 | 71,01 / 67,36 | +3,66 | 0,91 | +4,04 | 40 |
+| t131, Seed 2 | 240:160 | 72,95 / 69,06 | +3,90 | 0,85 | +4,58 | 40 |
+| gepoolt | 478:322 | 71,98 / 68,21 | **+3,78** | 0,62 | **+6,11** | 80 |
+
+**Runde 1** (Mittel je Brett, 800 Bretter je Seite, A / B, A minus B): fertige Musterreihen 2,54 / 2,06, **+0,48 (z +16,6)**; gelegte Steine
+2,48 / 1,98, +0,51 (z +16,8); Rundenstrafe 1,24 / 1,22, kein Unterschied; Kosten gezogener Kuppelplatten 0,80 / 1,12, -0,32 (z -3,4);
+Rundensaldo 1,18 / 0,17, +1,01 (z +9,7). Drafting-Zuege in Reihe 1 bis 3 +0,42 (z +11,7), in Reihe 4 bis 6 -0,17 (z -3,7).
+
+**Verdikt nach par.4: mehr Reihen UND mehr Margin.** Die Eroeffnung ist zum Teil ein Suchfehler, den Tiefe behebt. Folge laut Regel: Vorschlag
+eines Trainings-Arms, Nutzer-Entscheid.
+
+**Wo die Punkte anfallen** (Rundensaldo A minus B je Brett, z):
+
+| R1 | R2 | R3 | R4 | R5 | Endwertung | Summe |
+| --- | --- | --- | --- | --- | --- | --- |
+| +1,01 (+9,7) | +1,14 (+5,6) | +0,72 (+2,4) | +0,07 (+0,2) | +0,16 (+0,4) | +0,67 (+2,7) | +3,78 |
+
+Nur gut ein Viertel faellt in Runde 1 selbst an, die Haelfte in Runde 2 und 3. Dort legt A nicht mehr Steine (R2 -0,06, z -1,4; R3 +0,06,
+z +1,3), bekommt je Stein aber mehr: Legepunkte R2 +0,94 (waagrecht +0,76, z +8,7; senkrecht +0,51, z +3,4), R3 +0,95 (+0,46 / +0,52).
+LESART (Herleitung): der Gewinn ist ueberwiegend Vorbereitung, die Steine aus Runde 1 werden Nachbarn. Das passt zur These des Nutzers vom selben
+Tag, dass es am Aufbau ueber die Rundengrenzen haengt. Was es NICHT zeigt: ob der Wertkopf den Aufbau richtig bewertet (par.5).
+
+**Sechs Kennzahlen** (Mittel der Seeds je Brett, A / B): Reihen: Zeilenfuellung 19,19 / 18,63, volle Zeilen 0,24 / 0,16, lange Reihen vollendet
+2,99 / 2,99. Spalten: volle 1,34 / 1,28, Hoehe 5,86 / 5,83, Spalten >= 3 3,54 / 3,35, >= 4 2,42 / 2,36. Strafleiste 8,68 / 8,23 (+0,46, z +1,5).
+Wertungsplatten zusammen +0,67 (z +2,7); je Kriterium (133 bis 161 Paar-Partien) Vertikale +0,74 (z +2,2), Horizontale +0,28 (z +2,2), Aeussere
++0,22 (z +2,0), Ecken +0,28 (z +1,4), Diagonale +0,16, Farbenreiche +0,07, Spezialfelder +0,03, Mehrfarbige -0,06; bei acht Kriterien ohne
+Korrektur sind z-Werte um 2 Hinweise. Punkte und Margin oben.
+
+**Kosten:** 21,2 / 21,8 s je Partie bei 14 Threads, GEBREMST (Training und Sonden daneben), gegen 10,3 bis 11,8 s der gewoehnlichen Arena t122/t123,
+also rund 11 s mehr je Partie, wenn EINE Seite tief sucht. HERLEITUNG: tiefe Runde 1 auf beiden Seiten einer Erzeugung kostete rund 22 s je Partie
+zusaetzlich, fuer 5.000 Partien rund 30 Stunden, fuer 52.000 rund 13 Tage. Ein Arm ginge nur auf einem kleinen Teil der Partien oder mit weniger als
+16-facher Tiefe; wie viel eine kleinere Stufe bringt, ist nicht gemessen.
