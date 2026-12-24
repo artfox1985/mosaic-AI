@@ -1,7 +1,7 @@
 {
  "recipe_version": 1,
  "tool": "self_play",
- "description": "Policy-Klasse mit umgebautem Weg C (PREREG_entity_g4_experiment_plan.md par.12e; Neuziehen der Weg-C-Stelle bei Zweierwahlen). Kontrolle: Klasse compare-s1-policy in models/entity_g4_compare_generation.recipe.json, gleiche Seeds, gleiche Partienzahl, gleiche Form. Aufruf ueber tools/chains/entity_g4_redraw_generation.ps1.",
+ "description": "Policy-Klasse mit umgebautem Weg C (PREREG_entity_g4_experiment_plan.md par.12e; Neuziehen der Weg-C-Stelle bei Zweierwahlen). Kontrolle: Klasse compare-s1-policy in models/entity_g4_compare_generation.recipe.json, eigene Seeds ab 20420000 (Nutzer 2026-12-24), gleiche Partienzahl, gleiche Form. Aufruf ueber tools/chains/entity_g4_redraw_generation.ps1.",
  "common": {
   "mode": "network",
   "sims": 400,
@@ -30,7 +30,7 @@
    "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
    "spec": "models/g3-b31s1_s.spec.json",
    "version": "g3-b31s1-policy-nost-redraw",
-   "seed": 20400000,
+   "seed": 20420000,
    "games": 14400,
    "deviate_prob": 1.0,
    "expect_engine_config": {
@@ -41,7 +41,7 @@
     "stack_draw_research": true,
     "deviate_min_legal": 3
    },
-   "description": "Wie compare-s1-policy, einziger Unterschied MOSAIC_DEVIATE_MIN_LEGAL 3."
+   "description": "Wie compare-s1-policy, Unterschiede: MOSAIC_DEVIATE_MIN_LEGAL 3 und eigene Seeds ab 20420000."
   }
  }
 }

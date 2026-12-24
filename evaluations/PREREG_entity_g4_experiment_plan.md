@@ -1681,6 +1681,15 @@ Partie ohne neu gezogene Stelle muss der Partie des Vergleichskorpus Zug fuer Zu
 ST in g4-b08 nicht, bleibt der Vergleich alt gegen neu gueltig, die Uebertragung auf eine Erzeugung mit ST ist dann aber ungemessen.
 **Dosis:** die 14.400 Partien stehen danach auch fuer Dosisstufen bereit; Form und Zelle dafuer sind nicht festgelegt.
 
+**AENDERUNG 2026-12-24, VOR der Erzeugung (Nutzer: *"Ja, neue Seeds"*):** Basis-Seed **20420000** statt 20400000; der Satz "gleiche Seeds" und die
+eingebaute Pruefung oben entfallen. Grund: die Abnahme (`PREREG_deviation_diversity_rebuild.md` par.9) zeigt, dass der Umbau nur 58 von 200
+Partien aendert (29 Prozent), der Rest bleibt Record fuer Record gleich. Mit gleichen Seeds waeren rund 10.200 der 14.400 Partien Kopien des
+Vergleichskorpus, als Dosis-Material wertlos (HERLEITUNG aus der Quote der Abnahme). Die Pruefung selbst hat die Abnahme schon erbracht: 200 Partien mit
+Knopf aus gleich dem Vergleichskorpus, 142 Partien mit Auswahl unveraendert.
+- **Folge fuer g4-b18 gegen g4-b08:** die Policy-Klasse des Erzeuger-Seeds 1 besteht dann aus ANDEREN Partien; der Unterschied traegt neben dem
+  Umbau auch die Korpus-Ziehung. Der Umbau selbst betrifft rund 4.200 Partien, etwa 8 Prozent eines Fensters von 52.000 (HERLEITUNG); ein Verdikt
+  "kein Unterschied" ist darum KEIN Beleg, dass der Umbau nichts taugt.
+
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
 Start der Folgerunde (`PREREG_entity_round_result_heads.md` par.11), und die Suche liest in R1 bis R4 diese Bloecke; T3 traefe

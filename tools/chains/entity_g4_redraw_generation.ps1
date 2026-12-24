@@ -1,9 +1,9 @@
 # Policy-Klasse mit umgebautem Weg C fuer g4-b18, g4-b06 und g4-b07 (evaluations/PREREG_entity_g4_experiment_plan.md
 # par.12e; Bauform PREREG_deviation_diversity_rebuild.md). Rezept models/entity_g4_redraw_generation.recipe.json: wie Klasse
-# compare-s1-policy des Vergleichskorpus, einziger Unterschied MOSAIC_DEVIATE_MIN_LEGAL 3. Ausgabe data/compare_g4_nost_redraw.
+# compare-s1-policy des Vergleichskorpus, Unterschiede: MOSAIC_DEVIATE_MIN_LEGAL 3 und eigene Seeds ab 20420000. Ausgabe data/compare_g4_nost_redraw.
 # Start erst nach bestandener Abnahme des Umbaus; ein Wheel ohne den Knopf bricht an `expect_engine_config` vor der ersten Partie ab.
 # Statusdatei logs/g4_redraw_generation.status. Ohne Pipe, ohne Umleitung.
-# Fortsetzen: -ResumeGames <Rest> -ResumeSeed <20400000 + fertige Chunks>.
+# Fortsetzen: -ResumeGames <Rest> -ResumeSeed <20420000 + fertige Chunks>.
 #   pwsh -NoProfile -File tools/chains/entity_g4_redraw_generation.ps1 [-Threads 16] [-DryRun]
 param([int]$ResumeGames = 0, [int]$ResumeSeed = 0, [int]$Threads = 0, [int]$Chunk = 0, [switch]$DryRun)
 $ErrorActionPreference = "Stop"
