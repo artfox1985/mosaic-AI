@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Gewinnt Claude (Opus) gepaarte Partien gegen das Entity-Netz g4-b01, und was zeigt eigenes Spiel, das die Arenen nicht zeigen? | Beleg: par.15: Claude gewinnt 3 : 0 gezaehlte Paare (7 von 8 Brettern); der Rueckstand des Netzes entsteht in Runde 1 bis 3; kein Regelfehler und keine Sichtluecke der Engine gefunden, die Funde waren Werkzeugfehler. Aelter: g01-g12 gegen die 2D-Linie par.7 und par.14a. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Gewinnt Claude (Opus) gepaarte Partien gegen das Entity-Netz g4-b01, und was zeigt eigenes Spiel, das die Arenen nicht zeigen? | Beleg: par.15: Claude gewinnt 3 : 0 gezaehlte Paare (7 von 8 Brettern); der Rueckstand des Netzes entsteht in Runde 1 bis 3 und ist fuer g4-b01 auch in der Arena typisch (Nachmessung am Ende); kein Regelfehler und keine Sichtluecke der Engine gefunden, die Funde waren Werkzeugfehler. Aelter: g01-g12 gegen die 2D-Linie par.7 und par.14a. -->
 <!-- OFFEN: keine -->
 
 # Vorregistrierung: Temporaeres Spiel-Interface Claude gegen Netz (Nutzer-Auftrag 2026-09-06)
@@ -1864,8 +1864,7 @@ Mittlerer Stand am Rundenende nach Strafen, Grundmenge alle 10 Partien, Einheit 
 
 Nach Runde 3 lag das Netz in allen 10 Partien zurueck; danach legen beide gleich viel zu. Ein Teil davon sind bezahlte
 Stapelzuege (Netz 4,9 je Partie, Claude 1,9). Der Rest ist nicht zerlegt. Ob die fruehen Ausgaben spaeter zurueckkommen, ist
-hier nicht messbar. Kandidat fuer eine Messung: Stand und bezahlte Stapelzuege nach Runde 1 bis 3 in Arena-Logs von
-g4-b01, verglichen mit dem Ausgang. Weil in der Arena beide Seiten gleich eroeffnen, sieht die Siegquote das nicht.
+hier nicht messbar; die Nachmessung an Arena-Logs steht am Ende dieses Paragraphen.
 
 #### Die sechs Standard-Kennzahlen (Mittel je Partie, n = 10 Partien je Seite; Quelle `g4p*_metrics.json`)
 
@@ -1894,3 +1893,54 @@ erzwungener Strafleiste (g4p4a Z. 227: fuenf Gelb, 9 Punkte); lange Reihen, die 
 
 **Grenzen:** 10 Partien auf 5 Seeds; Paar 1 haengt an einem Gleichstand; Paar 1 bis 3 liefen zum Teil mit der fehlerhaften
 Designliste (Fund 1). Paar 4 und 5 mit berichtigter Liste gewann Claude auf allen vier Brettern. Keine Elo-Aussage.
+
+### Nachmessung: der fruehe Rueckstand in vorhandenen Arena-Logs (2026-12-24, Nutzer: "Nachmessen")
+
+Nachtraeglich festgelegt, nicht vorregistriert. Keine neue Partie. Skript und Zahlen:
+`evaluations/artifacts/claude_play/early_deficit.py` und `early_deficit.json` (Parser aus
+`tools/probes/arena_round_breakdown.py`). Quellen: die vier Arenen t120 bis t123, je 400 Partien; g4-b01 (Seeds s1 und s2)
+sitzt in jeder Partie auf einem Brett, also n = 1.600 Bretter, je 800 gegen g3-b31 und gegen g4-b02. Waechter: Stand nach
+Runde 5 plus Endwertung ergibt auf 3.200 von 3.200 Arena-Brettern und 20 von 20 Claude-Partie-Brettern den Endstand.
+
+**1. Der niedrige Stand ist fuer g4-b01 typisch.** Mittlerer Stand am Rundenende, Einheit Punkte je Brett; SE der Differenz
+ueber 5 Claude-Seeds und die Arena-Bloecke:
+
+| Seite | n Bretter | R1 | R2 | R3 | R4 | R5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude | 10 | 8,4 | 19,6 | 34,9 | 49,9 | 73,8 |
+| Netz gegen Claude | 10 | 4,2 | 7,5 | 18,6 | 40,2 | 62,2 |
+| g4-b01 gegen g3-b31 | 800 | 6,2 | 11,5 | 22,2 | 39,8 | 61,0 |
+| g4-b01 gegen g4-b02 | 800 | 5,7 | 10,4 | 20,8 | 36,7 | 57,8 |
+| Claude minus g4-b01 (Arena) | - | 2,5 (SE 0,9) | 8,7 (1,3) | 13,4 (2,4) | 11,6 (5,6) | 14,4 (6,4) |
+
+Nur 5 % der 1.600 Arena-Bretter erreichen nach Runde 3 Claudes Mittel von 34,9. Gegen Claude lag das Netz dort noch rund
+3 Punkte unter seinem Arena-Niveau.
+
+**2. Woraus die 13,4 Punkte nach Runde 3 bestehen** (Summe R1 bis R3, Claude gegen Arena-Mittel von g4-b01): Legepunkte
+32,6 gegen 24,7 (+7,9); Strafen 4,0 gegen 6,8 (+2,8); bezahlte Stapelzuege 1,1 gegen 2,8 (+1,7); Spezialpunkte 2,4 gegen
+1,3 (+1,1). Die Stapelzuege sind also der kleinere Teil. In Runde 1 legt Claude 3,5 Steine, das Netz 2,2 bis 2,3; das Netz
+macht dort 3,6 bis 3,7 Zuege in die Reihen 4 bis 6 und 2,4 bis 2,5 in die Reihen 1 bis 3, Claude 2,6 und 3,4.
+
+**3. Ein frueher Rueckstand kommt kaum zurueck.** Steigung der Endmarge (Einheit Punkte) aus Sicht von g4-b01, SE ueber die
+Bloecke; ab Runde 2 mit dem Abstand zu Rundenbeginn als Kontrolle:
+
+| Endmarge je ... mehr als der Gegner | gegen g4-b02 (n = 800) | gegen g3-b31 (n = 800) |
+| --- | --- | --- |
+| Punkt Vorsprung nach R3 | +0,82 (0,06) | +0,86 (0,05) |
+| gelegtem Stein in R1 | +5,9 (0,7) | +4,1 (0,7) |
+| Zug in die Reihen 4 bis 6 in R1 | -0,6 (0,5) | +0,4 (0,6) |
+| bezahltem Stapelzug in R1 | -1,5 (0,5) | -1,5 (0,4) |
+| bezahltem Stapelzug in R2 | -2,0 (0,3) | -1,3 (0,3) |
+| bezahltem Stapelzug in R3 | -2,1 (0,3) | -2,0 (0,2) |
+
+Siegquote von g4-b01 gegen g4-b02 nach dem Abstand nach Runde 3: 13 % bei 15 oder mehr Punkten Rueckstand (n = 92), 81 % bei
+15 oder mehr Punkten Vorsprung (n = 86).
+
+**Lesart.** Der Verdacht traegt: das Netz eroeffnet zu punktarm, und im Schnitt holt es das spaeter nicht auf. Bezahlte
+Stapelzuege bringen ihren Preis im Mittel nicht zurueck. Die Kandidaten fuer einen Hebel sind, in dieser Reihenfolge: mehr
+fertige kurze Reihen in Runde 1, weniger Strafe in Runde 2 und 3, weniger bezahlte Stapelzuege.
+
+**Grenzen.** Das sind Zusammenhaenge, keine Eingriffe: wer schlechte Auslagen hat, zieht oefter vom Stapel und legt weniger.
+Ob eine andere Eroeffnung das Netz staerker macht, zeigt erst ein Arm in der gepaarten Arena. Claude spielte nur 5 Seeds.
+Die Arenen liefen ohne ST, die Partien gegen Claude mit ST (`tiling_leaf_enumeration`, `tiling_leaf_round5`). Laufzeit 4,6 s
+Wanduhr, ein Thread.
