@@ -35,11 +35,10 @@ BLOCKS = ("ego_columns", "ego_rows", "opp_columns", "opp_rows")
 # ---------------------------------------------------------------------------
 
 
-def future_line_points(records: list) -> np.ndarray:
-    """Je Record einer Partie [n, 24]: Legepunkte, die jede Linie ab diesem Record bis zum Partieende noch
-    einbringt, aus Sicht des Record-Spielers (eigene Spalten, eigene Reihen, Gegner Spalten, Gegner Reihen)."""
-    n = len(records)
-    step = np.zeros((n, 2, 12), dtype=np.int64)          # Punkte des Uebergangs i -> i+1 je Spieler
+def step_line_points(records: list) -> np.ndarray:
+    """Je Record einer Partie [n, 2, 12]: Legepunkte des Uebergangs i -> i+1 je Spieler (Spalten 6, Reihen 6);
+    die letzte Zeile ist 0."""
+    step = np.zeros((len(records), 2, 12), dtype=np.int64)
     for i, (a, b) in enumerate(zip(records[:-1], records[1:])):
         for p in (0, 1):
             f0, _ = lcp.filled_grid(a["state"]["players"][p])
@@ -47,7 +46,23 @@ def future_line_points(records: list) -> np.ndarray:
             if (f1 & ~f0).any():
                 pts = lcp.placement_points(f0, f1, sp)
                 step[i, p, :6], step[i, p, 6:] = pts["col"], pts["row"]
-    future = step[::-1].cumsum(axis=0)[::-1]             # Summe der Uebergaenge j >= i
+    return step
+
+
+def by_record_player(records: list, per_player: np.ndarray) -> np.ndarray:
+    """[n, 2, 12] je Spieler -> [n, 24] aus Sicht des Record-Spielers (eigen 12, Gegner 12)."""
+    out = np.empty((len(records), N_LINES), dtype=np.int16)
+    for i, rec in enumerate(records):
+        p = rec["player"]
+        out[i, :12], out[i, 12:] = per_player[i, p], per_player[i, 1 - p]
+    return out
+
+
+def future_line_points(records: list) -> np.ndarray:
+    """Je Record einer Partie [n, 24]: Legepunkte, die jede Linie ab diesem Record bis zum Partieende noch
+    einbringt, aus Sicht des Record-Spielers (eigene Spalten, eigene Reihen, Gegner Spalten, Gegner Reihen)."""
+    n = len(records)
+    future = step_line_points(records)[::-1].cumsum(axis=0)[::-1]   # Summe der Uebergaenge j >= i
     out = np.empty((n, N_LINES), dtype=np.int16)
     for i, rec in enumerate(records):
         p = rec["player"]

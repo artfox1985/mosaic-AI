@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 """tools/build_line_parts.py -- Ziele der Linien-Teile je Zeile des Trainings-Monolithen.
 
-Spezifikation: PREREG_entity_line_parts_value_head.md par.3 (g4-b19).
+Spezifikation: PREREG_entity_line_parts_value_head.md par.3 und par.8 (g4-b19).
 
-Schreibt `<out>` (.npy, int8 [Zeilen, 24]) und daneben `<out ohne Endung>.json`. Je Zeile: die
-Legepunkte, die jede der 24 Linien (eigene Spalten, eigene Reihen, Gegner-Spalten, Gegner-Reihen) vom
-Zustand des Records bis zum Partieende noch einbringt (`tools/probes/line_points_probe.py`
-`future_line_points`). Die Begleitdatei traegt Mittel und Varianz je Teil ueber die Wertzeilen (bekannter
-Ausgang, Wertgewicht > 0); die Varianz normiert den Teil-Verlust (`engine/py/line_parts.py`).
+Schreibt zwei Zieldateien (.npy, int8 [Zeilen, 24]), jede mit Begleitdatei `<Name ohne Endung>.json`:
+- `<out>`: die Legepunkte, die jede der 24 Linien (eigene Spalten, eigene Reihen, Gegner-Spalten,
+  Gegner-Reihen) vom Zustand des Records bis zum PARTIEENDE noch einbringt
+  (`tools/probes/line_points_probe.py` `future_line_points`);
+- `<out ohne Endung>_round.npy`: dasselbe bis zum Ende der LAUFENDEN RUNDE (`round_line_points`).
+`--targets game` oder `--targets round` schreibt nur eine der beiden. Die Begleitdatei traegt Mittel und
+Varianz je Teil ueber die Wertzeilen (bekannter Ausgang, Wertgewicht > 0); die Varianz normiert den
+Teil-Verlust (`engine/py/line_parts.py`).
 
 Zeile zu Record wie `tools/build_row_masks.py`: `checkpoint_val_eval.file_row_ranges`, die Runde jedes
 Records gegen die Cache-Zeile geprueft. Jede Partie wird gegen den gebuchten Punktestand abgenommen
@@ -42,22 +45,42 @@ PREREG = "PREREG_entity_line_parts_value_head.md par.3"
 N_PARTS = 24
 
 
-def file_targets(records: list) -> tuple[np.ndarray, int]:
-    """Ziele [Records, 24] einer Datei und die Zahl der Legeschritte, die nicht zum gebuchten
-    Punktestand passen (Abnahme: 0)."""
+def round_line_points(records: list) -> np.ndarray:
+    """Je Record einer Partie [n, 24]: Legepunkte je Linie ab diesem Record bis zum Ende der Runde des
+    Records, aus Sicht des Record-Spielers. Ein Legeschritt ueber eine Rundengrenze kommt nicht vor: die
+    Abnahme (`game_point_sources`) zaehlt ihn als Abweichung, und der Bau bricht dann ab."""
+    from line_points_probe import by_record_player, step_line_points
+
+    n = len(records)
+    future = np.zeros((n + 1, 2, 12), dtype=np.int64)
+    future[:n] = step_line_points(records)[::-1].cumsum(axis=0)[::-1]
+    rounds = [r["state"].get("round", 0) for r in records]
+    end = np.empty(n, dtype=np.int64)                    # erster Record nach der Runde des Records
+    nxt = n
+    for i in range(n - 1, -1, -1):
+        if i + 1 < n and rounds[i + 1] != rounds[i]:
+            nxt = i + 1
+        end[i] = nxt
+    return by_record_player(records, future[:n] - future[end])
+
+
+def file_targets(records: list) -> tuple[np.ndarray, np.ndarray, int]:
+    """Ziele bis Partieende und bis Rundenende, je [Records, 24], einer Datei und die Zahl der
+    Legeschritte, die nicht zum gebuchten Punktestand passen (Abnahme: 0)."""
     from line_completion_probe import game_point_sources
     from line_points_probe import future_line_points
 
     games = OrderedDict()
     for i, rec in enumerate(records):
         games.setdefault(rec["game_id"], []).append(i)
-    out = np.zeros((len(records), N_PARTS), dtype=np.int16)
+    out = np.zeros((2, len(records), N_PARTS), dtype=np.int16)
     mismatch = 0
     for ids in games.values():
         recs = [records[i] for i in ids]
-        out[np.array(ids)] = future_line_points(recs)
+        out[0, np.array(ids)] = future_line_points(recs)
+        out[1, np.array(ids)] = round_line_points(recs)
         mismatch += sum(s["mismatch"] for s in game_point_sources(recs))
-    return out, mismatch
+    return out[0], out[1], mismatch
 
 
 def target_stats(targets: np.ndarray, value_row: np.ndarray) -> dict:
@@ -75,15 +98,21 @@ def _scan_file(job):
     if len(records) != n_rows:
         raise SystemExit(f"ABBRUCH: {name}: {len(records)} Records, Cache-Bereich {n_rows}")
     rounds = np.asarray([r["state"].get("round", 0) for r in records], dtype=np.int64)
-    targets, mismatch = file_targets(records)
-    return name, rounds, targets, mismatch
+    game, in_round, mismatch = file_targets(records)
+    return name, rounds, np.stack([game, in_round]), mismatch
 
 
-def build(cache_path, file_list_path, data_dir, out_path, *, workers, value_target_variant) -> dict:
+UNITS = {"game": "Legepunkte je Linie vom Zustand bis zum Partieende",
+         "round": "Legepunkte je Linie vom Zustand bis zum Ende der laufenden Runde"}
+
+
+def build(cache_path, file_list_path, data_dir, out_path, *, workers, value_target_variant,
+          which=("game", "round")) -> dict:
+    """Schreibt die Zieldateien aus `which` und gibt je Ziel den Inhalt der Begleitdatei zurueck."""
     from build_cache_incremental import _load_file_list
     from build_row_masks import _CacheView, check_rounds
     from checkpoint_val_eval import file_row_ranges
-    from line_parts import file_sha256, sidecar_path
+    from line_parts import file_sha256, round_path, sidecar_path
 
     t0 = time.monotonic()
     names = _load_file_list(file_list_path)
@@ -102,7 +131,7 @@ def build(cache_path, file_list_path, data_dir, out_path, *, workers, value_targ
     if ds.value_weights is not None:
         value_row &= ds.value_weights.numpy().reshape(-1) > 0
 
-    targets = np.zeros((len(ds), N_PARTS), dtype=np.int16)
+    targets = np.zeros((2, len(ds), N_PARTS), dtype=np.int16)
     jobs = [(b, p, z - a) for (b, a, z), p in zip(ranges, paths)]
     pool = mp.Pool(min(workers, len(jobs))) if workers > 1 else None
     try:
@@ -113,33 +142,39 @@ def build(cache_path, file_list_path, data_dir, out_path, *, workers, value_targ
             check_rounds(name, rec_rounds, rounds[a:z])
             if mismatch:
                 raise SystemExit(f"ABBRUCH: {name}: {mismatch} Legeschritte passen nicht zum Punktestand")
-            targets[a:z] = file_t
+            targets[:, a:z] = file_t
             if i % 100 == 0 or i == len(ranges):
                 print(f"   {i}/{len(ranges)} Dateien gelesen ({time.monotonic() - t0:.0f} s)", flush=True)
     finally:
         if pool is not None:
             pool.terminate()
             pool.join()
-    if targets.min() < 0 or targets.max() > 127:
+    if targets.min() < 0 or targets.max() > 127:  # int8-Grenze der Zieldateien
         raise SystemExit(f"ABBRUCH: Zielbereich {targets.min()}..{targets.max()} passt nicht in int8")
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    np.save(out, targets.astype(np.int8))
-    stats = target_stats(targets, value_row)
-    if min(stats["target_variance"]) <= 0:
-        raise SystemExit("ABBRUCH: ein Teil hat Varianz 0 ueber die Wertzeilen")
-    art = {"tool": "tools/build_line_parts.py", "prereg": PREREG,
-           "created": datetime.now().isoformat(timespec="seconds"),
-           "grundmenge": "Zeilen des Trainings-Monolithen (Records der Dateien der Liste); Mittel und Varianz "
-                         "ueber die Wertzeilen (wdl_outcome >= 0 und Wertgewicht > 0)",
-           "einheit": "Legepunkte je Linie vom Zustand bis zum Partieende; Reihenfolge eigene Spalten 6, "
-                      "eigene Reihen 6, Gegner-Spalten 6, Gegner-Reihen 6",
-           "file": out.name, "sha256": file_sha256(out), "cache": Path(cache_path).name,
-           "cache_key": ds.cache_key, "file_list": Path(file_list_path).name,
-           "file_list_sha256": file_sha256(file_list_path), "n_files": len(names), "n_rows": len(ds),
-           "mismatch_steps": 0, "alignment": align, **stats}
-    Path(sidecar_path(out)).write_text(json.dumps(art, indent=1, ensure_ascii=False), encoding="utf-8")
-    return art
+    if (targets[1] > targets[0]).any():
+        raise SystemExit("ABBRUCH: ein Rundenziel ist groesser als das Ziel bis Partieende")
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    arts = {}
+    for k, kind in enumerate(("game", "round")):
+        if kind not in which:
+            continue
+        out = Path(out_path if kind == "game" else round_path(out_path))
+        stats = target_stats(targets[k], value_row)
+        if min(stats["target_variance"]) <= 0:
+            raise SystemExit(f"ABBRUCH: {kind}: ein Teil hat Varianz 0 ueber die Wertzeilen")
+        np.save(out, targets[k].astype(np.int8))
+        arts[kind] = {"tool": "tools/build_line_parts.py", "prereg": PREREG, "target": kind,
+                      "created": datetime.now().isoformat(timespec="seconds"),
+                      "grundmenge": "Zeilen des Trainings-Monolithen (Records der Dateien der Liste); Mittel und "
+                                    "Varianz ueber die Wertzeilen (wdl_outcome >= 0 und Wertgewicht > 0)",
+                      "einheit": UNITS[kind] + "; Reihenfolge eigene Spalten 6, eigene Reihen 6, "
+                                 "Gegner-Spalten 6, Gegner-Reihen 6",
+                      "file": out.name, "sha256": file_sha256(out), "cache": Path(cache_path).name,
+                      "cache_key": ds.cache_key, "file_list": Path(file_list_path).name,
+                      "file_list_sha256": file_sha256(file_list_path), "n_files": len(names), "n_rows": len(ds),
+                      "mismatch_steps": 0, "alignment": align, **stats}
+        Path(sidecar_path(out)).write_text(json.dumps(arts[kind], indent=1, ensure_ascii=False), encoding="utf-8")
+    return arts
 
 
 def main(argv=None) -> int:
@@ -151,10 +186,12 @@ def main(argv=None) -> int:
     ap.add_argument("--class", dest="recipe_class", default="b01")
     ap.add_argument("--out", required=True, help="Zieldatei (.npy); die Begleitdatei liegt daneben")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--targets", choices=["both", "game", "round"], default="both",
+                    help="welche Zieldatei geschrieben wird (round: <out ohne Endung>_round.npy)")
     args = ap.parse_args(argv)
 
     from build_row_masks import apply_cache_environment, apply_recipe_environment
-    from line_parts import sidecar_path
+    from line_parts import round_path, sidecar_path
     from runtime_block import laufzeit_block  # konvention-ok: Artefakt-Feldname aus CLAUDE.md
 
     t0, c0 = time.monotonic(), time.process_time()
@@ -163,12 +200,15 @@ def main(argv=None) -> int:
     print(f"== build_line_parts ({PREREG}) Start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
     recipe_args, _env = apply_recipe_environment(recipe, args.recipe_class)
     apply_cache_environment(cache)
-    art = build(cache, file_list, args.data_dir, out, workers=args.workers,
-                value_target_variant=recipe_args["value_target_variant"])
-    art["laufzeit"] = laufzeit_block(t0, cpu_start=c0, threads=args.workers, n_units=art["n_files"], unit="datei")
-    art["laufzeit"]["cpu_s_hinweis"] = "nur Elternprozess, Worker sind eigene Prozesse"
-    Path(sidecar_path(out)).write_text(json.dumps(art, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"== fertig: {out}, {art['n_rows']:,} Zeilen, {time.monotonic() - t0:.1f} s", flush=True)
+    which = ("game", "round") if args.targets == "both" else (args.targets,)
+    arts = build(cache, file_list, args.data_dir, out, workers=args.workers,
+                 value_target_variant=recipe_args["value_target_variant"], which=which)
+    for kind, art in arts.items():
+        path = out if kind == "game" else round_path(out)
+        art["laufzeit"] = laufzeit_block(t0, cpu_start=c0, threads=args.workers, n_units=art["n_files"], unit="datei")
+        art["laufzeit"]["cpu_s_hinweis"] = "nur Elternprozess, Worker sind eigene Prozesse"
+        Path(sidecar_path(path)).write_text(json.dumps(art, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"== fertig: {path}, {art['n_rows']:,} Zeilen, {time.monotonic() - t0:.1f} s", flush=True)
     return 0
 
 

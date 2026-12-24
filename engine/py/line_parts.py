@@ -6,6 +6,10 @@ Teilen aus demselben Eingang: eigene Spalten 6, eigene Reihen 6 (Vorzeichen +), 
 Gegner-Reihen 6 (Vorzeichen -). Jeder Teil lernt zusaetzlich die Legepunkte, die seine Linie bis zum
 Partieende noch einbringt (Seitendatei je Trainingszeile, tools/build_line_parts.py).
 
+Dazu 24 Runden-Ausgaenge aus demselben Eingang, NUR als Lernziel (par.8): die Legepunkte je Linie bis
+zum Ende der laufenden Runde. Sie gehen nicht in mu ein und werden beim Falten verworfen; sie sollen
+den Rumpf auf das ausrichten, was die Rundenbloecke der Suche in Runde 1-4 vorhersagen.
+
 Bausteine, die die Ausfuehrungsdateien rufen:
 - `line_parts_config_error`   Vorab-Pruefung (train.py)
 - `attach_line_parts`         Kopf umbauen, nach dem Modellbau und vor dem Laden (train.py)
@@ -32,6 +36,8 @@ N_PARTS = 24
 LAST_LAYER = "value_head.2"
 PARTS_WEIGHT_KEY = f"{LAST_LAYER}.parts_weight"
 PARTS_BIAS_KEY = f"{LAST_LAYER}.parts_bias"
+ROUND_WEIGHT_KEY = f"{LAST_LAYER}.round_weight"
+ROUND_BIAS_KEY = f"{LAST_LAYER}.round_bias"
 LOG_EVERY = 500          # Schritte zwischen zwei Protokollzeilen (Teil-Verlust, Gradientenanteil)
 
 
@@ -57,18 +63,25 @@ def sidecar_path(path) -> str:
     return os.path.splitext(str(path))[0] + ".json"
 
 
+def round_path(path) -> str:
+    """Zieldatei der Runden-Ausgaenge neben der Hauptdatei (`<Name>_round.npy`)."""
+    return os.path.splitext(str(path))[0] + "_round.npy"
+
+
 # ---------------------------------------------------------------------------
 # Kopf
 # ---------------------------------------------------------------------------
 
 
 class LinePartsLinear(nn.Linear):
-    """`nn.Linear` mit den Bestandsparametern plus `parts_weight` [24, in] und `parts_bias` [24]."""
+    """`nn.Linear` mit den Bestandsparametern plus `parts_weight` [24, in], `parts_bias` [24] (gehen
+    in mu ein) und `round_weight` [24, in], `round_bias` [24] (nur Lernziel)."""
 
     def forward(self, x):
         out = F.linear(x, self.weight, self.bias)
         parts = F.linear(x, self.parts_weight, self.parts_bias)
         self.last_parts = parts                          # Ausgang fuer den Teil-Verlust (kein Puffer)
+        self.last_round = F.linear(x, self.round_weight, self.round_bias) if self.training else None
         mu = out[:, :1] + (parts * self.signs.to(parts.device, parts.dtype)).sum(dim=1, keepdim=True)
         return torch.cat([mu, out[:, 1:]], dim=1)
 
@@ -84,6 +97,9 @@ def make_parts_layer(base):
         layer.bias.copy_(base.bias)
     layer.parts_weight = nn.Parameter(torch.zeros(N_PARTS, base.in_features))
     layer.parts_bias = nn.Parameter(torch.zeros(N_PARTS))
+    layer.round_weight = nn.Parameter(torch.zeros(N_PARTS, base.in_features))
+    layer.round_bias = nn.Parameter(torch.zeros(N_PARTS))
+    layer.last_round = None
     layer.signs = part_signs()                           # Konstante, bewusst nicht im state_dict
     layer.last_parts = None
     layer.inv_var = None
@@ -104,16 +120,18 @@ def attach_line_parts(model, path):
         return None
     head = model.value_head
     head[2] = make_parts_layer(head[2]).to(head[2].weight.device)
-    return (f"Linien-Teile im Hauptkopf: {N_PARTS} Zusatzausgaenge an {LAST_LAYER}, Start 0 "
+    return (f"Linien-Teile im Hauptkopf: {N_PARTS} Teile der Lage und {N_PARTS} Runden-Ausgaenge an {LAST_LAYER}, Start 0 "
             f"(PREREG_entity_line_parts_value_head.md)")
 
 
 def fold_line_parts_state(state: dict) -> dict:
     """Die 24 Teile in die Rest-Lage falten: mu = (w0 + sum_j s_j p_j) x + (b0 + sum_j s_j q_j).
-    Ohne Teile im Zustand kommt derselbe Zustand zurueck; mit Teilen ein neues Dict ohne sie."""
+    Die Runden-Ausgaenge gehen nicht in mu ein und fallen weg. Ohne Teile im Zustand kommt derselbe
+    Zustand zurueck; mit Teilen ein neues Dict ohne sie."""
     if PARTS_WEIGHT_KEY not in state:
         return state
-    out = {k: v for k, v in state.items() if k not in (PARTS_WEIGHT_KEY, PARTS_BIAS_KEY)}
+    drop = (PARTS_WEIGHT_KEY, PARTS_BIAS_KEY, ROUND_WEIGHT_KEY, ROUND_BIAS_KEY)
+    out = {k: v for k, v in state.items() if k not in drop}
     pw, pb = state[PARTS_WEIGHT_KEY], state[PARTS_BIAS_KEY]
     signs = part_signs().to(pw.device, pw.dtype)
     weight = state[f"{LAST_LAYER}.weight"].clone()
@@ -141,22 +159,23 @@ def line_parts_config_error(path, value_head_param=None, n_rows: int | None = No
         return None
     if value_head_param != "logistic":
         return "--line-parts braucht --value-head-param logistic (die Teile setzen die Lage mu zusammen)."
-    side = sidecar_path(path)
-    for p in (path, side):
-        if not os.path.isfile(p):
-            return f"--line-parts {path}: {p} fehlt (tools/build_line_parts.py)."
-    try:
-        meta = _read_json(side)
-        arr = np.load(path, mmap_mode="r", allow_pickle=False)
-    except (OSError, ValueError) as e:
-        return f"--line-parts {path}: nicht lesbar ({e})."
-    if arr.ndim != 2 or arr.shape[1] != N_PARTS:
-        return f"--line-parts {path}: erwartet [Zeilen, {N_PARTS}], hat {tuple(arr.shape)}."
-    var = meta.get("target_variance")
-    if not isinstance(var, list) or len(var) != N_PARTS or min(var) <= 0:
-        return f"--line-parts {path}: Begleitdatei ohne {N_PARTS} positive Varianzen (target_variance)."
-    if n_rows is not None and arr.shape[0] != int(n_rows):
-        return f"--line-parts {path}: {arr.shape[0]} Zeilen != {int(n_rows)} Zeilen des Datensatzes."
+    for target in (path, round_path(path)):              # Ziele bis Partieende, Ziele bis Rundenende
+        side = sidecar_path(target)
+        for p in (target, side):
+            if not os.path.isfile(p):
+                return f"--line-parts {path}: {p} fehlt (tools/build_line_parts.py)."
+        try:
+            meta = _read_json(side)
+            arr = np.load(target, mmap_mode="r", allow_pickle=False)
+        except (OSError, ValueError) as e:
+            return f"--line-parts {target}: nicht lesbar ({e})."
+        if arr.ndim != 2 or arr.shape[1] != N_PARTS:
+            return f"--line-parts {target}: erwartet [Zeilen, {N_PARTS}], hat {tuple(arr.shape)}."
+        var = meta.get("target_variance")
+        if not isinstance(var, list) or len(var) != N_PARTS or min(var) <= 0:
+            return f"--line-parts {target}: Begleitdatei ohne {N_PARTS} positive Varianzen (target_variance)."
+        if n_rows is not None and arr.shape[0] != int(n_rows):
+            return f"--line-parts {target}: {arr.shape[0]} Zeilen != {int(n_rows)} Zeilen des Datensatzes."
     return None
 
 
@@ -164,24 +183,30 @@ def line_parts_manifest_fields(path) -> dict:
     """Manifest-, Resume- und Checkpoint-Felder; leer ohne Knopf."""
     if not path:
         return {}
-    return {"line_parts": str(path).replace("\\", "/"), "line_parts_sha256": file_sha256(path)}
+    return {"line_parts": str(path).replace("\\", "/"), "line_parts_sha256": file_sha256(path),
+            "line_parts_round_sha256": file_sha256(round_path(path))}
 
 
 def apply_line_parts(dataset, model, path, value_head_param=None):
-    """Ziele an den TRAININGS-Datensatz haengen (`dataset.line_parts`, int8 [Zeilen, 24]) und die
-    gemessene Normierung an die Kopfschicht. Ohne `path` nichts und None, sonst eine Logzeile."""
+    """Ziele an den TRAININGS-Datensatz haengen (`dataset.line_parts`, int8 [Zeilen, 48]: 24 bis
+    Partieende, 24 bis Rundenende) und die gemessene Normierung an die Kopfschicht. Ohne `path` nichts
+    und None, sonst eine Logzeile."""
     if not path:
         return None
     err = line_parts_config_error(path, value_head_param, len(dataset))
     if err is not None:
         raise ValueError(err)
+    files = (path, round_path(path))
     meta = _read_json(sidecar_path(path))
-    dataset.line_parts = torch.from_numpy(np.load(path, allow_pickle=False).astype(np.int8))
+    variance = sum((_read_json(sidecar_path(p))["target_variance"] for p in files), [])
+    dataset.line_parts = torch.from_numpy(np.concatenate(
+        [np.load(p, allow_pickle=False).astype(np.int8) for p in files], axis=1))
     layer = parts_layer(model)
     if layer is None:
         raise ValueError("--line-parts: das Modell traegt die Teile nicht (attach_line_parts fehlt)")
-    layer.inv_var = 1.0 / torch.tensor(meta["target_variance"], dtype=torch.float32)
-    return (f"Linien-Teile: Ziele {os.path.basename(str(path))}, {len(dataset):,} Zeilen; Normierung aus "
+    layer.inv_var = 1.0 / torch.tensor(variance, dtype=torch.float32)
+    return (f"Linien-Teile: Ziele {os.path.basename(str(path))} und {os.path.basename(round_path(path))}, "
+            f"{len(dataset):,} Zeilen; Normierung aus "
             f"{meta.get('variance_rows', '?')} Wertzeilen")
 
 
@@ -209,7 +234,9 @@ def line_parts_loss(pred, target, inv_var, row_weight):
 
 
 def add_line_parts_term(loss, model, target, weight, wdl_outcome, row_weight=None, value_subsample=None):
-    """`loss + weight * Teil-Verlust`; ohne Ziel (`target` None) kommt `loss` unveraendert zurueck.
+    """`loss + weight * (Teil-Verlust bis Partieende + Teil-Verlust bis Rundenende)`; ohne Ziel
+    (`target` None) kommt `loss` unveraendert zurueck. Jeder der beiden Verluste ist ein Mittel ueber
+    seine 24 Ausgaenge und traegt dasselbe Gewicht.
     Zeilen: bekannter Ausgang (`wdl_outcome` >= 0) mal Zeilengewicht und Stichprobenmaske des
     Wertverlusts. Alle LOG_EVERY Schritte eine Protokollzeile mit dem Gradientenanteil."""
     if target is None:
@@ -219,18 +246,22 @@ def add_line_parts_term(loss, model, target, weight, wdl_outcome, row_weight=Non
     for extra in (row_weight, value_subsample):
         if extra is not None:
             w = w * extra.view(-1).to(target.dtype)
-    part = line_parts_loss(layer.last_parts, target, layer.inv_var.to(target.device), w)
+    inv_var = layer.inv_var.to(target.device)
+    game = line_parts_loss(layer.last_parts, target[:, :N_PARTS], inv_var[:N_PARTS], w)
+    in_round = line_parts_loss(layer.last_round, target[:, N_PARTS:], inv_var[N_PARTS:], w)
+    part = game + in_round
     total = loss + weight * part
     st = layer.log_state
     st["steps"] += 1
-    st["sum"] += float(part.detach())
+    st["sum"] += float(game.detach())
+    st["sum_round"] = st.get("sum_round", 0.0) + float(in_round.detach())
     st["n"] += 1
     if st["steps"] % LOG_EVERY == 0:
         probe = model.value_head[0].weight
         g_part = torch.autograd.grad(weight * part, probe, retain_graph=True)[0].norm()
         g_all = torch.autograd.grad(total, probe, retain_graph=True)[0].norm()
-        print(f"   Linien-Teile Schritt {st['steps']}: Teil-Verlust {st['sum'] / st['n']:.4f} (1,0 = "
-              f"Zielvarianz), Gradientennorm an value_head.0 Teil/gesamt {float(g_part / g_all.clamp(min=1e-12)):.3f}",
+        print(f"   Linien-Teile Schritt {st['steps']}: Teil-Verlust bis Partieende {st['sum'] / st['n']:.4f}, "
+              f"bis Rundenende {st['sum_round'] / st['n']:.4f} (1,0 = Zielvarianz), Gradientennorm an value_head.0 Teil/gesamt {float(g_part / g_all.clamp(min=1e-12)):.3f}",
               flush=True)
-        st["sum"], st["n"] = 0.0, 0
+        st["sum"], st["sum_round"], st["n"] = 0.0, 0.0, 0
     return total

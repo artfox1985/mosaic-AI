@@ -21,9 +21,9 @@ def grid(cells):
     return g
 
 
-def record(game, player, cells0, score0, final=(0, 0)):
+def record(game, player, cells0, score0, final=(0, 0), rnd=1):
     return {"game_id": game, "player": player, "scores": list(final),
-            "state": {"round": 1, "players": [{"dome_grid": grid(cells0), "score": score0},
+            "state": {"round": rnd, "players": [{"dome_grid": grid(cells0), "score": score0},
                                               {"dome_grid": grid([]), "score": 5}]}}
 
 
@@ -33,15 +33,29 @@ class FileTargets(unittest.TestCase):
         recs = [record("a", 0, [], 5, (8, 5)), record("b", 0, [], 5, (5, 5)),
                 record("a", 1, [(0, 0)], 6, (8, 5)), record("a", 0, [(0, 0), (1, 0)], 8, (8, 5)),
                 record("b", 1, [], 5, (5, 5))]
-        targets, mismatch = blp.file_targets(recs)
+        targets, in_round, mismatch = blp.file_targets(recs)
         self.assertEqual(mismatch, 0)
+        self.assertTrue(np.array_equal(targets, in_round))             # alles in Runde 1
         self.assertEqual(targets[:, 0].tolist(), [2, 0, 0, 0, 0])      # eigene Spalte 0, Sicht Spieler 0
         self.assertEqual(int(targets[2, 12]), 2)                        # Gegner-Spalte 0, Sicht Spieler 1
         self.assertEqual(int(targets[[1, 4]].sum()), 0)
 
     def test_wrong_booking_is_counted(self):
         recs = [record("a", 0, [], 5, (9, 5)), record("a", 0, [(0, 0)], 9, (9, 5))]   # +4 statt +1
-        self.assertEqual(blp.file_targets(recs)[1], 1)
+        self.assertEqual(blp.file_targets(recs)[2], 1)
+
+    def test_round_targets_stop_at_the_round_end(self):
+        # Runde 1: (1,0) an (0,0), Lauf +2. Runde 2: (2,0), Lauf +3. Kein Legeschritt ueber die Rundengrenze
+        # (das zaehlt die Abnahme als Abweichung, in den Daten kommt es nicht vor).
+        one, two, three = [(0, 0)], [(0, 0), (1, 0)], [(0, 0), (1, 0), (2, 0)]
+        recs = [record("a", 0, one, 6, (11, 5), rnd=1), record("a", 0, two, 8, (11, 5), rnd=1),
+                record("a", 0, two, 8, (11, 5), rnd=2), record("a", 1, three, 11, (11, 5), rnd=2)]
+        game, in_round, mismatch = blp.file_targets(recs)
+        self.assertEqual(mismatch, 0)
+        self.assertEqual(game[:, 0].tolist(), [5, 3, 3, 0])
+        self.assertEqual(in_round[:, 0].tolist(), [2, 0, 3, 0])
+        self.assertEqual(int(in_round[3, 12]), 0)
+        self.assertTrue((in_round <= game).all())
 
     def test_stats_use_value_rows_only(self):
         t = np.zeros((4, 24), dtype=np.int16)

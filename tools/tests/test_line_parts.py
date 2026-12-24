@@ -32,6 +32,9 @@ def write_side_file(tmp, rows=6, variance=None):
     np.save(path, np.arange(rows * lp.N_PARTS, dtype=np.int8).reshape(rows, lp.N_PARTS) % 7)
     meta = {"target_variance": variance if variance is not None else [2.0] * lp.N_PARTS, "variance_rows": rows}
     Path(lp.sidecar_path(path)).write_text(json.dumps(meta), encoding="utf-8")
+    np.save(lp.round_path(path), np.ones((rows, lp.N_PARTS), dtype=np.int8))
+    meta = {"target_variance": [4.0] * lp.N_PARTS, "variance_rows": rows}
+    Path(lp.sidecar_path(lp.round_path(path))).write_text(json.dumps(meta), encoding="utf-8")
     return path
 
 
@@ -45,7 +48,8 @@ class Head(unittest.TestCase):
         self.assertTrue(torch.equal(torch.random.get_rng_state(), state_before))
         self.assertTrue(torch.equal(model.value_head(x), before))
         keys = sorted(k for k in model.value_head.state_dict() if k.startswith("2."))
-        self.assertEqual(keys, ["2.bias", "2.parts_bias", "2.parts_weight", "2.weight"])
+        self.assertEqual(keys, ["2.bias", "2.parts_bias", "2.parts_weight", "2.round_bias", "2.round_weight",
+                                "2.weight"])
 
     def test_without_knob_nothing_is_touched(self):
         model = tiny_model()
@@ -79,9 +83,12 @@ class Head(unittest.TestCase):
         with torch.no_grad():
             layer.parts_weight.normal_()
             layer.parts_bias.normal_()
+            layer.round_weight.normal_()                 # Runden-Ausgaenge aendern mu nicht
+            layer.round_bias.normal_()
         state = {f"value_head.{k}": v for k, v in model.value_head.state_dict().items()}
         folded = lp.fold_line_parts_state(state)
         self.assertNotIn(lp.PARTS_WEIGHT_KEY, folded)
+        self.assertNotIn(lp.ROUND_WEIGHT_KEY, folded)
         self.assertIn(lp.PARTS_WEIGHT_KEY, state)            # Original bleibt unberuehrt
         plain = tiny_model()
         plain.value_head.load_state_dict({k.split(".", 1)[1]: v for k, v in folded.items()})
@@ -105,6 +112,9 @@ class Targets(unittest.TestCase):
             self.assertIn("logistic", lp.line_parts_config_error(good, None))
             self.assertIn("Zeilen", lp.line_parts_config_error(good, "logistic", 7))
             self.assertIn("fehlt", lp.line_parts_config_error(os.path.join(tmp, "no.npy"), "logistic"))
+            os.replace(lp.round_path(good), os.path.join(tmp, "moved.npy"))
+            self.assertIn("_round.npy fehlt", lp.line_parts_config_error(good, "logistic"))
+            os.replace(os.path.join(tmp, "moved.npy"), lp.round_path(good))
             bad = os.path.join(tmp, "bad.npy")
             np.save(bad, np.zeros((6, 3), dtype=np.int8))
             Path(lp.sidecar_path(bad)).write_text(json.dumps({"target_variance": [1.0] * 24}), encoding="utf-8")
@@ -125,14 +135,16 @@ class Targets(unittest.TestCase):
             dataset = Data(dataset)
             msgs = lp.setup_line_parts(model, dataset, path, "logistic")
             self.assertEqual(len(msgs), 2)
-            self.assertEqual(tuple(dataset.line_parts.shape), (6, 24))
-            self.assertTrue(torch.allclose(lp.parts_layer(model).inv_var, torch.full((24,), 0.5)))
+            self.assertEqual(tuple(dataset.line_parts.shape), (6, 48))
+            self.assertTrue(torch.allclose(lp.parts_layer(model).inv_var,
+                                           torch.cat([torch.full((24,), 0.5), torch.full((24,), 0.25)])))
             batch = ("a", "b", dataset.line_parts[:2])
             rest, target = lp.pop_line_parts(batch, dataset, "cpu")
             self.assertEqual(rest, ("a", "b"))
             self.assertEqual(target.dtype, torch.float32)
             fields = lp.line_parts_manifest_fields(path)
             self.assertEqual(fields["line_parts_sha256"], lp.file_sha256(path))
+            self.assertEqual(fields["line_parts_round_sha256"], lp.file_sha256(lp.round_path(path)))
             self.assertNotIn("\\", fields["line_parts"])
 
     def test_loss_by_hand(self):
@@ -158,12 +170,14 @@ class Targets(unittest.TestCase):
             total = lp.add_line_parts_term(torch.tensor(0.0), model, target, 0.2, wdl,
                                            row_weight=torch.tensor([1.0, 1.0, 1.0, 0.0]),
                                            value_subsample=torch.tensor([1.0, 1.0, 0.0, 1.0]))
-            # nur Zeile 0 bleibt: Ausgang bekannt, Zeilengewicht 1, in der Stichprobe
-            want = 0.2 * float((target[0] ** 2 * 0.5).mean())
+            # nur Zeile 0 bleibt: Ausgang bekannt, Zeilengewicht 1, in der Stichprobe; beide Ausgaenge
+            # stehen bei 0: Teile bis Partieende (Varianz 2) plus Rundenziele 1 (Varianz 4 -> 0,25)
+            want = 0.2 * (float((target[0, :24] ** 2 * 0.5).mean()) + 0.25)
             self.assertAlmostEqual(float(total), want, places=5)
             total.backward()
             layer = lp.parts_layer(model)
             self.assertGreater(float(layer.parts_bias.grad.abs().sum()), 0.0)
+            self.assertGreater(float(layer.round_bias.grad.abs().sum()), 0.0)
 
     def test_log_line_every_n_steps(self):
         with tempfile.TemporaryDirectory() as tmp:

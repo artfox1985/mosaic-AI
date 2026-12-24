@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, jeder Teil mit eigenem Lernziel) in der gepaarten Arena besser als g4-b01? | Beleg: noch keiner fuer die Spielstaerke; Bau fertig und im Kleinen belegt (par.7: ohne Knopf bitgleich, ganzer Weg bis zur Paritaet gruen). Vorpruefung par.2, Bauform par.3, Leseregel par.5. Stufe 2 des Entwurfs (Teile auch in den Rundenbloecken) ist begruendet nicht gebaut (par.4). -->
-<!-- OFFEN: Seitendatei fuer das g4-Fenster bauen; Training g4-b19 s1 und s2 (wartet auf Nutzer-Freigabe); Arena gegen g4-b01 -->
+<!-- STATUS: OFFEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, dazu 24 Rundenziele je Linie als Lernziel fuer den Rumpf) in der gepaarten Arena besser als g4-b01? | Beleg: noch keiner fuer die Spielstaerke; Bau fertig und im Kleinen belegt (par.7, par.8: ohne Knopf bitgleich, ganzer Weg bis zur Paritaet gruen). Vorpruefung par.2, Bauform par.3 und par.8, Leseregel par.5. Teile IN den Rundenbloecken sind begruendet nicht gebaut (par.4); die Rundenziele wirken ueber den Rumpf (par.8). -->
+<!-- OFFEN: Seitendatei der Rundenziele fuer das g4-Fenster bauen; Training g4-b19 s1 und s2 (wartet auf Nutzer-Freigabe); Arena gegen g4-b01 -->
 <!-- DASHBOARD: teile=spalten -->
 
 # Prereg: Wertkopf mit Linien-Teilen (g4-b19)
@@ -113,10 +113,46 @@ Planungsgroesse.
   (alle 500 Schritte, der Rauchlauf hat 105; durch einen Test abgedeckt). Ob die Teile etwas lernen, sagt der Rauchlauf
   nicht: nach 105 Schritten sind die Teile-Gewichte hoechstens 0,006 gross.
 
-**Start (nach Freigabe, nichts davon ist gelaufen):**
+## par.8 Ergaenzung: Rundenziele je Linie (Nutzer 2026-12-24)
 
-1. Seitendatei fuer das g4-Fenster (einmal, CPU, 4 Prozesse; Dauer ungemessen, aus dem Rauchlauf hochgerechnet rund
-   eine halbe Stunde fuer 5.100 Dateien):
-   `python -u tools/build_line_parts.py --cache data/.cache_g4_52k.h5 --file-list data/window_entity_g4_52k_train.txt --recipe models/entity_g4_train.recipe.json --class b01 --out data/line_parts_g4_52k/line_parts.npy --workers 4`
+**Einwand des Nutzers:** *"Wenn es nicht in den rundenblöcken drinnen macht es nur bedingt Sinn. Die suche verwendet die
+rundenblöcke. Sprich die neuen ausgänge würden dann erst in Runde 5 verwendet. Da ist es schon deutlich zu spät"*, dann
+auf den Vorschlag eines zweiten Zielsatzes: *"Ja ergänzen"*.
+
+**Einordnung:** Die Suche liest die Teile in keiner Runde, sie werden beim Laden gefaltet (par.3). Wirken kann der Arm
+nur ueber den Rumpf, auf dem danach die Rundenbloecke trainiert werden. Die Ziele aus par.3 (Punkte je Linie bis
+PARTIEENDE) passen aber nur lose zu dem, was die Bloecke in Runde 1-4 vorhersagen (die Margin der laufenden Runde).
+Teile in den Bloecken selbst bleiben aus den Gruenden von par.4 ungebaut: die Bloecke rechnen auf dem abgekoppelten
+Rumpf, ein Lernziel dort erreicht ihn nicht, und eine Summe linearer Ausgaenge plus Rest ist wieder ein linearer Ausgang.
+
+**Bau:** 24 weitere Ausgaenge an derselben Schicht (`value_head.2.round_weight`, `round_bias`, Start 0), NUR als
+Lernziel im Rumpftraining: die Legepunkte je Linie vom Zustand bis zum Ende der LAUFENDEN RUNDE (gleiche 24 Linien,
+gleiche Sicht). Sie gehen nicht in mu ein und werden beim Falten verworfen. Verlust wie die Teile (quadratischer Fehler
+durch die Zielvarianz, Mittel ueber 24 Ausgaenge, gleiche Zeilen), Gewicht ebenfalls `value_weight`; der Zusatzverlust
+ist also `value_weight * (Teile bis Partieende + Rundenziele)`. Das ist eine Setzung ohne Messung (zwei gleich
+gewichtete Zielsaetze), keine Dosisreihe. Ziele in einer zweiten Seitendatei `<Name>_round.npy` neben der ersten
+(`tools/build_line_parts.py`, `--targets round` schreibt sie allein); `--line-parts` verlangt beide.
+
+**Die Zelle bleibt g4-b19**, jetzt als Paket "Teile der Lage plus Rundenziele"; Leseregel par.5 unveraendert. Ein
+positives Ergebnis trennt die beiden Bestandteile nicht.
+
+**Belege im Kleinen** (Rauchkorpus wie par.7, GEBREMST):
+
+- Rundenziele: 27.116 Zeilen, 0 Abweichungen; nie groesser als das Ziel bis Partieende, in Runde 5 (4.667 Zeilen)
+  gleich. Ein Legeschritt ueber eine Rundengrenze kommt nicht vor (die Abnahme zaehlt ihn als Abweichung). Die Datei
+  bis Partieende ist gegenueber par.7 byte-gleich (SHA-256).
+- Ohne Knopf weiter bitgleich: `d02f2d0e8a56...` (derselbe Wert wie par.7, Lauf mit dem Stand dieser Ergaenzung).
+- Mit Knopf: Training laeuft durch; Faltung gegen ungefaltet groesste Abweichung der Margin-Logits 2,9e-5, des Werts
+  2,4e-7.
+- Ganzer Weg (A1, Stufe 1, Stufe 2, Export, native Paritaet) mit beiden Zielsaetzen: laeuft durch, Paritaet bestanden
+  (Toleranz 1e-3); der Block-Checkpoint traegt weder Teile- noch Runden-Schluessel.
+- Tests: `test_line_parts.py` (10), `test_build_line_parts.py` (4), `test_line_points_probe.py` (5) gruen.
+
+## par.9 Start (nach Freigabe, nichts davon ist gelaufen)
+
+1. Seitendateien fuer das g4-Fenster (einmal, CPU, 4 Prozesse; Dauer ungemessen, aus dem Rauchlauf hochgerechnet rund
+   eine halbe Stunde fuer 5.100 Dateien). Liegt `data/line_parts_g4_52k/line_parts.npy` schon, schreibt
+   `--targets round` nur die fehlende Rundendatei:
+   `python -u tools/build_line_parts.py --cache data/.cache_g4_52k.h5 --file-list data/window_entity_g4_52k_train.txt --recipe models/entity_g4_train.recipe.json --class b01 --out data/line_parts_g4_52k/line_parts.npy --workers 4 --targets round`
 2. Kette je Zelle wie b01: `pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b19 -Seed 1,2`
-   (Rezeptklasse `b19`; die Kette bricht in den Vorbedingungen ab, solange die Seitendatei fehlt).
+   (Rezeptklasse `b19`; die Kette bricht in den Vorbedingungen ab, solange eine der beiden Seitendateien fehlt).

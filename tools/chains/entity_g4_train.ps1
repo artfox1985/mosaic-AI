@@ -99,7 +99,7 @@ $parityGlob = "data/selfplay_g3-b31s1-dice-v2-r1_*.pkl"
 $expectEpochs = [int]$(if ($null -ne $cls.epochs) { $cls.epochs } else { $recipe.common.epochs })
 
 if ($cls.row_mask -and -not (Test-Path $cls.row_mask)) { $problems += "fehlt: $($cls.row_mask)" }
-if ($cls.line_parts -and -not (Test-Path $cls.line_parts)) { $problems += "fehlt: $($cls.line_parts) (tools/build_line_parts.py, PREREG_entity_line_parts_value_head.md par.7)" }
+if ($cls.line_parts -and -not ((Test-Path $cls.line_parts) -and (Test-Path ($cls.line_parts -replace '\.npy$', '_round.npy')))) { $problems += "fehlt: $($cls.line_parts) oder die Rundendatei _round.npy daneben (tools/build_line_parts.py, PREREG_entity_line_parts_value_head.md par.9)" }
 $plan = @()
 foreach ($s in $Seed) {
     $name = "$outArm" + "s$s"
