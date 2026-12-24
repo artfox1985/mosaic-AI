@@ -15,6 +15,8 @@
 #   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-CacheOnly] [-DryRun]
 # -SkipBody: Wiedereinstieg nach einem Abbruch in den Schritten (3)-(6): der Rumpf muss fertig liegen und wird nicht
 #   trainiert; die Epochenwahl wird aus dem Manifest neu bestimmt und muss zu einer vorhandenen Wahl passen.
+# -ResumeBody: Rumpf nach einem Abbruch am Zwischenstand models/alphazero_<Name>_p_resume.pth fortsetzen (train.py --resume);
+#   Seeds ohne Zwischenstand laufen normal von vorn, die letzte Epoche darf noch nicht liegen.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14")][string]$Cell,
@@ -23,6 +25,7 @@ param(
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$CacheOnly,
     [switch]$SkipBody,
+    [switch]$ResumeBody,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -98,10 +101,13 @@ foreach ($s in $Seed) {
     $bodyTargets = @("models/alphazero_$bodyName.pth") + @(1..$expectEpochs | ForEach-Object { "models/alphazero_$($bodyName)_ep$_.pth" })
     foreach ($f in @($recipePath, $fileList, $trainList, $valList, "models/alphazero_$load.pth", $specSrc)) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
     if ($SkipBody) { foreach ($f in $bodyTargets) { if (-not (Test-Path $f)) { $problems += "-SkipBody, aber Rumpf fehlt: $f" } } }
-    $mustBeAbsent = (Get-EntityBlockTargets $bpTargets) + @($spec) + $(if ($SkipBody) { @() } else { $bodyTargets })
+    $resumeThis = $ResumeBody -and -not $SkipBody -and (Test-Path "models/alphazero_$($bodyName)_resume.pth")
+    $bodyAbsent = if ($SkipBody) { @() } elseif ($resumeThis) { @($bodyTargets[-1]) } else { $bodyTargets }
+    $mustBeAbsent = (Get-EntityBlockTargets $bpTargets) + @($spec) + $bodyAbsent
     foreach ($f in $mustBeAbsent) { if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" } }
-    $plan += [pscustomobject]@{ Seed = $s; Name = $name; Load = $load; BodyName = $bodyName; BpTargets = $bpTargets; SpecSrc = $specSrc; Spec = $spec }
+    $plan += [pscustomobject]@{ Seed = $s; Name = $name; Load = $load; BodyName = $bodyName; Resume = $resumeThis; BpTargets = $bpTargets; SpecSrc = $specSrc; Spec = $spec }
 }
+if ($ResumeBody -and @($plan | Where-Object { $_.Resume }).Count -eq 0) { $problems += "-ResumeBody, aber kein Zwischenstand models/alphazero_${outArm}s<N>_p_resume.pth" }
 if (-not $recipe.env.MOSAIC_VAL_POOL) { $problems += "Rezept ohne MOSAIC_VAL_POOL (tools/set_recipe_val_pool.py nach dem Fensterbau)" }
 foreach ($f in $(if ($SkipBody) { @($runtimeOut) } else { @($choiceOut, $runtimeOut) })) { if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" } }
 # MOSAIC_*-Variablen in der Shell veraendern Cache-Schluessel und kollidieren mit dem Manifest-Abgleich der Sonden;
@@ -144,7 +150,7 @@ if ($DryRun) {
     Write-Host "[DryRun] $(Format-Cmd $valMergeArgs); dann umbenennen nach data/.cache_<Schluessel>.h5"
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
     foreach ($p in $plan) {
-        $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $p.Load, "--name", $p.BodyName, "--seed", "$($p.Seed)")
+        $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $p.Load, "--name", $p.BodyName, "--seed", "$($p.Seed)") + $(if ($p.Resume) { @("--resume") } else { @() })
         Write-Host "[DryRun] $($p.Name): Rumpf:"
         Write-Host "[DryRun] $(Format-Cmd $bodyArgs)"
         Write-Host "[DryRun] $($p.Name): Epochenwahl (kleinste policy_val_loss aus epoch_history von models/manifest_train_$($p.BodyName)_*.json, nach dem Rumpf) -> $choiceOut; Stufen mit <K> = gewaehlte Epoche:"
@@ -205,7 +211,7 @@ foreach ($p in $plan) {
     # ---- (2) Rumpf ----
     if (-not $SkipBody) {
     Set-Step "rumpf"
-    $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $p.Load, "--name", $p.BodyName, "--seed", "$($p.Seed)")
+    $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $p.Load, "--name", $p.BodyName, "--seed", "$($p.Seed)") + $(if ($p.Resume) { @("--resume") } else { @() })
     & python @bodyArgs
     Assert-Ok "Rumpf $($p.BodyName)"
     }
@@ -251,6 +257,7 @@ $art = [ordered]@{
     laufzeit = [ordered]@{ wanduhr_s = $wall; cpu_s = $null; threads = $null; s_je_partie = $null
                            hinweis = "cpu_s und threads je Schritt in den Manifesten (models/manifest_train_g4-bXXsN_p_*, round_block_posttrain_g4-bXXsN*); Kette misst nur die Wanduhr" }
     nur_wiedereinstieg_ohne_rumpf = [bool]$SkipBody
+    rumpf_fortgesetzt = @($plan | Where-Object { $_.Resume } | ForEach-Object { $_.Name })
     wanduhr_s_je_seed = $secs; schritte_wanduhr_s = $script:stepTimes; geraet = $Device
     nebenlast_prozesse_beim_start = $sideLoad; gebremst = ($sideLoad.Count -gt 0)
 }
