@@ -1,0 +1,47 @@
+{
+ "recipe_version": 1,
+ "tool": "self_play",
+ "description": "Policy-Klasse mit umgebautem Weg C (PREREG_entity_g4_experiment_plan.md par.12e; Neuziehen der Weg-C-Stelle bei Zweierwahlen). Kontrolle: Klasse compare-s1-policy in models/entity_g4_compare_generation.recipe.json, gleiche Seeds, gleiche Partienzahl, gleiche Form. Aufruf ueber tools/chains/entity_g4_redraw_generation.ps1.",
+ "common": {
+  "mode": "network",
+  "sims": 400,
+  "tau_tiebreak_q": 2,
+  "threads": 10,
+  "chunk": 50,
+  "per_file": 10,
+  "return_order_random_p": 0.81,
+  "tau_argmax_from_move": 1,
+  "start_slot_random_p": 0.15,
+  "tie_mirror_p": 0.5,
+  "label_rng_split": true,
+  "excursion_reshuffle": true
+ },
+ "env": {
+  "MOSAIC_STACK_DRAW_RESEARCH": "1",
+  "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+  "MOSAIC_R5_NET_SOLVER": "0",
+  "MOSAIC_ENTITY_NATIVE": "1",
+  "MOSAIC_RECORD_PLAYED_ACTION": "1",
+  "MOSAIC_DATA_DIR": "data/compare_g4_nost_redraw",
+  "MOSAIC_DEVIATE_MIN_LEGAL": "3"
+ },
+ "classes": {
+  "redraw-s1-policy": {
+   "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+   "spec": "models/g3-b31s1_s.spec.json",
+   "version": "g3-b31s1-policy-nost-redraw",
+   "seed": 20400000,
+   "games": 14400,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": false,
+    "dome_dice": 0,
+    "stack_draw_research": true,
+    "deviate_min_legal": 3
+   },
+   "description": "Wie compare-s1-policy, einziger Unterschied MOSAIC_DEVIATE_MIN_LEGAL 3."
+  }
+ }
+}
