@@ -551,7 +551,8 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      Netz waehlt, die Abschluesse des Favoriten werden also korrigiert, die der Nicht-Favoriten nicht.
      **Folgen:** (1) Runde 5 nicht auf den Wertkopf umstellen; der Bestand verliert 0,05 Punkte, das Netz 1,7.
      (2) ST in Runde 5 (H2) bewertet nur den Abschluss mit dem hoechsten Endstand und ist davon nicht betroffen
-     (`engine/src/net_mcts/search_config.rs:533-538`). (3) F4 fuer Runde 1 bis 4 bleibt offen; messbar ueber
+     (`engine/src/net_mcts/search_config.rs:533-538`). (3) F4 fuer Runde 1 bis 4 blieb hier offen (seit 2026-12-24 gemessen und
+     WIDERLEGT, `PREREG_tiling_choice_exploration.md` par.8); messbar ueber
      gepaarte Fortsetzungen (gleiche Stellung, zwei Abschluesse, Rest der Partie mit gleichen Seeds), das waere ein
      Self-Play-Lauf und braucht ein Nutzer-Wort.
      **Entscheid des Nutzers 2026-12-20: NICHT messen, Wiedervorlage bei der Planung der naechsten Generation.**

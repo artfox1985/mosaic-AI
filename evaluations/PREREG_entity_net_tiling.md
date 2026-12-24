@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). Arm S am g3-b30 traegt: +5,66 je Partie (z 8,9, par.4i-h-12); Formel 2 kein Nachweis (par.4i-h-13). -->
-<!-- OFFEN: F4 fuer Runde 1 bis 4 (Streuung in der Tiling-Wahl), Messung in PREREG_tiling_choice_exploration.md; F5 (Maximum-Verzerrung an ST-Blaettern) nur, wenn ST in der Erzeugung bleibt (par.4i-h-14) -->
+<!-- OFFEN: F5 (Maximum-Verzerrung an ST-Blaettern) nur, wenn ST in der Erzeugung bleibt (par.4i-h-14) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3311,7 +3311,7 @@ gemessenem Nutzen); der Formel-2-Cache dc2ce9873539 deckt das g3-Fenster, das g4
 | --- | --- | --- |
 | F2 Ort der Verknuepfung | beantwortet: Reihen-Info auf den Token traegt | par.4i-h-8, g3-b30 |
 | F3 welche der 92 Loeser-Werte tragen die Luecke | entfaellt: die Luecke ist zu, g3-b30 schlaegt ohne Loeser-Eingaben g3-b18 (+4,74, z 7,4) | par.4i-h-8 |
-| F4 Streuung im Tiling | Runde 5 gemessen: die Wahl per Wertkopf verloere 1,65 / 1,81 Punkte je Stellung, die Bestandswahl 0,05 (n 1.929 Stellungen). Runde 1 bis 4 OFFEN, vorregistriert 2026-12-23 | `PREREG_entity_g4_experiment_plan.md` par.7 Nr. 9, `PREREG_tiling_choice_exploration.md` |
+| F4 Streuung im Tiling | Runde 5 gemessen: die Wahl per Wertkopf verloere 1,65 / 1,81 Punkte je Stellung, die Bestandswahl 0,05 (n 1.929 Stellungen). Runde 1 bis 4: WIDERLEGT 2026-12-24, das Netz unterschaetzt die nicht gewaehlten Abschluesse nicht (D -0,010, CI bis +0,012, n 2.500 Stellungen); keine Streuung beim Legen | `PREREG_entity_g4_experiment_plan.md` par.7 Nr. 9, `PREREG_tiling_choice_exploration.md` |
 | F5 Maximum-Verzerrung an ST-Blaettern | OFFEN, aendert nur etwas, wenn ST in der Erzeugung bleibt (Verdikt des Korpus-Vergleichs) | `PREREG_entity_generation_cost.md` par.14 |
 | F6 Laufzeit-Argument | ST- und S-Preis gemessen; der Arm mit Loeser-Eingaben fehlt und aendert nichts mehr, die Linie nutzt sie nicht | ebd. par.2b |
 | F7 Information oder Warmstart-Erbe | die Luecke ist zu; ob das Netz ohne das Erbe auskommt, zeigt nebenbei der geplante Kaltstart g4-b04 (Eingang ohne Loeser-Werte) | `PREREG_entity_g4_experiment_plan.md` par.12 |

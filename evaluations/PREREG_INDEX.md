@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 189 Dateien = 12 OFFEN + 154 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 189 Dateien = 11 OFFEN + 155 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (12)
+## OFFEN (11)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -97,9 +97,8 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_excursion_move_choice.md` | Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg und Sonde gebaut (par.4), Hauptlauf steht aus (Zweitmaschine, freigegeben 2026-12-23); Leseregel par.5 bestaetigt 2026-12-23. |
 | `PREREG_foreign_position_baseline.md` | Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde gebaut und im Rauchtest (par.5), Hauptlauf steht aus (Zweitmaschine, freigegeben 2026-12-23); Leseregel par.6 bestaetigt 2026-12-23. |
 | `PREREG_search_prior_divergence_map.md` | Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen (par.5a). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative, 86 % davon Mondwahl, ueber der 20-%-Schwelle (par.7b); Nr. 1, 2, 4 offen (par.4). |
-| `PREREG_tiling_choice_exploration.md` | Unterschaetzt der Wertkopf in Runde 1 bis 4 Tiling-Abschluesse, die er nicht waehlt, sodass Streuung beim Legen in der g5-Erzeugung lohnt (F4)? | noch nicht gemessen; Messung und Leseregel par.3 bis par.5, Netz g4-b01 nach seiner Abnahme. |
 
-## ENTSCHIEDEN (154)
+## ENTSCHIEDEN (155)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -234,6 +233,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_task36_value_saturation.md` | Saettigt der Value-Kopf mit mehr Self-Play-Partien, oder bleibt er "spielhungrig" (Task #36)? | "Spielhungrig" bestaetigt (monotone Verbesserung ueber 202/405/810 Dateien); v20-Budget nicht gekuerzt; `archive/history.md` Z. ~9965-9998 |
 | `PREREG_task_d_weights.md` | Traegt ein hoeheres value_weight (0,4/0,8) oder ein hoeheres points_weight (0,25) Arena-Staerke gegen die Kontrolle `v21_2d`? | **H0 2026-08-10, alle drei Arme** ⇒ Regel 5: `VALUE_WEIGHT=0,2` und der Punkte-Default bleiben, Punkt fuer die WDL-/2D-Aera geschlossen. vw04 208:192 (52,0%), vw08 92:108 (46,0%), pw025 68:82 (45,3%, SPRT-H0 nach 75 Paaren). Bild monoton: 0,4 nicht besser, 0,8 schlechter -- der aus der MSE-Aera geerbte Wert liegt offenbar nahe am Optimum. `evaluations/paired_gating_t_d_{vw04,vw08,pw025}_vs_v21.json` |
 | `PREREG_tie_mirror.md` | Kippt der Spiegelknopf (MOSAIC_TIE_MIRROR_P, je Partie eine Muenze) die Gleichstandsregeln von Huellenwahl und Tiling-Zelle in der Erzeugung zu 50:50, und verschiebt das die vollen Spalten nach rechts, ohne Staerke zu kosten? | Muenze greift (49,03 % am Sockel), aber keine Verschiebung nach rechts (par.4a); Staerke einzeln nicht messbar. Nutzer 2026-10-02: Knopf bleibt fuer v35 als Diversitaets-Mittel an (par.4b). |
+| `PREREG_tiling_choice_exploration.md` | Unterschaetzt der Wertkopf in Runde 1 bis 4 Tiling-Abschluesse, die er nicht waehlt, sodass Streuung beim Legen in der g5-Erzeugung lohnt (F4)? | WIDERLEGT (par.8): D = -0,010, CI -0,031 bis +0,012 (n 2.500 Stellungen, Netz g4-b01); auch der fast gleiche Zweitbeste kostet 0,99 Punkte. Keine Streuung beim Legen in g5. |
 | `PREREG_tiling_surprise_probe.md` | Wie gut antizipiert das Netz, was der Tiling-Loeser am Rundenende tut (Kennzahl "Tiling-Ueberraschung" je Runde), und liegt dort ein Hebel fuer eine Mini-Suche ueber das Tiling mit Netzbewertung? | GEMESSEN 2026-10-08 (par.3b, 4.551 Paare, 3 Netze): Wertkopf-Ueberraschung im Mittel +0,009 (v34-b01) -> +0,001 (b02/b10), Betrag 0,06 (Streuung; Eingabe traegt die Rundenpunkte exakt), sinkt mit CI je Generation. Kein systematischer Spielraum fuer die Mini-Suche (par.4); Empfehlung: nicht bauen (Nutzer-Entscheid). |
 | `PREREG_tree_reuse.md` | Macht die Wiederverwendung des Teilbaums unter dem gespielten Zug (Gumbel-Wurzel frisch) die 400-Sim-Suche in der Arena staerker, bei unveraendertem Netz? | TRAEGT, KNAPP (par.3c): v35-b17 = v34-b01 + tree_reuse-Spec gegen v34-b01 ohne, drei Seeds 637:563 = 53,1 %, Block-z +2,22 (120 Bloecke), Punkte +1,1 bis +2,1 je Seed; gleiches Netz, Gewinn gehoert der Suche. Kompilat, Wheel cd8995bf, Anker-Drift GRUEN (par.2b). b18 (Spec auf b16) im Schnellblick gegen b16 51,0 %, nicht spannend (par.3e); volle Breite und par.5.6 = Nutzer-Entscheid. |
 | `PREREG_unified_game_loop.md` | Lassen sich die vier kopierten Spielschleifen in self_play.rs hinter EINER parametrisierten Schleife mit Spieler-Abstraktion vereinheitlichen -- bit-identisch je Pfad? | ENTSCHIEDEN 2026-08-14 (Datei §5 Abnahme-Protokoll): Umbau ausgefuehrt (Commits 7512412, 307caa4, 96e7a9a, a9450b1, c14068f); Golden-Replay nach Schritt 4: p1/p1n/p2/p3 inkl. Knopf-Laeufe byte-identisch (0/8), p4 nur die bekannte rtv-Basislinien-Instabilitaet (0/1308 im Spielgeschehen + bootstrap_value + Policy-Targets); cargo test --lib 418/0/20, Paritaets-Hash haelt. |

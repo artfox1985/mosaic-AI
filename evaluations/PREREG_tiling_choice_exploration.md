@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Unterschaetzt der Wertkopf in Runde 1 bis 4 Tiling-Abschluesse, die er nicht waehlt, sodass Streuung beim Legen in der g5-Erzeugung lohnt (F4)? | Beleg: noch nicht gemessen; Messung und Leseregel par.3 bis par.5, Netz g4-b01 nach seiner Abnahme. -->
-<!-- OFFEN: Hauptlauf nach der Abnahme von g4-b01 (par.6); Verdikt in PREREG_entity_net_tiling.md par.4i-h-14 zurueckspielen -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Unterschaetzt der Wertkopf in Runde 1 bis 4 Tiling-Abschluesse, die er nicht waehlt, sodass Streuung beim Legen in der g5-Erzeugung lohnt (F4)? | Beleg: WIDERLEGT (par.8): D = -0,010, CI -0,031 bis +0,012 (n 2.500 Stellungen, Netz g4-b01); auch der fast gleiche Zweitbeste kostet 0,99 Punkte. Keine Streuung beim Legen in g5. -->
+<!-- OFFEN: keine -->
 
 # Tiling-Wahl: sind die nicht gewaehlten Abschluesse besser, als das Netz glaubt?
 
@@ -81,3 +81,35 @@ Runde, und die abgelegten Steine aendern den Nachschub. Das ist eine Folge des A
 
 2026-12-23: vorregistriert, Sonde `tools/probes/tiling_choice_exploration.py` samt Test gebaut, Rauchtest gelaufen. Kein
 Engine-Umbau, kein neues Wheel.
+
+2026-12-24: Hauptlauf fertig, Verdikt par.8.
+
+## par.8 Ergebnis (2026-12-24): F4 WIDERLEGT
+
+Artefakt `evaluations/artifacts/tiling_choice_exploration_g4-b01.json`, Rohzeilen daneben (`.rows.jsonl`). 3.414 Stellungen gesehen,
+2.738 gespielt (605 mit nur einem Abschluss, 40 mit gerissener Aufzaehlung, 31 ohne passende Alternative), 6.971 Fortsetzungen,
+57 Dateien. Einheit: Stellung; CI Datei-Bootstrap 95 %.
+
+| Groesse | n | Mittel | CI |
+| --- | --- | --- | --- |
+| **D** (R minus F, Ausgang gegen Erwartung von Netz B) | 2.500 | **-0,0098** | -0,0315 bis +0,0124 |
+| D mit Netz A statt B | 2.500 | -0,0014 | -0,0234 bis +0,0212 |
+| Ausgang R minus F, Sieganteil | 2.500 | -0,0730 | -0,0952 bis -0,0505 |
+| Margin R minus F, Punkte | 2.500 | -4,08 | -4,76 bis -3,33 |
+| Ausgang T minus F, Sieganteil | 1.733 | -0,0211 | -0,0458 bis +0,0027 |
+| **Margin T minus F**, Punkte | 1.733 | **-0,99** | -1,67 bis -0,26 |
+
+**Regel par.5:** nicht belegt (D unter 0,02, Margin T minus F nicht ueber 0); obere CI-Grenze von D 0,0124 unter 0,03, also
+WIDERLEGT. Folge wie registriert: **keine Streuung beim Legen, F4 geschlossen.** D und Margin T minus F aus den Rohzeilen mit
+eigenem Skript und Cluster-SE statt Bootstrap nachgerechnet: -0,0098 (SE 0,0109) und -0,99 (SE 0,37).
+
+- **Preis einer Streuung:** 4,08 Punkte und 7,3 Prozentpunkte Siegchance je gestreuter Entscheidung (R); selbst unter fast gleichen
+  Abschluessen (T) 0,99 Punkte.
+- **Je Runde** (D, Runde 1 / 2 / 3 / 4; n 248 / 738 / 768 / 746): -0,028 / -0,019 / -0,006 / +0,001. Jedes CI schliesst 0 ein; in
+  Runde 1 reicht es von -0,114 bis +0,054, dort allein waere nichts entschieden.
+- **Haeufigkeit:** 2.500 von 2.738 gespielten Stellungen haben ein R, 1.733 ein T.
+- **Grenzen:** 100 Sims, ein Netz (g4-b01s1), Stellungen des Erzeugers g3-b31. Abschluesse mit mehr als 0,15 Abstand sind nicht
+  geprueft. Was beide Seeds gemeinsam falsch sehen UND was der Ausgang bei 100 Sims nicht zeigt, bleibt unsichtbar.
+- **Laufzeit:** 38,1 Prozess-Stunden (Summe der Stellungszeiten), GEBREMST (Training daneben). Der Lauf war unterbrochen: erst 10,
+  dann 4 Prozesse. `laufzeit.wanduhr_s` im Artefakt (6.068 s) und `s_je_partie` umfassen nur den zweiten Abschnitt und taugen nicht
+  als Planungsgroesse.
