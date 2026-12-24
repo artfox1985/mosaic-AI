@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased -- due: v2.0.0 (version still reads 1.1.0 until the next wheel build)
+## Unreleased -- v2.0.0 (version bumped in the engine; release tag still to come)
 
 Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"): the game itself changed since
 `v1.1-alpha35`.
@@ -19,6 +19,12 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 ### Search (minor on its own)
 - Determinisation draws the top stack tile uniformly among its type and reshuffles the rest (`8f08374b`).
 - The solver preview outside the tiling phase ignores the row lock of the previous round (`1321c799`).
+
+### Self-play (patch on its own, default off)
+- New knob `MOSAIC_DEVIATE_MIN_LEGAL`: a Weg-C deviation site with fewer options than the threshold is redrawn later
+  in the same round instead of forcing the only alternative; reported as `deviate_min_legal` in `engine_config_json`
+  (`3657117a`).
+- `world_check` removed from the search (`d208914a`).
 
 The list covers rules, contract and the search fixes found while checking the rules; it is not a full log of the
 search work since the last release.
