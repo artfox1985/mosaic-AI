@@ -283,28 +283,6 @@ pub struct SearchConfig {
     /// Rotation oder Zufallsknoten zaehlen nicht). Schliesst sich mit
     /// `single_pass_other_val` 1 aus (Spec-Leser).
     pub two_pass_max_depth: Option<u32>,
-    /// Ast W (`PREREG_entity_search_knobs.md` par.4b, Festlegung 2026-12-13):
-    /// Spec-Feld je Seite (`world_check`, OPTIONAL, 0/1/2; fehlt es, 0 = Bestand,
-    /// bitidentisch). 1: ist die Wurzel knapp (Delta q der zwei Finalisten der
-    /// Basiswelt unter [`SearchConfig::world_check_delta_q`]), werden die zwei
-    /// Finalisten in `world_check_worlds` weiteren Welten gesucht und nach dem
-    /// Mittel ihrer Q entschieden ([`world_check_select`]). 2: Schattenlauf W0,
-    /// jede Suche mit zwei besuchten Finalisten rechnet die Zusatzwelten, gespielt
-    /// wird der Zug der Basiswelt; nur der Beleg (`[world_check]`) zaehlt.
-    pub world_check: u8,
-    /// Ast W: Schwelle fuer Delta q (Spec-Feld `world_check_delta_q`, PFLICHT bei
-    /// `world_check` 1, ohne Default bis W0 gelaufen ist; sonst ungenutzt).
-    pub world_check_delta_q: Option<f64>,
-    /// Ast W: Zahl k der Zusatzwelten (Spec-Feld `world_check_worlds`, Default 2,
-    /// registriert par.4b).
-    pub world_check_worlds: u32,
-    /// Ast W: Sims je Zusatzwelt als Bruchteil der Sims der Basissuche (Spec-Feld
-    /// `world_check_sims_frac`, Default 0,5 = "rund main/2", registriert par.4b).
-    pub world_check_sims_frac: f64,
-    /// Ast W: Knotenarten, an denen `world_check` 1 prueft (Spec-Feld `world_check_node_kinds`,
-    /// Liste von Namen wie in `node_kind_net_sims`; fehlt es, `None` = alle). Index =
-    /// [`NodeKind::index`]. Der Schatten (2) prueft immer alle (er misst die Kipprate je Art).
-    pub world_check_node_kinds: Option<[bool; 5]>,
     /// Runden (Index = Runde - 1), in denen DIESE Seite im Drafting ohne Suche den Prior-Favoriten spielt
     /// (`prior_player.rs`; Spec-Feld `prior_only_rounds`, OPTIONAL, Liste aus 1..5; fehlt es, keine =
     /// Bestand, bitidentisch). Messknopf, `PREREG_entity_g4_experiment_plan.md` par.11d Nr. 7 (3).
@@ -720,11 +698,6 @@ impl SearchConfig {
             single_pass_other_val: single_pass_other_val_env(),
             two_pass_symmetric: false,
             two_pass_max_depth: None,
-            world_check: WORLD_CHECK_OFF,
-            world_check_delta_q: None,
-            world_check_worlds: WORLD_CHECK_WORLDS_DEFAULT,
-            world_check_sims_frac: WORLD_CHECK_SIMS_FRAC_DEFAULT,
-            world_check_node_kinds: None,
             prior_only_rounds: PRIOR_ONLY_ROUNDS_OFF,
             r5_net_solver: crate::round5::net_solver_enabled(),
             r5_solver_iterative: crate::round5::solver_iterative_env(),
@@ -825,12 +798,6 @@ impl SearchConfig {
             // PREREG_entity_g3_experiment_plan.md par.12b Stufe 2: zweiter Pass symmetrisch / nur bis Tiefe d.
             "two_pass_symmetric",
             "two_pass_max_depth",
-            // PREREG_entity_search_knobs.md par.4b: Ast W.
-            "world_check",
-            "world_check_delta_q",
-            "world_check_worlds",
-            "world_check_sims_frac",
-            "world_check_node_kinds",
             // PREREG_entity_g4_experiment_plan.md par.11d Nr. 7 (3): Netz ohne Suche je Runde.
             "prior_only_rounds",
             "r5_net_solver",
@@ -1214,63 +1181,6 @@ impl SearchConfig {
                  schliessen sich aus (es gaebe keinen zweiten Pass zu mitteln oder zu begrenzen)"
             ));
         }
-        // Ast W (`PREREG_entity_search_knobs.md` par.4b): `world_check` 0/1/2, die Schwelle ist
-        // Pflicht bei 1 (kein Default, Nutzer 2026-12-13), k und der Sims-Bruchteil haben die
-        // registrierten Defaults.
-        let world_check = match obj.get("world_check") {
-            None => WORLD_CHECK_OFF,
-            Some(v) => match v.as_f64() {
-                Some(x) if x == 0.0 || x == 1.0 || x == 2.0 => x as u8,
-                _ => return Err(format!("Spec-Datei {path}: 'world_check' muss 0, 1 oder 2 sein, ist {v}")),
-            },
-        };
-        let world_check_delta_q = match obj.get("world_check_delta_q") {
-            None => None,
-            Some(v) => match v.as_f64() {
-                Some(x) if x.is_finite() && x > 0.0 && x <= 1.0 => Some(x),
-                _ => {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'world_check_delta_q' muss eine Zahl in (0, 1] sein, ist {v}"
-                    ))
-                }
-            },
-        };
-        if world_check == WORLD_CHECK_ON && world_check_delta_q.is_none() {
-            return Err(format!(
-                "Spec-Datei {path}: 'world_check' 1 verlangt 'world_check_delta_q' (Pflichtwert ohne Default, \
-                 Schwelle aus dem Schattenlauf W0, PREREG_entity_search_knobs.md par.4b)"
-            ));
-        }
-        let world_check_worlds = match obj.get("world_check_worlds") {
-            None => WORLD_CHECK_WORLDS_DEFAULT,
-            Some(v) => match v.as_f64() {
-                Some(x) if x.fract() == 0.0 && (1.0..=16.0).contains(&x) => x as u32,
-                _ => return Err(format!("Spec-Datei {path}: 'world_check_worlds' muss eine Ganzzahl in 1..=16 sein, ist {v}")),
-            },
-        };
-        let world_check_sims_frac = match obj.get("world_check_sims_frac") {
-            None => WORLD_CHECK_SIMS_FRAC_DEFAULT,
-            Some(v) => match v.as_f64() {
-                Some(x) if x.is_finite() && x > 0.0 && x <= 4.0 => x,
-                _ => return Err(format!("Spec-Datei {path}: 'world_check_sims_frac' muss in (0, 4] liegen, ist {v}")),
-            },
-        };
-        let world_check_node_kinds = match obj.get("world_check_node_kinds") {
-            None => None,
-            Some(v) => {
-                let list = v.as_array().filter(|a| !a.is_empty()).ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'world_check_node_kinds' muss eine nichtleere Liste von Knotenarten sein")
-                })?;
-                let mut on = [false; 5];
-                for x in list {
-                    let kind = x.as_str().and_then(NodeKind::from_name).ok_or_else(|| {
-                        format!("Spec-Datei {path}: 'world_check_node_kinds' kennt {x} nicht (erlaubt: main, rotation, moon_order, stack_sub, slot_only)")
-                    })?;
-                    on[kind.index()] = true;
-                }
-                Some(on)
-            }
-        };
         let prior_only_rounds = parse_prior_only_rounds(path, obj.get("prior_only_rounds"))?;
         let r5_net_solver = spec_flag("r5_net_solver", crate::round5::net_solver_enabled())?;
         // Loeser-Bauform und -Budget je Seite (`PREREG_r5_net_vs_solver.md`
@@ -1699,11 +1609,6 @@ impl SearchConfig {
             single_pass_other_val,
             two_pass_symmetric,
             two_pass_max_depth,
-            world_check,
-            world_check_delta_q,
-            world_check_worlds,
-            world_check_sims_frac,
-            world_check_node_kinds,
             prior_only_rounds,
             r5_net_solver,
             r5_solver_iterative,

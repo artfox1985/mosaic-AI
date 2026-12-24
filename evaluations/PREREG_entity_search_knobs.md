@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast W: Knopf `world_check` samt Sonden zurueckbauen, beim naechsten Wheel-Bau (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- OFFEN: Ast W: sieben Restdateien des Knopfs `world_check` loeschen, wartet auf Nutzer (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -185,6 +185,13 @@ Die Regel (z <= -2 verliert) ist klar erfuellt, beide Seeds einzeln ebenso. **W1
 - Laufzeit 5.548,6 s / 5.872,2 s, 14 Threads, 13,9 / 14,7 s je Partie, GEBREMST (Training g4-b02 daneben). Artefakte
   `evaluations/artifacts/g4_wcheck_t11{6,7}_*` (`_fixed200`, `_rounds`, `_columns`, `_plate_points`, `_chips`). Kein Elo-Eintrag
   (gleiches Netz auf beiden Seiten).
+
+**RUECKBAU 2026-12-24:** Modul `engine/src/net_mcts/world_check.rs`, die fuenf Spec-Felder, die Logzeile und der Wurzelfilter
+`root_filter` sind aus der Engine entfernt, dazu die Eintraege in `spec_env.py` und `champion_gui_spec.py`. Eine Spec mit `world_check`
+weist der Leser jetzt ab. Bis zum naechsten Wheel-Bau kennt das installierte Wheel das Feld noch. Uebrig, Loeschung nur mit Freigabe: `models/g3-b15s1.spec.json`,
+`models/g3-b15s2.spec.json`, `tools/chains/entity_g4_world_check_w0.ps1`, `tools/chains/entity_g4_world_check_w2.ps1`,
+`tools/probes/world_check_cost_probe.py`, `tools/probes/world_check_shadow_eval.py`, `tools/tests/test_world_check_shadow_eval.py`.
+Bis dahin ist `tools/tests/test_spec_env.py` an den beiden Specs rot.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 

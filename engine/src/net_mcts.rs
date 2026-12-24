@@ -64,7 +64,6 @@ mod search_config;
 mod sim_budget;
 mod start_placement;
 mod tiling_leaf;
-mod world_check;
 
 pub use chance::*;
 pub use determinize::*;
@@ -86,7 +85,6 @@ pub use search_config::*;
 pub(crate) use sim_budget::*;
 pub use start_placement::*;
 pub use tiling_leaf::*;
-pub use world_check::*;
 
 /// Aktionsraum-Größe (= `config.NUM_ACTIONS`). Baustein B: 328 (Stone+Tiling)
 /// + 27 (choose_dome_slot) + 36 (choose_draw_stack_slot) + 4 (choose_dome_rotation)
@@ -538,7 +536,7 @@ fn build_gumbel_tree_for<R: Rng + ?Sized>(
 ) -> Vec<Node> {
     build_gumbel_tree_inner_for(
         net_policy, net_value, state, sims, add_root_noise, rng, trace, BATCH_ROOT_EXPANSION, search_config, viewer,
-        None, None, None,
+        None, None,
     )
 }
 
@@ -588,7 +586,7 @@ fn build_gumbel_tree_inner<R: Rng + ?Sized>(
 ) -> Vec<Node> {
     build_gumbel_tree_inner_for(
         net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config, None,
-        None, None, None,
+        None, None,
     )
 }
 
@@ -622,14 +620,13 @@ fn build_gumbel_tree_inner_for<R: Rng + ?Sized>(
     viewer: Option<usize>,
     retained_root: Option<Vec<Node>>,
     survivors_out: Option<&mut Vec<usize>>,
-    root_filter: Option<&[Action]>,
 ) -> Vec<Node> {
     // Self-Play-Kostenprofil (profiling.rs, Kategorie GumbelSearch): reine
     // Zeitmessung bei MOSAIC_PROFILE_SELFPLAY=1, sonst ein Durchreichen.
     crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::GumbelSearch, || {
         build_gumbel_tree_inner_for_body(
             net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config,
-            viewer, retained_root, survivors_out, root_filter,
+            viewer, retained_root, survivors_out,
         )
     })
 }
@@ -648,7 +645,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     viewer: Option<usize>,
     retained_root: Option<Vec<Node>>,
     survivors_out: Option<&mut Vec<usize>>,
-    root_filter: Option<&[Action]>,
 ) -> Vec<Node> {
     let reused = retained_root.is_some();
     let mut root_state = state.clone();
@@ -694,11 +690,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     // alte Kinder bleiben als verwaiste Knoten im Vektor (unerreichbar, kein
     // Backprop), ihre Aktion steht wie jeder nicht gezogene Kandidat mit N=0 in
     // `untried`. Im Bestand (`!reused`) leer und ohne Allokation.
-    // Ast W (par.4b): Zusatzwelten suchen nur die zwei Finalisten. `None` (alle uebrigen
-    // Aufrufer) laesst die Kandidatenliste unberuehrt, ohne Zugriff.
-    if let Some(keep) = root_filter {
-        nodes[0].untried.retain(|(a, _)| keep.contains(a));
-    }
     let mut retained_children: Vec<(Action, usize)> = Vec::new();
     if reused {
         let kids = std::mem::take(&mut nodes[0].children);
@@ -1391,13 +1382,7 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
     if k <= 1 {
         let nodes = build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
         let best = select_final_root_child(&nodes)?;
-        // Ast W (par.4b): aktiv VOR der Mondstapel-Nachsuche (sie laeuft auf dem gewaehlten
-        // Finalisten), Schatten DANACH (der Zug ist dann fertig, siehe `world_check_shadow`).
-        // Bei `world_check` 0 (Bestand) beide Aufrufe die Identitaet ohne Zugriff.
-        let best = world_check_active(net, state, &nodes, best, sims, rng, search_config);
-        let chosen = nodes[best].action.clone();
-        world_check_shadow(net, state, &nodes, best, sims, rng, search_config);
-        return chosen;
+        return nodes[best].action.clone();
     }
     // ISMCTS-Mehrfach-Determinisierung (Task #65): finale Zugwahl = argmax
     // der über die Welten GEMITTELTEN completed-Q-Politik (siehe
@@ -1463,7 +1448,6 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         None,
         start,
         Some(&mut survivors),
-        None,
     );
     note_tree_reuse(state.current_player, retained_visits, sims, reuse_miss);
     let best: Option<usize> = if retained_visits.is_some() {
@@ -1473,12 +1457,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         select_final_root_child(&nodes)
     };
     let best = best?;
-    // Ast W (par.4b): auch mit Reuse-Baum, Reihenfolge wie in `net_search_drafting_action`;
-    // bei `world_check` 0 die Identitaet ohne Zugriff.
-    let best = world_check_active(net, state, &nodes, best, sims, rng, search_config);
-    let action = nodes[best].action.clone();
-    let chosen = action;
-    world_check_shadow(net, state, &nodes, best, sims, rng, search_config);
+    let chosen = nodes[best].action.clone();
     *retained = Some(RetainedTree { nodes });
     chosen
 }

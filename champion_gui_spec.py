@@ -46,11 +46,6 @@ SIDE_FIELDS = (
     "leaf_value_round_scale",
     "two_pass_symmetric",
     "two_pass_max_depth",
-    "world_check",
-    "world_check_delta_q",
-    "world_check_worlds",
-    "world_check_sims_frac",
-    "world_check_node_kinds",
 )
 
 # Seiten-Felder, die `py.rs::ai_tiling_step` NICHT liest (nur S0 ist verdrahtet). Wert ist der

@@ -173,18 +173,7 @@ pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
     }
     let nodes = build_net_tree(net, None, state, sims, c_puct, false, rng, None, None, search_config);
     let best = select_final_root_child(&nodes);
-    // Ast W (par.4b): dieselben Aufrufe in derselben Reihenfolge wie `net_search_drafting_action`,
-    // damit `chosen` und die Wanduhr (Kostensonde fuer W2) die Arena-Suche abbilden. Die Kinder
-    // unten bleiben die der Basiswelt. Ohne Feld die Identitaet ohne Zugriff.
-    let chosen = match best {
-        Some(b) => {
-            let b = world_check_active(net, state, &nodes, b, sims, rng, search_config);
-            let c = nodes[b].action.clone();
-            world_check_shadow(net, state, &nodes, b, sims, rng, search_config);
-            c
-        }
-        None => None,
-    };
+    let chosen = best.and_then(|b| nodes[b].action.clone());
     let cq = completed_q_per_candidate(&nodes, 0);
     let mut children = Vec::with_capacity(cq.len());
     for (i, &cid) in nodes[0].children.iter().enumerate() {

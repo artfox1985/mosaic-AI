@@ -755,11 +755,6 @@ fn search_config_off() -> SearchConfig {
         single_pass_other_val: SINGLE_PASS_OTHER_VAL_DEFAULT,
         two_pass_symmetric: false,
         two_pass_max_depth: None,
-        world_check: WORLD_CHECK_OFF,
-        world_check_delta_q: None,
-        world_check_worlds: WORLD_CHECK_WORLDS_DEFAULT,
-        world_check_sims_frac: WORLD_CHECK_SIMS_FRAC_DEFAULT,
-        world_check_node_kinds: None,
         prior_only_rounds: PRIOR_ONLY_ROUNDS_OFF,
         // DRITTE AUSNAHME von "nichts ist an": der Bestand des
         // Runde-5-Schalters ist der Loeser (an), `false` waere hier eine
@@ -1192,40 +1187,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             spec_min(r#", "pcr_cheap_node_kinds": 0"#),
             SpecExpect::Accept(|_, c| !c.pcr_cheap_node_kinds),
         ),
-        // ── Ast W (par.4b): world_check-Felder optional, W1 verlangt die Schwelle ──
-        spec_row(
-            "world_check-Felder fehlen: registrierte Defaults",
-            spec_min(""),
-            SpecExpect::Accept(|_, c| {
-                c.world_check == WORLD_CHECK_OFF
-                    && c.world_check_delta_q == None
-                    && c.world_check_worlds == 2
-                    && c.world_check_sims_frac == 0.5
-            }),
-        ),
-        spec_row(
-            "world_check 2 (W0, Schatten) ohne Schwelle",
-            spec_min(r#", "world_check": 2"#),
-            SpecExpect::Accept(|b, c| {
-                c.world_check == WORLD_CHECK_SHADOW && SearchConfig { world_check: WORLD_CHECK_OFF, ..*c } == *b
-            }),
-        ),
-        spec_row(
-            "world_check 1 (W1) mit Schwelle, Welten und Anteil",
-            spec_min(
-                r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_worlds": 3, "world_check_sims_frac": 0.25"#,
-            ),
-            SpecExpect::Accept(|_, c| {
-                (c.world_check, c.world_check_delta_q, c.world_check_worlds) == (WORLD_CHECK_ON, Some(0.02), 3)
-                    && c.world_check_sims_frac == 0.25
-                    && c.world_check_node_kinds == None
-            }),
-        ),
-        spec_row(
-            "world_check_node_kinds main und stack_sub",
-            spec_min(r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_node_kinds": ["main", "stack_sub"]"#),
-            SpecExpect::Accept(|_, c| c.world_check_node_kinds == Some([true, false, false, true, false])),
-        ),
         spec_row(
             "prior_only_rounds fehlt: keine Runde",
             spec_min(""),
@@ -1479,21 +1440,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             ("Runde 6", r#", "prior_only_rounds": [6]"#),
             ("Runde 1.5", r#", "prior_only_rounds": [1.5]"#),
             ("keine Liste", r#", "prior_only_rounds": 1"#),
-        ],
-    );
-    bad_extra_rows(
-        &mut rows,
-        "world_check",
-        &[
-            ("W1 ohne Schwelle", r#", "world_check": 1"#),
-            ("Modus 3", r#", "world_check": 3"#),
-            ("Schwelle 0", r#", "world_check": 1, "world_check_delta_q": 0"#),
-            ("Schwelle Text", r#", "world_check": 1, "world_check_delta_q": "x""#),
-            ("Welten 0", r#", "world_check_worlds": 0"#),
-            ("Welten 1.5", r#", "world_check_worlds": 1.5"#),
-            ("Anteil 0", r#", "world_check_sims_frac": 0"#),
-            ("Knotenarten leer", r#", "world_check_node_kinds": []"#),
-            ("Knotenart unbekannt", r#", "world_check_node_kinds": ["main", "egal"]"#),
         ],
     );
     for (field, values) in [("return_order_mode", ["3", "-1", "1.5"]), ("start_by_search", ["2", "-1", "0.5"])] {
@@ -2839,100 +2785,6 @@ fn root_report_chosen_equals_arena_choice() {
     }
     assert!(n_checked >= 20, "zu wenige Zustaende geprueft: {n_checked}");
     eprintln!("root_report_chosen_equals_arena_choice: {n_checked} Zustand/Modus-Paare gleich");
-}
-
-/// Ast W: die auf die Finalisten beschraenkte Wurzel sucht nur diese zwei Zuege (beide besucht).
-#[test]
-fn world_check_root_filter_restricts_root_to_finalists() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
-    let net = Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e})"));
-    let cfg = SearchConfig::from_env();
-    let mut rng = StdRng::seed_from_u64(20261213);
-    let mut n_checked = 0usize;
-    for t in 0..10u64 {
-        let Some(state) = random_drafting_state(t, 2 + (t % 4) as u32, &mut rng) else { continue };
-        let acts = drafting_actions(&state);
-        if acts.len() < 3 {
-            continue;
-        }
-        let keep = [acts[acts.len() - 1].clone(), acts[0].clone()];
-        let tree = build_gumbel_tree_inner_for(
-            &net, None, &state, 12, false, &mut rng, None, BATCH_ROOT_EXPANSION, &cfg, None, None, None,
-            Some(&keep),
-        );
-        let roots: Vec<Action> = tree[0].children.iter().filter_map(|&c| tree[c].action.clone()).collect();
-        assert_eq!(roots.len(), 2, "t={t}: genau die zwei Finalisten als Wurzelkinder: {roots:?}");
-        assert!(roots.iter().all(|a| keep.contains(a)));
-        assert!(tree[0].children.iter().all(|&c| tree[c].visits > 0), "t={t}: beide Finalisten besucht");
-        assert!(tree[0].untried.is_empty());
-        n_checked += 1;
-    }
-    assert!(n_checked >= 4, "zu wenige Stellungen geprueft: {n_checked}");
-}
-
-/// Ast W: ohne Feld und mit Schwelle, die nie ausloest, ist die Zugwahl gleich dem Bestand;
-/// der Schatten (W0) spielt ebenfalls den Bestandszug (Zusatzwelten nach dem fertigen Zug)
-/// und belegt je Suche ein Paar; aktiv mit Schwelle 1 loest jede gepruefte Suche aus.
-#[test]
-fn world_check_off_and_shadow_keep_the_move_and_shadow_records_entries() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
-    let net = Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e})"));
-    let base = SearchConfig::from_env();
-    assert_eq!(base.world_check, WORLD_CHECK_OFF);
-    let never = SearchConfig { world_check: WORLD_CHECK_ON, world_check_delta_q: Some(1e-300), ..base };
-    let shadow = SearchConfig { world_check: WORLD_CHECK_SHADOW, ..base };
-    let always = SearchConfig { world_check: WORLD_CHECK_ON, world_check_delta_q: Some(1.0), ..base };
-    // Keine Knotenart freigegeben, die vorkommt (Rotation erzeugt `random_drafting_state` nicht als
-    // einzige Aktionsart): loest nie aus.
-    let no_kind = SearchConfig { world_check_node_kinds: Some([false, true, false, false, false]), ..always };
-    let mut gen = StdRng::seed_from_u64(20261214);
-    let (mut n_states, mut n_shadow, mut n_always) = (0usize, 0usize, 0usize);
-    let _ = take_world_check_diag();
-    for t in 0..12u64 {
-        let Some(state) = random_drafting_state(t, 3 + (t % 5) as u32, &mut gen) else { continue };
-        if drafting_actions(&state).len() < 2 {
-            continue;
-        }
-        let run = |cfg: &SearchConfig| {
-            let mut rng = StdRng::seed_from_u64(7000 + t);
-            net_search_drafting_action(&net, &state, 24, 1.5, false, &mut rng, cfg)
-        };
-        let a_base = run(&base);
-        assert!(take_world_check_diag().iter().all(|d| d.mode == WORLD_CHECK_OFF && d.entries.is_empty()));
-        assert_eq!(run(&never), a_base, "t={t}: nie ausloesende Schwelle aendert den Zug");
-        let d_never = take_world_check_diag();
-        assert!(d_never.iter().flat_map(|d| d.entries.iter()).all(|e| !e.fired && e.extra_sims == 0));
-        assert_eq!(run(&shadow), a_base, "t={t}: der Schatten spielt den Bestandszug");
-        let d_shadow = take_world_check_diag();
-        let p = state.current_player;
-        assert_eq!(d_shadow[p].mode, WORLD_CHECK_SHADOW);
-        for e in &d_shadow[p].entries {
-            assert!(e.fired && e.extra_sims > 0 && e.delta_q >= 0.0);
-            assert_eq!(u32::from(e.round), state.round_number);
-        }
-        n_shadow += d_shadow[p].entries.len();
-        let a_no_kind = run(&no_kind);
-        let d_no_kind = take_world_check_diag();
-        if d_no_kind[p].entries.iter().all(|e| e.kind != NodeKind::Rotation) {
-            assert_eq!(a_no_kind, a_base, "t={t}: nicht freigegebene Knotenart aendert den Zug");
-            assert!(d_no_kind[p].entries.iter().all(|e| !e.fired));
-        }
-        let _ = run(&always);
-        let d_always = take_world_check_diag();
-        assert!(d_always[p].entries.iter().all(|e| e.fired));
-        n_always += d_always[p].entries.len();
-        n_states += 1;
-    }
-    assert!(n_states >= 4, "zu wenige Stellungen: {n_states}");
-    assert!(n_shadow >= 1 && n_always >= 1, "keine gepruefte Suche: Schatten {n_shadow}, aktiv {n_always}");
-    let line = format_world_check_line(&[
-        WorldCheckDiag { mode: WORLD_CHECK_SHADOW, entries: vec![WorldCheckEntry {
-            round: 2, kind: NodeKind::Main, delta_q: 0.0123456, fired: true, flipped: true, extra_sims: 24 }] },
-        WorldCheckDiag::default(),
-    ])
-    .expect("Zeile, sobald eine Seite das Feld setzt");
-    assert_eq!(line, "[world_check] p0 mode=2 n=1 fired=1 flipped=1 xsims=24 r2.main:0.01235:1:1 | p1 mode=0 n=0 fired=0 flipped=0 xsims=0");
-    assert!(format_world_check_line(&[WorldCheckDiag::default(), WorldCheckDiag::default()]).is_none());
 }
 
 /// par.12b Stufe 1: der Blattwert-Einstieg liefert je Wurzel alle Kinder, beide Modi teilen den Mover-Pass
