@@ -1,0 +1,54 @@
+{
+ "champion": "g3-b31s1_leafeu",
+ "freeze_date": "2026-12-24",
+ "preliminary": false,
+ "name_dialect": "hv",
+ "model_file": "model.onnx",
+ "pth_file": "model.pth",
+ "spec_file": "spec.json",
+ "model_source": "models/alphazero_g3-b31s1_leafeu.onnx",
+ "pth_source": "models/alphazero_g3-b31s1.pth",
+ "pth_note": "Checkpoint nach den Rundenbloecken (2026-12-20, zeitgleich mit dem ONNX-Export). Gespielt wird model.onnx. Der Momente-Export der g4-Erzeugung (models/alphazero_g3-b31s1_moments_leafeu.onnx) ist NICHT Teil des Artefakts.",
+ "role": "Eingefroren auf Nutzer-Anweisung 2026-12-24 als Champion-Artefakt der g3; Gegner der g4-Abnahme und Erzeuger der g4-Partien.",
+ "seed_note": "Seed 1 gewaehlt: Gegner von g4-b01s1 (t120) und Erzeuger des Vergleichskorpus. Ein Staerkeunterschied zwischen g3-b31s1 und g3-b31s2 ist nicht belegt.",
+ "spec_source": "evaluations/artifacts/g3_b31st_specs/p2_g3-b31s1_S.spec.json",
+ "spec_note": "Suchform S ohne ST (two_pass_symmetric 1): die Form, in der g3-b31s1 gegen g4-b01s1 gemessen ist (Elo-Knoten g3-b31s1_S). NICHT die Form des Knotens g3-b31s1_sth2 (ST und H2).",
+ "sha256": {
+  "model.onnx": "b4828d861f9e9eb03c4a6a34d0daceeca015d284c92b311c4964f5813e275aa8",
+  "model.pth": "c908e7f60bf30b86cd47b7055f270a67fd82e44e0d90f097d88b7b4faecbbe7a",
+  "spec.json": "0aa950acdf913d475fa77429d1c16cb859ffe758ce365eedfdcf2481e4215e77"
+ },
+ "onnx_metadata": {
+  "mosaic.input_rescale": "v1",
+  "mosaic.feature_formula": "2",
+  "mosaic.entity_row_info": "v1",
+  "mosaic.value_head_param": "logistic"
+ },
+ "input_size": 888,
+ "num_actions": 467,
+ "contract_hash": "a1741081e1b02a96",
+ "contract_note": "contract_hash, input_size und num_actions aus mosaic_rust.engine_config_json() des Artefakt-venv, 2026-12-24.",
+ "engine_version": "1.1.0",
+ "wheels": [
+  "mosaic_rust-1.1.0-cp314-cp314-win_amd64.whl"
+ ],
+ "wheel_sha256": "b83369b946d9f9dbbd6c12fe4abb3c250767fedd7b0cf8f7c0ab2c10fde7e793",
+ "wheel_note": "Das live installierte Wheel zur Einfrierzeit (direct_url.json sha256 b83369b9..., geprueft 2026-12-24), gebaut 2026-12-23 03:07; auf diesem Wheel liefen t120/t121.",
+ "worker_python": {
+  "interpreter_relative": "venv/Scripts/python.exe",
+  "interpreter_note": "Relativ zu diesem Verzeichnis. Windows-venv, Python 3.14, pip install --no-index --no-deps aus der Wheel-Kopie (nur mosaic_rust), angelegt 2026-12-24."
+ },
+ "native_inference": "Die Spec traegt Seiten-Felder; Golden Probe, Referee und Server setzen MOSAIC_ENTITY_NATIVE=1 selbst (docs/promotion_checklist.md, Zusatz Entity-Champion).",
+ "training_manifest": "models/manifest_train_g3-b31s1_p_20261220_031329.json",
+ "prereg": "evaluations/PREREG_entity_g4_experiment_plan.md",
+ "repo_note": "model.onnx, model.pth, Wheel und venv sind NICHT im Repo (.gitignore); getrackt werden Spec, Manifest, Golden Probe und wheel.sha256.",
+ "protokoll": {
+  "kinds": [
+   "drafting",
+   "tiling",
+   "start_placement"
+  ],
+  "hinweis": "Der Worker entscheidet auch Tiling und Startsetzung auf dem eingefrorenen Wheel (FrozenWorkerEngine.tiling/start_placement vorhanden, geprueft 2026-12-24)."
+ },
+ "golden_probe_note": "tools/build_frozen_golden_probe.py --per-round 2 --sims 400 --c-puct 1.5 --seed-base 916001 --probe-seed-base 916101 --max-games 40 auf dem Wheel b83369b9...: 10 Sonden (3 mit pending_dome_choice), 40 Partien, 2.220 s, 2026-12-24 bis 02:22; GEBREMST (Training g4-b02 und F4-Sonde daneben). Referee-Selbsttest danach mit erweitertem Protokoll (Tiling und Startsetzung im Worker): Handshake gruen, Golden 10/10, zwei Echtpartien (evaluations/artifacts/referee_selftest_g3-b31s1_full_protocol.json)."
+}
