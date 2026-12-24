@@ -129,6 +129,15 @@ NETS = {
                  "recipe_class": "b31", "spec": "models/g3-b31s1.spec.json", "expected_input_size": 828},
     "g3-b31s2": {"manifest": "models/manifest_train_g3-b31s2_p_*.json", "recipe": "models/entity_g3_train.recipe.json",
                  "recipe_class": "b31", "spec": "models/g3-b31s2.spec.json", "expected_input_size": 828},
+    # Netz-Audit nach dem ersten g4-Training (PREREG_entity_g4_experiment_plan.md par.11d), dazu g4-b02 (Lernplan)
+    "g4-b01s1": {"manifest": "models/manifest_train_g4-b01s1_p_*.json", "recipe": "models/entity_g4_train.recipe.json",
+                 "recipe_class": "b01", "spec": "models/g4-b01s1.spec.json", "expected_input_size": 1127},
+    "g4-b01s2": {"manifest": "models/manifest_train_g4-b01s2_p_*.json", "recipe": "models/entity_g4_train.recipe.json",
+                 "recipe_class": "b01", "spec": "models/g4-b01s2.spec.json", "expected_input_size": 1127},
+    "g4-b02s1": {"manifest": "models/manifest_train_g4-b02s1_p_*.json", "recipe": "models/entity_g4_train.recipe.json",
+                 "recipe_class": "b02", "spec": "models/g4-b02s1.spec.json", "expected_input_size": 1127},
+    "g4-b02s2": {"manifest": "models/manifest_train_g4-b02s2_p_*.json", "recipe": "models/entity_g4_train.recipe.json",
+                 "recipe_class": "b02", "spec": "models/g4-b02s2.spec.json", "expected_input_size": 1127},
 }
 
 

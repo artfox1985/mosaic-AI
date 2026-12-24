@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Netz-Audit Teile (5) und (6) nach g4-b01 (par.11d), dabei Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1336,7 +1336,27 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      auf Platz 3 und 4 der gezogenen Platten: nur die Platte mit Nummer 1 hat dort einen Joker, die Plaetze sind nach
      Nummer sortiert (`pending_stage.rs`, `write_drawn_plates`). Ebenen-Kanaele 77 und 78 weiter unnormiert (0-6, 0-3), wie im g1-Audit
      festgestellt. Artefakt `input_range_survey_g4.json`.
-   - **(5) und (6)** brauchen den ersten g4-Checkpoint und laufen nach g4-b01.
+   - **(5) Wirkungs-Inventur an g4-b01 (2026-12-24): kein toter neuer Eingang.** `tools/probes/input_block_ablation.py`, g4-Val-Satz
+     (195.091 Zeilen, 100 Dateien; Wert 191.271 Zeilen), je Abschnitt des Flachvektors im gelernten Pfad auf den Mittelwert gesetzt,
+     Einheit Differenz je Zustand gegen das unveraenderte Netz, KI aus 1.000 Datei-Ziehungen; Zahlen s1 / s2.
+     Policy (Kreuzentropie, unveraendert 1,0926 / 1,0931): am staerksten Spielerblock +0,389 / +0,402, Mondseite +0,147 / +0,152,
+     kleine Manufakturen +0,141 / +0,148. Die neueren Eingaenge werden alle gelesen (KI ohne 0 in beiden Seeds): Sicht-Anbau +0,050 /
+     +0,047, Zwischenstufe +0,030 / +0,029, Chip-Gedaechtnis +0,003 / +0,004, Buchung +0,0020 / +0,0017.
+     Wert (P-Brier, unveraendert 0,1754 / 0,1759): Spielerblock +0,054 / +0,054, Endwertung +0,014 / +0,013, Kuppelzustand +0,008 /
+     +0,009; die Zwischenstufe wirkt auf den Wert nicht. Ohne nennenswerte Wirkung auf Policy UND Wert: erreichbare Spaltenfuellung (6
+     Spalten), Phantom-Anteile (12), geordnete eigene Designs (4), alle unter 0,0003. Die Ablation misst, was das fertige
+     Netz nutzt; eine Information, die auch in einem anderen Abschnitt oder in den Ebenen steht, erscheint hier als klein. Folge: kein
+     Umbau; die drei Abschnitte sind Streichkandidaten beim naechsten Vertragswechsel. Ein Vorher-Nachher gegen g3-b31 fehlt (dessen
+     Breite 828 hat die neuen Abschnitte nicht). Artefakte `input_block_ablation_g4-b01s{1,2}.json`.
+   - **(6) Ueberschaetzung bei vielen offenen eigenen Kriterien in Runde 3: am g4-Netz nicht mehr da.** Zelle R3 x Ego 10+ (n 4.895
+     Zustaende, err_u in U-Einheiten): g3-b31 +0,007 / +0,002, g4-b01 -0,003 / -0,019, alle KI mit 0 (g2-b01 +0,029 / +0,025, dort auf
+     dem Tessa-Val-Satz, also nur dem Vorzeichen nach vergleichbar).
+   - **Residuen-Vergleich g4-b01 gegen g3-b31** (derselbe Bericht wie (2), 191.271 Zustaende, P(Sieg) minus Ausgang): gesamt -0,002 / -0,002
+     (KI mit 0) statt +0,011 / +0,005; je Runde 1 bis 5 s1 +0,007 / -0,008 / +0,006 / +0,002 / -0,015, s2 +0,007 / +0,003 / -0,008 /
+     +0,003 / -0,013. Die gemeinsame Ueberschaetzung in Runde 3 und 4 ist weg; neu in beiden Seeds gleich ist eine leichte
+     Unterschaetzung des Ziehenden in Runde 5 (KI ohne 0), der einzigen Runde ohne Rundenblock. Auffaellige Gruppen 118 / 114
+     statt 169 / 163. Brier 0,1754 / 0,1759 statt 0,1810 / 0,1809, in jeder Runde kleiner. Vorbehalt: der Val-Satz besteht aus Partien von g3-b31,
+     dem Erzeuger des g4-Fensters. Artefakte `value_residual_report_g4-b01s{1,2}_cross_g4val.json`, `..._vs_g3-b31s{1,2}_cross_g4val.json`.
    - **(2) Residuen des Wertkopfs der Erzeuger: auffaellig, kein Eingangs- oder Zieldefekt.** `value_residual_report.py` auf dem
      g4-Val-Satz (100 Dateien, 191.271 Zustaende, Breite 828), Einheit P(Sieg) minus Ausgang aus Sicht des Ziehenden, KI je
      Datei-Bootstrap; s1 / s2: gesamt +0,011 / +0,005; Runde 1 -0,007 / +0,006; 2 +0,009 / +0,005; 3 +0,018 / +0,017; 4 +0,020 / +0,017;
@@ -1443,7 +1463,7 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | --- | --- | --- | --- |
 | g4-b01 | Grundzelle | keiner | g3-b31 (Erzeuger): klassisches Tor |
 | g4-b02 | Lernplan | 8 Epochen, `lr_t_max` 8 | g4-b01 |
-| g4-b03 | Lernplan, Lehrerstufe | nur bei Verfall, Nr. 1 | g4-b01 |
+| g4-b03 | Lernplan, Lehrerstufe | ENTFAELLT, kein Verfall (Nr. 1, 2026-12-24) | - |
 | g4-b04 | Kaltstart, 2 Schichten | kein Warmstart | Bezug fuer g4-b05 und g4-b09 |
 | g4-b05 | Kaltstart, 4 Schichten | `entity_layers` 4 | g4-b04 |
 | g4-b06 | Weg C, W+ | Zufallszeilen auf Gewicht 0 | g4-b07 |
@@ -1454,7 +1474,7 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b15 | Ausflug, mit | Zufallszeilen auf Gewicht 0 | g4-b16 |
 | g4-b16 | Ausflug, ohne | Ausflugs-Records auf Gewicht 0 | g4-b15 |
 
-Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
+Das sind elf feste Zellen (22 Trainings); g4-b03 ist entfallen.
 
 1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
    Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
@@ -1463,6 +1483,12 @@ Das sind elf feste Zellen (22 Trainings), mit g4-b03 zwoelf (24).
    0,17290, Epoche 4 0,17286 / 0,17376, `models/manifest_train_g3-b31sN_p_*.json`); auf 52.000 war am Kopf-Ast kein Verfall
    nachweisbar (par.9a-2), auf 26.000 schon. In g2 trugen beide Lehrer-Arme nicht (-0,10 und +0,08 Punkte,
    `PREREG_entity_brier_minimum_teacher.md` par.11). Die 8 Epochen sind eine Verdopplung, kein gemessener Wert.
+   **ERGEBNIS Lehrer-Regel 2026-12-24: kein Verfall, g4-b03 ENTFAELLT.** g4-b02, alle 8 Epochenstaende auf dem g4-Val-Satz, Wert-Brier R3
+   bis R5 (n 119.012 Zeilen, 100 Dateien): in BEIDEN Seeds ist Epoche 8 zugleich K und P (0,14595 / 0,14570; Epoche 4 0,14646 / 0,14697,
+   Epoche 1 0,14882 / 0,14795). `policy_val_loss` faellt bis zur letzten Epoche (1,0785 / 1,0770). Der Lauf hat sein Minimum also
+   nicht ueberschritten; ob mehr als 8 Epochen noch etwas bringen, ist damit nicht gemessen. Artefakte `g4_b02_teacher_rule.json`,
+   `teacher_decay_g4-b02s{1,2}.json` (Selbstpruefung FAIL nur bei `value_val_loss`, das bekannte Muster aus par.9a-2; Brier und
+   `policy_val_loss` gleich dem Manifest).
 2. **Tiefe.** g4-b05 gegen g4-b04, beide kalt. Der native Pfad zaehlt die Schichten selbst (`engine/src/entity_infer.rs`
    Zeile 1622/1623), an 4 Schichten UNGEPRUEFT: vor der Arena Paritaets-Fixture. Je Seite Laufzeit berichten. Epochenzahl des
    Kaltstarts und Lernrate sind vor dem Start festzulegen, fuer g4-b04, g4-b05 und g4-b09 gleich.
