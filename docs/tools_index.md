@@ -125,8 +125,6 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/probes/value_tower_metric_sweep.py` | Sichtung: viele Kennzahlen des Wert-Turms ueber alle vorhandenen Tuerme-Staende | Aufruf 1, docs 1, evaluations 2 | 2026-12-05 |
 | `tools/probes/value_tower_metrics.py` | Kandidaten-Kennzahlen des Wert-Turms je Runde aus Dumps von | Aufruf 2, docs 2, evaluations 3 | 2026-12-05 |
 | `tools/probes/value_tower_move_divergence.py` | tools/probes/value_tower_move_divergence.py -- K8a Zugabweichung zweier Wert-Tuerme. | Aufruf 2, Regeln 1, docs 9, evaluations 32 | 2026-12-20 |
-| `tools/probes/world_check_cost_probe.py` | Kostensonde fuer Arm W2 von Ast W (PREREG_entity_search_knobs.md par.4b, Festlegung 2026-12-13). | Aufruf 1, docs 2, evaluations 1 | 2026-12-13 |
-| `tools/probes/world_check_shadow_eval.py` | tools/probes/world_check_shadow_eval.py -- Ast W: Schattenlauf W0 auswerten, Specs ableiten. | Aufruf 3, docs 2, evaluations 1 | 2026-12-13 |
 | `tools/r4_value_calibration.py` | Mosaic-AI -- Runde-4-Ende-Value-Kalibrierung gegen exakte Ground Truth | Aufruf 1, docs 4, evaluations 7 | 2026-10-02 |
 | `tools/r5_value_calibration.py` | Mosaic-AI -- Runde-5-Value-/Punkte-Kopf-Kalibrierung gegen exakte Ground Truth | Aufruf 1, Kommentar 1, docs 4, evaluations 10 | 2026-11-30 |
 | `tools/recipe_config.py` | Rezeptdateien fuer Werkzeuge mit vielen Flags -- EIN gemeinsamer Helfer. | Aufruf 4, Kommentar 1, docs 7, evaluations 3 | 2026-12-16 |
@@ -299,7 +297,6 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/tests/test_value_tower_move_divergence.py` | Tests fuer tools/probes/value_tower_move_divergence.py ohne Engine. | Kommentar 1, docs 3 | 2026-12-20 |
 | `tools/tests/test_widen_flat_input_weight.py` | Warmstart-Verbreiterung der ersten Flach-Schicht (`train.widen_flat_input_weight`). | docs 2, evaluations 1 | 2026-12-20 |
 | `tools/tests/test_window_key_covers_data_knobs.py` | Jeder Knopf, der die ZIELE oder EINGABEN im Cache veraendert, steht im | docs 4, evaluations 2 | 2026-12-22 |
-| `tools/tests/test_world_check_shadow_eval.py` | Tests fuer tools/probes/world_check_shadow_eval.py (Ast W, W0) ohne Engine. | Kommentar 1, docs 2, evaluations 1 | 2026-12-13 |
 
 ## CHRONICLE (38)
 
@@ -312,7 +309,6 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/chains/entity_g4_absorption.ps1` | Rueckblick zum Generationswechsel g3 -> g4 (evaluations/PREREG_entity_g4_experiment_plan.md par.11d Nr. 8; Skill | evaluations 1 | 2026-12-20 |
 | `tools/chains/entity_g4_compare_probe_chunk.ps1` | Probe-Chunks der VERGLEICHSFORM fuer den Korpus-Vergleich (evaluations/PREREG_entity_generation_cost.md par.14; | evaluations 2 | 2026-12-23 |
 | `tools/chains/entity_g4_train.ps1` | Trainingskette der g4-Zellen (evaluations/PREREG_entity_g4_experiment_plan.md par.12): je Seed Rumpf, Epochenwahl, | evaluations 1 | 2026-12-23 |
-| `tools/chains/entity_g4_world_check_w0.ps1` | Ast W, Schattenlauf W0 (evaluations/PREREG_entity_search_knobs.md par.4b, Festlegung 2026-12-23; Nutzer 2026-12-23: | evaluations 1 | 2026-12-23 |
 | `tools/lambda_by_round_analysis.py` | tools/lambda_by_round_analysis.py -- Auswertung der Analyse lambda je Runde | evaluations 2 | 2026-12-01 |
 | `tools/lib/cpu_free.sh` | shellcheck shell=bash | evaluations 1 | 2026-09-21 |
 | `tools/probes/arena_inference_share_probe.py` | Anteil der Netz-Inferenz an der Partiezeit der Netz-gegen-Netz-Arena. | evaluations 1 | 2026-12-08 |
