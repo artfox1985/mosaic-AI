@@ -12,8 +12,8 @@
 # Zelle b14 (Dosisstufe D26, par.11d Nr. 10) ist eine reine Offline-Messung: nur Rumpf und Epochenwahl, keine Bloecke, kein Export.
 # Ein Aufruf mit nur EINEM Seed haengt _s<N> an Status, Epochenwahl und Laufzeit an.
 # Status logs/g4_<Cell>_train.status ("laeuft ...", "fertig ...", "FEHLER ..."); Laufzeit g4_<Cell>_chain_laufzeit.json.
-# Start im Terminal-Tab, ohne Pipe und Umleitung:
-#   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-CacheOnly] [-DryRun]
+# Start im Terminal-Tab, ohne Pipe und Umleitung (ohne -Seed beide Seeds; "-Seed 1,2" kommt mit -File als 12 an):
+#   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1] [-CacheOnly] [-DryRun]
 # -SkipBody: Wiedereinstieg nach einem Abbruch in den Schritten (3)-(6): der Rumpf muss fertig liegen und wird nicht
 #   trainiert; die Epochenwahl wird aus dem Manifest neu bestimmt und muss zu einer vorhandenen Wahl passen.
 # -ResumeBody: Rumpf nach einem Abbruch am Zwischenstand models/alphazero_<Name>_p_resume.pth fortsetzen (train.py --resume);

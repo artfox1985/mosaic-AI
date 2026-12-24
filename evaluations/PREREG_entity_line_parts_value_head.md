@@ -154,5 +154,5 @@ positives Ergebnis trennt die beiden Bestandteile nicht.
    eine halbe Stunde fuer 5.100 Dateien). Liegt `data/line_parts_g4_52k/line_parts.npy` schon, schreibt
    `--targets round` nur die fehlende Rundendatei:
    `python -u tools/build_line_parts.py --cache data/.cache_g4_52k.h5 --file-list data/window_entity_g4_52k_train.txt --recipe models/entity_g4_train.recipe.json --class b01 --out data/line_parts_g4_52k/line_parts.npy --workers 4 --targets round`
-2. Kette je Zelle wie b01: `pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b19 -Seed 1,2`
+2. Kette je Zelle wie b01: `pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b19` (ohne -Seed beide Seeds; `-Seed 1,2` kommt mit `-File` als 12 an)
    (Rezeptklasse `b19`; die Kette bricht in den Vorbedingungen ab, solange eine der beiden Seitendateien fehlt).
