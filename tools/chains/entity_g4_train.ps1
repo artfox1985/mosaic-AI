@@ -19,6 +19,8 @@
 # -ResumeBody: Rumpf nach einem Abbruch am Zwischenstand models/alphazero_<Name>_p_resume.pth fortsetzen (train.py --resume);
 #   Seeds ohne Zwischenstand laufen normal von vorn, die letzte Epoche darf noch nicht liegen.
 # -StopAfterBody: Halt nach Rumpf und Epochenwahl (Laufzeit in g4_<Cell>_rumpf_laufzeit.json); weiter mit -SkipBody.
+# Haltmarke logs/g4_train.hold: ein Aufruf, der sie beim Start findet, endet mit Code 3, ohne etwas anzufassen; so haelt eine mit &&
+#   verkettete Reihe an der Grenze zwischen zwei Aufrufen. Ein laufender Aufruf bleibt unberuehrt.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14", "b15", "b16", "b19")][string]$Cell,
@@ -41,6 +43,7 @@ $status = "logs/g4_$($Cell)$($tagSeed)_train.status"
 $choiceOut = "evaluations/artifacts/g4_$($Cell)$($tagSeed)_epoch_choice.json"
 $runtimeOut = "evaluations/artifacts/g4_$($Cell)$($tagSeed)_chain_laufzeit.json"
 New-Item -ItemType Directory -Force logs | Out-Null
+if (-not $DryRun -and (Test-Path "logs/g4_train.hold")) { Write-Host "HALT: logs/g4_train.hold liegt, $outArm nicht gestartet"; exit 3 }
 $script:step = "start"
 $script:cur = $outArm
 $script:stepStart = Get-Date
