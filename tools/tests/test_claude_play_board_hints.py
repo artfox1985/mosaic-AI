@@ -418,7 +418,10 @@ class DrawnFrontsHiddenUntilStop(unittest.TestCase):
         st = drawn_state()
         hidden = cp.render(st, {"me": 0, "ai_player": 1}, {})
         self.assertIn("gezogen: 2 verdeckt (spezial, wild)", hidden)
-        self.assertNotIn("#17", hidden)
+        # In der Designliste MUSS die Nummer stehen (sonst verriete ihr Fehlen die Platte), sonst nirgends.
+        self.assertIn("Designs: #2 #17", hidden)
+        self.assertEqual(hidden.count("#17"), 1)
+        self.assertNotIn("#17[", hidden)
         self.assertNotIn("#2[", hidden)
         shown = cp.render(st, {"me": 0, "ai_player": 1, "drawn_revealed": True}, {})
         self.assertIn("#17[", shown)
@@ -449,6 +452,27 @@ class DrawnFrontsHiddenUntilStop(unittest.TestCase):
         cp.apply_move(g, m, "peek")
         self.assertFalse(m["drawn_revealed"])
         self.assertEqual(g.peeked, 1)
+
+
+class HiddenDrawStaysInDesignList(unittest.TestCase):
+    """Fund g4p1b: die Liste der verdeckten Designs verriet vor `stop` die gezogene Platte."""
+
+    def head(self, revealed):
+        st = {"dome_stack_count": 2, "dome_pool_mask": [1, 1, 0], "dome_wild_remaining_frac": 0.5,
+              "pending_stack_draw": [{"id": 2, "bonus": None, "spaces": []}]}
+        return cp.stack_lines(st, {"me": 0, "drawn_revealed": revealed})[0]
+
+    def test_drawn_id_is_listed_until_stop(self):
+        self.assertIn("#2", self.head(False))
+        self.assertTrue(self.head(True).split("Designs:")[1].split() == ["#0", "#1"])
+
+
+class WinnerText(unittest.TestCase):
+    def test_points_first_then_first_player_marker(self):
+        self.assertEqual(cp.winner_text((100, 86), 1, 0), "Claude")
+        self.assertEqual(cp.winner_text((100, 86), 1, 1), "KI")
+        self.assertTrue(cp.winner_text((87, 87), 0, 0).startswith("Claude (Gleichstand"))
+        self.assertTrue(cp.winner_text((87, 87), 1, 0).startswith("KI (Gleichstand"))
 
 
 if __name__ == "__main__":

@@ -445,8 +445,9 @@ def grid_lines(grid) -> list[str]:
 
 
 def tile_str(t: dict) -> str:
+    # `bonus` (immer 3) ist in der Engine nur die Typkennung Spezial/Wild; gezahlt wird die Rasterzeile (1 bis 6).
     sp = t.get("spaces") or []
-    return f"#{t['id']}[{''.join(cell_char(s) for s in sp[:2])}/{''.join(cell_char(s) for s in sp[2:4])}]{'+' + str(t['bonus']) if t.get('bonus') else ''}"
+    return f"#{t['id']}[{''.join(cell_char(s) for s in sp[:2])}/{''.join(cell_char(s) for s in sp[2:4])}]"
 
 
 def drawn_revealed(st: dict, m: dict) -> bool:
@@ -851,7 +852,13 @@ def stack_lines(st: dict, m: dict) -> list[str]:
     n = st.get("dome_stack_count") or 0
     L: list[str] = []
     mask = st.get("dome_pool_mask") or []
-    ids = [i for i, bit in enumerate(mask) if bit]
+    ids = {i for i, bit in enumerate(mask) if bit}
+    if not drawn_revealed(st, m):
+        # Vor `stop` gelten verdeckt gezogene Platten als noch im Stapel (Fund g4p1b, 2026-12-24): sonst
+        # verriete die schrumpfende Liste ihre Nummer. Die Engine tut dasselbe nur auf der Netz-Seite
+        # (`serialize.rs::dome_pool_mask`, Tor `stack_stop_node`), Claudes Seite hat das Tor aus.
+        ids |= {t["id"] for t in st.get("pending_stack_draw") or [] if t.get("id") is not None}
+    ids = sorted(ids)
     frac = st.get("dome_wild_remaining_frac")
     head = f"Kuppelstapel {n} verdeckt"
     if n and isinstance(frac, (int, float)):
@@ -1253,6 +1260,17 @@ def cmd_new(a) -> int:
     return show(name, m, mr, g)
 
 
+def winner_text(scores, first_next, me: int) -> str:
+    """Sieger nach Handbuch Abschnitt 6: mehr Punkte, bei Gleichstand der Startspielerstein aus Runde 5."""
+    if scores[0] != scores[1]:
+        w, why = (0 if scores[0] > scores[1] else 1), ""
+    elif first_next in (0, 1):
+        w, why = first_next, " (Gleichstand, Startspielerstein aus Runde 5)"
+    else:
+        return "Gleichstand, Steininhaber unbekannt"
+    return ("Claude" if w == me else "KI") + why
+
+
 def show(name: str, m: dict, mr, g) -> int:
     st = json.loads(g.state_json())
     catalog = {t["id"]: t for t in json.loads(mr.scoring_tiles_json()).get("tiles", [])}
@@ -1262,7 +1280,8 @@ def show(name: str, m: dict, mr, g) -> int:
     if st.get("phase") == "tiling" and g.current_player() == m["me"]:
         print(tiling_text(st, g, m))
     if st.get("phase") in END_PHASES:
-        print(f"SPIELENDE. Punkte {g.scores()} (Claude = Spieler {m['me']}); Ergebnis im Manifest.")
+        print(f"SPIELENDE. Punkte {g.scores()} (Claude = Spieler {m['me']}); "
+              f"Sieger: {winner_text(g.scores(), st.get('first_player_next_round'), m['me'])}.")
     return 0
 
 

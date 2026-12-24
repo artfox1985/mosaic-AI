@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gewinnt Claude (Opus) gepaarte Partien gegen das Entity-Netz g4-b01, und was zeigt eigenes Spiel, das die Arenen nicht zeigen? | Beleg: par.15 registriert (gepaart, gleicher Seed, Sieg nur bei beiden Brettern, Ende bei 3 gezaehlten Siegen; Gegner mit ST). Vorher 12 Einzelpartien gegen aeltere Netze, zuletzt g11/g12 gegen v35-b10 48:54 und 30:38 (par.14a). -->
-<!-- OFFEN: Paare gegen g4-b01 bis 3 gezaehlte Siege spielen; par.15 auswerten -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Gewinnt Claude (Opus) gepaarte Partien gegen das Entity-Netz g4-b01, und was zeigt eigenes Spiel, das die Arenen nicht zeigen? | Beleg: par.15: Claude gewinnt 3 : 0 gezaehlte Paare (7 von 8 Brettern); der Rueckstand des Netzes entsteht in Runde 1 bis 3; kein Regelfehler und keine Sichtluecke der Engine gefunden, die Funde waren Werkzeugfehler. Aelter: g01-g12 gegen die 2D-Linie par.7 und par.14a. -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Temporaeres Spiel-Interface Claude gegen Netz (Nutzer-Auftrag 2026-09-06)
 
@@ -1684,9 +1684,12 @@ experiment ist zu ende sobald ein spieler 3x gewinnt"*. Nachtrag desselben Tages
 
 - **Paar:** zwei Bretter, derselbe Seed, vertauschte Sitze. Brett A: Claude ist Spieler 0, Brett B: Claude ist
   Spieler 1; auf beiden beginnt Spieler 0.
-- **Zaehlweise:** ein Sieg zaehlt nur, wenn eine Seite BEIDE Bretter gewinnt (hoeherer Endstand). 1:1 oder ein
-  Gleichstand auf einem Brett: das Paar zaehlt fuer niemanden, das naechste Paar nimmt den naechsten Seed. Ein
-  Gleichstand der Punkte gilt hier als Gleichstand; der Startspieler-Entscheid des Handbuchs wird nicht angewandt.
+- **Zaehlweise:** ein Sieg zaehlt nur, wenn eine Seite BEIDE Bretter gewinnt (hoeherer Endstand; bei Punktgleichheit gewinnt nach
+  `docs/engine_manual.md` Abschnitt 6 der Inhaber des Startspielersteins, also wer ihn in Runde 5 genommen hat). 1:1: das
+  Paar zaehlt fuer niemanden, das naechste Paar nimmt den naechsten Seed.
+  *Korrigiert 2026-12-24 auf Nutzer-Einwand ("das ist nicht regelkonform"), vor dem Ende der ersten Partie: hier stand,
+  ein Gleichstand der Punkte zaehle fuer niemanden und der Startspieler-Entscheid gelte nicht. Das war ein Fehler der
+  Registrierung, keine Nutzer-Vorgabe.*
 - **Ende:** sobald eine Seite 3 gezaehlte Siege hat. Kein Abbruch vorher, kein Nachspielen, keine Partie verworfen,
   ausser bei nachgewiesenem Werkzeugfehler (dann hier begruendet und das ganze Paar mit dem naechsten Seed ersetzt).
 - **Seeds, feste Liste in dieser Reihenfolge:** 20261224001 bis 20261224012, bei Bedarf fortlaufend weiter. Vor der
@@ -1750,4 +1753,144 @@ Generatorentscheidung, kein Trainingsmaterial. Die Zaehlweise (beide Bretter) ma
 der Paare ist klein und vom Verlauf abhaengig (Stoppregel). Die Partien laufen neben Training und Sonden; die Zuege haengen
 nicht davon ab (Suche sim-budgetiert, Loeser aus), die Laufzeiten sind GEBREMST.
 
-### Ergebnis (leer bis zum ersten Paar)
+### Nachtrag 2026-12-24, waehrend Paar 1 laeuft: Suche nach Unregelmaessigkeiten
+
+Nutzer, woertlich: *"die subsitzung soll wieder schauen ob sie unregelmaessigkeiten im spiel entdeckt die in arena spielen
+verborgen bleiben"*. Grund: in der Arena teilen beide Seiten Engine und Weltmodell, symmetrische Fehler kuerzen sich weg.
+Jeder Spieler notiert (1) Abweichungen vom Handbuch samt Nachrechnung jeder Runde, (2) Sichtfragen, (3) wiederkehrende
+Verhaltensmuster des Netzes, (4) Werkzeugfehler. Exakter Zustand und Engine-Log werden erst nach dem Ende BEIDER Bretter
+eines Paares und nur vom Koordinator gelesen. Jeder Fund wird nachgeprueft und bekommt ein Urteil (Regelfehler /
+Sichtluecke / Spielschwaeche / Werkzeugfehler / kein Befund), dazu ob er symmetrisch ist und welche Sonde ihn messen koennte.
+Engine-Fehler werden gemeldet, nicht behoben. In Paar 1 kam der Auftrag bei den Spielern erst nach Partiebeginn an.
+
+### Nachtrag 2026-12-24, waehrend Paar 1 laeuft: mehrere Paare gleichzeitig
+
+Nutzer: *"du kannst gleich mehr subagents spielen lassen"*. Paar 2 und 3 (Seeds 20261224002 und 20261224003) starten darum
+neben Paar 1; mindestens drei Paare braucht die Stoppregel in jedem Fall, es entsteht also keine ueberzaehlige Partie. Folge:
+Paar 1 bis 3 spielen alle ohne Lehren aus frueheren Paaren. Gezaehlt wird in der Reihenfolge der Seed-Liste, nicht in
+der Reihenfolge des Fertigwerdens. Weitere Paare starten erst, wenn der Stand sie sicher noetig macht.
+
+**Paar 5 vorgezogen (Nutzer 2026-12-24: *"starte paar 5 gleich parallel dazu"*, vor dem Ergebnis von Paar 4):** Seed
+20261224005 laeuft neben Paar 4, mit demselben Spielerauftrag. Gezaehlt wird weiter in Seed-Reihenfolge: gewinnt Claude
+Paar 4, endet das Experiment dort mit 3 : 0, und Paar 5 wird als Zusatzpaar berichtet, ohne den Ausgang zu aendern.
+
+### Funde der Spieler, einzeln geprueft
+
+1. **Designliste des Kuppelstapels verriet gezogene Platten (g4p1b, `game.log` Z. 41-45). Urteil: Werkzeugfehler, behoben.**
+   Nach `peek` und vor `stop` fehlte die eben gezogene Platte in der Zeile "Designs:", ihre Nummer war also ableitbar. Der
+   Spieler gibt an, das nicht genutzt zu haben. Bevorteilt war hoechstens Claude. Ursache: das Tor `stack_stop_node` ist nur auf der
+   Netz-Seite an; dort und in der GUI zaehlen verdeckt gezogene Platten weiter zur Maske (`state.rs::hidden_drawn_tile_ids`,
+   `serialize.rs::dome_pool_mask`, `server.py:1069`). In der Arena also nicht vorhanden. `claude_play.py` fuegt sie jetzt
+   selbst hinzu (Test `HiddenDrawStaysInDesignList`). Betroffen koennen alle vor der Aenderung gespielten Stapelzuege Claudes
+   sein; Claude zog in g4p1a, g4p1b, g4p2a, g4p3a und g4p3b vom Stapel.
+2. **Netz zahlt drei Chips statt zwei passender (g4p1b, `game.log` Z. 307, Runde 5). Urteil: kein Regelfehler, folgenlos.**
+   Zwei der drei Chips zeigen Gelb und haetten fuer die eine fehlende Zelle gereicht (Handbuch: 2 passende ODER 3 beliebige).
+   In Runde 5 sind Restchips wertlos. Die uebrigen vier Dreierzahlungen des Netzes in Paar 1 und 2 (Stand: g4p2a und g4p2b
+   liefen noch) waren noetig, es hatte keine zwei passenden Chips.
+3. **Gleichstand ohne Siegerangabe (g4p1a). Urteil: Werkzeugluecke, behoben.** Log und Anzeige nannten bei 87:87 keinen
+   Sieger; `show` nennt ihn jetzt (`winner_text`). Die Engine entscheidet richtig (`game.rs::determine_winner`), und das
+   Trainingsziel kennt den Fall (`corpus_dataset.py:468`): kein symmetrischer Defekt.
+4. **Legereihenfolge folgt dem naechsten Spieler am Zug, nicht dem Startspieler (g4p2a, g4p2b). Urteil: kein Befund.** Das
+   Handbuch nennt keine Reihenfolge; die Bretter sind getrennt, das Ergebnis haengt nicht daran
+   (`net_mcts/tiling_leaf.rs`, Kopfkommentar "WESSEN Tiling").
+5. **Viele Stapelzuege des Netzes bei Stand 0 (g4p3a: 11 in R1, 9 in R2; g4p3b: 7 in R2). Urteil: regelkonform**, Handbuch
+   Phase 1: bei Stand 0 kosten weitere Zuege nichts. Ob der Weg dorthin (alle Startpunkte ausgeben) dem Netz nuetzt, ist
+   offen; messen liesse es sich ueber Stapelzuege je Runde und Stand in Arena-Logs.
+6. **"+3" hinter Spezialplatten der Auslage (g4p2a). Urteil: Werkzeugfehler, behoben.** Die Zahl ist nur die Typkennung der
+   Engine (`dome.rs:124-128`); gezahlt wird die Rasterzeile des Spezialfelds (1 bis 6, Handbuch Abschnitt 5). Die Anzeige konnte
+   den Wert einer Platte falsch nahelegen; in Paar 4 fiel sie erst waehrend der Partien weg.
+7. **Dem Netz gehen die Ablagereihen aus (g4p4b R2: -10, vier Schwarz auf die Strafleiste; g4p5a R2: -12; g4p5b R4: -3).
+   Urteil: moegliche Spielschwaeche**, in 3 von 10 Partien von den Spielern gemeldet, nicht systematisch gezaehlt. In g4p4b stand es danach
+   bei 0, die Null-Klammer fing dort einen Teil ab. Messbar ueber Strafpunkte je Runde in Arena-Logs.
+8. **Ausgabe von `done` laesst Strafe und Rundenstart weg, wenn das Netz zuerst gelegt hat; der Kopf nennt vor der
+   Startplatte den falschen Spieler am Zug (g4p4b). Urteil: Anzeigeluecke, NICHT behoben und nicht selbst nachgestellt;** das
+   Log ist vollstaendig.
+
+Zu Fund 1: alle sechs Spieler von Paar 1 bis 3 haben die Anzeige gesehen oder haetten sie sehen koennen; fuenf meldeten sie
+und geben an, sie nicht fuer Zuege genutzt zu haben (eigene Angabe, nicht pruefbar), g4p2b bemerkte nichts. Die Berichtigung kam,
+waehrend Paar 2 und 3 liefen. Ab Paar 4 gilt durchgehend die berichtigte Anzeige.
+
+### Ergebnis: Claude gewinnt 3 : 0 gezaehlte Paare (2026-12-24)
+
+| Paar | Seed | Brett a (Claude Spieler 0), Claude : Netz | Brett b (Claude Spieler 1), Claude : Netz | gezaehlt | Stand Claude : Netz |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 20261224001 | 87 : 87, Sieg Claude (Startspielerstein R5, `game.log` Z. 280) | 100 : 86 | Claude | 1 : 0 |
+| 2 | 20261224002 | 65 : 50 | 78 : 64 | Claude | 2 : 0 |
+| 3 | 20261224003 | 70 : 85 | 85 : 67 | niemand (1:1) | 2 : 0 |
+| 4 | 20261224004 | 77 : 44 | 67 : 61 | Claude | **3 : 0, Ende** |
+| 5 (Zusatz) | 20261224005 | 82 : 66 | 83 : 66 | zaehlt nicht mehr | 3 : 0 |
+
+**Paar 1 haengt an der berichtigten Gleichstandsregel:** nach der zuerst registrierten Fassung haette es fuer niemanden
+gezaehlt. Der Nutzer hat sie berichtigt, bevor eine der Partien beendet war.
+
+**Einordnung gegen g01-g12 (Paar 1 bis 3, Einheit Punkte je Partie, aus `manifest.json` und `game.log`):**
+
+| Grundmenge | n Partien | Siege Claude | Claude im Mittel | Netz im Mittel | Strafpunkte Claude | Strafpunkte Netz |
+| --- | --- | --- | --- | --- | --- | --- |
+| g01-g12 gegen die 2D-Linie (v24-b06 bis v35-b10) | 12 | 6 | 53,2 | 52,6 | 17,7 | 13,3 |
+| davon g11/g12 gegen v35-b10 | 2 | 0 | 39,0 | 46,0 | 19,5 | 14,0 |
+| Paar 1 bis 3 gegen g4-b01 | 6 | 5 | 80,8 | 73,2 | 8,3 | 9,5 |
+
+Kein Staerkevergleich der Netze: andere Seeds und Wertungsplatten, inzwischen verbesserte Anzeige, anderer Spielerauftrag mit
+Strategieteil und seit g01 womoeglich andere Modellstaende des Spielers. Auch das Netz punktet hier hoeher als seine
+Vorgaenger.
+
+**Bedienverstoesse der Spieler (eigene Angabe):** alle sechs Spieler von Paar 1 bis 3 haben einzelne `move`-Ausgaben gekuerzt
+oder gefiltert. Das nahm ihnen Sicht, gab ihnen keine. Verbotene Dateien oder Bewertungen hat keiner gelesen.
+
+**Lehren im Spielerauftrag ab Paar 4** (allgemein, aus Paar 1 bis 3): kompakt um zwei Nachbarspalten bauen; Wildplatten in R4 frueh
+sichern; vor R5 beide Endstaende ausrechnen; Mondreihenfolge fuer Mehrfachnahmen nutzen; Chips fuer lange Reihen sparen;
+Tempozuege abzaehlen.
+
+Stellen, an denen das Netz aus Spielersicht falsch spielte (Punktkosten sind Kopfrechnung des Spielers, nicht gemessen):
+- **g4p1a Z. 291 (R5):** ein einzelnes Gelb in Reihe 3 (1/3, blieb unvollendet), waehrend 2x Tuerkis auslagen, mit denen
+  Claude danach Reihe 3 fuer 8 Punkte vollendete (Z. 294, 316). Bei 87:87 hat das vermutlich die Partie entschieden.
+- **g4p1a Z. 71-82 (R2):** fuenf bezahlte Stapelzuege, von 8 auf 3 Punkte; laut Spieler lagen zwei Wildplatten offen aus.
+- **g4p1b Z. 201 (R4):** laesst das letzte Tuerkis der grossen Fabrik liegen, das die eigene Reihe 3 vollendet haette, und
+  zahlt spaeter drei Chips dafuer (Z. 247).
+- **g4p5a Z. 96-133 (R2):** ohne freie Reihe nimmt es ein Schwarz und drei Gelb ganz auf die Strafleiste, -12 am Rundenende.
+- **g4p5b Z. 264-266 (R5):** nimmt zwei Rot und laesst das Gelb der grossen Fabrik liegen; Claude vollendet damit Reihe 4.
+- **g4p4a Z. 202-204 (R4):** laesst Platte 7 liegen, die Claude auf die Gegendiagonale legt (am Ende 10 Punkte).
+
+#### Verlauf: der Rueckstand entsteht in Runde 1 bis 3
+
+Mittlerer Stand am Rundenende nach Strafen, Grundmenge alle 10 Partien, Einheit Punkte, aus `game.log` nachgerechnet:
+
+| Seite | R1 | R2 | R3 | R4 | R5 | Endstand |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude | 8,4 | 19,6 | 34,9 | 49,9 | 73,8 | 79,4 |
+| Netz | 4,2 | 7,5 | 18,6 | 40,2 | 62,2 | 67,6 |
+| Abstand | 4,2 | 12,1 | 16,3 | 9,7 | 11,6 | 11,8 |
+
+Nach Runde 3 lag das Netz in allen 10 Partien zurueck; danach legen beide gleich viel zu. Ein Teil davon sind bezahlte
+Stapelzuege (Netz 4,9 je Partie, Claude 1,9). Der Rest ist nicht zerlegt. Ob die fruehen Ausgaben spaeter zurueckkommen, ist
+hier nicht messbar. Kandidat fuer eine Messung: Stand und bezahlte Stapelzuege nach Runde 1 bis 3 in Arena-Logs von
+g4-b01, verglichen mit dem Ausgang. Weil in der Arena beide Seiten gleich eroeffnen, sieht die Siegquote das nicht.
+
+#### Die sechs Standard-Kennzahlen (Mittel je Partie, n = 10 Partien je Seite; Quelle `g4p*_metrics.json`)
+
+| Kennzahl | Claude | Netz |
+| --- | --- | --- |
+| 1. Vollendete Reihen R0 bis R5 | 4,2 / 4,2 / 4,7 / 2,9 / 1,6 / 0,9 | 4,7 / 4,6 / 3,0 / 1,6 / 1,9 / 0,9 |
+| davon per Chips; am Ende unvollendet | 2,9; 1,6 | 2,3; 2,0 |
+| 2. Volle Spalten; groesste Hoehe; Spalten >= 4 / >= 3 | 0,6; 5,3; 3,6 / 4,5 | 1,1; 5,7; 2,5 / 3,1 |
+| 3. Strafpunkte; Steine auf der Leiste; Startspielerstein | 10,9; 3,8; 2,8 | 9,9; 3,7; 2,2 |
+| 4. Endwertung gesamt (je Platte unten) | 5,6 | 5,4 |
+| 5. Eigene Punkte | 79,4 | 67,6 |
+| 6. Margin | +11,8 | -11,8 |
+| Legepunkte; Spezialpunkte | 76,2; 5,4 | 63,4; 8,1 |
+
+Punkte je Wertungsplatte, Claude : Netz (n = Partien mit dieser Platte): Vertikale Reihen 7,0 : 14,0 (2); Spezialfelder -8,5 :
+-5,5 (6); Farbenreiche Reihen 1,3 : 0,7 (6); Horizontale Reihen 0 : 3,0 (4); Diagonale Reihen 6,7 : 0 (6); Aeussere Felder
+8,8 : 10,8 (4); Mehrfarbige Felder 5,0 : 0 (2).
+
+Lesart (Herleitung): Claude vollendet die mittleren Reihen R2 und R3 oefter und baut breiter, das Netz stapelt zwei hohe
+Spalten. Die Endwertung trennt die Seiten nicht, die Legepunkte tun es.
+
+**Eigene Fehler, wiederkehrend:** Spezialplatten, deren Feld leer blieb (-8,5 je Partie, wenn die Platte lag); falsch gezaehltes Tempo mit
+erzwungener Strafleiste (g4p4a Z. 227: fuenf Gelb, 9 Punkte); lange Reihen, die nie fertig wurden.
+
+**Laufzeit:** 658 bis 922 s Wanduhr je Partie mit Bedenkzeit, GEBREMST (bis zu sechs Partien zugleich, Nebenlast).
+
+**Grenzen:** 10 Partien auf 5 Seeds; Paar 1 haengt an einem Gleichstand; Paar 1 bis 3 liefen zum Teil mit der fehlerhaften
+Designliste (Fund 1). Paar 4 und 5 mit berichtigter Liste gewann Claude auf allen vier Brettern. Keine Elo-Aussage.
