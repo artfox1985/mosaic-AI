@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, dazu 24 Rundenziele je Linie als Lernziel fuer den Rumpf) in der gepaarten Arena besser als g4-b01? | Beleg: noch keiner fuer die Spielstaerke; Bau fertig und im Kleinen belegt (par.7, par.8: ohne Knopf bitgleich, ganzer Weg bis zur Paritaet gruen). Vorpruefung par.2, Bauform par.3 und par.8, Leseregel par.5. Teile IN den Rundenbloecken sind begruendet nicht gebaut (par.4); die Rundenziele wirken ueber den Rumpf (par.8). -->
-<!-- OFFEN: Seitendatei der Rundenziele fuer das g4-Fenster bauen; Training g4-b19 s1 und s2 (wartet auf Nutzer-Freigabe); Arena gegen g4-b01 -->
+<!-- OFFEN: Training g4-b19 s2; Arena s1 und s2 gegen g4-b01 auswerten und registrieren -->
 <!-- DASHBOARD: teile=spalten -->
 
 # Prereg: Wertkopf mit Linien-Teilen (g4-b19)
@@ -76,7 +76,8 @@ eigener Versuch.
 - **g4-b19** s1 und s2: Rezeptklasse `b19` = b01 plus `line_parts` (Seitendatei des g4-Fensters), sonst alles wie
   g4-b01 (Warmstart g3-b31sN, Epochen, Lernrate, Bloecke, Export, Suchform).
 - **Arena** wie die uebrigen g4-Zellen (`PREREG_entity_g4_experiment_plan.md` par.12): gepaart g4-b19 gegen g4-b01, je
-  Seed 200 Paare, gepoolt 80 Bloecke, Mass Margin je Partie, z auf den Blockmitteln.
+  Seed 200 Paare, gepoolt 80 Bloecke, Mass Margin je Partie, z auf den Blockmitteln. Tags t126 (s1, Arena-Seed
+  20261482) und t127 (s2, 20261483), Kette `tools/chains/entity_g4_cell_arena.ps1 -Cell b19`.
 - **Leseregel (vorab):** z >= 2 gepoolt bei gleichem Vorzeichen beider Seeds: der Umbau traegt. z <= -2: er schadet.
   Sonst: kein Nachweis, und der Arm wird nach `CLAUDE.md` ("Rueckbau gehoert zum Verdikt") zurueckgebaut.
 - **Dazu berichtet:** volle Spalten und volle Reihen je Brett gegen das Ziel 2 und 2, die sechs Standard-Kennzahlen,
