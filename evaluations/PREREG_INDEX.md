@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 190 Dateien = 10 OFFEN + 157 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 191 Dateien = 11 OFFEN + 157 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (10)
+## OFFEN (11)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -95,6 +95,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_entity_net_tiling.md` | Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). Arm S am g3-b30 traegt: +5,66 je Partie (z 8,9, par.4i-h-12); Formel 2 kein Nachweis (par.4i-h-13). |
 | `PREREG_entity_round1_search_depth.md` | Macht eine 16-fach tiefere Suche in Runde 1 bei g4-b01 mehr Reihen fertig, und gewinnt sie damit Punkte? | vorregistriert 2026-12-24 vor dem Hauptlauf (Nutzer "Ja, jetzt"); gepaarte Arena desselben Netzes, 6.400 gegen 400 Sims nur in Runde 1, 80 Bloecke; Leseregel par.4. |
 | `PREREG_entity_search_knobs.md` | Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). |
+| `PREREG_entity_value_head_buildup.md` | Unterschaetzt der Wertkopf von g4-b01 (s1, s2) gut vorbereitete Bretter am Ende von Runde 1 bis 3? | registriert 2026-12-24 vor jeder Sicht auf Ergebnisse; offline auf g4-Val (Wiederholung g3-Val), Leseregel par.6. |
 | `PREREG_search_prior_divergence_map.md` | Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen (par.5a). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative, 86 % davon Mondwahl, ueber der 20-%-Schwelle (par.7b); Nr. 1, 2, 4 offen (par.4). |
 
 ## ENTSCHIEDEN (157)
