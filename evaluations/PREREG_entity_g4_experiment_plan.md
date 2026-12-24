@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Wiedervorlage g5: punktarme Eroeffnung (par.12c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1608,6 +1608,30 @@ DESSELBEN Laufs) uebersetzt sich nicht in einen nachweisbaren Punktevorsprung.
 
 **Laufzeit, GEBREMST:** t122 4.120 s, t123 4.717 s (14 Threads, Training und Auswertungen daneben). Paritaet beider Seeds BESTANDEN (groesste
 Abweichung 2,0e-4). Training der Zelle: Kettenstueck ab dem fortgesetzten Rumpf Seed 1 bis Ende Seed 2 29.742 s, neben Arenen (das Feld `gebremst` false in `g4_b02_chain_laufzeit.json` ist falsch).
+
+### par.12c WIEDERVORLAGE g5: g4-b01 eroeffnet punktarm (Befund der Claude-Partien, 2026-12-24; kein Bau- oder Laufauftrag)
+
+Quelle `PREREG_claude_play_interface.md` par.15, letzter Abschnitt; tragende Zahlen gegen `evaluations/artifacts/claude_play/early_deficit.json`
+gehalten. Nachtraeglich festgelegt, nicht vorregistriert. Grundmenge 1.600 Bretter von g4-b01 (t120 bis t123), 10 Bretter von Claude auf 5 Seeds,
+Einheit Punkte je Brett.
+- Stand nach Runde 3: g4-b01 22,2 (gegen g3-b31) / 20,8 (gegen g4-b02), Claude 34,9; Abstand 13,4 (SE 2,4). In Runde 1 legt Claude 3,5 Steine,
+  g4-b01 2,3 / 2,2.
+- Endmarge je Stein mehr als der Gegner in Runde 1: +4,1 (SE 0,7) / +5,9 (SE 0,7); je Punkt Vorsprung nach Runde 3 +0,86 / +0,82. Ein Teil wird
+  also aufgeholt: der Zuwachs in R4 und R5 haengt mit -0,11 (SE 0,04) / -0,17 (SE 0,04) am Abstand nach Runde 3.
+
+**Was das nicht zeigt:** Zusammenhaenge, keine Eingriffe. Dass ein frueher Vorsprung am Ende noch da ist, waere auch ohne Eroeffnungsfehler zu
+erwarten; eine gute Auslage erzeugt mehr Steine UND mehr Marge. Der Vergleich mit Claude haengt an 5 Seeds, die Netzseite spielte dort mit ST,
+in der Arena ohne. Dass beide Seiten einer Arena den Rueckstand teilen koennen, ist dagegen der Grund, ihn ernst zu nehmen (CLAUDE.md
+"Symmetrische Defekte sieht keine Arena").
+
+**Bilanz dagegen (nur Statuskoepfe gelesen):** `PREREG_shaping_scale_per_round.md` (Platten-Injektion wirkungslos),
+`PREREG_stack_draw_reservation_rule.md` (Stopp-Regel ohne Staerkeunterschied), `PREREG_corpus_behaviour_audit.md` Arm B (auf 0 fallen in Runde 1:
+Siegquote 0,481 gegen 0,500, n 268 Seiten, KI enthaelt 0). Arm B misst ein anderes Ereignis in einer anderen Netzlinie, ein Widerspruch ist das
+nicht belegt.
+
+**Vorschlag fuer g5, ungemessen:** vor einem Trainings-Arm die billigere Frage klaeren, ob eine tiefere Suche in Runde 1 mehr Steine legt als die
+Rezept-Suche auf denselben Stellungen. Ja: das Netz kann es aus besseren Zielen lernen. Nein: der Wert haelt die punktarme Eroeffnung selbst fuer
+richtig, dann liegt die Frage beim Wertziel. Kein Handwert als Belohnung fuer kurze Reihen.
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
