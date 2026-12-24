@@ -1,4 +1,5 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Zeigen die drei Verhaltensmuster, die beim Spielen gegen den Champion auffielen, sich auch im Korpus, und in welcher Groessenordnung? | Beleg: Korpuslauf ueber 12.007 Partien (par.10). **Arm C: das Netz KONDITIONIERT auf die Platten** -- drei von vier Zielstrukturen ueber dem Rauschen. Arm B erledigt (Sturz auf 0 in Runde 1 kostet nichts, KI enthaelt die Null). Arm A1: Richtung bestaetigt, Betrag verfehlt (1,68 statt zweistellig). Arm A2: Runden-Erwartung trifft, Reihen-Erwartung WIDERLEGT -- geraeumt werden die KURZEN Reihen 1 und 2. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Zeigen die drei Verhaltensmuster, die beim Spielen gegen den Champion auffielen, sich auch im Korpus, und in welcher Groessenordnung? | Beleg: Korpuslauf ueber 12.007 Partien (par.10). **Arm C: das Netz KONDITIONIERT auf die Platten** -- drei von vier Zielstrukturen ueber dem Rauschen. Arm B: Sturz auf 0 in Runde 1 hier ohne nachweisbaren Unterschied, in Entity-Arenen -8 Prozentpunkte (Nachtrag par.10). Arm A1: Richtung bestaetigt, Betrag verfehlt (1,68 statt zweistellig). Arm A2: Runden-Erwartung trifft, Reihen-Erwartung WIDERLEGT -- geraeumt werden die KURZEN Reihen 1 und 2. -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Verhaltens-Audit am Korpus (drei Arme aus den Claude-Partien)
 
@@ -410,6 +411,12 @@ Siegquote der Seite, die in RUNDE 1 auf 0 faellt: **0,4813** (n = 268 Seiten) ge
 (n = 23.746). Blockdifferenz **-0,0346 [-0,1031, +0,0339]** ueber 236 Bloecke -- das Intervall
 enthaelt die Null deutlich. **Der Falsifikator aus par.2 ist eingetreten**: die Differenz liegt im
 Rauschen, das Muster aus g02/g03/g04 (drei Stuerze, drei Niederlagen) wird nicht weiterverfolgt.
+
+**Nachtrag 2026-12-24 (Nutzer: "Berichtigen"):** das Verdikt belegt "kein Unterschied nachgewiesen", nicht "kostet nichts".
+Das Intervall schliesst nur einen Nachteil ueber rund zehn Prozentpunkte aus. An 1.268 Stuerzen aus 166 geloggten Arenen der
+Entity-Linie (132.800 Bretter) betraegt die Differenz der Siegquote -0,082 (SE 0,013), also innerhalb des Intervalls oben.
+Andere Netzlinie und Arena statt Self-Play; ein Zusammenhang, kein Eingriff. Herleitung:
+`PREREG_claude_play_interface.md` par.15, Abschnitt "Abgleich mit `PREREG_corpus_behaviour_audit.md` Arm B".
 
 ### Arm A1 -- **VERDIKT: Richtung bestaetigt, Groessenordnung klar verfehlt**
 
