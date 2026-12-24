@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Unterschaetzt der Wertkopf von g4-b01 (s1, s2) gut vorbereitete Bretter am Ende von Runde 1 bis 3? | Beleg: registriert 2026-12-24 vor jeder Sicht auf Ergebnisse; offline auf g4-Val (Wiederholung g3-Val), Leseregel par.6. -->
-<!-- OFFEN: Sonde laufen lassen; Verdikt nach par.6 -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Unterschaetzt der Wertkopf von g4-b01 (s1, s2) gut vorbereitete Bretter am Ende von Runde 1 bis 3? | Beleg: NICHT ENTSCHIEDEN nach par.6 (par.9): keine Runde erfuellt A, fuer B reicht die Aussagekraft nicht. Gepoolt (g4-Val plus g3-Val, je Runde 1.560 bis 1.966 Rundenenden) liegt die Steigung des Rests auf das Sammelmass bei +0,0 bis +0,8 Punkten Endmarge je SD, kleinster nachweisbarer Effekt 1,0 bis 2,0. Ein grosser Fehler (ueber rund 2 Punkte je SD) ist damit unwahrscheinlich, ein kleiner bleibt offen. -->
+<!-- OFFEN: keine -->
 <!-- DASHBOARD: teile=spalten,runde -->
 
 # Wertkopf und Aufbau ueber die Rundengrenze (offline)
@@ -101,3 +101,71 @@ Primaer sind 3 Vergleiche je Netz (K in Runde 1, 2, 3), kritischer Wert z = 2,39
 `evaluations/artifacts/claude_play/g4p*` (nur gelesen): je Runde die Masse `connected`, `open_h`, `open_v` fuer
 Claude minus KI, rekonstruiert aus Endzustand und Wertungszeilen des Logs. Netzvorhersagen dort werden nicht
 berechnet (je Runde liegen keine Zustaende vor). `anchored_lines` entfaellt.
+
+## par.9 Ergebnis (Lauf 2026-12-24)
+
+Sonde `tools/probes/value_head_buildup.py`, Artefakt `evaluations/artifacts/value_head_buildup_g4-b01.json`. Laufzeit
+746 s Wanduhr, 4 Threads, GPU-Inferenz, GEBREMST (CPU-Arena und GPU-Training liefen daneben). Ein erster Start brach vor
+jeder Zahl an einem Schreibfehler der Sonde ab (Feldname), danach unveraendert neu gestartet.
+
+**Grundmenge, gezaehlt:** g4-Val 2.813 Rundenenden (R1 791, R2 943, R3 979) aus 100 Dateien, g3-Val 2.827 (769, 951,
+987) aus 100 Dateien; Einheit ein Zustand je Partie und Runde. R1 ist kleiner, weil die Wertmaske der Wuerfelphase dort
+Partien herausnimmt (in R1 tragen nur 90 bzw. 88 Dateien Zeilen). Die Annahme "rund 1.000 je Runde" aus par.5 traf fuer
+R2 und R3, nicht fuer R1.
+
+**Hauptgroesse:** Steigung des Rests (M* minus E[M], Punkte Endmarge) auf das Sammelmass K, je SD von K, mit E[M] und
+Punktestand als Kontrolle; Klammer = Steigung +- 2,394 SE; KNE = kleinster nachweisbarer Effekt.
+
+| Satz | Runde | n | s1 | s2 | KNE |
+| --- | --- | --- | --- | --- | --- |
+| g4-Val | R1 | 791 | +1,44 [-0,53; +3,41] | +1,44 [-0,49; +3,38] | 2,6 |
+| g4-Val | R2 | 943 | +0,45 [-1,09; +1,98] | +0,35 [-1,28; +1,99] | 2,1 bis 2,2 |
+| g4-Val | R3 | 979 | +0,00 [-1,14; +1,15] | -0,14 [-1,36; +1,08] | 1,6 |
+| g3-Val | R1 | 769 | -1,06 [-3,09; +0,98] | -1,47 [-3,53; +0,59] | 2,8 |
+| g3-Val | R2 | 951 | +1,28 [-0,15; +2,71] | +1,31 [-0,15; +2,76] | 1,9 bis 2,0 |
+| g3-Val | R3 | 987 | +1,10 [+0,08; +2,12] | +1,14 [+0,18; +2,10] | 1,3 bis 1,4 |
+| gepoolt | R1 | 1.560 | +0,21 [-1,23; +1,65] | +0,04 [-1,42; +1,49] | 2,0 |
+| gepoolt | R2 | 1.894 | +0,84 [-0,21; +1,89] | +0,81 [-0,28; +1,91] | 1,4 bis 1,5 |
+| gepoolt | R3 | 1.966 | +0,56 [-0,20; +1,32] | +0,51 [-0,27; +1,28] | 1,0 |
+
+**Leseregel par.6:**
+
+- **A: nein, in keiner Runde.** Auf g4-Val liegt keine untere Grenze ueber 0. In R1 ist die Steigung auf g3-Val
+  negativ; in R2 und R3 ist die Variante "Start der Folgerunde" auf g4-Val nicht bei beiden Seeds positiv (R2 -0,08 und
+  -0,20; R3 -0,23 und -0,32).
+- **B: nein.** Die obere Grenze liegt gepoolt in jeder Runde ueber 1,0 (1,3 bis 1,9). Die Aussagekraft reicht nicht: der
+  kleinste nachweisbare Effekt (1,0 bis 2,0 Punkte je SD) liegt auf oder ueber der Schwelle aus par.5.
+- **Verdikt: nicht entschieden.**
+
+**Was sich trotzdem sagen laesst (Beschreibung, kein Verdikt):**
+
+- Eine grobe Unterschaetzung ist unwahrscheinlich: gepoolt liegt keine obere Grenze ueber 1,9 Punkten je SD.
+- Die Punktschaetzer in R2 und R3 sind gepoolt positiv (+0,5 bis +0,8), also in Richtung A, aber unter der Schwelle und
+  nicht von 0 getrennt. Die einzige Zelle mit unterer Grenze ueber 0 ist g3-Val R3 (+1,1); g4-Val R3 zeigt dort 0,0.
+- Die zwei Netz-Seeds stimmen fast ueberein. Das ist KEINE unabhaengige Bestaetigung: beide sehen dieselben Zustaende
+  und denselben Ausgang; die Streuung kommt aus den Partien, nicht aus dem Netz.
+- Mit der Steinzahl als Kontrolle faellt die Steigung auf g4-Val unter 0 (R1 -0,26 und -0,30; R2 -0,44 und -0,54; R3
+  -0,27 und -0,34), auf g3-Val bleibt sie (R2 +1,26 und +1,31; R3 +1,10 und +1,16). Was auf g4-Val nach Aufbau aussieht,
+  ist dort also von "mehr Steine gelegt" nicht zu trennen.
+- In P(Sieg) und u derselbe Befund: gepoolt R2 +0,017 Siegwahrscheinlichkeit je SD (SE 0,010), R1 und R3 unter 0,01.
+- Einzelmasse (Hinweise, z 2,865): `connected` in R3 auf g4-Val bei s1 +1,87 [+0,15; +3,59], bei s2 +1,44 [-0,25;
+  +3,14]; gepoolt s1 +1,39 [+0,18; +2,60], s2 +1,11 [-0,10; +2,31]. `open_h`, `open_v` und `anchored_lines` trennen sich
+  nirgends von 0; `open_v` und `anchored_lines` liegen auf g4-Val durchweg leicht negativ.
+- Mittlerer Rest je Zelle zwischen -1,6 und +1,4 Punkten, Streuung 15,5 bis 20,6 Punkte (die Annahme 20 aus par.5 trug).
+
+**Gegenprobe par.8 (10 Claude-Partien, 5 Seeds, alle 10 Bretter widerspruchsfrei rekonstruiert), Claude minus KI, Mittel
+je Partie:** nach R1 `connected` +1,3, `open_h` +1,6, `open_v` +1,1, Steine +1,5; nach R2 +1,9 / +0,7 / -0,2 / +1,6;
+nach R3 +1,9 / -1,1 / -0,7 / +1,8. Gemessen an der Streuung der Val-Partien (SD von `connected` 1,5 / 2,4 / 2,6) ist
+das rund eine SD mehr verbundene Steine nach R1 und R2. Claude legt aber auch mehr Steine; ohne Netzvorhersage je
+Zustand sagt das nichts ueber den Wertkopf.
+
+## par.10 Folgerung (Vorschlag, nichts gestartet)
+
+- Der Test stuetzt weder "das Wertziel ist der Hebel" noch "der Wertkopf ist hier in Ordnung". Fuer ein Verdikt braeuchte
+  es rund die vierfache Partienzahl (HERLEITUNG aus SE proportional 1/Wurzel n: Ziel KNE 1,0 in R1 statt 2,0) oder ein
+  schaerferes Mass.
+- Die Grenze aus par.7 bleibt der eigentliche Engpass: M* ist der Ausgang unter dem Spiel des Erzeugers. Ob ein besserer
+  Weiterspieler aus demselben Brett mehr holte, zeigt kein Rest auf Val-Partien, sondern nur ein Ausspiel mit staerkerer
+  Fortsetzung ab denselben Rundenenden (neue Partien, hier nicht erlaubt).
+- Ein Wertziel, das Legepunkte je Reihe und Spalte getrennt lernt, ist durch diesen Befund weder gestuetzt noch
+  widerlegt; als Beleg dafuer taugt diese Prereg nicht.
