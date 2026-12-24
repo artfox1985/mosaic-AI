@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Kennt der Rumpf von g4-b01 schon, welche Spalten und Reihen fertig werden (Lesekopf auf eingefrorenem Rumpf)? | Beleg: JA fuer "voll am Partieende" (par.7): ein linearer Lesekopf senkt den Log-Verlust gegen die Zaehltabelle von 0,253 auf 0,178 (3,87 Mio. Linien-Beobachtungen, g4-Val), die Zwischenschicht bringt kaum mehr. Fuer "voll am Ende der Folgerunde" traegt der Rumpf nur wenig ueber das Zaehlen hinaus (nicht linear lesbar). Ein Ausgang, der Abschluesse nur mitlernt, ist damit nicht begruendet. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Kennt der Rumpf von g4-b01 schon, welche Spalten und Reihen fertig werden (Lesekopf auf eingefrorenem Rumpf)? | Beleg: BERICHTIGT (par.9): NICHT ueber das Zaehlen hinaus. Der Gewinn aus par.7 (Log-Verlust 0,253 auf 0,178) entstand gegen eine Tabelle, die die Linie nicht kennt; gegen die Tabelle aus Runde, Linie und Fuellstand (0,172) ist der lineare Lesekopf nicht besser (3,87 Mio. Linien-Beobachtungen, g4-Val). -->
 <!-- OFFEN: keine -->
 <!-- DASHBOARD: teile=spalten -->
 
@@ -123,3 +123,20 @@ gebuchten Punktestand auf (0 Schritte).
 
 Der Rest zaehlt ab den 5 Startpunkten (Endstand = 5 + Summe der Zeilen). Am Partieende sind 11,1 % der Linien voll
 (g3-Val 7,8 %): die Lauf-Punkte entstehen ueberwiegend unterwegs, nicht aus fertigen Linien.
+
+## par.9 Berichtigung (2026-12-24): das Verdikt aus par.7 haelt nicht
+
+Die Zaehltabelle aus par.3 kennt Runde, Linienblock und Fuellstand, aber nicht, WELCHE Linie es ist. Voll werden fast
+nur die zwei linken Spalten und die zwei obersten Reihen (`docs/domain_knowledge.md` Abschnitt 7), und ein Lesekopf
+kennt die Linie ueber seinen Achsenabschnitt je Ausgang. Die Gegenprobe (`PREREG_entity_line_points_probe.md` par.5
+und par.8) rechnet dasselbe Ziel gegen eine Tabelle aus Runde, Linie und Fuellstand:
+
+- "voll am Partieende": Tabelle mit Linie 0,1717, linearer Lesekopf 0,1778 (s1) / 0,1768 (s2); Gewinn -0,0061
+  [-0,0079; -0,0044] / -0,0051 [-0,0068; -0,0033] nat je Beobachtung, 3.870.457 Beobachtungen.
+- Der Lesekopf mit Zwischenschicht (0,1693 / 0,1694) liegt knapp unter dieser Tabelle; ein Intervall dafuer ist nicht
+  gerechnet.
+
+**Berichtigtes Verdikt:** der Rumpf traegt "Linie wird voll" nicht linear lesbar ueber das hinaus, was Runde, Linie und
+Fuellstand hergeben. Die Lesart in par.7 ("weiss schon ab Runde 1 deutlich mehr") und der Satz, eine Gedankenstuetze
+haette wenig Neues zu lehren, sind zurueckgenommen. Fuer "voll am Ende der Folgerunde" ist die Gegenprobe nicht
+gerechnet; das Verdikt dort stand ohnehin bei "kaum ueber das Zaehlen hinaus". par.8 (Punktquellen) bleibt gueltig.
