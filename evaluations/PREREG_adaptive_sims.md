@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; Voraussetzung ist die Abweichungsmessung der Vorstufe (PREREG_entity_search_generations.md par.6b). -->
-<!-- OFFEN: Wiedervorlage bei der g5-Planung, Voraussetzungen par.5 pruefen (Vorstufe par.6b ist gelaufen, PREREG_entity_search_generations.md); Konzentration und Vorhersagbarkeit der Diskrepanz aus PREREG_search_prior_divergence_map.md par.6 Nr. 4 einbeziehen -->
+<!-- OFFEN: Wiedervorlage bei der g5-Planung, Voraussetzungen par.5 pruefen (Vorstufe par.6b ist gelaufen, PREREG_entity_search_generations.md); Konzentration und Vorhersagbarkeit der Diskrepanz aus PREREG_search_prior_divergence_map.md par.6 Nr. 4 einbeziehen; Idee Umschichten zwischen den Runden (par.6) nach den laufenden g4-Themen wieder vorlegen -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag
@@ -62,3 +62,33 @@ Verwandt: Ast T (automatische Knoepfe, dort zurueckgestellt, par.4g).
 **Nachtrag 2026-12-22:** die Vorfrage "wie stark konzentriert sich die Diskrepanz, und ist sie vor
 der Suche vorhersagbar" ist in `PREREG_search_prior_divergence_map.md` vorregistriert (par.3 Nr. 1
 und 4, Leseregel par.6 Nr. 4). Ihr Ergebnis gehoert zur Wiedervorlage bei der g5-Planung.
+
+## par.6 Idee: Sims zwischen den Runden umschichten (Nutzer 2026-12-25, nicht registriert, nichts gestartet)
+
+Nutzer: *"das was du dir sparen kannst in runde 4 und 5 kannst reinvestieren in runde 1 und 2"*, danach *"schreib es in die
+adaptive sims als idee. wir haben vorher noch genug andere themen in g4"*. Es ist die einfachste Form der Adaptivitaet:
+eine feste Verteilung je Runde statt je Entscheid. Geht ohne Engine-Umbau (`round_net_sims`, `r5_net_sims`), schliesst
+sich aber mit `node_kind_net_sims` aus (`engine/src/net_mcts/search_config.rs`, Spec-Leser).
+
+**Heutige Verteilung** (g4-b19s1 in Arena t126, 400 Partien, gelaufene Wurzel-Simulationen je Partie und Seite im
+Drafting, ohne Startsetzung; `tools/probes/node_sims_from_arena.py`; je Runde aus Suchen mal Sims je Zelle summiert):
+R1 rund 5.900, R2 6.100, R3 6.100, R4 5.700, R5 3.900.
+
+**Was gemessen ist:**
+
+- Runde 1 mit 16-facher Tiefe (6.400 statt 400): +3,78 Punkte je Partie, z +6,1, die Haelfte davon faellt erst in Runde 2
+  und 3 an (`PREREG_entity_round1_search_depth.md` par.7). Eine kleinere Dosis ist nicht gemessen.
+- Das umgekehrte Profil 50/150/700/700 verlor rund 3 Punkte (g1, 80 Paare, z rund -2;
+  `PREREG_entity_search_knobs.md` par.10.18).
+- An Runde 5 zu sparen hat in der 2D-Linie deutlich gekostet: 400 schlaegt 100 (z +7,56) und 200 (z +3,90)
+  (`PREREG_r5_net_vs_solver.md` par.6f, par.6h). Fuer das Entity-Netz nicht gemessen.
+- Was Sparen in Runde 4 kostet, ist nicht gemessen.
+
+**Rechnung (HERLEITUNG):** halbe Hauptentscheide in Runde 4 geben rund 2.700 Sims frei, das reicht fuer das 1,45-Fache in
+Runde 1. Bei gleichem Gewinn je Verdopplung (Annahme) waeren das rund +0,5 Punkte abzueglich des Verlusts in Runde 4, unter
+der Aufloesung von 80 Bloecken (SE 0,62). Doppelte Tiefe in Runde 1 ohne Gegenfinanzierung kostet rund 20 Prozent mehr
+Sims je Partie, vierfache knapp 60 Prozent.
+
+**Vorschlag, wenn das Thema drankommt:** zwei Arenen g4-b01 gegen sich selbst, je 2 Seeds und 200 Paare, Aufbau wie
+`PREREG_entity_round1_search_depth.md` par.2: (1) Runde 1 vierfach (1.600), (2) Runde 4 halb (200). Zusammen geschaetzt 5 bis
+6 Stunden CPU. Erst danach lohnt eine budgetgleiche Umschichtung oder der Bau von par.3. Leseregel vor dem Lauf festlegen.
