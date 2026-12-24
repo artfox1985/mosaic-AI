@@ -704,6 +704,52 @@ Daraus die Ziel-Kennzahl: **das MINIMUM der Abschlüsse über die sechs Reihen**
 nicht deren Summe und nicht die Länge. Jede Vollendung über dem Minimum ist aus
 Spaltensicht Überschuss – **das Zielprofil ist FLACHER, nicht länger.**
 
+### Realistisches Ziel: zwei Spalten und zwei Reihen (Nutzer 2026-12-24, mit Rechnung)
+
+Nutzer-Einschätzung: nicht alle Linien können voll werden; realistisch sind
+**2 volle Spalten und 2 volle Reihen**, eine Spalte ab Runde 2-3, Reihen nur
+oben und nur über Spezialfelder. Die Rechnung aus dem Vorrat stützt das
+(Regeln: `engine_manual.md`, Abschnitte 2, 3 und "Phase 2: Tiling"; ein Stein
+in Rasterzeile *i* kostet *i* Fabriksteine, fairer Anteil 105 / 2 = rund 52):
+
+| Ziel | Kosten | Summe |
+|---|---:|---:|
+| erste volle Spalte | 21 | 21 |
+| zweite volle Spalte | 21 | 42 |
+| dazu Zeile 1 voll (3 weitere Steine zu 1) | 3 | 45 |
+| dazu Zeile 2 voll (3 weitere Steine zu 2) | 6 | **51** |
+| dritte Spalte statt der Reihen | 21 | 63 |
+
+- Zwei Spalten plus die beiden obersten Reihen brauchen 51 der rund 52 Steine;
+  eine dritte Spalte liegt darüber. Spezialfliesen sparen je einen Stein,
+  Bonus-Chips ersetzen wenige (Abschnitt 4). Die Rechnung ist eine Obergrenze:
+  sie setzt passende Farben und rechtzeitig liegende Platten voraus.
+- Eine volle Zeile *i* kostet 5 × *i* Steine (5, 10, 15, 20, 25, 30) und braucht
+  mindestens eine Spezialfliese (Abschnitt 8): deshalb nur die oberen Reihen.
+- Erste Spalte: 21 Steine bei rund 10,5 je Runde, also nach Runde 2 bezahlt,
+  mit Verlusten nach Runde 3.
+
+**Stand des Netzes dagegen** (g4-Val, 2.000 Spieler-Partien aus 100 Dateien,
+Self-Play des Erzeugers g3-b31 mit Erkundungszügen, gezählt 2026-12-24 am
+Endbrett):
+
+| | Ziel | Mittel | erreicht das Ziel |
+|---|---:|---:|---:|
+| volle Spalten | 2 | 1,12 | 35 % der Spieler-Partien |
+| volle Reihen | 2 | 0,21 | 3 % |
+| beides zusammen | | | 18 von 2.000 (0,9 %) |
+
+- Voll werden fast nur die zwei linken Spalten (2.224 von 2.232) und die zwei
+  obersten Reihen (421 von 422); jede volle Reihe enthält 1 oder 2
+  Spezialfliesen (387 bzw. 35).
+- Die erste volle Spalte steht bis Runde 3 in 144 Spieler-Partien (7 %), in
+  868 (43 %) erst in Runde 5; Reihen werden fast nur in Runde 5 voll (415 von
+  422).
+- Die gelegten Steine kosten im Mittel 46,9 Fabriksteine (Median 47, Chips
+  nicht abgezogen): **das Budget ist fast ausgegeben, es wird nur nicht auf
+  Linien gebündelt.** Reguläre Steine je Rasterzeile 4,38 / 4,26 / 3,24 / 2,11 /
+  1,94 / 1,02. Das bestätigt die Überschrift oben mit dem heutigen Netz.
+
 ## 8. Struktur und Information
 
 ### Mosaic ist ein Spiel mit PERFEKTER Information und Zufallsknoten
