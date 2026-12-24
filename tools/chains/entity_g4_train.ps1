@@ -10,6 +10,7 @@
 # Die Umgebung (loeserfrei, Merkmalsformel 2, Chip-Gedaechtnis, Zwischenstufen-Block) kommt aus dem Rezept und gilt fuer ALLE
 # Schritte. Spec models/g4-<Cell>sN.spec.json = Suchform S ohne ST (evaluations/artifacts/g3_b31st_specs/p2_g3-b31sN_S.spec.json).
 # Zelle b14 (Dosisstufe D26, par.11d Nr. 10) ist eine reine Offline-Messung: nur Rumpf und Epochenwahl, keine Bloecke, kein Export.
+# Ein Aufruf mit nur EINEM Seed haengt _s<N> an Status, Epochenwahl und Laufzeit an.
 # Status logs/g4_<Cell>_train.status ("laeuft ...", "fertig ...", "FEHLER ..."); Laufzeit g4_<Cell>_chain_laufzeit.json.
 # Start im Terminal-Tab, ohne Pipe und Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b01 [-Seed 1,2] [-CacheOnly] [-DryRun]
@@ -17,24 +18,28 @@
 #   trainiert; die Epochenwahl wird aus dem Manifest neu bestimmt und muss zu einer vorhandenen Wahl passen.
 # -ResumeBody: Rumpf nach einem Abbruch am Zwischenstand models/alphazero_<Name>_p_resume.pth fortsetzen (train.py --resume);
 #   Seeds ohne Zwischenstand laufen normal von vorn, die letzte Epoche darf noch nicht liegen.
+# -StopAfterBody: Halt nach Rumpf und Epochenwahl (Laufzeit in g4_<Cell>_rumpf_laufzeit.json); weiter mit -SkipBody.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14", "b15", "b16")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$CacheOnly,
     [switch]$SkipBody,
     [switch]$ResumeBody,
+    [switch]$StopAfterBody,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $t0 = Get-Date
 $outArm = "g4-$Cell"
-$status = "logs/g4_$($Cell)_train.status"
-$choiceOut = "evaluations/artifacts/g4_$($Cell)_epoch_choice.json"
-$runtimeOut = "evaluations/artifacts/g4_$($Cell)_chain_laufzeit.json"
+# Ein einzelner Seed schreibt eigene Dateien (_s<N>), damit die Seeds einer Zelle in getrennten Aufrufen laufen koennen
+$tagSeed = if ($Seed.Count -eq 1) { "_s$($Seed[0])" } else { "" }
+$status = "logs/g4_$($Cell)$($tagSeed)_train.status"
+$choiceOut = "evaluations/artifacts/g4_$($Cell)$($tagSeed)_epoch_choice.json"
+$runtimeOut = "evaluations/artifacts/g4_$($Cell)$($tagSeed)_chain_laufzeit.json"
 New-Item -ItemType Directory -Force logs | Out-Null
 $script:step = "start"
 $script:cur = $outArm
@@ -83,11 +88,14 @@ if ($null -eq $cls) { Fail "Klasse $Cell fehlt im Rezept $recipePath" }
 $fileList = [string]$(if ($cls.file_list) { $cls.file_list } else { $recipe.common.file_list })
 $cacheFile = [string]$(if ($cls.cache_file) { $cls.cache_file } else { $recipe.common.cache_file })
 $trainList = $fileList -replace '\.txt$', '_train.txt'
-$bodyOnly = $Cell -in @("b14")
+$bodyOnly = ($Cell -in @("b14")) -or $StopAfterBody
+if ($StopAfterBody -and $SkipBody) { $problems += "-StopAfterBody und -SkipBody schliessen sich aus" }
+if ($StopAfterBody) { $runtimeOut = $runtimeOut -replace "_chain_laufzeit", "_rumpf_laufzeit" }
 $valList = "data/window_entity_g4_val.txt"
 $parityGlob = "data/selfplay_g3-b31s1-dice-v2-r1_*.pkl"
 $expectEpochs = [int]$(if ($null -ne $cls.epochs) { $cls.epochs } else { $recipe.common.epochs })
 
+if ($cls.row_mask -and -not (Test-Path $cls.row_mask)) { $problems += "fehlt: $($cls.row_mask)" }
 $plan = @()
 foreach ($s in $Seed) {
     $name = "$outArm" + "s$s"
@@ -154,7 +162,7 @@ if ($DryRun) {
         Write-Host "[DryRun] $($p.Name): Rumpf:"
         Write-Host "[DryRun] $(Format-Cmd $bodyArgs)"
         Write-Host "[DryRun] $($p.Name): Epochenwahl (kleinste policy_val_loss aus epoch_history von models/manifest_train_$($p.BodyName)_*.json, nach dem Rumpf) -> $choiceOut; Stufen mit <K> = gewaehlte Epoche:"
-        if ($bodyOnly) { Write-Host "[DryRun] nur Rumpf und Epochenwahl (Dosisstufe), keine Bloecke, kein Export"; continue }
+        if ($bodyOnly) { Write-Host "[DryRun] nur Rumpf und Epochenwahl (Dosisstufe oder -StopAfterBody), keine Bloecke, kein Export"; continue }
         Write-EntityBlockDryRun $p.BpTargets
         Write-Host "[DryRun] Copy-Item $($p.SpecSrc) $($p.Spec)"
     }

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1680,3 +1680,34 @@ ST in g4-b08 nicht, bleibt der Vergleich alt gegen neu gueltig, die Uebertragung
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
 Start der Folgerunde (`PREREG_entity_round_result_heads.md` par.11), und die Suche liest in R1 bis R4 diese Bloecke; T3 traefe
 nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. Wuerfel-Kontrast: zurueckgestellt.
+
+### par.12f ERGEBNIS Dosisstufe g4-b14 (2026-12-24): halbes Fenster schlechter, Policy und Wert sind datenhungrig
+
+Regel par.11d Nr. 10, beide Seeds, je Netz der Stand mit kleinster `policy_val_loss` (g4-b01 und g4-b14 je Epoche 4). Grundmenge: g4-Val 195.091
+Zustaende (146.803 mit Policy-Gewicht), g3-Val 197.992 (150.276), je 100 Dateien; weder g3-Val noch g4-Val liegt in einem der beiden
+Trainingsfenster (gezaehlt, Schnitt 0). Einheit: nats je Policy-Zustand, Wert-Brier je Zustand; Intervalle 95 Prozent, 1.000 Datei-Ziehungen.
+
+| Val-Satz | Groesse | b01 s1 / s2 | Rauschmass (Abstand der b01-Seeds) | b14 s1 / s2 | b14 minus b01, s1 | b14 minus b01, s2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| g4 | Policy-Verlust | 1,0920 / 1,0925 | 0,0004 | 1,1173 / 1,1159 | +0,0252 [0,0237; 0,0268] | +0,0235 [0,0219; 0,0253] |
+| g3 | Policy-Verlust | 1,2236 / 1,2219 | 0,0018 | 1,2401 / 1,2413 | +0,0165 [0,0147; 0,0180] | +0,0194 [0,0178; 0,0211] |
+| g4 | Wert-Brier | 0,1768 / 0,1775 | 0,0007 | 0,1803 / 0,1802 | +0,0035 [0,0018; 0,0051] | +0,0027 [0,0012; 0,0043] |
+| g3 | Wert-Brier | 0,1718 / 0,1711 | 0,0007 | 0,1751 / 0,1745 | +0,0033 [0,0015; 0,0051] | +0,0034 [0,0019; 0,0051] |
+
+**Lesart nach Regel:** das volle Fenster liegt auf BEIDEN Val-Saetzen, in beiden Seeds und bei beiden Groessen um mehr als das Rauschmass
+vorn: Policy- und Wertkopf sind datenhungrig, mehr Partien in g5 lohnen. Die Entropie der Ziele ist je Val-Satz fuer beide Netze dieselbe; die
+Differenz des Policy-Verlusts ist darum zugleich die des Ueberschusses, die Hoehe des Ueberschusses ist hier nicht berechnet.
+- **Bei gleicher Schrittzahl wird das halbe Fenster ueberlernt:** in g4-b14 steigt der Wert-Brier auf g4-Val bis Epoche 8 auf 0,1827 / 0,1841,
+  das Minimum liegt in Epoche 1 / 2; in g4-b01 faellt die Policy bis zur letzten Epoche. Gegen Epoche 8 waere der Abstand also groesser (Policy
+  +0,031 / +0,032), die Tabelle nimmt den fuer b14 guenstigeren Stand.
+- **Bei gleicher Epochenzahl** (b14 nach 4 von 8 Epochen) sind es halb so viele Schritte wie b01 nach 4: die Tabelle vergleicht damit nicht die
+  Endpunkte gleicher Schrittzahl, sondern je Netz den gewaehlten Stand, wie registriert.
+
+- **Je Runde (Bericht, Wert-Brier b14 minus b01, g4 s1/s2, g3 s1/s2):** R1 +0,0006 / +0,0019 / +0,0011 / +0,0015, R5 +0,0081 / +0,0063 /
+  +0,0049 / +0,0041. Der Nutzen der Daten ist in R1 klein und waechst zu den spaeten Runden.
+
+**Was das nicht zeigt:** keine Staerke (keine Arena, vorab so festgelegt), und keine Form der Kurve: zwei Punkte sagen nicht, wie viel eine
+weitere Verdopplung ueber 51.000 Trainingspartien hinaus noch bringt. Artefakte `dose_step_g4-b14s{1,2}_{g4,g3}val.json`,
+`g4_b14_epoch_choice.json`. Die Selbstpruefung auf g4-Val ist FAIL nur bei `value_val_loss` (bekanntes Muster, par.9a-2), Brier und
+`policy_val_loss` gleich dem Manifest; auf g3-Val ist sie
+FAIL, weil das Manifest die Werte des g4-Val traegt.

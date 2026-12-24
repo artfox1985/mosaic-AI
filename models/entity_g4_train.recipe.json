@@ -59,6 +59,14 @@
       "val_frac": 0.0385,
       "epochs": 8,
       "lr_t_max": 24
+    },
+    "b15": {
+      "description": "g4-b15 Ausflug, mit (par.12 Nr. 6): wie b01, gleich viele Zufallszeilen ausserhalb der Ausfluege auf Gewicht 0.",
+      "row_mask": "data/row_masks_g4_52k/excursion_with.npy"
+    },
+    "b16": {
+      "description": "g4-b16 Ausflug, ohne (par.12 Nr. 6): wie b01, Ausflugs-Records auf Gewicht 0.",
+      "row_mask": "data/row_masks_g4_52k/excursion_without.npy"
     }
   }
 }
