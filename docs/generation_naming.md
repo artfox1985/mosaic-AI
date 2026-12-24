@@ -433,5 +433,6 @@ eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekomme
   Kaltstart 2 Schichten, b05 Kaltstart 4 Schichten, b06 Weg C W+, b07 Weg C W-, b08 Korpus ohne ST warm, b09 Korpus ohne ST
   kalt. Lambda-Sweep (`PREREG_entity_g4_lambda_sweep.md`): b10 bis b13. b14 Dosisstufe D26
   (halbes Fenster, ohne Arena). b15 Ausflug mit, b16 Ausflug ohne (Zeilenmaske). b18 Policy-Klasse
-  mit umgebautem Weg C (g4-Plan par.12e), b17 vorgemerkt fuer eine dritte Dosisstufe. Naechste freie Nummer: `g4-b19`.
+  mit umgebautem Weg C (g4-Plan par.12e), b17 vorgemerkt fuer eine dritte Dosisstufe. b19 Wertkopf mit Linien-Teilen
+  (`PREREG_entity_line_parts_value_head.md`). Naechste freie Nummer: `g4-b20`.
 
