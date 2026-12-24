@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b06, g4-b07, g4-b15, g4-b16 mit Zeilenmaske fahren (par.12 Nr. 4 und 6); g4-b08 und g4-b09 fahren, der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
+<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Dosisstufe g4-b14 fahren (par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); punktarme Eroeffnung (par.12c): Folge nach dem Ergebnis von PREREG_entity_round1_search_depth.md -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1474,8 +1474,9 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b14 | Dosisstufe D26 | halbes Fenster, gleiche Schrittzahl (par.11d Nr. 10) | keine Arena, offline gegen g4-b01 |
 | g4-b15 | Ausflug, mit | Zufallszeilen auf Gewicht 0 | g4-b16 |
 | g4-b16 | Ausflug, ohne | Ausflugs-Records auf Gewicht 0 | g4-b15 |
+| g4-b18 | Weg C umgebaut (par.12e) | Policy-Klasse des Fensters von g4-b08 neu erzeugt | g4-b08 |
 
-Das sind elf feste Zellen (22 Trainings); g4-b03 ist entfallen.
+Das sind zwoelf feste Zellen (24 Trainings); g4-b03 ist entfallen. g4-b06 und g4-b07 laufen seit dem 2026-12-24 auf dem Fenster von g4-b18 (par.12e).
 
 1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
    Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
@@ -1651,6 +1652,29 @@ Kette `tools/chains/entity_g4_frozen_tessa.ps1`, Anweisung `tools/chains/entity_
 - dazwischen: kein Zuwachs gegen Tessa nachgewiesen.
 Die Hoehe ist mit g3-b30 (t106/t107, dort +16,85 fuer Seed 2) nicht direkt vergleichbar, dessen Spec war eine andere. Dazu die sechs
 Standard-Kennzahlen je Seite und die Elo-Kanten. Rauchtest auf der Hauptmaschine: 2 Partien, Golden 10/10, externe Startsetzung an.
+
+### par.12e Umgebauter Weg C: eigene Policy-Klasse und Zellen (registriert 2026-12-24 VOR Bau und Lauf)
+
+**Entscheid (Nutzer 2026-12-24):** geprueft wird der UMGEBAUTE Weg C (*"wir wollten ja den umgebauten weg c überprüfen"*), auf einer eigenen
+Neuerzeugung (*"die nehmen wir, weil dann haben wir mehr material für die dosistests"*), ohne ST auf der zweiten Maschine (*"Ja, so
+erzeugen"*). Bauform und Abnahme: `PREREG_deviation_diversity_rebuild.md` par.4 bis 6 und par.8; besteht der Umbau die Abnahme nicht, wird nicht erzeugt.
+
+**Korpus:** wie Klasse `compare-s1-policy` in `models/entity_g4_compare_generation.recipe.json` (Erzeuger g3-b31s1, Form S ohne ST, 14.400
+Partien, Basis-Seed 20400000, gleicher Chunk), einziger Unterschied der Knopf des Umbaus. Eigener Ordner, eigene Version. Kosten HERLEITUNG aus
+2,99 s je Partie (Lauf 3 des Vergleichskorpus, 3.000 Partien, 16 Threads): rund 12 h. **Eingebaute Pruefung:** gleiche Seeds heisst, eine
+Partie ohne neu gezogene Stelle muss der Partie des Vergleichskorpus Zug fuer Zug gleichen; tut sie das nicht, hat sich mehr geaendert als der Knopf.
+
+**Zellen:**
+- **g4-b18 gegen g4-b08:** gleiches Fenster ohne ST, nur die Policy-Klasse des Erzeuger-Seeds 1 ist neu. Frage: ist der umgebaute Weg C besser
+  als der alte? Leseregel der Arenen wie oben (80 Bloecke, z >= 2 / z <= -2).
+- **g4-b06 gegen g4-b07:** Zeilenmaske wie Nr. 4, aber auf dem Fenster von g4-b18 neu gebaut. Frage: nuetzt der umgebaute Weg C ueberhaupt?
+  Leseregel Nr. 7. Das Fenster ohne ST traegt nur EINEN Erzeuger-Seed in dieser Form; der andere bleibt in g4-Form mit altem Weg C und muss
+  in beiden Armen gleich behandelt werden, das legt der Maskenbau VOR dem Training fest.
+- Die Masken `wegc_with` und `wegc_without` aus Nr. 4 gehoeren zum alten Weg C und werden nicht verwendet. Die Ausflug-Masken bleiben gueltig.
+
+**Grenzen:** die Wuerfel-Klasse weicht ebenfalls ab und behaelt den alten Weg C. g4-b18 misst den Umbau im Rahmen ohne ST; traegt der Korpus ohne
+ST in g4-b08 nicht, bleibt der Vergleich alt gegen neu gueltig, die Uebertragung auf eine Erzeugung mit ST ist dann aber ungemessen.
+**Dosis:** die 14.400 Partien stehen danach auch fuer Dosisstufen bereit; Form und Zelle dafuer sind nicht festgelegt.
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
