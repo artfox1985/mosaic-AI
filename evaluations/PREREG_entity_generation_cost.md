@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST, Erzeugung entscheidet par.14 -->
-<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Vergleichskorpus ohne ST auf der zweiten Maschine erzeugen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
+<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); g4-b08 und g4-b09 auf dem Vergleichskorpus trainieren und gegen g4-b01 und g4-b04 spielen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -626,6 +626,12 @@ aussagekräftiger ist. aber da bin ich mir unsicher"*; Nutzer-Entscheid offen, V
   Kaltstart dasselbe Vorzeichen, ist der Befund belastbar; weichen sie ab, ist das Warmstart-Erbe sichtbar gemacht, und fuer
   das g5-Rezept zaehlt der Warmstart (so wird trainiert).
 - **ENTSCHIEDEN (Nutzer 2026-12-22: *"warm und kaltstart"*):** die Vergleichs-Trainings laufen in BEIDEN Formen. Offen bleibt nur, ob der Kaltstart je ersetzter Klasse eine eigene Zelle bekommt oder nur fuer ein Fenster laeuft (haengt an der Lesart der 20.000 Partien).
+
+**Vergleichskorpus liegt (2026-12-24, zweite Maschine):** `data/compare_g4_nost`, Suchform S ohne ST, Erzeuger g3-b31s1. Einheit Partien:
+Policy 14.400, Wuerfel 3.450, Ausflug 11.320 (geplant 11.300); laut Bericht 0 unvollstaendig, 0 doppelt. 2.917 Partiedateien, sha256 jeder Datei nach dem
+Kopieren gegen die Liste der zweiten Maschine geprueft, keine Abweichung. Vorbehalte aus dem Bericht: die Laufzeit der Ausflug-Klasse ist
+GEBREMST (Kopiervorgang daneben), zwei Pausen durch den Nutzer, zwei Policy-Manifeste ohne `laufzeit`-Block. Fuer einen Kostenvergleich taugt
+die Ausflug-Klasse damit nicht.
 
 ## par.15 Hebel 10 vorab: Thread-Skalierung und Heap-Verdacht (registriert 2026-12-22 VOR dem Lauf; Nutzer: *"Ja, nach Seed 1"*)
 
