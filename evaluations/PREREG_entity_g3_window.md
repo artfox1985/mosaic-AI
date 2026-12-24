@@ -49,7 +49,7 @@ einen eigenen Arm" unten gilt nicht fuer die Faktoren von Plan T und Plan S (`PR
 par.8 Nr. 1); dasselbe fuer den Ausschluss des faktoriellen Sweeps in par.5.
 
 - **Ast W** (mehrere Welten nur bei knappen Zuegen; Entwurf und Messplan in `PREREG_entity_search_knobs.md`
-  par.4b): ungemessen und ungebaut (Kopf dort). Entwurf: Zusatzwelten nur fuer die zwei Finalisten, Mittel der Q
+  par.4b): damals ungemessen und ungebaut; **gemessen 2026-12-24, verliert, bleibt aus** (dort par.4b). Entwurf: Zusatzwelten nur fuer die zwei Finalisten, Mittel der Q
   je Finalist, k = 2, Schwelle aus einem Schattenlauf; Arme W1 (Zusatzbudget) und W2 (gleiches mittleres Budget).
   Nach der Vormessung (`PREREG_ismcts_determinizations.md`, k = 4 signifikant schlechter) ist H0 oder ein Minus
   plausibel (so dort vermerkt).

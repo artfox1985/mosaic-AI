@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W: Schattenlauf W0 gemessen, Kipprate 13,9 Prozent, Schwelle 0,0135 gesetzt (par.4b); W2 und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast W: W2-Arena mit Schwelle 0,0135 und f 1,65 (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
+<!-- OFFEN: Ast W: Knopf `world_check` samt Sonden zurueckbauen, beim naechsten Wheel-Bau (par.4b); Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -150,6 +150,41 @@ Seiten sind derselbe Spieler, die Partien eines Paares also vermutlich gleich; d
   Regel: der groessere Wert, fuer beide Seeds. Bei Netz-Seed 2 bekommt die Basis damit rund 14 Prozent mehr Budget als
   gemessen noetig; das geht zulasten von Ast W. Artefakt `evaluations/artifacts/world_check_w2_cost_cpu.json` (Quellen
   `..._cpu_s1.json`, `..._cpu_s2.json`, je rund 640 s); die Kette `entity_g4_world_check_w2.ps1` liest es. Seite A spielt mit 659 Sims.
+
+**ERGEBNIS W2 (2026-12-24): Ast W VERLIERT, bleibt aus.** Seite A = g3-b31sN, alle Sims-Budgets mal 1,65 (659 Sims); Seite B =
+dasselbe Netz @400 mit `world_check` 1, Schwelle 0,0135. Tags t116 / t117, Arena-Seeds 20261474 / 20261475, je 200 Paare,
+Block 5, Margin B minus A in Punkten je Partie, SE ueber Blockmittel.
+
+| Netz-Seed | Siege B : A (Partien) | Punkte B / A | Margin B minus A | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 170 : 230 | 62,02 / 65,32 | -3,30 | 0,99 | -3,3 | 40 |
+| 2 | 169 : 231 | 62,53 / 66,60 | -4,07 | 1,00 | -4,1 | 40 |
+| **gepoolt** | **339 : 461** | 62,28 / 65,96 | **-3,69** | **0,70** | **-5,3** | **80** |
+
+Die Regel (z <= -2 verliert) ist klar erfuellt, beide Seeds einzeln ebenso. **W1 entfaellt** (nur vorgesehen, wenn W2 traegt).
+- **Wie oft W eingriff** (Zeile `[world_check]`, 800 Partien, Grundmenge gepruefte Drafting-Suchen der Seite B, n 56.406):
+  ausgeloest 28.647 (50,8 Prozent), Zug gekippt 7.538 (13,4 Prozent aller, 26,3 Prozent der ausgeloesten), rund 9 gekippte
+  Zuege je Brett und Partie. Die Schwelle verhielt sich also wie im Schattenlauf.
+- **Sechs Kennzahlen**, B minus A je Brett (800 Bretter je Seite). z der Punktgroessen aus den Paarmitteln
+  (`plate_points`), der Rundengroessen aus Blockmitteln (`rounds`); Spalten und Fuellung nur als Mittel ohne z:
+  1. Reihen: vollgemachte Musterreihen in R1 -0,10 (z -2,9) und R2 -0,12 (z -2,5), ab R3 kein Unterschied; gefuellte
+     Brettfelder 18,40 gegen 18,68.
+  2. Spalten: volle 1,13 gegen 1,20; groesste Hoehe 5,76 gegen 5,77; Spalten >= 4 2,31 gegen 2,36, >= 3 3,29 gegen 3,37.
+  3. Strafleiste: 9,68 gegen 8,90 Strafpunkte (+0,79, z 2,6); Zuege direkt auf die Strafleiste in R5 +0,17 (z 4,9).
+  4. Wertungsplatten: Endwertung -0,81 (z -2,9); je Kriterium (n Paare mit aktivem Kriterium): Vertikale Reihen -0,99
+     (z -2,4, 149), Spezialfelder -0,50 (z -2,1, 170); Diagonale -0,07, Eckplatten -0,15, Farbenreiche -0,03, Horizontale
+     -0,08, Mehrfarbige Felder -0,14, Aeussere Felder -0,16 (alle |z| < 2).
+  5. Eigene Punkte: 62,28 gegen 65,96; Legepunkte -1,74 (z -3,9).
+  6. Margin: -3,69 (Tabelle). Nach Runden R1 -0,08, R2 -0,10, R3 -0,87, R4 -0,86, R5 -0,96: der Rueckstand entsteht ab R3.
+- **Deutung (HERLEITUNG):** gemessen ist "Zusatzwelten gegen dieselbe Rechenzeit als normale Suche", nicht "Zusatzwelten
+  schaden". Ob W gegen die Basis @400 (W1) neutral oder schaedlich ist, bleibt offen. Der Befund passt zur Vormessung aus
+  `PREREG_ismcts_determinizations.md` (mehr Welten schlechter als eine). Ein Vorbehalt: f = 1,65 gab der Basis bei Netz-Seed 2
+  rund 14 Prozent mehr Budget als die Kostensonde dort verlangte; Netz-Seed 1, fuer den f passte, verliert ebenso.
+- **Knopf bleibt vorerst:** `world_check` liegt im eigenen Modul `engine/src/net_mcts/world_check.rs` und ist ohne Spec-Feld aus.
+  Der Rueckbau (samt Sonden, Ketten, Tests) braucht einen Wheel-Bau und gehoert zum naechsten.
+- Laufzeit 5.548,6 s / 5.872,2 s, 14 Threads, 13,9 / 14,7 s je Partie, GEBREMST (Training g4-b02 daneben). Artefakte
+  `evaluations/artifacts/g4_wcheck_t11{6,7}_*` (`_fixed200`, `_rounds`, `_columns`, `_plate_points`, `_chips`). Kein Elo-Eintrag
+  (gleiches Netz auf beiden Seiten).
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 

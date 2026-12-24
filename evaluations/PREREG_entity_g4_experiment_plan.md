@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3); Dosisstufe D26 registriert (par.11d Nr. 10). -->
-<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen neben Ast W, Umfang offen (par.5a); Netz-Audit Teile (5) und (6) nach g4-b01 (par.11d), dabei Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: g4-b02 und die Dosisstufe g4-b14 fahren (par.12, par.11d Nr. 10); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Zeilenmaske in die Rundenbloecke einhaengen, dann g4-b06, g4-b07, g4-b15, g4-b16 (par.12 Nr. 4 und 6); g4-b08 und g4-b09, sobald der Vergleichskorpus liegt (par.12 Nr. 5); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Netz-Audit Teile (5) und (6) nach g4-b01 (par.11d), dabei Engine-Version 2.0.0 beim naechsten Wheel-Bau (CHANGELOG.md, Unreleased); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -64,7 +64,7 @@ Nicht in Plan T4, mit Grund:
 | S2 | Abbau der Huelle ueber die Generationen (`envelope_search_c` 1,0 -> 0,5 -> 0), je Generation ein Arm "ohne Huelle" als Fortschrittsmass | `tools/chains/entity_path_to_2000_report.md` Abschnitt 5a, Stufe 3 (Vorschlag, NICHT registriert) | Spec-Feld vorhanden (`net_mcts.rs:1149`), kein Bau |
 | S3 | Entrauschte Policy-Ziele in der Erzeugung (mehrere Suchen je Stellung mitteln, ggf. nur R2-R4) | `PREREG_entity_g3_window.md` par.14 (Hebel 2) | NICHT gebaut; Engine, kostet Erzeugungszeit |
 | S4 | Korrektur Rest-Versatz Seite B | par.2 (bedingt) | NICHT gebaut; Spec-Feld |
-| S5 | Ast W / Tree Reuse in der Erzeugung | g3 Spur E und par.1 | je nach g3-Ergebnis |
+| S5 | Ast W / Tree Reuse in der Erzeugung | g3 Spur E und par.1 | Ast W ENTFAELLT (W2 2026-12-24: -3,69 Punkte je Partie, `PREREG_entity_search_knobs.md` par.4b); Tree Reuse je nach g3-Ergebnis |
 
 Die Lesart-Faktoren aus Plan S g3 (M4, Einpass, Profil) werden in g4 nicht neu gemessen, sondern nach par.1
 uebernommen.
@@ -292,6 +292,8 @@ setzbar").
 - **T6 als eigener Ast neben dem Plan:** Kaltstart mit 4 Entity-Schichten auf demselben Fenster, 2 Seeds, dazu als
   Vergleich ein Kaltstart mit 2 Schichten (sonst vermengt die Arena Tiefe mit Warmstart). Vorher pruefen, ob der
   native Inferenzpfad mehr als 2 Schichten liest (par.3, UNGEPRUEFT).
+- **NACHTRAG 2026-12-24 zu Plan S4: der Faktor Ast W ist heraus** (W2 verloren, `PREREG_entity_search_knobs.md` par.4b); es
+  bleiben Huellen-Abbau und `c_scale`, also hoechstens ein 2^2.
 - **Plan S4 (CPU, Arenen am g3-b31 mit der ST/H2/S-Spec): 2^3 voll, 8 Zellen zu je 2 Seeds**, Faktoren Ast W
   (`world_check` 2), Huellen-Abbau S2 (`envelope_search_c` 1,0 gegen 0,5) und `c_scale` (1,0 gegen 0,5; das
   Werkzeug nennt 0,269 als Gleichgewicht, par.11c, die Gegenprobe von 0,3 in der 2D-Linie verlor zehn Punkte
@@ -390,7 +392,7 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
    - T1 lambda je Runde und T4 Zielsicherheit (Mass `target_entropy`) als Faktoren von Plan T4. T1 liegt nach der
      Offline-Zahl in par.3 unter der Sichtbarkeit des Plans (par.5); es laeuft trotzdem mit, das Ergebnis wird mit
      diesem Vorbehalt gelesen.
-   - Ast W, mehrere Welten bei knappen Zuegen (`PREREG_entity_search_knobs.md` par.4b; gebaut 2026-12-13, Specs
+   - (GEMESSEN 2026-12-24, VERLIERT, bleibt aus) Ast W, mehrere Welten bei knappen Zuegen (`PREREG_entity_search_knobs.md` par.4b; gebaut 2026-12-13, Specs
      `models/g3-b15sN.spec.json`, nie gelaufen) als Kandidat von Plan S4. `models/g3-b15s1.spec.json` unterscheidet sich von
      der Champion-Spec in `world_check` 2 und `leaf_value_round_scale` (verglichen 2026-12-20); vor dem Lauf auf die
      Spec des g4-Erzeugers umziehen (UNGEPRUEFT, ob `world_check` mit ST zusammen laeuft).
