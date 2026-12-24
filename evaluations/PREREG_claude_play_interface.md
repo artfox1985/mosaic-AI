@@ -1937,10 +1937,32 @@ Siegquote von g4-b01 gegen g4-b02 nach dem Abstand nach Runde 3: 13 % bei 15 ode
 15 oder mehr Punkten Vorsprung (n = 86).
 
 **Lesart.** Der Verdacht traegt: das Netz eroeffnet zu punktarm, und im Schnitt holt es das spaeter nicht auf. Bezahlte
-Stapelzuege bringen ihren Preis im Mittel nicht zurueck. Die Kandidaten fuer einen Hebel sind, in dieser Reihenfolge: mehr
+Stapelzuege gehen mit einer schlechteren Endmarge einher (Einordnung im Abgleich unten). Die Kandidaten fuer einen Hebel sind, in dieser Reihenfolge: mehr
 fertige kurze Reihen in Runde 1, weniger Strafe in Runde 2 und 3, weniger bezahlte Stapelzuege.
 
 **Grenzen.** Das sind Zusammenhaenge, keine Eingriffe: wer schlechte Auslagen hat, zieht oefter vom Stapel und legt weniger.
 Ob eine andere Eroeffnung das Netz staerker macht, zeigt erst ein Arm in der gepaarten Arena. Claude spielte nur 5 Seeds.
 Die Arenen liefen ohne ST, die Partien gegen Claude mit ST (`tiling_leaf_enumeration`, `tiling_leaf_round5`). Laufzeit 4,6 s
 Wanduhr, ein Thread.
+
+#### Abgleich mit `PREREG_corpus_behaviour_audit.md` Arm B (2026-12-24, Nutzer: "gleich den widerspruch zum korpus-audit ab")
+
+Das Audit fand fuer den Sturz auf 0 in Runde 1 eine Differenz der Siegquote von -0,035, KI -0,103 bis +0,034 (268 Stuerze,
+v29-Erzeugung der 2D-Linie), und schloss das Muster ab. Dieselbe Frage an geloggten Arenen der Entity-Linie, je Brett gegen
+das Mittel desselben Modells in derselben Arena, SE ueber gemeinsame Seeds (`zero_fall_r1.py`, `zero_fall_r1.json`; Endstand
+auf allen 132.800 Brettern nachgerechnet). Sturz = fuenf bezahlte Stapelzuege in Runde 1:
+
+| Grundmenge | n Bretter | Stuerze | Siegquote nach Sturz, Differenz | Endmarge nach Sturz | Endmarge je bezahltem Stapelzug R1 |
+| --- | --- | --- | --- | --- | --- |
+| alle 166 geloggten `*_fixed200`-Arenen | 132.800 | 1.268 | -0,082 (SE 0,013) | -4,1 (0,5) | -0,66 (0,05) |
+| davon t120 bis t123 (beide Seiten) | 3.200 | 24 | -0,286 (0,072) | -14,8 (3,8) | -1,5 (0,3) |
+
+**Kein Widerspruch in den Zahlen:** -0,082 liegt im Intervall des Audits. Das Audit war zu klein, um acht Prozentpunkte zu
+sehen; "kein Unterschied nachgewiesen" ist dort belegt, "kostet nichts" nicht. Andere Linie und Self-Play statt Arena
+bleiben als Unterschied bestehen.
+
+**Berichtigung der Nachmessung oben:** ein bezahlter Stapelzug in Runde 1 kostet sofort 1 Punkt, am Ende fehlen ueber alle
+Arenen im Mittel 0,66. Ein Teil des Preises kommt also zurueck, nicht der ganze. In den vier g4-Arenen ist der Zusammenhang
+staerker, dort stuetzen ihn aber wenige Bretter mit vielen Zuegen (24 Stuerze). Stuerze sind selten (1,0 % der Bretter) und
+erklaeren den fruehen Rueckstand von g4-b01 nicht. Auch das sind Zusammenhaenge, keine Eingriffe. Laufzeit 52 s Wanduhr,
+sechs Prozesse.
