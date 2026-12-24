@@ -340,8 +340,8 @@ Nutzer, woertlich: *"Es wird jedes trainierte/gespeicherte Modell mit dem suffix
   den Arm dort im selben Zug eintragen; eine Prereg-Zeile "ohne eigene Nummer" hebt die
   Namensregel nicht auf (Vorschlag aus Memory-Bericht 1, Prereg-Praxis nicht gegengelesen).
 * **Anzeigename des Champions:** `g3-b18s2_leafeu` heisst in der GUI **Sumsi** (Nutzer
-  2026-12-18, `PREREG_entity_g4_experiment_plan.md` Absatz 8, `display_name` im Manifest
-  `models/frozen_champions/g3-b18s2/manifest.json`); Tessa bleibt der Anzeigename von `v35-b16`.
+  2026-12-18, `PREREG_entity_g4_experiment_plan.md` Absatz 8; das Artefakt
+  `models/frozen_champions/g3-b18s2` ist seit 2026-12-24 geloescht, restic `bb27f71a`); Tessa bleibt der Anzeigename von `v35-b16`.
 * **Die Spec heisst nach dem Modell** (`models/gN-bXX.spec.json`), wie `models/v35-b16*.spec.json`.
 * **Umbenennung am 2026-12-02** fuer den ganzen Bestand, nummeriert nach dem Zeitstempel des
   Trainings-Manifests (A1-Saves ohne Manifest nach Dateizeit), Werkzeug

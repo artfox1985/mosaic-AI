@@ -1047,8 +1047,13 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    (`export_onnx.py --version g3-b31sN --margin-leaf-mode eu --margin-moments`), Kennung `mosaic.feature_formula` 2;
    gegen `..._leafeu.onnx` auf 8 Zufallseingaben je Seed alle gemeinsamen Ausgaenge gleich (max. Abweichung 0),
    dazu `value_m1` / `value_m2`. Ohne den Export schriebe die Suche `root_margin_mean` / `root_margin_sq_mean`
-   nicht (`PREREG_entity_g3_window.md` Nr. 1 PFLICHT (2)). g3-b31 wird NICHT eingefroren (Nutzer: *"nein zum
-   einfrieren"*), wie g2-b90 in g3. Elo-Register: Nutzer *"ja zum register"* fuer t110/t111; eingetragen mit eigenen
+   nicht (`PREREG_entity_g3_window.md` Nr. 1 PFLICHT (2)). g3-b31 wurde am
+   2026-12-20 NICHT eingefroren (Nutzer: *"nein zum einfrieren"*), wie g2-b90 in g3. **Ueberholt am 2026-12-24** (Nutzer:
+   *"mach mir sobald möglich g3-b31 zum frozen champ"*): Artefakt `models/frozen_champions/g3-b31s1`, Spec in Suchform S
+   ohne ST (Form von t120), Wheel `b83369b9...`; Seed 1, weil er Gegner in t120 und Erzeuger des Vergleichskorpus ist,
+   nicht weil er staerker waere (nicht belegt). `models/champion.txt` (GUI) ist davon nicht beruehrt. Auf Freigabe des
+   Nutzers (2026-12-24) geloescht: `models/frozen_champions/g3-b18s2` und `models/frozen_champions/v35-b16_prewega`
+   (Bruecken-Artefakt, Aufgabe erledigt); je 7 von 7 Dateien ohne venv in restic `bb27f71a`. Elo-Register: Nutzer *"ja zum register"* fuer t110/t111; eingetragen mit eigenen
    Knoten `g3-b30sN_sth2` gegen `g3-b31sN_sth2` (`evaluations/elo_history.csv`, Nachtrag 2026-12-21), weil g3-b30sN im
    Register mit der Spec OHNE ST steht (t106/t107) und t110/t111 mit ST und H2 liefen (Specs
    `evaluations/artifacts/g3_b31_specs/`, Diff geprueft).

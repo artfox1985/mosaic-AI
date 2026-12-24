@@ -214,6 +214,11 @@ Runde 5) +0,52 (z 2,93, par.4i-h-5); eine gepaarte Arena desselben Netzes mit un
   `models/<champion>.spec.json` mit ST, getrennt von der Arena-Spec; die Arena-Ketten muessen dann ausdruecklich die
   Spec ohne ST nennen. Der heutige GUI-Champion `g3-b18s2` hat in `models/g3-b18s2.spec.json` kein ST-Feld, spielt also
   ohne ST.
+  **Umgesetzt 2026-12-24** (Nutzer: *"fürs gui lass mit st spielen. für alles andere ohne st"*): die GUI-Spec heisst
+  `models/<ONNX-Stamm>.spec.json` MIT Endung `_leafeu` (`find_champion_spec` sucht sie zuerst), die Arena-Spec ohne
+  Endung bleibt ohne ST. Erste Datei: `models/g3-b18s2_leafeu.spec.json` = `models/g3-b18s2.spec.json` plus
+  `tiling_leaf_enumeration` 1 und `tiling_leaf_round5` 1. Die Spielstaerke von g3-b18 mit ST ist nicht gemessen
+  (par.2c mass g3-b31).
 - **Kosten (HERLEITUNG):** t108 11,26 s je Partie (4.502 s fuer 400 Partien, 14 Threads, S auf einer Seite); mit ST auf
   einer Seite aehnlich, rund 1,3 h je Seed, rund 2,5 h fuer beide, exklusiv auf der Hauptmaschine oder ein Seed auf der
   Zweitmaschine nach Seed 2. Laufzeit ins Artefakt.
