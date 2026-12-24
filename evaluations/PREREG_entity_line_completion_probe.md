@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kennt der Rumpf von g4-b01 schon, welche Spalten und Reihen fertig werden (Lesekopf auf eingefrorenem Rumpf)? | Beleg: registriert 2026-12-24 vor dem Lauf; Vortest zum Spalten/Reihen-Wertkopf, Leseregel par.4. -->
-<!-- OFFEN: Lesekopf-Sonde laufen lassen; Verdikt nach par.4 -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Kennt der Rumpf von g4-b01 schon, welche Spalten und Reihen fertig werden (Lesekopf auf eingefrorenem Rumpf)? | Beleg: JA fuer "voll am Partieende" (par.7): ein linearer Lesekopf senkt den Log-Verlust gegen die Zaehltabelle von 0,253 auf 0,178 (3,87 Mio. Linien-Beobachtungen, g4-Val), die Zwischenschicht bringt kaum mehr. Fuer "voll am Ende der Folgerunde" traegt der Rumpf nur wenig ueber das Zaehlen hinaus (nicht linear lesbar). Ein Ausgang, der Abschluesse nur mitlernt, ist damit nicht begruendet. -->
+<!-- OFFEN: keine -->
 <!-- DASHBOARD: teile=spalten -->
 
 # Vortest: liest ein Lesekopf Spalten- und Reihenabschluesse aus dem Rumpf?
@@ -64,3 +64,62 @@ bei "kennt es nicht" ist ein Abschluss-Ausgang die naheliegende Form der Gedanke
 Aus denselben Records: Anteil der Endpunkte je Quelle (waagrechte Laeufe, senkrechte Laeufe, Einzelsteine,
 Spezialfelder, Rest = Endwertung der Platten minus Strafen und Stapelzuege), Mittel je Spieler und Partie auf g4-Val;
 dazu der Anteil der Linien, die am Partieende voll sind.
+
+## par.7 Ergebnis (Lauf 2026-12-24)
+
+Sonde `tools/probes/line_completion_probe.py`, Artefakt `evaluations/artifacts/line_completion_probe_g4-b01.json`.
+Laufzeit: Rumpfvektoren und Ziele 568 s Wanduhr im ersten Lauf (4 Threads, GPU), Auswertung des gueltigen Laufs 201 s;
+beides GEBREMST (CPU-Arena und GPU-Arbeiten daneben).
+
+**Abweichung vom ersten Lauf (Mangel der Sonde, kein Befund):** der erste Lauf trainierte die Lesekoepfe fest 30 Epochen.
+Der lineare Lesekopf war damit nicht ausgelernt (beste Epoche = letzte, Log-Verlust 0,392 und damit schlechter als die
+Zaehltabelle); die Leseregel haette daraus "nicht linear lesbar" gemacht. Gueltig ist der zweite Lauf auf denselben
+Rumpfvektoren: Training bis zum Stillstand auf den Rueckhalte-Dateien (15 Epochen ohne Verbesserung, Lernrate 3e-3,
+Batch 1.024); der lineare Lesekopf endet in Epoche 53 (s1) bzw. 44 (s2). Ziele, Vergleich und Leseregel unveraendert.
+Das Artefakt des ersten Laufs liegt als `line_completion_probe_g4-b01_run1_undertrained.json` daneben.
+
+**Grundmenge, gezaehlt:** Pruefung auf g4-Val, 161.657 Zustaende der Runden 1 bis 4 aus 100 Dateien, 3.870.457
+Linien-Beobachtungen (Zustand mal offene Linie); Training auf g3-Val, 164.569 Zustaende. Rumpfbreite 512. Anteil
+"voll am Partieende" unter den offenen Linien 10,8 %, "voll am Ende der Folgerunde" 3,7 %.
+
+| Ziel | Netz | Log-Verlust Tabelle | linear | Zwischenschicht | Gewinn linear [95 %] | Zugewinn Zwischenschicht | AUC Tab. / lin. / Zw. |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| voll am Partieende | s1 | 0,2525 | 0,1778 | 0,1693 | +0,0747 [+0,0705; +0,0786] | +0,0086 | 0,860 / 0,950 / 0,953 |
+| voll am Partieende | s2 | 0,2525 | 0,1768 | 0,1694 | +0,0757 [+0,0715; +0,0797] | +0,0074 | 0,860 / 0,951 / 0,953 |
+| voll Ende Folgerunde | s1 | 0,0824 | 0,0816 | 0,0688 | +0,0008 [-0,0010; +0,0025] | +0,0128 | 0,958 / 0,972 / 0,975 |
+| voll Ende Folgerunde | s2 | 0,0824 | 0,0811 | 0,0688 | +0,0013 [-0,0004; +0,0030] | +0,0123 | 0,958 / 0,972 / 0,975 |
+
+Einheit: nat je Linien-Beobachtung; Intervall aus dem Datei-Bootstrap.
+
+**Leseregel par.4:**
+
+- **Voll am Partieende: "Rumpf kennt es"**, beide Seeds. Der lineare Gewinn liegt klar ueber 0, die Zwischenschicht
+  bringt 10 bis 12 % davon dazu (Schwelle ein Viertel). Der Gewinn ist frueh am groessten: Runde 1 +0,125, Runde 2
+  +0,089, Runde 3 +0,060, Runde 4 +0,034 (s1). Eichung des linearen Lesekopfs: im mittleren Bereich etwas zu
+  vorsichtig (sagt 0,25, es treten 0,36 ein; sagt 0,45, es treten 0,54 ein), ab 0,65 passend.
+- **Voll am Ende der Folgerunde: "im Rumpf, aber nicht linear lesbar"**, beide Seeds, bei kleinem Betrag: der lineare
+  Lesekopf liegt gleichauf mit der Zaehltabelle, die Zwischenschicht holt +0,013. In Runde 1 bis 3 ist die Zaehltabelle
+  kaum zu schlagen (Log-Verlust 0,001 / 0,029 / 0,089), weil eine Linie dort fast nie in der Folgerunde voll wird; in
+  Runde 4, wo beide Ziele zusammenfallen, gewinnt der lineare Lesekopf +0,032.
+
+**Lesart:** der Rumpf weiss schon ab Runde 1 deutlich mehr darueber, welche Spalten und Reihen fertig werden, als Runde
+und Fuellstand hergeben, und zwar linear lesbar. Die "Gedankenstuetze" als Ausgang, der nur mitlernt, haette wenig Neues
+zu lehren. Offen bleibt (par.5): ob Wertkopf und Suche dieses Wissen nutzen, und ob "erreicht" hier "erreichbar"
+unterschaetzt.
+
+## par.8 Beigabe: woher die Punkte kommen
+
+Mittel je Spieler und Partie, 2.000 Spieler-Partien je Satz; die Zerlegung ging in allen Partien ohne Abweichung vom
+gebuchten Punktestand auf (0 Schritte).
+
+| Quelle | g4-Val Punkte | Anteil | g3-Val Punkte | Anteil |
+| --- | --- | --- | --- | --- |
+| senkrechte Laeufe (Spalten) | 28,8 | 46 % | 24,7 | 47 % |
+| waagrechte Laeufe (Reihen) | 25,8 | 41 % | 22,7 | 43 % |
+| Spezialfelder | 6,2 | 10 % | 5,4 | 10 % |
+| Einzelsteine ohne Nachbarn | 4,3 | 7 % | 4,7 | 9 % |
+| Rest (Plattenwertung minus Strafen und Stapelzuege) | -7,1 | -11 % | -10,1 | -19 % |
+| Endstand | 62,9 | | 52,5 | |
+
+Der Rest zaehlt ab den 5 Startpunkten (Endstand = 5 + Summe der Zeilen). Am Partieende sind 11,1 % der Linien voll
+(g3-Val 7,8 %): die Lauf-Punkte entstehen ueberwiegend unterwegs, nicht aus fertigen Linien.
