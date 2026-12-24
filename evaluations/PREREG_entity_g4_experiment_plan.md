@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Standort gegen die eingefrorene Tessa, t132 bis t135 auf der zweiten Maschine (par.12d); Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1657,6 +1657,32 @@ Kette `tools/chains/entity_g4_frozen_tessa.ps1`, Anweisung `tools/chains/entity_
 - dazwischen: kein Zuwachs gegen Tessa nachgewiesen.
 Die Hoehe ist mit g3-b30 (t106/t107, dort +16,85 fuer Seed 2) nicht direkt vergleichbar, dessen Spec war eine andere. Dazu die sechs
 Standard-Kennzahlen je Seite und die Elo-Kanten. Rauchtest auf der Hauptmaschine: 2 Partien, Golden 10/10, externe Startsetzung an.
+
+**ERGEBNIS (2026-12-24, zweite Maschine, 12:04 bis 18:09; Hashes der vier Artefakte gleich, Golden 10/10, Handshake Cross-Aera wie erwartet).**
+Einheit Punkte je Partie, Margin Netz minus Tessa, je 400 Partien, 40 Bloecke zu 5 Seeds:
+
+| Lauf | Netz | Siege | Punkte Netz / Tessa | Margin | SE | z |
+| --- | --- | --- | --- | --- | --- | --- |
+| t132 | g4-b01s1 | 366:34 | 67,3 / 44,8 | +22,46 | 1,19 | 18,9 |
+| t133 | g4-b01s2 | 355:45 | 68,7 / 46,8 | +21,87 | 1,24 | 17,6 |
+| t134 | g3-b31s1 | 327:73 | 62,9 / 47,0 | +15,88 | 1,30 | 12,2 |
+| t135 | g3-b31s2 | 347:53 | 67,0 / 47,3 | +19,71 | 1,10 | 17,8 |
+
+**D = +4,37 (SE 1,09, z +4,0, 80 Bloecke): der Generationsschritt haelt gegen einen fremden Gegner.** Je Seed +6,58 (z +4,6) und +2,16
+(z +1,4); Seed 2 traegt fuer sich allein nicht. Verhaeltnis D / 12,11 = 0,36: gegen Tessa kommt gut ein Drittel des direkten Abstands an. Ein
+Teil davon ist Saettigung (g3-b31 gewinnt schon 84 Prozent), der Anteil ist nicht gemessen.
+
+**Leiter (Bradley-Terry-Fit des Registers, `v35-b16_frozen` 1662):** g4-b01 s1 2098, s2 2090, **Mittel 2094 [2024; 2174]**; g3-b31 (Form S) 1911 /
+1942, Mittel 1926 [1857; 2000]; g4-b02 2120 / 2110, Mittel 2115 [2039; 2198], gegen g4-b01 kein nachgewiesener Unterschied (par.12b). Intervalle 95
+Prozent, 443 Bootstrap-Ziehungen mit Block-Einheiten. **Die Marke 2000 ist damit fuer g4-b01 ueberschritten.** Grenze: g4 haengt nur ueber Tessa
+an der Leiter; Anker-Kante und Kante gegen den Vorgaenger-Champion stehen aus und gehoeren zur Promotion.
+
+**Kennzahlen je Brett** (Mittel der Seeds, g4-b01 / g3-b31, in Klammern Tessa in denselben Partien): volle Spalten 1,38 / 1,31 (0,73 / 0,74); Spalten
+>= 3 3,48 / 3,46, >= 4 2,47 / 2,42; vollgemachte Musterreihen 17,67 / 17,47 (15,82 / 15,99); Strafpunkte -15,12 / -14,98 (-13,70 / -13,75); Plattenpunkte
+gesamt 10,85 / 9,96 (5,39 / 5,96), davon Vertikale 11,38 / 10,36, Mehrfarbige 4,63 / 4,01, Aeussere 10,84 / 10,63, Ecken 10,07 / 9,80,
+Horizontale 0,87 / 0,73, Diagonale 0,58 / 0,61, Farbenreiche 0,26 / 0,32, Spezialfelder -9,34 / -9,57; Punkte 67,98 / 64,96; Margin +22,16 / +17,79.
+Volle Zeilen liefert `referee_arena_summary.py` nicht. Artefakte `evaluations/artifacts/g4_frozen_tessa_t13*` samt `_summary.json`, Bericht
+`report_g4_frozen_tessa.md` daneben.
 
 ### par.12e Umgebauter Weg C: eigene Policy-Klasse und Zellen (registriert 2026-12-24 VOR Bau und Lauf)
 
