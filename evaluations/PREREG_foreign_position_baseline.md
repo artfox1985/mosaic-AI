@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: vorregistriert 2026-12-23 (Nutzer "ja, Basislinie auf g3-b31 vorregistrieren"); Dosis gezaehlt: 75,6 % der Drafting-Entscheide der Weg-C-Klasse liegen hinter der Abweichung, 39,3 % der Ausflug-Klasse in Ausflugspartien (par.3 Nr. 0); Sonde gebaut und im Rauchtest (par.5), Hauptlauf steht aus (Zweitmaschine, freigegeben 2026-12-23); Leseregel par.6 bestaetigt 2026-12-23. -->
-<!-- OFFEN: Hauptlauf auf der Zweitmaschine (tools/chains/position_probes_remote.md), Fenster nach dem Vergleichskorpus der g4-Kette; Sonde schreibt das Verdikt noch nicht selbst (par.6 auswerten) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie viel schlechter bewertet und spielt der Erzeuger g3-b31 Stellungen fremder Spieler und Stellungen nach groben Fehlern als eigene, gemessen an einer Referenzsuche, und wie viel Korpus liegt heute hinter einer Abweichung? | Beleg: kein Problem gezeigt; P-Stufen klar unter einem Generationsschritt, F-Stufen unentschieden nur wegen F1 (Aufschlag minus D_gen -0,0008 Brier, CI-Obergrenze +0,00004), F2 und F3 darunter (par.7); Dosis par.3 Nr. 0. -->
+<!-- OFFEN: keine -->
 # Basislinie: Fremdheitsaufschlag des Erzeugers g3-b31
 
 ## par.1 Auftrag und Bezug
@@ -174,4 +174,50 @@ Die Schwellen sind Setzungen; gelesen wird die CI. Entscheidend ist der Wertfehl
 ## par.7 Stand
 
 2026-12-23: vorregistriert. Dosis-Zaehlung (par.3 Nr. 0) gestartet; Sonde seither gebaut, Rauchtest und Schalter-Nachtrag in par.5
-(Commit `2ca03d90`); Hauptlauf steht aus.
+(Commit `2ca03d90`).
+
+**2026-12-24: Hauptlauf auf der Zweitmaschine** (`tools/chains/position_probes_remote.md`, Stand `6e7a81a3`; Artefakt
+`evaluations/artifacts/foreign_position_baseline_remote.json`, sha256 `3ed0fb72...` beim Abholen gegen die Hashliste
+gleich). Einheit Wertfehler: Brier (Netzwert minus Referenzwert)^2 je Stellung; Grundmenge je Stufe die Stellungen
+der Stufe, Bootstrap ueber Dateien. n je Stufe und Netz: F0, F1, F2, F3 je 2.000; F0B und F0V 1.448 (Vollknoten aus
+F0); P1 1.959, P3 1.897 (36 bzw. 51 Stellungen mit nur einem legalen Zug ohne Wert, 5 bzw. 52 nach dem Gang nicht
+mehr im Drafting). Brueckenfehler 0 in F3 und F0B.
+
+Wertfehler g3-b31 (Brier): F0 0,00228, F1 0,00541, F2 0,00493, F3 0,00512, P1 0,00366, P3 0,00360.
+`D_gen` (g2-b90 auf F0 minus g3-b31 auf F0) 0,00391.
+
+**Vergleich mit `D_gen`.** Aufschlag(X) minus `D_gen` ist Fehler_g3(X) minus Fehler_g2(F0) (der F0-Fehler von g3-b31
+kuerzt sich). CI dafuer: Bootstrap ueber Dateien, 10.000 Ziehungen, ungepaart fuer F1 bis F3 (andere Dateien als F0),
+gepaart fuer P1 und P3 (aus denselben F0-Dateien); Auswertungsschritt dieser Registrierung (`tools/probes/baseline_vs_dgen.py`), nicht in der Sonde (die
+Sonde schreibt nur die konservative Spanne aus addierten Einzel-CIs, Feld `aufschlag`, die ueberall breiter ist):
+
+| Stufe | Aufschlag g3-b31 | Aufschlag minus D_gen | 95-%-CI |
+| --- | --- | --- | --- |
+| F1 (g2-b90s1) | 0,00313 | -0,00078 | [-0,00161; +0,00004] |
+| F2 (g1-b58-g3) | 0,00265 | -0,00126 | [-0,00206; -0,00047] |
+| F3 (Tessa, Vollknoten) | 0,00284 | -0,00107 | [-0,00203; -0,00005] |
+| P1 | 0,00138 | -0,00253 | [-0,00314; -0,00199] |
+| P3 | 0,00131 | -0,00260 | [-0,00324; -0,00199] |
+
+Brueckenfehler auf F0 (F0B minus F0V): -0,000006 Brier, Spanne [-0,00048; +0,00048], nicht signifikant; F3 wird
+deshalb direkt gelesen.
+
+**Verdikt nach par.6:**
+- **P-Stufen (grobe Fehler, Mangel 2): kein Problem gezeigt.** P1 und P3 liegen mit CI ganz unter `D_gen`, ein
+  grober Fehler kostet g3-b31 rund ein Drittel eines Generationsschritts.
+- **F-Stufen (fremder Stil, Mangel 3): unentschieden.** F2 und F3 liegen ganz darunter, F1 verfehlt die Regel um
+  0,00004 Brier an der CI-Obergrenze. Keine Stufe liegt ueber `D_gen`.
+- **Insgesamt:** "Problem gezeigt" trifft nirgends zu; "kein Problem gezeigt" verfehlt die Regel nur an F1. Fremd sein
+  kostet g3-b31 ueberall weniger, als eine Generation einbringt (Punktwerte 20 bis 68 Prozent von `D_gen`). Fuer
+  `PREREG_deviation_diversity_rebuild.md` heisst das: der Weg-C-Umbau bekommt aus dieser Messung KEINEN Vorrang; er
+  bleibt Absicherung, nicht Engpass.
+
+Mitgelesen: Policy-KL g3-b31 liegt auf F1, F2, P1, P3 UNTER F0 (Lesart, ungeprueft: dort liegt der Prior naeher an der
+Referenzsuche), auf F3 darunter mit CI bis +0,003; Zuguebereinstimmung mit der Referenz 0,63 bis 0,66 in allen Stufen (F0 0,646).
+Beschreibend (par.6 letzter Punkt): g2-b90 hat auf F3 0,0178 Brier, gegen 0,0062 auf F0 und 0,0188 auf seinem eigenen
+Korpus F1; sein Aufschlag auf Tessa gegenueber dem eigenen Korpus ist -0,0009 [-0,0044; +0,0026], der von g3-b31
++0,0028. Hinweis auf Verengung ueber die Generationen, kein Beleg.
+
+Laufzeit (exklusiv laut Bericht, alle Kerne): 15.359 s fuer 13.391 Stellungen je Netz, 1,15 s je Stellung; die Zeit
+je Stellung steigt von 0,55 s (F0) bis 2,41 s (F0B), cpu_s/wanduhr_s 3,4 von 16 Kernen. Ein Defender-Schnellscan lief
+in den letzten rund 13 min.

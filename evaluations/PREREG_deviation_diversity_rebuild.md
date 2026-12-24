@@ -13,7 +13,8 @@ Nutzer 2026-12-23 zur Frage, ob die Stellen- und Zugwahl fachlich so sinnvoll si
 Prereg so umstellen"*, also: eigene Zugwahl fuer Weg C und ein Vielfaltsmass in der Abnahme (par.2b, par.3).
 
 Ob die heutige Vielfalt ueberhaupt zu wenig ist, misst vorab `PREREG_foreign_position_baseline.md` (Basislinie
-auf g3-b31, 2026-12-23). Diese Prereg regelt NUR Bauform und Abnahme. Ob Weg C nuetzt, entscheiden der Trainings-Kontrast
+auf g3-b31, 2026-12-23). Ergebnis 2026-12-24 (dort par.7): kein Problem gezeigt, P-Stufen klar und F2/F3 unter einem
+Generationsschritt, F1 knapp unentschieden; der Umbau bekommt daraus keinen Vorrang. Diese Prereg regelt NUR Bauform und Abnahme. Ob Weg C nuetzt, entscheiden der Trainings-Kontrast
 (`PREREG_entity_deviation_excursion_benefit.md` par.10.6) und die Robustheits-Messung (dort par.10.8).
 
 ## par.2 Ausgangslage (geprueft im Code 2026-12-22/23)

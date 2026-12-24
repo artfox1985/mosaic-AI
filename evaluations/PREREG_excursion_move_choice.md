@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: vorregistriert 2026-12-23 (Nutzer "messen, und gegebenenfalls auf unsere situation anpassen"), Engine-Einstieg und Sonde gebaut (par.4), Hauptlauf steht aus (Zweitmaschine, freigegeben 2026-12-23); Leseregel par.5 bestaetigt 2026-12-23. -->
-<!-- OFFEN: Hauptlauf auf der Zweitmaschine (tools/chains/position_probes_remote.md), Fenster nach dem Vergleichskorpus der g4-Kette; bei neuem Sieger Knopf nur fuer den Ausflug (par.6) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Liefert die heutige Zugwahl des Ausflugs (bester von bis zu 6 Kandidaten nach Netzwert) an Diskrepanz-Stellen mehr lernbaren Fehler bei plausiblem Zug als eine Ziehung aus dem Prior (KataGo-Temperatur) oder der zweitbeste Zug der Suche? | Beleg: R0 bleibt (par.7): die heutige Zugwahl liefert den groessten Wertfehler (b), R1-R0 -0,0017 und R2-R0 -0,0028 Brier mit CI ganz unter 0, n = 1.000 Stellen, Zweitmaschine 2026-12-24. -->
+<!-- OFFEN: keine -->
 # Ausflug: welche Zugwahl an der Diskrepanz-Stelle?
 
 ## par.1 Auftrag und Ausgangslage
@@ -129,4 +129,32 @@ Ertrag und Preis des Materials, nicht den Lerneffekt.
 
 ## par.7 Stand
 
-2026-12-23: vorregistriert; Engine-Einstieg und Sonde seither gebaut (par.4), Rauchtest gelaufen; Hauptlauf steht aus.
+2026-12-23: vorregistriert; Engine-Einstieg und Sonde seither gebaut (par.4), Rauchtest gelaufen.
+
+**2026-12-24: Hauptlauf auf der Zweitmaschine** (`tools/chains/position_probes_remote.md`, Stand `6e7a81a3`; Artefakt
+`evaluations/artifacts/excursion_move_choice_remote.json`, sha256 `65274426...` beim Abholen gegen die Hashliste
+gleich; Bericht `report_position_probes_remote.md` daneben). Grundmenge: 1.000 Ausflug-Abzweigstellen aus 500 Dateien
+`selfplay_g3-b31s1-excursion_*.pkl` (2.500 Abzweigstellen gelesen), Bootstrap ueber Dateien (494 bis 499 Gruppen).
+Zaehlung: 2 Stellen wegen Suchziel-Gleichstand ausgelassen, 30 Kinder nicht im Drafting, 127 Kinder ohne Referenzwert
+(nur ein legaler Zug, `ein_zug_ohne_wert`). Rauschboden 0,00104 Brier (n = 190 von 200).
+
+| Regel | (a) Zugverlust, Siegw. | (b) Brier Netz gegen Referenz | (c) KL nats |
+| --- | --- | --- | --- |
+| S (Suchzug) | 0 | 0,0041 | 0,71 |
+| R0 (heute) | 0,0177 [0,0127; 0,0230] | 0,0068 [0,0061; 0,0076] | 0,56 |
+| R1 (Prior, Temperaturmix) | 0,0270 | 0,0052 | 0,66 |
+| R2 (zweitbester Suchzug) | 0,0093 | 0,0042 | 0,65 |
+| R3 (gleichverteilt) | 0,0497 | 0,0054 | 0,62 |
+
+Paare (gepaart je Stelle, 95-%-CI): R1-R0 (a) +0,0092 [0,0039; 0,0141], (b) -0,0017 [-0,0024; -0,0010];
+R2-R0 (a) -0,0088 [-0,0136; -0,0041], (b) -0,0028 [-0,0036; -0,0021]; R1-R2 (b) +0,0010 [0,0003; 0,0017].
+
+**Verdikt nach par.5: R0 bleibt.** Keine Regel hat ein hoeheres (b) als R0; beide Differenzen liegen mit CI ganz UNTER
+0 und betragsmaessig ueber dem Rauschboden (0,0017 und 0,0028 gegen 0,0010), das Ergebnis ist also aufgeloest und
+nicht nur "kein Unterschied": an den Diskrepanz-Stellen fuehrt der heutige Bestwert-Kandidat in Stellungen, in denen
+das Netz am weitesten von der Referenzsuche weg liegt. Der Preis dafuer ist ein Zugverlust von 0,018 Siegw. je
+Ausflug, doppelt so viel wie beim zweitbesten Suchzug (R2), aber ein Drittel des Zufallszugs (R3). Damit entfaellt
+der Knopf aus par.6; gebaut war keiner, Rueckbau entfaellt. Die Engine-Einstiege `apply_action_states_json_batch` und
+`net_glance_states_json_batch` bleiben: die Basislinie und kuenftige Stellungs-Sonden nutzen sie.
+
+Laufzeit (exklusiv laut Bericht, alle Kerne): 2.350 s, 2,35 s je Stelle; cpu_s/wanduhr_s 6,4 von 16 Kernen im Mittel.
