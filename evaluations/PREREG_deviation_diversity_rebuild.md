@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: vorregistriert 2026-12-22; 2026-12-24: Prior-Ziehung gestrichen, weil sie seltener-gleich dem Suchzug zieht, die heutige Zugwahl dagegen selten (par.8); gebaut wird nur das Neuziehen, danach eigene g4-Policy-Klasse fuer den Kontrast. -->
-<!-- OFFEN: Knopf MOSAIC_DEVIATE_MIN_LEGAL bauen samt Tests und Registry-Eintrag (par.3, par.4); Wheel und Anker-Invarianz nach Maschinen-Freigabe (par.4); Abnahme am eigenen Chunk in Form compare-s1-policy (par.5); Rust-Tests laufen lassen; Neuerzeugung der Policy-Klasse mit umgebautem Weg C, Umfang mit der g4-Planung abstimmen (par.8) -->
+<!-- STATUS: OFFEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: gebaut (`MOSAIC_DEVIATE_MIN_LEGAL`, Commit `3657117a`, Wheel 2.0.0), Bauform abgenommen 2026-12-24 an je 200 Partien (par.9): keine Zweierwahl mehr, 142 von 142 Partien mit Auswahl unveraendert; Prior-Ziehung gestrichen (par.8). -->
+<!-- OFFEN: Neuerzeugung der Policy-Klasse mit MOSAIC_DEVIATE_MIN_LEGAL 3 auf der Zweitmaschine (Rezept und Kette bei der g4-Planung, PREREG_entity_g4_experiment_plan.md par.12e); Aufnahme in ein Generationsrezept nur, wenn Weg C den Kontrast besteht (par.6) -->
 # Weg C umbauen: Neuziehen an Zweierwahlen (Prior-Ziehung gestrichen 2026-12-24)
 
 ## par.1 Auftrag und Bezug
@@ -214,3 +214,36 @@ erzwungen. Damit:
 - par.7 Nr. 2: entfaellt mit Knopf 2.
 - Eine noch seltenere Zugwahl gaebe es nur Richtung gleichverteilt (Zugverlust 0,050 gegen 0,018 Siegw.,
   `PREREG_excursion_move_choice.md` par.7); bleibt Idee, kein Knopf.
+
+## par.9 Bau und Abnahme (2026-12-24)
+
+**Bau.** Knopf `MOSAIC_DEVIATE_MIN_LEGAL` (Commit `3657117a`): `deviation_needs_redraw`, `redraw_index` und der Getter
+in `engine/src/self_play/deviate.rs`, Aufruf an der Einsatzstelle in `game_loop.rs`, Record-Feld `deviation.redraws`
+nur bei aktivem Knopf, aufgeloester Wert als `deviate_min_legal` in `engine_config_json` (damit ein Rezept an einem
+Wheel ohne Knopf abbricht). Drei Rust-Tests (Schwelle, `redraw_index` deterministisch, waechst, geometrisch auf 20.000
+Seeds; Record-Feld). `cargo test --release` 591 bestanden, 0 fehlgeschlagen. Wheel 2.0.0 (Commit `a7162f5a`),
+sha256 `87eb0209...`, Vertragshash `a1741081e1b02a96` unveraendert; Anker-Drift gegen `hv1_wega` GRUEN, 1.756 Schritte
+(`anchor_wega_drift_v2_0_0_20261224.json`).
+
+**Abnahme** (Rezept `models/deviate_redraw_acceptance.recipe.json`, Auswertung
+`tools/probes/deviate_redraw_acceptance.py`, Artefakt `evaluations/artifacts/deviate_redraw_acceptance.json`).
+Grundmenge: je 200 Partien B (Knopf aus) und N (Knopf 3) in Form `compare-s1-policy`, Basis-Seed 20400000, gepaart
+nach `game_seed`; Einheit Partien bzw. Weg-C-Stellen.
+- **Nr. 0** (zusaetzlich, Wheel-Pruefung): alle 200 Partien von B Record fuer Record gleich den Partien derselben Seeds
+  in `data/compare_g4_nost` (erzeugt mit dem alten Wheel auf der Zweitmaschine).
+- **Nr. 1:** in N keine Weg-C-Stelle mit weniger als 3 Optionen (199 Stellen).
+- **Nr. 2:** 142 von 142 Partien, deren Stelle in B genug Auswahl hatte, in N Record fuer Record gleich (Feld
+  `redraws` additiv); jede der 58 Partien mit Zweierwahl in B hat in N neu gezogen oder keine Abweichung.
+- **Nr. 3: aus den Records nicht pruefbar.** `policy` ist das Policy-Ziel, nicht der Suchzug; der Abgleich "gespielter
+  Zug = eindeutiger argmax des Ziels" trifft in N 5-mal, im Bestand B 9-mal, misst also nicht, was er soll. Gesichert
+  ist Nr. 3 durch den unveraenderten Ausschluss in `deviation_best_action` und dessen Test; das Neuziehen aendert
+  nur die Stelle, nicht die Zugwahl. Abweichung von par.6 ("ohne Ausnahme") damit benannt.
+- **Nr. 4:** `annotate_games` liest N fehlerfrei.
+- **Verdikt: Bauform abgenommen.** N geht als umgebauter Weg C in die Neuerzeugung.
+
+Beschreibend: Zweierwahlen in B 58 von 200 Stellen (29 %; im g4-Korpus 25,9 %, par.2). Neuziehungen in N: 0 bei 142,
+1 bei 44, 2 bei 9, 3 bei 4 Partien; 1 Partie ohne Abweichung (0,5 %, Schwelle 10 % in par.6 weit unterschritten).
+Stellen nach Runde 1/2/3/4: B 96/57/33/14, N 96/56/33/14. Punkte je Seite 62,9 (B) gegen 63,0 (N), Margin der
+abweichenden Seite -1,78 gegen -1,82. Nr. 5 und 6 (Seltenheit, Fremdheit) nicht gerechnet: sie sollten V gegen N
+entscheiden, V ist gestrichen. Laufzeit: B 1.292,7 s (6,46 s je Partie, 10 Threads; ab Minute 10 eine einkernige
+Pruefung daneben, GEBREMST), N 1.286,0 s (6,43 s je Partie), Auswertung 543,5 s einkernig.

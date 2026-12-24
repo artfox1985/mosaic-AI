@@ -1,0 +1,69 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Abnahme des Neuziehens an Zweierwahlen (PREREG_deviation_diversity_rebuild.md par.5): je 200 Partien in der Form der Klasse compare-s1-policy aus models/entity_g4_compare_generation.recipe.json (gleiche Felder, gleiche Basis-Seeds). B = Bestand (Knopf aus), N = MOSAIC_DEVIATE_MIN_LEGAL 3. Ausgabe data/deviate_redraw_acceptance.",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1",
+    "MOSAIC_DATA_DIR": "data/deviate_redraw_acceptance"
+  },
+  "classes": {
+    "B": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_s.spec.json",
+      "version": "g3-b31s1-policy-nost-accB",
+      "seed": 20400000,
+      "games": 200,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 0
+      },
+      "description": "Lauf B der Abnahme, Knopf 0.",
+      "env": {
+        "MOSAIC_DEVIATE_MIN_LEGAL": "0"
+      }
+    },
+    "N": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_s.spec.json",
+      "version": "g3-b31s1-policy-nost-accN",
+      "seed": 20400000,
+      "games": 200,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "Lauf N der Abnahme, Knopf 3.",
+      "env": {
+        "MOSAIC_DEVIATE_MIN_LEGAL": "3"
+      }
+    }
+  }
+}
