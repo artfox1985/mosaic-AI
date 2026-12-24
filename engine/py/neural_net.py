@@ -40,6 +40,7 @@ from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTH
 # Schritt B des Netz-Tilings (par.4i-h-8): Reihen-Info auf dem Zell-Token, Baustein ohne neural_net-Import.
 from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
 from retired_towers import retired_towers_checkpoint_error  # E3 (2026-12-20): Tuerme-Netz zurueckgebaut
+from line_parts import fold_line_parts_state  # g4-b19: Linien-Teile beim Laden in den Bestandskopf falten
 from feature_formula import check_python_twin_allowed, formula_kwargs  # Formel 2 (par.4i-h-11)
 from config import (INPUT_SIZE, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES, NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_OPP_SCORE_INDEX_LEGACY,
@@ -2776,7 +2777,7 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     # g2-b13: Feld und Marker muessen passen; die Fassung selbst kommt ueber
     # `checkpoint_model_kwargs` aus dem Marker im state_dict.
     input_rescale_from_checkpoint(ckpt)
-    state = drop_retired_head_keys(state)
+    state = fold_line_parts_state(drop_retired_head_keys(state))
     hs = hidden_override if hidden_override is not None else ckpt.get("hidden_size", HIDDEN_SIZE)
     # Policy-Breite AUS DEM CHECKPOINT, nicht aus `config.NUM_ACTIONS` (gleiches
     # Muster wie `in_size`/`pc`): seit dem Kontraktwechsel 406 -> 414 (Weg A + R3,

@@ -1505,6 +1505,8 @@ class MosaicDataset(Dataset):
         # (hinter `final_margin`); train.py trennt es zuerst ab.
         if self.value_weights is not None:
             base = base + (self.value_weights[idx],)
+        if getattr(self, 'line_parts', None) is not None:  # g4-b19 (engine/py/line_parts.py), ganz hinten
+            base = base + (self.line_parts[idx],)
         # Task #11 Phase 2: bei encoder="2d" wird `planes` ALS ERSTES Element
         # vorangestellt -- `encoder="flat"` (Standard) behaelt exakt die
         # bisherige Tupel-FORM/-POSITION fuer Aufrufer, die den `encoder`-
@@ -1564,6 +1566,8 @@ class MosaicDataset(Dataset):
         # par.5d: wie in `__getitem__`, als allerletztes Element.
         if self.value_weights is not None:
             base = base + (take(self.value_weights),)
+        if getattr(self, 'line_parts', None) is not None:  # g4-b19: wie in `__getitem__`
+            base = base + (take(self.line_parts),)
         if self.encoder == "2d":
             if self._planes_eager_tensor is not None:
                 planes = self._planes_eager_tensor[idx]

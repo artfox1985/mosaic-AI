@@ -53,6 +53,7 @@ EXCEPTIONS = {
     "margin-form-teacher-scope": "par.5b g2-b82/g2-b83: per _cli_args.update(_followup_knobs) nur, wenn != form",
     "entity-row-info": "Schritt B (par.4i-h-8): per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "row-mask": "g4-b06/b07/b15/b16: per _cli_args.update(_followup_knobs) nur, wenn gesetzt (dazu row_mask_sha256)",
+    "line-parts": "g4-b19: per _cli_args.update(_followup_knobs) nur, wenn gesetzt (dazu line_parts_sha256)",
 }
 
 

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, jeder Teil mit eigenem Lernziel) in der gepaarten Arena besser als g4-b01? | Beleg: noch keiner; Vorpruefung par.2, Bauform par.3, Leseregel par.5. Stufe 2 des Entwurfs (Teile auch in den Rundenbloecken) ist begruendet nicht gebaut (par.4). -->
-<!-- OFFEN: Bau und Rauchtest; Seitendatei fuer das g4-Fenster; Training g4-b19 s1 und s2 (wartet auf Nutzer-Freigabe); Arena gegen g4-b01 -->
+<!-- STATUS: OFFEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, jeder Teil mit eigenem Lernziel) in der gepaarten Arena besser als g4-b01? | Beleg: noch keiner fuer die Spielstaerke; Bau fertig und im Kleinen belegt (par.7: ohne Knopf bitgleich, ganzer Weg bis zur Paritaet gruen). Vorpruefung par.2, Bauform par.3, Leseregel par.5. Stufe 2 des Entwurfs (Teile auch in den Rundenbloecken) ist begruendet nicht gebaut (par.4). -->
+<!-- OFFEN: Seitendatei fuer das g4-Fenster bauen; Training g4-b19 s1 und s2 (wartet auf Nutzer-Freigabe); Arena gegen g4-b01 -->
 <!-- DASHBOARD: teile=spalten -->
 
 # Prereg: Wertkopf mit Linien-Teilen (g4-b19)
@@ -86,3 +86,37 @@ eigener Versuch.
 
 - Eine Zelle, zwei Seeds: der Arm misst das Paket "Teile im Hauptkopf plus geerbtes Gewicht", keine Dosisreihe.
 - Ein gut gelernter Teil ist kein Beleg fuer Spielstaerke; es entscheidet nur die Arena.
+
+## par.7 Bau und Belege im Kleinen (2026-12-24)
+
+Rauchkorpus: 14 Trainingsdateien (jede ~364. des g4-Trainingsfensters, 27.116 Zeilen) und 8 Val-Dateien, Warmstart
+g3-b31s1, 1 Epoche (105 Schritte), Seed 1, GPU; alle Laufzeiten GEBREMST (neben dem laufenden g4-Training), keine
+Planungsgroesse.
+
+- **Ohne Knopf bitgleich:** SHA-256 ueber alle 69 Gewichts-Tensoren nach einer Epoche, Stand vor dem Einbau gegen Stand
+  nach dem Einbau ohne `--line-parts`: beide `d02f2d0e8a56...` (gleich).
+- **Ziele:** `tools/build_line_parts.py` auf dem Rauchkorpus: 27.116 Zeilen, 0 Abweichungen der Legepunkte vom gebuchten
+  Punktestand, Normierung aus 26.727 Wertzeilen, 10,5 s mit 2 Workern. Vorzeichen und Sicht: Korrelation von (Summe der
+  12 eigenen minus Summe der 12 Gegner-Teile) mit dem Ziel des Hauptkopfs (`margin_eff_final - margin_now`) 0,73
+  (n 27.116 Zeilen).
+- **Mit Knopf:** Training laeuft durch, der Checkpoint traegt `value_head.2.parts_weight` [24, 64] und `parts_bias` [24].
+  Der Hauptkopf hat an dieser Stelle Breite 64, also 24 x 65 = 1.560 neue Gewichte.
+- **Faltung:** gefaltetes Netz (ueber `build_model_from_checkpoint`) gegen das ungefaltete mit Teilen, 512 Zufallseingaben:
+  groesste Abweichung der Margin-Logits 2,5e-5, des Werts 2,4e-7; Policy und Punktekoepfe exakt gleich.
+- **Ganzer Weg:** Lehrer A1, Bloecke Stufe 1, Stufe 2, Export (`--margin-leaf-mode eu`) und native Paritaet laufen auf
+  dem Rauchnetz durch; Paritaet bestanden (Toleranz 1e-3), die gespeicherten Block-Checkpoints tragen keine
+  Teile-Schluessel mehr (beim Laden gefaltet).
+- **Tests:** `tools/tests/test_line_parts.py` (10) und `tools/tests/test_build_line_parts.py` (3) gruen;
+  `test_train_manifest_flags.py` kennt den Knopf.
+- **Nicht gelaufen:** `--resume` mit Knopf (aus dem Code gelesen: der Kopf wird vor dem Laden des Zwischenstands umgebaut,
+  `train.py` `setup_line_parts` vor `model.load_state_dict(_resume[...])`); die Logzeile mit dem Gradientenanteil
+  (alle 500 Schritte, der Rauchlauf hat 105; durch einen Test abgedeckt). Ob die Teile etwas lernen, sagt der Rauchlauf
+  nicht: nach 105 Schritten sind die Teile-Gewichte hoechstens 0,006 gross.
+
+**Start (nach Freigabe, nichts davon ist gelaufen):**
+
+1. Seitendatei fuer das g4-Fenster (einmal, CPU, 4 Prozesse; Dauer ungemessen, aus dem Rauchlauf hochgerechnet rund
+   eine halbe Stunde fuer 5.100 Dateien):
+   `python -u tools/build_line_parts.py --cache data/.cache_g4_52k.h5 --file-list data/window_entity_g4_52k_train.txt --recipe models/entity_g4_train.recipe.json --class b01 --out data/line_parts_g4_52k/line_parts.npy --workers 4`
+2. Kette je Zelle wie b01: `pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b19 -Seed 1,2`
+   (Rezeptklasse `b19`; die Kette bricht in den Vorbedingungen ab, solange die Seitendatei fehlt).

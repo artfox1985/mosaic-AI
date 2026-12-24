@@ -67,6 +67,10 @@
     "b16": {
       "description": "g4-b16 Ausflug, ohne (par.12 Nr. 6): wie b01, Ausflugs-Records auf Gewicht 0.",
       "row_mask": "data/row_masks_g4_52k/excursion_without.npy"
+    },
+    "b19": {
+      "description": "g4-b19 Wertkopf mit Linien-Teilen (PREREG_entity_line_parts_value_head.md): wie b01, die Lage des Hauptkopfs setzt sich aus 24 Linien-Teilen plus Rest zusammen, jeder Teil mit eigenem Lernziel.",
+      "line_parts": "data/line_parts_g4_52k/line_parts.npy"
     }
   }
 }

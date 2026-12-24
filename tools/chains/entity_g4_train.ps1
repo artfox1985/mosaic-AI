@@ -21,7 +21,7 @@
 # -StopAfterBody: Halt nach Rumpf und Epochenwahl (Laufzeit in g4_<Cell>_rumpf_laufzeit.json); weiter mit -SkipBody.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14", "b15", "b16")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b14", "b15", "b16", "b19")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
@@ -96,6 +96,7 @@ $parityGlob = "data/selfplay_g3-b31s1-dice-v2-r1_*.pkl"
 $expectEpochs = [int]$(if ($null -ne $cls.epochs) { $cls.epochs } else { $recipe.common.epochs })
 
 if ($cls.row_mask -and -not (Test-Path $cls.row_mask)) { $problems += "fehlt: $($cls.row_mask)" }
+if ($cls.line_parts -and -not (Test-Path $cls.line_parts)) { $problems += "fehlt: $($cls.line_parts) (tools/build_line_parts.py, PREREG_entity_line_parts_value_head.md par.7)" }
 $plan = @()
 foreach ($s in $Seed) {
     $name = "$outArm" + "s$s"
