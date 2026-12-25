@@ -358,9 +358,12 @@ def cell_stats(rows: list, n_files: int, draws: np.ndarray, n_games: int) -> dic
         rows, lambda r: r["mismatch_argmax"], n_files, draws)
     out["move_mismatch_played"] = fraction_with_ci(
         rows, lambda r: r["mismatch_played"], n_files, draws)
-    kls = [r["kl"] for r in rows if r["kl"] is not None]
+    with_kl = [r for r in rows if r["kl"] is not None]
+    kls = [r["kl"] for r in with_kl]
     out["kl_search_prior"] = {"n": len(kls), "quantiles": quantiles(kls),
-                              "mean": float(np.mean(kls)) if kls else None}
+                              "mean": float(np.mean(kls)) if kls else None,
+                              "mean_ci95": bootstrap_mean(np.array(kls), np.array([r["file_idx"] for r in with_kl]),
+                                                          n_files, draws)["ci95"] if kls else None}
     out["n_prior_undefined"] = sum(1 for r in rows if not r["prior_defined"])
     out["n_missing_net_output_ids"] = sum(1 for r in rows if r["missing_ids"])
     out["mean_n_legal"] = float(np.mean([r["n_legal"] for r in rows]))

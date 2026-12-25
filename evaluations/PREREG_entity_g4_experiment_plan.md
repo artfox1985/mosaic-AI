@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, Ausflug mit gegen ohne (g4-b15/b16) ohne nachgewiesenen Unterschied, z +0,2, Schritt 2 laeuft (par.12i), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt und Diskrepanz auswerten (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt auswerten, dann Entscheid ueber die Klasse (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1849,6 +1849,22 @@ im Fenster. Die Brueckenfehler kuerzen sich in der gepaarten Differenz, soweit s
 Erzeuger g3-b31s1 bzw. s2 auf den eigenen g4-Val-Dateien, KL(Suchziel || Prior) je Klasse. Besser: KL der Ausflug-Klasse hoeher
 als die der Klasse policy, Intervalle ohne Ueberlappung in beiden Seeds; schlechter: umgekehrt. VORBEHALT: das Suchziel kommt
 aus verschiedenen Suchformen (Einpass gegen S), der Vergleich trennt Klasse und Suchform nicht.
+
+**ERGEBNIS Groesse 3 (2026-12-25).** KL(Suchziel || Prior) in nats je Entscheid mit Suche und mehr als einer legalen Aktion,
+50 Val-Dateien je Seed, Intervall 95 Prozent (1.000 Datei-Ziehungen):
+
+| Seed | policy (S) | Ausflug-Klasse (Einpass) |
+| --- | --- | --- |
+| 1 | 0,832 [0,816; 0,849], n 37.032 | 0,930 [0,902; 0,956], n 21.502 |
+| 2 | 0,817 [0,806; 0,827], n 44.219 | 0,906 [0,869; 0,947], n 17.722 |
+
+Nach dem Wortlaut der Regel "besser". Die NACHTRAEGLICHE Gegenprobe zum Vorbehalt trennt innerhalb der Klasse Hauptpartien und
+Ausflugszweige (`excursion_branch`), beide im Einpass erzeugt, auf die Runden- und Knotenmischung der Klasse policy gewichtet:
+Zweig minus Hauptpartie -0,001 [-0,042; +0,041] (s1) und -0,017 [-0,074; +0,033] (s2); Hauptpartie minus policy +0,095
+[+0,072; +0,121] und +0,087 [+0,052; +0,119]. Der Aufschlag sitzt also ganz in den Hauptpartien derselben Klasse, die auch in
+g4-b16 stehen: er gehoert zur Suchform Einpass (oder etwas anderem, das die ganze Klasse trifft), nicht zum Ausflug. Nach der
+"Falle" in Nr. 7 darf er der Klasse nicht gutgeschrieben werden. **Diskrepanz: kein Nutzen des Ausflugs gezeigt.** Artefakte
+`excursion_class_divergence_g3-b31s{1,2}.json`; die Gegenprobe ist eine Einmal-Auswertung ohne eigenes Artefakt.
 
 **Entscheid nach Nr. 7:** die Klasse bleibt, wenn mindestens eine der drei Groessen besser und keine schlechter ist; sonst geht
 ihre Rechenzeit in gewoehnliche Partien.
