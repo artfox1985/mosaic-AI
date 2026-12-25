@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, Ausflug mit gegen ohne (g4-b15/b16) ohne nachgewiesenen Unterschied, z +0,2, Schritt 2 laeuft (par.12i), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt auswerten, dann Entscheid ueber die Klasse (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); g4-b18 fahren, dann Maskenbau auf dessen Fenster und g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g5-Erzeugungsrezept ohne Ausflug-Klasse, ihre Rechenzeit in gewoehnliche Partien (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); g4-b18 fahren, dann Maskenbau auf dessen Fenster und g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1867,6 +1867,23 @@ im Fenster. Die Brueckenfehler kuerzen sich in der gepaarten Differenz, soweit s
 - **Besser:** Intervall ganz unter 0 in F1 UND F3, und die Zugwahl-Uebereinstimmung dort nicht signifikant schlechter.
   **Schlechter:** Intervall ganz ueber 0 in F1 UND F3. Sonst: kein Nachweis.
 
+**ERGEBNIS Groesse 2 (2026-12-25).** Mit minus ohne, gepoolt ueber beide Seeds, Intervall 95 Prozent (Datei-Bootstrap), Einheit je
+Stellung; n 1.988 Stellungen aus 57 Dateien (F0), je 2.000 aus 100 Dateien (F1 g2-b90, F3 Tessa). Negativ beim Fehler = mit
+Ausfluegen besser. "Aufschlag" = Differenz auf der fremden Stufe minus Differenz auf F0.
+
+| Groesse | F0 | F1 Aufschlag | F3 Aufschlag |
+| --- | --- | --- | --- |
+| **Wertfehler (Brier gegen Referenz), entscheidet** | -0,00000 [-0,00013; +0,00010] | **-0,00037 [-0,00089; +0,00009]** | **-0,00070 [-0,00106; -0,00035]** |
+| Policy (KL, nats) | -0,0065 [-0,0105; -0,0029] | +0,0091 [+0,0033; +0,0151] | +0,0067 [+0,0006; +0,0127] |
+| Gleicher Zug wie die Referenz | -0,008 [-0,019; +0,002] | +0,004 [-0,011; +0,020] | +0,012 [-0,003; +0,027] |
+
+Regel: "besser" nur bei Intervall ganz unter 0 in F1 UND F3. F1 schliesst die 0 ein: **Vielfalt: kein Nachweis.**
+Was dafuer spricht und trotzdem nicht reicht: auf den Tessa-Stellungen ist der Wertfehler mit Ausfluegen in BEIDEN Seeds kleiner
+(roh -0,0008 und -0,0006 von rund 0,0092, also etwa 8 Prozent), und F1 zeigt in beiden Seeds dieselbe Richtung. Der Policy-Aufschlag
+geht umgekehrt, kommt aber fast ganz aus Seed 2, dessen Netz mit Ausfluegen auf F0 besser ist; auf F1 und F3 selbst unterscheiden sich die
+Policys nicht (+0,0026 und +0,0002, beide Intervalle mit 0). Artefakt `excursion_contrast_robustness_g4.json`, 5.361 s, 14 Threads,
+GEBREMST (Training daneben), keine Fehler in Bruecke oder Suche.
+
 **Schritt 2, Groesse 3: Diskrepanz, registriert vor Sicht der Zahlen (Lauf gestartet).** `tools/probes/net_search_divergence.py`:
 Erzeuger g3-b31s1 bzw. s2 auf den eigenen g4-Val-Dateien, KL(Suchziel || Prior) je Klasse. Besser: KL der Ausflug-Klasse hoeher
 als die der Klasse policy, Intervalle ohne Ueberlappung in beiden Seeds; schlechter: umgekehrt. VORBEHALT: das Suchziel kommt
@@ -1890,6 +1907,12 @@ g4-b16 stehen: er gehoert zur Suchform Einpass (oder etwas anderem, das die ganz
 
 **Entscheid nach Nr. 7:** die Klasse bleibt, wenn mindestens eine der drei Groessen besser und keine schlechter ist; sonst geht
 ihre Rechenzeit in gewoehnliche Partien.
+
+**VERDIKT 2026-12-25: die Ausflug-Klasse entfaellt ab der g5-Erzeugung, ihre Rechenzeit geht in gewoehnliche Partien.** Trainingseffekt weder
+besser noch schlechter, Diskrepanz kein Nutzen des Ausflugs, Vielfalt kein Nachweis; keine Groesse erfuellt "besser". Das Verdikt
+heisst "Nutzen nicht nachgewiesen", nicht "schaedlich". Grenze: verglichen sind Fenster GLEICHER Zeilenzahl, ob die Klasse in einem
+kleineren oder aelteren Fenster mehr braechte, ist nicht gemessen. Die laufenden g4-Zellen behalten sie, sonst waeren ihre Kontraste
+nicht vergleichbar. Rueckbau des Erzeugungs-Codes: `PREREG_entity_deviation_excursion_benefit.md`, erst mit dem g5-Rezept.
 
 Artefakte `g4_b15_t12{4,5}_*`, `excursion_contrast_g4-b15s{1,2}_{g4,g3}val.json`. Laufzeit der Arenen 4.065 s und 4.538 s
 (14 Threads, GEBREMST durch Training bzw. Cache-Bau).
