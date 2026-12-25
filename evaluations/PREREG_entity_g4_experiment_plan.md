@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g4-b15 und g4-b16 (Zeilenmaske) sowie g4-b08 und g4-b09 fahren (par.12 Nr. 5 und 6); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, Ausflug mit gegen ohne (g4-b15/b16) ohne nachgewiesenen Unterschied, z +0,2, Schritt 2 laeuft (par.12i), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt und Diskrepanz auswerten (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1778,3 +1778,80 @@ fuer g5 wird und die Teile in das g5-Grundrezept gehen.
 - **Speicher, vor dem Training zu pruefen:** ein Training auf 5.100 Dateien belegt 26,9 GB (RSS, Protokoll g4-b15s2, Epoche 2)
   bei 32 GB im Rechner; 19 Prozent mehr Dateien waeren hochgerechnet rund 32 GB (HERLEITUNG). Reicht es nicht, wird
   ausgelagert und das Training langsamer. Der Block-Bau laeuft darum NICHT neben einem Training.
+
+### par.12i ERGEBNIS Schritt 1 Ausflug, g4-b15 (mit) gegen g4-b16 (ohne) (2026-12-25): kein Unterschied; Schritt 2
+
+Gepaarte Arena, beide Form S ohne ST, @400, je Seed 200 Paare, Block 5. Einheit: Punkte je Partie, Margin mit minus ohne,
+z auf den Blockmitteln.
+
+| Lauf | Siege mit : ohne | Margin | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- |
+| t124 (s1, 20261480) | 183 : 217 | -1,22 | 0,99 | -1,23 | 40 |
+| t125 (s2, 20261481) | 214 : 186 | +1,47 | 0,93 | +1,57 | 40 |
+| gepoolt | 397 : 403 | **+0,12** | 0,69 | **+0,18** | 80 |
+
+**Lesart nach par.12 Nr. 7:** weder Schaden (z <= -2) noch Nutzen (z >= 2), also Schritt 2. Die Seeds liegen 2,69 Punkte
+auseinander (SE 1,36, z 2,0). Aufloesung: SE 0,69, ein wahrer Unterschied unter rund 1,4 Punkten bleibt unerkannt; "kein
+Unterschied nachgewiesen" ist kein Beleg fuer "schadet nicht".
+
+**Sechs Standard-Kennzahlen** (je Brett, 400 Bretter je Seite und Seed; mit / ohne):
+
+| Kennzahl | s1 | s2 |
+| --- | --- | --- |
+| Volle Reihen (Ziel 2) | 0,228 / 0,228 | 0,182 / 0,220 |
+| Lange Reihen vollendet / begonnen | 2,93 / 3,80 gegen 3,00 / 3,83 | 3,01 / 3,85 gegen 2,95 / 3,89 |
+| Volle Spalten (Ziel 2) | 1,218 / 1,315 | 1,325 / 1,273 |
+| Spalten >= 4 / >= 3 | 2,37 / 3,37 gegen 2,38 / 3,44 | 2,42 / 3,50 gegen 2,34 / 3,30 |
+| Strafleiste (Punkte) | 9,01 / 9,03 | 8,81 / 8,81 |
+| Eigene Punkte | 68,72 / 69,93 | 69,49 / 68,02 |
+| Margin | -1,22 | +1,47 |
+
+Je Runde liegt keine Differenz der Netto-Punkte bei |z| >= 2 (gepoolt). **Punkte je Wertungsplatte** (mit minus ohne, gepoolt,
+n Paare): Diagonale +0,03 (z 0,2, 147), Eckplatten +0,06 (z 0,3, 158), Farbenreiche +0,14 (z 2,1, 161), Horizontale -0,09
+(z -0,8, 147), Mehrfarbige -0,39 (z -1,2, 150), Spezialfelder -0,21 (z -0,9, 147), Vertikale +0,05 (z 0,1, 147), Aeussere
++0,03 (z 0,2, 143); acht Vergleiche, keine Korrektur.
+
+**Schritt 2, Groesse 1: Trainingseffekt.** `tools/checkpoint_val_eval.py`, je Netz Epoche 4 (Rumpf vor den Rundenbloecken),
+mit minus ohne, negativ = mit Ausfluegen besser, Intervall 95 Prozent (1.000 Datei-Ziehungen, 100 Dateien je Val-Satz). Die Entropie
+der Ziele ist fuer beide Netze dieselbe, die Differenz des Policy-Verlusts ist also die des Ueberschusses.
+
+| Val-Satz | Seed | Policy (nats je Policy-Zustand) | Wert-Brier (je Zustand) |
+| --- | --- | --- | --- |
+| g4 | 1 | +0,0011 [+0,0001; +0,0021] | -0,0003 [-0,0012; +0,0007] |
+| g4 | 2 | +0,0011 [+0,0002; +0,0022] | -0,0009 [-0,0019; +0,0001] |
+| g3 | 1 | +0,0002 [-0,0009; +0,0012] | -0,0007 [-0,0016; +0,0002] |
+| g3 | 2 | -0,0010 [-0,0019; -0,0001] | -0,0001 [-0,0008; +0,0006] |
+
+Regel wie bei der Dosisstufe (par.11d Nr. 10, auf BEIDEN Val-Saetzen): die Policy geht auf g4-Val in beiden Seeds gegen den
+Ausflug, auf g3-Val nicht; der Wert ist nirgends signifikant. **Trainingseffekt: weder besser noch schlechter.**
+VORBEHALT: Nr. 7 legt nicht fest, wie die zwei Val-Saetze zusammenzulesen sind; diese Festlegung fiel NACH Sicht der Zahlen, in
+Anlehnung an die Dosisstufe. Wer g4-Val allein liest, liest die Policy als leicht schlechter (0,1 Prozent des Verlusts;
+par.12f: halbes Fenster +0,0252 / +0,0235).
+
+**Kosten.** Erzeugung Seed 1 (Hauptmaschine, 10 Threads, `laufzeit` der Manifeste, Einheit ms Wanduhr je Zug): policy 34,0
+(63.445,9 s, 1.865.746 Zuege), Ausflug 19,5 (23.770,9 s, 1.222.128). Der Ausflug lief im Einpass; S kostet am Probe-Chunk das
+1,90-fache (7,91 gegen 4,16 s je Verlauf). Herausgerechnet kostet policy 17,9 ms je Zug, der Ausflug also rund gleich viel
+(HERLEITUNG; Seed 2 auf der zweiten Maschine, 16 Threads: 16,8 gegen 12,2). Beide Arme trainieren auf gleich vielen Zeilen; das
+Vorzeichen des Nutzens je Rechenstunde ist darum das der Groessen selbst.
+
+**Schritt 2, Groesse 2: Vielfalt, registriert VOR dem Lauf.** Sonde `tools/probes/excursion_contrast_robustness.py`: alle vier
+Netze an DENSELBEN Stellungen, Referenz g3-b31s1 mit 16-fachen Budgets (Form S), Fehlermasse wie
+`PREREG_foreign_position_baseline.md` par.4. Nur Dateien ausserhalb des Trainings: F0 = 57 Policy-Dateien des g4-Val (hoechstens
+4 Stellungen je Partie), F1 = 100 freie g2-b90-Dateien, F3 = 150 Tessa-Dateien ueber die Bruecke (je 2), bis 2.000 Stellungen je
+Stufe. ABWEICHUNG von `PREREG_entity_deviation_excursion_benefit.md` par.10.8: F2 (g1-b58-g3) entfaellt, alle 400 Dateien liegen
+im Fenster. Die Brueckenfehler kuerzen sich in der gepaarten Differenz, soweit sie beide Arme gleich treffen.
+- **Entscheidungsgroesse:** Aufschlag-Differenz des Wertfehlers, (mit minus ohne in F1 bzw. F3) minus (mit minus ohne in F0),
+  gepoolt ueber beide Seeds, Datei-Bootstrap 10.000.
+- **Besser:** Intervall ganz unter 0 in F1 UND F3, und die Zugwahl-Uebereinstimmung dort nicht signifikant schlechter.
+  **Schlechter:** Intervall ganz ueber 0 in F1 UND F3. Sonst: kein Nachweis.
+
+**Schritt 2, Groesse 3: Diskrepanz, registriert vor Sicht der Zahlen (Lauf gestartet).** `tools/probes/net_search_divergence.py`:
+Erzeuger g3-b31s1 bzw. s2 auf den eigenen g4-Val-Dateien, KL(Suchziel || Prior) je Klasse. Besser: KL der Ausflug-Klasse hoeher
+als die der Klasse policy, Intervalle ohne Ueberlappung in beiden Seeds; schlechter: umgekehrt. VORBEHALT: das Suchziel kommt
+aus verschiedenen Suchformen (Einpass gegen S), der Vergleich trennt Klasse und Suchform nicht.
+
+**Entscheid nach Nr. 7:** die Klasse bleibt, wenn mindestens eine der drei Groessen besser und keine schlechter ist; sonst geht
+ihre Rechenzeit in gewoehnliche Partien.
+
+Artefakte `g4_b15_t12{4,5}_*`, `excursion_contrast_g4-b15s{1,2}_{g4,g3}val.json`. Laufzeit der Arenen 4.065 s und 4.538 s
+(14 Threads, GEBREMST durch Training bzw. Cache-Bau).
