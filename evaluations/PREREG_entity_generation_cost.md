@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST, Erzeugung entscheidet par.14 -->
-<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); g4-b08 und g4-b09 auf dem Vergleichskorpus trainieren und gegen g4-b01 und g4-b04 spielen (par.14); gemeinsamen Val-Satz aus der g4-Form schneiden, ausserhalb aller Trainings-Fenster (par.14) -->
+<!-- OFFEN: Hebel 3 bis 5 ruhen bis zum Verdikt par.14 (par.2c); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); g4-b08 (laeuft) gegen g4-b01 und g4-b09 gegen g4-b04 spielen, danach entscheiden, ob g5 ohne ST erzeugt wird (par.14) -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -474,7 +474,7 @@ und S ueberhaupt braucht, steht in par.12 Nr. 5 und entscheidet ueber die Zielgr
    13,4 s je Partie (GEBREMST, 14 Threads) sind 2.800 bis 3.600 Partien rund 10 bis 13 Stunden je Hebel. Die Grenze -0,5 ist
    bestaetigt (par.6); ob dieser Preis je Hebel getragen wird, ist ein Nutzer-Entscheid.
 
-## par.14 Korpus-Vergleich je Klasse: braucht die ERZEUGUNG ST und S? (VORSCHLAG 2026-12-21, nichts festgelegt)
+## par.14 Korpus-Vergleich je Klasse: braucht die ERZEUGUNG ST und S? (Vorschlag 2026-12-21, entschieden 2026-12-22/23, Trainings laufen)
 
 Nutzer 2026-12-21: *"wir brauchen für weg c und ausflugsklasse denk ich auch einen teilkorpus"*. Zu par.12 Nr. 5.
 
@@ -602,7 +602,7 @@ nicht gelesen).
     beide Startarten.
   - **Gleiche Messlatte (ENTSCHIEDEN, Nutzer 2026-12-23: *"Ja, g4-Form"*):** beide Formen werden auf DEMSELBEN zurueckgehaltenen Satz gemessen,
     nicht jede auf ihrem eigenen Val-Anteil; die eigenen Val-Saetze stammen aus verschiedenen Suchformen und sind nicht
-    vergleichbar. Der gemeinsame Satz ist ein zurueckgehaltener Teil der g4-Form, weil die Linie so spielt; er darf in KEINEM der Trainings-Fenster liegen (Umfang und Schnitt beim Eintragen der Zellen festlegen).
+    vergleichbar. Der gemeinsame Satz ist ein zurueckgehaltener Teil der g4-Form, weil die Linie so spielt; er darf in KEINEM der Trainings-Fenster liegen (Umfang und Schnitt beim Eintragen der Zellen festlegen). **Festgelegt 2026-12-25:** die 100 Dateien des g4-Val-Satzes (`PREREG_entity_g4_experiment_plan.md` par.12h).
   - **Lesart:** steigt der Value-Val-Verlust der Vergleichsform ueber die Epochen staerker als der der g4-Form, wird das im
     Verdikt als eigener Befund gefuehrt und nicht mit dem Arena-Ergebnis verrechnet. Eine Zahlenschwelle ist NICHT gesetzt
     (kein Handwert); die Streuung zwischen den 2 Seeds je Zelle ist das Mass dafuer, was als Unterschied gilt.

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast S (Punkte-Utility) und M4: Wiedervorlage offen -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) in g3 gemessen, kein Effekt nachgewiesen (z -1,50, Abschnitt "Offener Punkt M4"). -->
+<!-- OFFEN: Ast S (Punkte-Utility, par.4c): Wiedervorlage offen -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -395,6 +395,10 @@ Punkt ist ein Suchknopf am Blattwert ohne Training und gehoert damit zur Frage d
 Herkunft und Entscheid zum Zeitpunkt stehen in der Stammdatei par.6c ("Bewusst NICHT vor dem Self-Play": M4 als
 Vergleichsarm, Wertziel par.4j; Nutzer 2026-12-02: *"M4 nach dem Start"*). Keine Kennung, keine Leseregel, kein Lauf;
 beides wird vor einem Lauf hier registriert.
+
+**NACHTRAG 2026-12-25: M4 IST GEMESSEN**, als Faktor A von Plan S der dritten Generation (`PREREG_entity_g3_experiment_plan.md` par.12):
+Sieganteil P(Sieg) minus E[u] -0,0175 (SE 0,0117, z -1,50), kein Effekt nachgewiesen; E[u] bleibt. Der Punkt ist erledigt, dieser Abschnitt
+war nur nicht nachgezogen.
 
 ## par.10 Ergebnis
 
