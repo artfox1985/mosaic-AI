@@ -34,6 +34,9 @@ Aufruf (aus dem Projektordner):
     python -X utf8 tools/build_window_entity_g4.py --replace-seed1-with data/compare_g4_nost --out-stem window_entity_g4_nost
         # Ersatz-Fenster der Zellen g4-b08/b09 (par.12h): alle Trainingsdateien von g3-b31s1 raus, der Vergleichskorpus
         # rein; Erzeuger-Seed 2, Altbestand und der Val-Satz (g4-Form) bleiben. Setzt die Endlisten voraus.
+    python -X utf8 tools/build_window_entity_g4.py --replace-class g3-b31s1-policy-nost --with data/compare_g4_nost_redraw
+        --base-stem window_entity_g4_nost --out-stem window_entity_g4_redraw
+        # Fenster der Zelle g4-b18 (par.12e): nur EINE Klasse des Fensters von g4-b08 wird ersetzt
 """
 import argparse
 import json
@@ -140,11 +143,14 @@ def half_window(games: dict, found: dict, legacy: list[str]) -> list[str]:
     return out
 
 
-def replacement_window(train: list[str], val: list[str], replacement: list[str]) -> list[str]:
-    """Trainingsliste, in der alle Dateien des Erzeuger-Seeds 1 durch `replacement` ersetzt sind (ohne Val)."""
+def replacement_window(train: list[str], val: list[str], replacement: list[str],
+                       drop_start: str = "selfplay_g3-b31s1-") -> list[str]:
+    """Trainingsliste, in der alle Dateien mit Namensanfang `drop_start` durch `replacement` ersetzt sind (ohne Val)."""
     if not replacement:
         raise SystemExit("FEHLER: Ersatzkorpus ohne Partiedateien")
-    kept = [n for n in train if not n.startswith("selfplay_g3-b31s1-")]
+    kept = [n for n in train if not n.startswith(drop_start)]
+    if len(kept) == len(train):
+        raise SystemExit(f"FEHLER: keine Datei beginnt mit {drop_start}, nichts zu ersetzen")
     out = kept + sorted(replacement)
     if len(set(out)) != len(out) or set(out) & set(val):
         raise SystemExit("FEHLER: doppelte Dateien im Ersatz-Fenster oder Val-Dateien im Training")
@@ -164,12 +170,27 @@ def main(argv=None) -> int:
     ap.add_argument("--legacy-out", default=None)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--replace-seed1-with", default=None, help="Ordner des Vergleichskorpus (par.12h)")
-    ap.add_argument("--out-stem", default="window_entity_g4_nost")
+    ap.add_argument("--replace-class", default=None, help="Klasse, die im Fenster --base-stem ersetzt wird (par.12e)")
+    ap.add_argument("--with", dest="replacement_dir", default=None, help="Ordner des Ersatzkorpus zu --replace-class")
+    ap.add_argument("--base-stem", default="window_entity_g4_nost")
+    ap.add_argument("--out-stem", default=None)
     a = ap.parse_args(argv)
+    if a.replace_class:
+        if not a.replacement_dir or not a.out_stem or a.out_stem == a.base_stem:
+            ap.error("--replace-class braucht --with und einen eigenen --out-stem")
+        val = read_list(os.path.join(DATA_DIR, "window_entity_g4_val.txt"))
+        names = [n for n in os.listdir(a.replacement_dir) if FILE_RX.match(n)]
+        train = replacement_window(read_list(os.path.join(DATA_DIR, a.base_stem + "_train.txt")), val, names,
+                                   f"selfplay_{a.replace_class}_")
+        head = f"Ersatz-Fenster (par.12e): Klasse {a.replace_class} aus {a.base_stem} durch {len(names)} Dateien ersetzt."
+        write_list(os.path.join(DATA_DIR, a.out_stem + ".txt"), head + " Inklusive Val.", train + val)
+        write_list(os.path.join(DATA_DIR, a.out_stem + "_train.txt"), head + " Ohne Val.", train)
+        return 0
     if a.replace_seed1_with:
         val = read_list(os.path.join(DATA_DIR, "window_entity_g4_val.txt"))
         names = [n for n in os.listdir(a.replace_seed1_with) if FILE_RX.match(n)]
         train = replacement_window(read_list(os.path.join(DATA_DIR, "window_entity_g4_52k_train.txt")), val, names)
+        a.out_stem = a.out_stem or "window_entity_g4_nost"
         head = f"Ersatz-Fenster (par.12h): Trainingsdateien von g3-b31s1 durch {len(names)} Dateien aus dem Vergleichskorpus ersetzt."
         write_list(os.path.join(DATA_DIR, a.out_stem + ".txt"), head + " Inklusive Val.", train + val)
         write_list(os.path.join(DATA_DIR, a.out_stem + "_train.txt"), head + " Ohne Val.", train)

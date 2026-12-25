@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, Ausflug mit gegen ohne (g4-b15/b16) ohne nachgewiesenen Unterschied, z +0,2, Schritt 2 laeuft (par.12i), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt auswerten, dann Entscheid ueber die Klasse (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); Korpus mit umgebautem Weg C abnehmen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt auswerten, dann Entscheid ueber die Klasse (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); g4-b18 fahren, dann Maskenbau auf dessen Fenster und g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1715,6 +1715,21 @@ Knopf aus gleich dem Vergleichskorpus, 142 Partien mit Auswahl unveraendert.
 - **Folge fuer g4-b18 gegen g4-b08:** die Policy-Klasse des Erzeuger-Seeds 1 besteht dann aus ANDEREN Partien; der Unterschied traegt neben dem
   Umbau auch die Korpus-Ziehung. Der Umbau selbst betrifft rund 4.200 Partien, etwa 8 Prozent eines Fensters von 52.000 (HERLEITUNG); ein Verdikt
   "kein Unterschied" ist darum KEIN Beleg, dass der Umbau nichts taugt.
+
+**KORPUS ABGENOMMEN 2026-12-25.** 1.440 Dateien, 14.400 Partien, alle komplett, 2.949.935 Records; alle Pruefsummen nach dem
+Kopieren gleich. Erzeugt auf der zweiten Maschine, 44.748 s, 16 Threads, 3,11 s je Partie. Grundmenge der Zaehlung: alle Partien
+des neuen Korpus gegen jede vierte Datei (3.600 Partien) der Klasse policy des Vergleichskorpus; Einheit Weg-C-Stellen:
+
+| Korpus | Weg-C-Stellen | davon weniger als 3 Optionen | Partien mit neu gezogener Stelle |
+| --- | --- | --- | --- |
+| neu (`MOSAIC_DEVIATE_MIN_LEGAL` 3) | 14.032 | 0 | 3.497 (24,3 Prozent der Partien) |
+| alt | 3.561 | 880 (24,7 Prozent) | 0 |
+
+Die Neuziehung trifft also so viele Partien, wie vorher eine Zweierwahl hatten; die Hochrechnung oben (29 Prozent, rund 4.200 Partien)
+war etwas zu hoch.
+**Zuschnitt g4-b18:** Fenster `data/window_entity_g4_redraw.txt` = Fenster von g4-b08, darin 1.440 Dateien der Klasse policy durch die
+1.440 neuen ersetzt, sonst Datei fuer Datei gleich; Rezept, `val_frac` und Val-Satz wie g4-b08 (par.12h). Arena gegen g4-b08, Tags
+t136 (s1, Arena-Seed 20261486) und t137 (s2, 20261487).
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
 (TD-Bootstrap) entfaellt: die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am

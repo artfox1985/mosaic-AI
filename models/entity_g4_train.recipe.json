@@ -58,6 +58,12 @@
       "cache_file": "data/.cache_g4_nost.h5",
       "val_frac": 0.01622
     },
+    "b18": {
+      "description": "g4-b18 umgebauter Weg C (par.12e): Fenster von g4-b08, nur die Policy-Klasse des Erzeuger-Seeds 1 ist die Neuerzeugung mit neu gezogenen Abweichungen (gleich viele Dateien, also gleiches val_frac).",
+      "file_list": "data/window_entity_g4_redraw.txt",
+      "cache_file": "data/.cache_g4_redraw.h5",
+      "val_frac": 0.01622
+    },
     "b14": {
       "description": "g4-b14 Dosisstufe D26 (par.11d Nr. 10): halbes Fenster, doppelte Epochen und doppeltes lr_t_max, also gleiche Schrittzahl und Lernratenkurve wie b01; val_frac so, dass dieselben 100 Val-Dateien gezogen werden.",
       "file_list": "data/window_entity_g4_26k.txt",

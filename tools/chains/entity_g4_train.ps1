@@ -23,7 +23,7 @@
 #   verkettete Reihe an der Grenze zwischen zwei Aufrufen. Ein laufender Aufruf bleibt unberuehrt.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b14", "b15", "b16", "b19")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b14", "b15", "b16", "b18", "b19")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",

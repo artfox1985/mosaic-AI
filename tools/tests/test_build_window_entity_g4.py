@@ -55,6 +55,15 @@ class GeneratorScanTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             bw.replacement_window([other], val, val)
 
+    def test_replacement_of_one_class_keeps_the_other_classes(self):
+        old = "selfplay_g3-b31s1-policy-nost_20261223_0900_g10.pkl"
+        dice = "selfplay_g3-b31s1-dice-v2-r1-nost_20261223_0900_g10.pkl"
+        new = "selfplay_g3-b31s1-policy-nost-redraw_20261225_0016_g10.pkl"
+        start = "selfplay_g3-b31s1-policy-nost_"
+        self.assertEqual(bw.replacement_window([old, dice], [], [new], start), [dice, new])
+        with self.assertRaises(SystemExit):
+            bw.replacement_window([dice], [], [new], start)
+
 
 if __name__ == "__main__":
     unittest.main()
