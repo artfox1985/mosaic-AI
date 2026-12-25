@@ -1761,3 +1761,20 @@ dritter Seed nur nach Rueckfrage.
 **Folge fuer die uebrigen Zellen (Vorschlag der Koordination, kein Entscheid):** die laufenden und registrierten Zellen
 behalten g4-b01 als Grundzelle, sonst waeren ihre Kontraste nicht mehr vergleichbar. Offen ist, ob g4-b19 Erzeuger-Kandidat
 fuer g5 wird und die Teile in das g5-Grundrezept gehen.
+
+### par.12h Zuschnitt von g4-b08 (Korpus ohne ST, Warmstart), registriert 2026-12-25 VOR Cache-Bau und Training
+
+- **Fenster:** `data/window_entity_g4_nost.txt` (`tools/build_window_entity_g4.py --replace-seed1-with data/compare_g4_nost`): aus
+  der Trainingsliste von g4-b01 (5.100 Dateien) gehen die 1.950 Dateien des Erzeugers g3-b31s1 heraus, die 2.917 Dateien
+  des Vergleichskorpus ohne ST kommen hinein: 6.067 Trainingsdateien zu je 10 Hauptpartien. Erzeuger-Seed 2 und Altbestand
+  bleiben. Zwei Dinge aendern sich also zusammen, wie entschieden ("Gleiche Rechenzeit"): die Suchform UND die Partienzahl.
+- **Gemeinsamer Val-Satz** (offen aus `PREREG_entity_generation_cost.md` par.14): der g4-Val-Satz (100 Dateien, g4-Form),
+  derselbe wie bei g4-b01, in keinem der Trainings-Fenster. **Vorbehalt:** der Vergleichskorpus traegt dieselben Basis-Seeds
+  wie g3-b31s1; zu Val-Partien von Seed 1 kann es also Trainingspartien mit gleichem Startzustand und anderem Verlauf geben.
+  Nicht gemessen; es entscheidet die Arena, nicht der Val-Satz.
+- **Rezept:** wie g4-b01 (4 Epochen, gleiche Lernrate), `val_frac` 0,01622, damit genau 100 Dateien gezogen werden. Ohne
+  Linien-Teile: der Kontrast ist g4-b01.
+- **Arena:** g4-b08 gegen g4-b01, Tags t128 (s1, Arena-Seed 20261484) und t129 (s2, 20261485), Leseregel par.12.
+- **Speicher, vor dem Training zu pruefen:** ein Training auf 5.100 Dateien belegt 26,9 GB (RSS, Protokoll g4-b15s2, Epoche 2)
+  bei 32 GB im Rechner; 19 Prozent mehr Dateien waeren hochgerechnet rund 32 GB (HERLEITUNG). Reicht es nicht, wird
+  ausgelagert und das Training langsamer. Der Block-Bau laeuft darum NICHT neben einem Training.

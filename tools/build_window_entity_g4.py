@@ -31,6 +31,9 @@ Aufruf (aus dem Projektordner):
     python -X utf8 tools/build_window_entity_g4.py
         # Endlisten window_entity_g4_52k.txt (mit Val), _52k_train.txt (ohne), _val.txt, dazu _26k.txt und
         # _26k_train.txt (halbes Fenster); nur wenn ALLES vollstaendig
+    python -X utf8 tools/build_window_entity_g4.py --replace-seed1-with data/compare_g4_nost --out-stem window_entity_g4_nost
+        # Ersatz-Fenster der Zellen g4-b08/b09 (par.12h): alle Trainingsdateien von g3-b31s1 raus, der Vergleichskorpus
+        # rein; Erzeuger-Seed 2, Altbestand und der Val-Satz (g4-Form) bleiben. Setzt die Endlisten voraus.
 """
 import argparse
 import json
@@ -137,6 +140,17 @@ def half_window(games: dict, found: dict, legacy: list[str]) -> list[str]:
     return out
 
 
+def replacement_window(train: list[str], val: list[str], replacement: list[str]) -> list[str]:
+    """Trainingsliste, in der alle Dateien des Erzeuger-Seeds 1 durch `replacement` ersetzt sind (ohne Val)."""
+    if not replacement:
+        raise SystemExit("FEHLER: Ersatzkorpus ohne Partiedateien")
+    kept = [n for n in train if not n.startswith("selfplay_g3-b31s1-")]
+    out = kept + sorted(replacement)
+    if len(set(out)) != len(out) or set(out) & set(val):
+        raise SystemExit("FEHLER: doppelte Dateien im Ersatz-Fenster oder Val-Dateien im Training")
+    return out
+
+
 def write_list(path: str, header: str, names: list[str]) -> None:
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(f"# {header}\n")
@@ -149,7 +163,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--legacy-out", default=None)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--replace-seed1-with", default=None, help="Ordner des Vergleichskorpus (par.12h)")
+    ap.add_argument("--out-stem", default="window_entity_g4_nost")
     a = ap.parse_args(argv)
+    if a.replace_seed1_with:
+        val = read_list(os.path.join(DATA_DIR, "window_entity_g4_val.txt"))
+        names = [n for n in os.listdir(a.replace_seed1_with) if FILE_RX.match(n)]
+        train = replacement_window(read_list(os.path.join(DATA_DIR, "window_entity_g4_52k_train.txt")), val, names)
+        head = f"Ersatz-Fenster (par.12h): Trainingsdateien von g3-b31s1 durch {len(names)} Dateien aus dem Vergleichskorpus ersetzt."
+        write_list(os.path.join(DATA_DIR, a.out_stem + ".txt"), head + " Inklusive Val.", train + val)
+        write_list(os.path.join(DATA_DIR, a.out_stem + "_train.txt"), head + " Ohne Val.", train)
+        return 0
     games, per_file = generator_classes()
     legacy, rep = legacy_selection(per_file)
     for p, v in rep.items():

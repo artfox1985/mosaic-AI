@@ -47,6 +47,14 @@ class GeneratorScanTest(unittest.TestCase):
         for prefix, picked in bw.val_selection(games, per_file).items():
             self.assertLessEqual(max(picked), games[prefix] // 2)
 
+    def test_replacement_window_swaps_only_generator_seed_one(self):
+        other = "selfplay_g3-b31s2-policy_20261221_0900_g10.pkl"
+        new = "selfplay_g3-b31s1-policy-nost_20261223_0900_g10.pkl"
+        val = [_name("20261221_0900", 20)]
+        self.assertEqual(bw.replacement_window([_name("20261221_0900", 10), other], val, [new]), [other, new])
+        with self.assertRaises(SystemExit):
+            bw.replacement_window([other], val, val)
+
 
 if __name__ == "__main__":
     unittest.main()
