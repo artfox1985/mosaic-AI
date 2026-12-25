@@ -27,10 +27,6 @@ Aufruf:
         --file-list data/window_entity_g4_52k_train.txt \\
         --recipe models/entity_g4_train.recipe.json --class b01 \\
         --out-dir data/row_masks_g4_52k --workers 4
-
-`--wegc-class <Klasse>` (g4-b06/b07 auf dem Fenster von g4-b18, Plan par.12j): nur diese Klasse stellt das Weg-C-Fenster.
-Weg-C-Fenster anderer Klassen bleiben in BEIDEN Armen im Training und sind auch aus dem Vorrat der Kontrolle
-ausgenommen. Dann wird nur der Weg-C-Kontrast gebaut.
 """
 from __future__ import annotations
 
@@ -100,14 +96,13 @@ def stratum_label(code: int) -> str:
 
 
 def draw_control(window: np.ndarray, rounds: np.ndarray, decision: np.ndarray, value_row: np.ndarray,
-                 rng, blocked: np.ndarray | None = None) -> np.ndarray:
+                 rng) -> np.ndarray:
     """Je Schicht (Runde, Policy-Zeile, Wertzeile) so viele Zeilen ausserhalb des Fensters, wie das
     Fenster dort hat (ohne Zuruecklegen). Damit verlieren beide Arme je Runde gleich viele Zeilen,
-    Policy-Zeilen und Wertzeilen. `blocked`: Zeilen, die ausserdem nicht gezogen werden duerfen."""
-    outside = ~window if blocked is None else ~(window | blocked)
+    Policy-Zeilen und Wertzeilen."""
     codes = stratum_codes(rounds, decision, value_row)
     wanted = [(int(k), int((window & (codes == k)).sum())) for k in np.unique(codes[window])]
-    pools = {k: np.flatnonzero(outside & (codes == k)) for k, _ in wanted}
+    pools = {k: np.flatnonzero(~window & (codes == k)) for k, _ in wanted}
     short = [f"{stratum_label(k)}: gebraucht {need}, Vorrat {pools[k].size}"
              for k, need in wanted if pools[k].size < need]
     if short:
@@ -212,7 +207,7 @@ def check_training_weights(cache_path: str) -> None:
 
 
 def build(cache_path, file_list_path, data_dir, out_dir, *, seed, workers, value_target_variant,
-          allow_missing_blocks, wegc_class=None) -> dict:
+          allow_missing_blocks) -> dict:
     """Masken bauen und schreiben; gibt das Artefakt (ohne `laufzeit`) zurueck."""
     from build_cache_incremental import _block_path, _load_file_list
     from checkpoint_val_eval import file_row_ranges
@@ -271,14 +266,6 @@ def build(cache_path, file_list_path, data_dir, out_dir, *, seed, workers, value
             pool.join()
 
     strata = stratum_codes(rounds, decision, value_row)
-    selected, blocked = CONTRASTS, None
-    if wegc_class is not None:
-        if wegc_class not in classes:
-            raise SystemExit(f"ABBRUCH: Klasse {wegc_class} nicht im Fenster, vorhanden: {classes}")
-        own = class_of_row == classes.index(wegc_class)
-        blocked = window["wegc"] & ~own
-        window["wegc"] = window["wegc"] & own
-        selected = ("wegc",)
 
     def tally(mask: np.ndarray) -> dict:
         def three(sel):
@@ -301,11 +288,9 @@ def build(cache_path, file_list_path, data_dir, out_dir, *, seed, workers, value
     out_path.mkdir(parents=True, exist_ok=True)
     contrasts = {}
     for ci, c in enumerate(CONTRASTS):
-        if c not in selected:
-            continue
         if not window[c].any():
             raise SystemExit(f"ABBRUCH: Kontrast {c}: keine einzige Fensterzeile, Fensterregel pruefen")
-        control = draw_control(window[c], rounds, decision, value_row, np.random.default_rng([seed, ci]), blocked)
+        control = draw_control(window[c], rounds, decision, value_row, np.random.default_rng([seed, ci]))
         arms = {}
         for arm, dropped in (("without", window[c]), ("with", control)):
             path = out_path / f"{c}_{arm}.npy"
@@ -323,7 +308,6 @@ def build(cache_path, file_list_path, data_dir, out_dir, *, seed, workers, value
             "file_list": Path(file_list_path).name, "file_list_sha256": file_sha256(file_list_path),
             "seed": seed, "n_files": len(names), "n_rows": n,
             "all_rows": tally(np.ones(n, dtype=np.bool_)),
-            "wegc_class": wegc_class, "blocked_rows": None if blocked is None else tally(blocked),
             "game_counts": dict(counts), "alignment": align, "contrasts": contrasts}
 
 
@@ -338,7 +322,6 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--allow-missing-blocks", action="store_true")
-    ap.add_argument("--wegc-class", default=None, help="nur diese Klasse stellt das Weg-C-Fenster (Plan par.12j)")
     args = ap.parse_args(argv)
 
     from runtime_block import laufzeit_block  # konvention-ok: Artefakt-Feldname aus CLAUDE.md
@@ -352,7 +335,7 @@ def main(argv=None) -> int:
     check_training_weights(args.cache)
     art = build(args.cache, args.file_list, args.data_dir, args.out_dir, seed=args.seed,
                 workers=args.workers, value_target_variant=recipe_args["value_target_variant"],
-                allow_missing_blocks=args.allow_missing_blocks, wegc_class=args.wegc_class)
+                allow_missing_blocks=args.allow_missing_blocks)
     art["recipe"] = {"file": Path(args.recipe).name, "class": args.recipe_class,
                      "env_keys": sorted(env), "env_keys_from_cache": cache_env}
     art["laufzeit"] = laufzeit_block(t0, cpu_start=c0, threads=args.workers,

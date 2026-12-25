@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g5-Erzeugungsrezept ohne Ausflug-Klasse, ihre Rechenzeit in gewoehnliche Partien (par.12i); g4-b08, g4-b18 und g4-b09 fahren (par.12 Nr. 5, par.12e); g4-b06 gegen g4-b07 trotz kleiner Dosis fahren (par.12j), Nutzer-Entscheid offen; Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g5-Erzeugungsrezept ohne Ausflug-Klasse, ihre Rechenzeit in gewoehnliche Partien (par.12i); g4-b08, g4-b18 und g4-b09 fahren (par.12 Nr. 5, par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1467,8 +1467,8 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b03 | Lernplan, Lehrerstufe | ENTFAELLT, kein Verfall (Nr. 1, 2026-12-24) | - |
 | g4-b04 | Kaltstart, 2 Schichten | kein Warmstart | Bezug fuer g4-b05 und g4-b09 |
 | g4-b05 | Kaltstart, 4 Schichten | `entity_layers` 4 | g4-b04 |
-| g4-b06 | Weg C, W+ | Zufallszeilen auf Gewicht 0 | g4-b07 |
-| g4-b07 | Weg C, W- | Zeilen hinter der Abweichung auf Gewicht 0 | g4-b06 |
+| g4-b06 | Weg C, W+ | GESTRICHEN 2026-12-25 (par.12j) | g4-b07 |
+| g4-b07 | Weg C, W- | GESTRICHEN 2026-12-25 (par.12j) | g4-b06 |
 | g4-b08 | Korpus ohne ST, Warmstart | Ersatz-Fenster | g4-b01 |
 | g4-b09 | Korpus ohne ST, Kaltstart | Ersatz-Fenster | g4-b04 |
 | g4-b14 | Dosisstufe D26 | halbes Fenster, gleiche Schrittzahl (par.11d Nr. 10) | keine Arena, offline gegen g4-b01 |
@@ -1476,7 +1476,7 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b16 | Ausflug, ohne | Ausflugs-Records auf Gewicht 0 | g4-b15 |
 | g4-b18 | Weg C umgebaut (par.12e) | Policy-Klasse des Fensters von g4-b08 neu erzeugt | g4-b08 |
 
-Das sind zwoelf feste Zellen (24 Trainings); g4-b03 ist entfallen. g4-b06 und g4-b07 laufen seit dem 2026-12-24 auf dem Fenster von g4-b18 (par.12e).
+Das sind zwoelf feste Zellen (24 Trainings); g4-b03 ist entfallen. g4-b06 und g4-b07 sollten seit dem 2026-12-24 auf dem Fenster von g4-b18 laufen (par.12e) und sind am 2026-12-25 GESTRICHEN (par.12j); es bleiben zehn.
 
 1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
    Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
@@ -1698,7 +1698,7 @@ Partie ohne neu gezogene Stelle muss der Partie des Vergleichskorpus Zug fuer Zu
 **Zellen:**
 - **g4-b18 gegen g4-b08:** gleiches Fenster ohne ST, nur die Policy-Klasse des Erzeuger-Seeds 1 ist neu. Frage: ist der umgebaute Weg C besser
   als der alte? Leseregel der Arenen wie oben (80 Bloecke, z >= 2 / z <= -2).
-- **g4-b06 gegen g4-b07:** Zeilenmaske wie Nr. 4, aber auf dem Fenster von g4-b18 neu gebaut. Frage: nuetzt der umgebaute Weg C ueberhaupt?
+- **g4-b06 gegen g4-b07 (GESTRICHEN 2026-12-25, par.12j):** Zeilenmaske wie Nr. 4, aber auf dem Fenster von g4-b18 neu gebaut. Frage: nuetzt der umgebaute Weg C ueberhaupt?
   Leseregel Nr. 7. Das Fenster ohne ST traegt nur EINEN Erzeuger-Seed in dieser Form; der andere bleibt in g4-Form mit altem Weg C und muss
   in beiden Armen gleich behandelt werden, das legt der Maskenbau VOR dem Training fest.
 - Die Masken `wegc_with` und `wegc_without` aus Nr. 4 gehoeren zum alten Weg C und werden nicht verwendet. Die Ausflug-Masken bleiben gueltig.
@@ -1917,15 +1917,12 @@ nicht vergleichbar. Rueckbau des Erzeugungs-Codes: `PREREG_entity_deviation_excu
 Artefakte `g4_b15_t12{4,5}_*`, `excursion_contrast_g4-b15s{1,2}_{g4,g3}val.json`. Laufzeit der Arenen 4.065 s und 4.538 s
 (14 Threads, GEBREMST durch Training bzw. Cache-Bau).
 
-### par.12j Zuschnitt von g4-b06 gegen g4-b07 (umgebauter Weg C, mit gegen ohne), registriert 2026-12-25 VOR Maske und Training
+### par.12j g4-b06 gegen g4-b07 (umgebauter Weg C, mit gegen ohne): GESTRICHEN 2026-12-25, nicht gefahren
 
-- **Fenster und Cache:** die von g4-b18. **Maske:** `tools/build_row_masks.py --wegc-class g3-b31s1-policy-nost-redraw`, nach dem Cache-Bau
-  von g4-b18. g4-b07 stellt die Zeilen hinter der Abweichstelle (bis zum 20. Entscheid) der neu erzeugten Policy-Klasse auf
-  Gewicht 0, g4-b06 gleich viele Zufallszeilen je Schicht.
-- **Alter Weg C im selben Fenster** (Erzeuger-Seed 2, Wuerfel-Klassen, Altbestand): bleibt in BEIDEN Armen im Training und ist auch
-  aus dem Vorrat der Kontrolle ausgenommen. Sonst verloere nur der Arm "mit" einen Teil davon.
-- **Arena:** g4-b06 gegen g4-b07, Tags t138 (s1, Arena-Seed 20261488) und t139 (s2, 20261489), Leseregel par.12 Nr. 7.
-- **Dosis, gegen das Vorhaben (HERLEITUNG):** in der alten Maske stellte die gleich grosse Klasse g3-b31s2-policy (11.000 Partien) 227.354
-  Fensterzeilen; auf 14.400 Partien hochgerechnet rund 300.000 von 11,7 Mio Trainingszeilen, also rund 2,6 Prozent. Dass die Arena mit
-  SE rund 0,7 Punkten das aufloest, ist unwahrscheinlich; ein Ergebnis kaeme fast sicher aus den drei Groessen von Schritt 2. Darum
-  startet das Paar nicht von selbst, der Nutzer entscheidet.
+**Nutzer 2026-12-25: *"Nein, streichen"*.** Grund ist die kleine Dosis (HERLEITUNG): in der alten Maske stellte die Klasse
+g3-b31s2-policy (11.000 Partien) 227.354 Fensterzeilen; auf 14.400 Partien hochgerechnet rund 300.000 von 11,7 Mio Trainingszeilen, also
+rund 2,6 Prozent. Dass die Arena mit SE rund 0,7 Punkten das aufloest, ist unwahrscheinlich; Preis waeren vier Trainings und zwei Arenen.
+
+**Folge:** ob Weg C UEBERHAUPT nuetzt, bleibt ungemessen; der Massstab Nr. 7 wird auf Weg C nicht angewendet, das ist weder ein
+Verdikt dafuer noch dagegen. g4-b18 gegen g4-b08 beantwortet nur, ob der umgebaute Weg C besser ist als der alte. Die Kennungen
+b06 und b07 bleiben vergeben; Masken wurden auf dem Fenster von g4-b18 nicht gebaut, Rezeptklassen gibt es nicht.

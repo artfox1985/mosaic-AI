@@ -58,20 +58,6 @@
       "cache_file": "data/.cache_g4_nost.h5",
       "val_frac": 0.01622
     },
-    "b06": {
-      "description": "g4-b06 umgebauter Weg C, mit (par.12j): wie b18, gleich viele Zufallszeilen ausserhalb der Weg-C-Fenster auf Gewicht 0.",
-      "file_list": "data/window_entity_g4_redraw.txt",
-      "cache_file": "data/.cache_g4_redraw.h5",
-      "val_frac": 0.01622,
-      "row_mask": "data/row_masks_g4_redraw/wegc_with.npy"
-    },
-    "b07": {
-      "description": "g4-b07 umgebauter Weg C, ohne (par.12j): wie b18, die Weg-C-Fenster der neu erzeugten Policy-Klasse auf Gewicht 0.",
-      "file_list": "data/window_entity_g4_redraw.txt",
-      "cache_file": "data/.cache_g4_redraw.h5",
-      "val_frac": 0.01622,
-      "row_mask": "data/row_masks_g4_redraw/wegc_without.npy"
-    },
     "b18": {
       "description": "g4-b18 umgebauter Weg C (par.12e): Fenster von g4-b08, nur die Policy-Klasse des Erzeuger-Seeds 1 ist die Neuerzeugung mit neu gezogenen Abweichungen (gleich viele Dateien, also gleiches val_frac).",
       "file_list": "data/window_entity_g4_redraw.txt",
