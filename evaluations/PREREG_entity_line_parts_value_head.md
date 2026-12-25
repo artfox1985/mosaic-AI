@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, dazu 24 Rundenziele je Linie als Lernziel fuer den Rumpf) in der gepaarten Arena besser als g4-b01? | Beleg: JA, er traegt: +1,67 Punkte je Partie, z +2,74 (80 Bloecke, beide Seeds positiv, par.10); nach der Stufung des g4-Plans "knapp". Gewinn in den Legepunkten der Runden 1 bis 4, nicht mehr volle Spalten. Der Knopf bleibt und kommt ins g5-Grundrezept (g4-Plan par.12g). Welcher der beiden Zielsaetze wirkt, ist nicht getrennt (par.8). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, dazu 24 Rundenziele je Linie als Lernziel fuer den Rumpf) in der gepaarten Arena besser als g4-b01? | Beleg: JA, er traegt: +1,67 Punkte je Partie, z +2,74 (80 Bloecke, beide Seeds positiv, par.10); nach der Stufung des g4-Plans "knapp". Gewinn in den Legepunkten der Runden 1 bis 4, nicht mehr volle Spalten. Der Knopf bleibt und gehoert ins Grundrezept (g4-Plan par.12g). Welcher der beiden Zielsaetze wirkt, ist nicht getrennt (par.8). -->
 <!-- OFFEN: keine -->
 <!-- DASHBOARD: teile=spalten -->
 
@@ -173,8 +173,8 @@ Einheit: Punkte je Partie, Margin A minus B, z auf den Blockmitteln.
 g4-Plans (`PREREG_entity_g4_experiment_plan.md` par.12, 2 <= |z| < 3) ist das Ergebnis "knapp"; Seed 2 allein ist kein
 Nachweis. Kein dritter Seed (Nutzer 2026-12-25: *"nein reicht so"*).
 
-**Rueckbau:** entfaellt, der Knopf `--line-parts` BLEIBT (Verdikt positiv). Die Teile gehen ab g5 ins
-Grundrezept der Trainings (Nutzer 2026-12-25, g4-Plan par.12g).
+**Rueckbau:** entfaellt, der Knopf `--line-parts` BLEIBT (Verdikt positiv). Die Teile gehoeren ins
+Grundrezept, schon fuer die noch offenen g4-Zellen (Nutzer 2026-12-25, g4-Plan par.12g).
 
 **Wo der Gewinn liegt** (Netto-Punkte je Runde, A minus B, 800 Partien): R1 +0,29 (z 3,0), R2 +0,46 (z 2,3), R3 +1,06
 (z 3,3), R4 +1,49 (z 4,0), R5 -1,22 (z -3,1). Legepunkte +1,50 (z 3,5), Endwertung der Platten -0,41 (z -1,6). In R5

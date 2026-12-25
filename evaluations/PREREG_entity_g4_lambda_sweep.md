@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: vier Punkte bestaetigt 2026-12-23 (par.2), nichts gelaufen; Knopf gebaut. Offline in g2 wollten fruehe Runden weniger Ausgang als R5, in der Arena war kein gleichmaessiger Punkt unterscheidbar (par.1). -->
-<!-- OFFEN: Trainings nach g4-b01 fahren (par.4) -->
+<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: vier Punkte bestaetigt 2026-12-23 (par.2), Bezug seit 2026-12-25 g4-b19 mit Linien-Teilen (par.5), nichts gelaufen; Knopf gebaut. Offline in g2 wollten fruehe Runden weniger Ausgang als R5, in der Arena war kein gleichmaessiger Punkt unterscheidbar (par.1). -->
+<!-- OFFEN: Trainings mit Linien-Teilen gegen g4-b19 fahren (par.4, par.5) -->
 
 # Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
 
@@ -51,3 +51,13 @@ par.12b); der Sweep laeuft damit auf der Grundzelle g4-b01 mit 4 Epochen.
 
 Nach g4-b01 und g4-b02. Gewinnt der Lernplan g4-b02, haengt das beste lambda moeglicherweise an der Epochenzahl; ob der Sweep
 dann im neuen Rezept laeuft, wird vor seinem Start festgelegt.
+
+## par.5 AENDERUNG 2026-12-25, VOR jedem Lauf: Bezug g4-b19 statt g4-b01
+
+Nutzer 2026-12-25: Linien-Teile ins Grundrezept, *"ab dieser generation wo es bereits sinn macht"* (`PREREG_entity_g4_experiment_plan.md`
+par.12g). Alle vier Zellen tragen darum die Linien-Teile, und ueberall, wo par.2 bis par.4 g4-b01 als Bezug nennen, gilt g4-b19: gleiche
+lambda (0,3 in allen Runden), 4 Epochen, trainiert und abgenommen (`PREREG_entity_line_parts_value_head.md` par.10). Punkte und Leseregel
+bleiben. Es kostet kein zusaetzliches Training.
+
+**Grenze:** die Ziele der Linien-Teile sind erreichte Legepunkte und haengen nicht an lambda. Ein Teil des Wertlernens bleibt also in
+allen Zellen gleich, der Effekt von lambda kann dadurch kleiner ausfallen als ohne Teile (HERLEITUNG, nicht gemessen).
