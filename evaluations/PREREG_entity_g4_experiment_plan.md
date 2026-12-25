@@ -2004,5 +2004,5 @@ Trainings; die Groesse des Effekts ist darum unsicherer als die SE von 0,55. Kei
 Policy-Verlust 1,0786 / 1,0783 gegen 1,0920 / 1,0925, Wert-Verlust 4,1293 / 4,1241 gegen 4,1374 / 4,1310, Brier 0,1754 / 0,1755 gegen
 0,1768 / 0,1775 (s1 / s2). Der Wert-Kopf wird nicht schlechter. Vorbehalt aus par.12h (gleiche Basis-Seeds) gilt.
 
-**Folgen:** g4-b20 wird gefahren (Bedingung par.12k Nr. 2 erfuellt). **g4-b09 entfaellt** (nur bei abs(z) < 2 vorgesehen, par.12k Nr. 4);
+**Folgen:** die Erzeugung laeuft ab g5 ohne ST (Nutzer 2026-12-25: *"st verwenden wir nicht mehr in der erzeugung"*). g4-b20 wird gefahren (Bedingung par.12k Nr. 2 erfuellt). **g4-b09 entfaellt** (nur bei abs(z) < 2 vorgesehen, par.12k Nr. 4);
 damit gibt es keinen Kaltstart-Beleg zu dieser Frage. g4-b08 ist Champion-Kandidat; g4-b08 und g4-b19 haben nie gegeneinander gespielt.

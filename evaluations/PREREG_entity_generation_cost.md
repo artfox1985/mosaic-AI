@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST; **Korpus ohne ST traegt bei gleicher Rechenzeit, +2,73, z +4,9 (par.14, g4-b08)** -->
-<!-- OFFEN: Hebel 3 bis 5 entfallen, wenn g5 ohne ST erzeugt wird (par.14 ERGEBNIS); Nutzer-Entscheid offen: Arena-Preis je Hebel rund 10 bis 13 h bei Grenze -0,5 (par.13 Nr. 7); Nutzer-Entscheid offen: g5 ohne ST erzeugen, vorgeschlagen (par.14 ERGEBNIS) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie holt die Entity-Erzeugung (g5) die meiste Staerke je Rechenstunde (Nutzer 2026-12-22, par.9a); was kosten ST und S, was ist einsparbar? | Beleg: Hebel 1 gemessen (par.2b): ST+S 7,58 gegen E 3,75 s je Partie (n 50 je Arm), Preis entsteht aus ST (+3,65 s), S +0,50 s, Verknuepfung -0,32 s; Hebel 2 und 3 fallen, Hebel 4 rund 5 Prozent; Arena ST gegen ohne ST: kein Spielnachweis, -0,44 (z -0,79, 80 Bloecke, par.2c), g4-Arenen ohne ST; **Korpus ohne ST traegt bei gleicher Rechenzeit, +2,73, z +4,9 (par.14, g4-b08)**; ENTSCHIEDEN 2026-12-25: Erzeugung ab g5 ohne ST, mit S -->
+<!-- OFFEN: keine -->
 # Erzeugungskosten der Entity-Linie: zurueck auf rund 4 s je Partie (muss VOR der g5-Erzeugung erledigt sein)
 
 **Auftrag (Nutzer, ueber die Hauptsitzung, 2026-12-21):** Die Erzeugung kostet jetzt 8,27 s je Partie statt rund 3,5 s in g3.
@@ -636,9 +636,11 @@ die Ausflug-Klasse damit nicht.
 **ERGEBNIS Warmstart (2026-12-25): der Korpus ohne ST traegt.** g4-b08 gegen g4-b01, gepaarte Arena ohne ST auf beiden Seiten: +2,73
 Punkte je Partie (SE 0,55, z +4,93, 80 Bloecke, 800 Partien; Seeds +4,33 und +1,14), Wert-Kopf nicht schlechter. Kennzahlen und
 Vorbehalte: `PREREG_entity_g4_experiment_plan.md` par.12l. Der Kaltstart-Vergleich g4-b09 entfaellt (dort par.12k Nr. 4).
-- **Vorschlag (kein Entscheid):** g5 ohne ST, mit S erzeugen. Der Start der g5-Erzeugung braucht ein eigenes Nutzer-Wort.
+- **ENTSCHIEDEN (Nutzer 2026-12-25: *"st verwenden wir nicht mehr in der erzeugung"*):** ab g5 wird ohne ST erzeugt. S bleibt an, wie im gemessenen Korpus. Der Start der
+  g5-Erzeugung braucht ein eigenes Nutzer-Wort.
 - **Grenze:** gemessen ist mehr billige gegen weniger teure Partien bei gleicher Rechenzeit, nicht ST bei gleicher Partienzahl.
-- **Hebel 3 bis 5** verbilligen die Aufzaehlung von ST (par.5 bis par.7); ohne ST in der Erzeugung haben sie dort keinen Nutzen.
+- **Hebel 3 bis 5** verbilligen die Aufzaehlung von ST (par.5 bis par.7); ohne ST in der Erzeugung haben sie dort keinen Nutzen und ENTFALLEN. Damit
+  entfaellt auch die Frage nach dem Arena-Preis je Hebel (par.13 Nr. 7).
 
 ## par.15 Hebel 10 vorab: Thread-Skalierung und Heap-Verdacht (registriert 2026-12-22 VOR dem Lauf; Nutzer: *"Ja, nach Seed 1"*)
 
