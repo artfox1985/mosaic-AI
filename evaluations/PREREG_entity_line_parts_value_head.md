@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, dazu 24 Rundenziele je Linie als Lernziel fuer den Rumpf) in der gepaarten Arena besser als g4-b01? | Beleg: noch keiner fuer die Spielstaerke; Bau fertig und im Kleinen belegt (par.7, par.8: ohne Knopf bitgleich, ganzer Weg bis zur Paritaet gruen). Vorpruefung par.2, Bauform par.3 und par.8, Leseregel par.5. Teile IN den Rundenbloecken sind begruendet nicht gebaut (par.4); die Rundenziele wirken ueber den Rumpf (par.8). -->
-<!-- OFFEN: Training g4-b19 s2; Arena s1 und s2 gegen g4-b01 auswerten und registrieren -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Spielt g4-b19 (Hauptkopf, dessen Lage sich aus 24 Linien-Teilen plus Rest zusammensetzt, dazu 24 Rundenziele je Linie als Lernziel fuer den Rumpf) in der gepaarten Arena besser als g4-b01? | Beleg: JA, er traegt: +1,67 Punkte je Partie, z +2,74 (80 Bloecke, beide Seeds positiv, par.10); nach der Stufung des g4-Plans "knapp". Gewinn in den Legepunkten der Runden 1 bis 4, nicht mehr volle Spalten. Der Knopf bleibt. Welcher der beiden Zielsaetze wirkt, ist nicht getrennt (par.8). -->
+<!-- OFFEN: keine -->
 <!-- DASHBOARD: teile=spalten -->
 
 # Prereg: Wertkopf mit Linien-Teilen (g4-b19)
@@ -157,3 +157,59 @@ positives Ergebnis trennt die beiden Bestandteile nicht.
    `python -u tools/build_line_parts.py --cache data/.cache_g4_52k.h5 --file-list data/window_entity_g4_52k_train.txt --recipe models/entity_g4_train.recipe.json --class b01 --out data/line_parts_g4_52k/line_parts.npy --workers 4 --targets round`
 2. Kette je Zelle wie b01: `pwsh -NoProfile -File tools/chains/entity_g4_train.ps1 -Cell b19` (ohne -Seed beide Seeds; `-Seed 1,2` kommt mit `-File` als 12 an)
    (Rezeptklasse `b19`; die Kette bricht in den Vorbedingungen ab, solange eine der beiden Seitendateien fehlt).
+
+## par.10 ERGEBNIS (2026-12-25): der Umbau traegt, knapp (z +2,74)
+
+Gepaarte Arena g4-b19 (A) gegen g4-b01 (B), beide Form S ohne ST, @400, je Seed 200 Paare (400 Partien), Block 5.
+Einheit: Punkte je Partie, Margin A minus B, z auf den Blockmitteln.
+
+| Lauf | Siege A : B | Margin | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- |
+| t126 (s1, 20261482) | 220 : 180 | +2,22 | 0,79 | +2,81 | 40 |
+| t127 (s2, 20261483) | 210 : 190 | +1,12 | 0,93 | +1,20 | 40 |
+| gepoolt | 430 : 370 | **+1,67** | 0,61 | **+2,74** | 80 |
+
+**Verdikt nach par.5:** z >= 2 gepoolt, beide Seeds mit gleichem Vorzeichen: der Umbau TRAEGT. Nach der Stufung des
+g4-Plans (`PREREG_entity_g4_experiment_plan.md` par.12, 2 <= |z| < 3) ist das Ergebnis "knapp"; Seed 2 allein ist kein
+Nachweis. Ein dritter Seed laeuft nur nach Rueckfrage beim Nutzer.
+
+**Rueckbau:** entfaellt, der Knopf `--line-parts` BLEIBT (Verdikt positiv). Ob die Teile in die Grundzelle der
+naechsten Trainings gehen, steht im g4-Plan (par.12g).
+
+**Wo der Gewinn liegt** (Netto-Punkte je Runde, A minus B, 800 Partien): R1 +0,29 (z 3,0), R2 +0,46 (z 2,3), R3 +1,06
+(z 3,3), R4 +1,49 (z 4,0), R5 -1,22 (z -3,1). Legepunkte +1,50 (z 3,5), Endwertung der Platten -0,41 (z -1,6). In R5
+vollendet A weniger Reihen (-0,12, z -2,8). R5 ist gerade die Runde, in der die Suche den Hauptkopf selbst liest; R1 bis
+R4 lesen die Bloecke auf dem veraenderten Rumpf. Eine Ursache fuer den Verlust in R5 ist nicht gemessen.
+
+**Sechs Standard-Kennzahlen** (je Brett, 400 Bretter je Seite und Seed; s1 A / B, dann s2 A / B):
+
+| Kennzahl | s1 g4-b19 / g4-b01 | s2 g4-b19 / g4-b01 |
+| --- | --- | --- |
+| Volle Reihen (Ziel 2) | 0,223 / 0,190 | 0,215 / 0,225 |
+| Lange Reihen vollendet / begonnen | 2,97 / 3,82 gegen 2,97 / 3,86 | 3,00 / 4,01 gegen 3,06 / 3,88 |
+| Volle Spalten (Ziel 2) | 1,285 / 1,293 | 1,278 / 1,293 |
+| Spalten >= 4 / >= 3 | 2,37 / 3,40 gegen 2,36 / 3,43 | 2,43 / 3,44 gegen 2,38 / 3,35 |
+| Groesste Spaltenhoehe | 5,81 / 5,82 | 5,82 / 5,83 |
+| Strafleiste (Punkte) | 8,44 / 9,08 | 8,91 / 8,26 |
+| Eigene Punkte | 69,50 / 67,28 | 70,83 / 69,71 |
+| Margin | +2,22 | +1,12 |
+
+**Punkte je Wertungsplatte** (A minus B, gepoolt, n Paare): Diagonale -0,26 (z -1,6, 133), Eckplatten -0,25 (z -1,2,
+161), Farbenreiche -0,22 (z -3,1, 155), Horizontale +0,07 (z 0,6, 157), Mehrfarbige +0,25 (z 0,8, 162), Spezialfelder
+-0,57 (z -1,9, 143), Vertikale -0,05 (z -0,1, 153), Aeussere Felder -0,15 (z -1,2, 136). Acht Vergleiche, keine
+Korrektur fuer Mehrfachtests.
+
+**Was das NICHT zeigt:** g4-b19 baut nicht mehr volle Spalten oder Reihen als g4-b01; der Abstand zum Ziel 2 und 2 ist
+unveraendert. Der Gewinn kommt aus hoeheren Legepunkten bei gleicher Zahl fertiger Linien. Teile der Lage und
+Rundenziele sind nicht getrennt (par.8).
+
+**Training:** beide Seeds Epoche 4 von 4 gewaehlt. Val nach Epoche 4 (g4-Val): Policy-Verlust 1,0959 / 1,0959 gegen
+1,0920 / 1,0925 bei g4-b01, Wert-Brier 0,1772 / 0,1767 gegen 0,1768 / 0,1775. Teil-Verlust in Epoche 4 von Seed 2
+(1,0 = Zielvarianz; Mittel je 500 Schritte, erster und letzter Eintrag): bis Partieende 0,749 auf 0,732, bis Rundenende
+0,610 auf 0,588; Anteil der Gradientennorm an `value_head.0` 0,30 bis 0,87 (jeder sechste der 77 Eintraege gelesen).
+Er steht nur im Trainingsprotokoll, nicht im Manifest; fuer Seed 1 und die Epochen 1 bis 3 von Seed 2 ist er nicht
+festgehalten. Seed 2 wurde nach Epoche 3 angehalten und mit `--resume` fortgesetzt; der Epochenverlauf im Manifest ist
+vollstaendig (4 Epochen), native Paritaet bestanden. Damit ist auch `--resume` mit Knopf einmal gelaufen (par.7).
+
+Laufzeiten: Arenen 4.071 s und 4.140 s (14 Threads, 10,2 / 10,4 s je Partie), GEBREMST (GPU-Training daneben).
+Artefakte `evaluations/artifacts/g4_b19_t12{6,7}_*`.
