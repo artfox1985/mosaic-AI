@@ -171,7 +171,7 @@ Einheit: Punkte je Partie, Margin A minus B, z auf den Blockmitteln.
 
 **Verdikt nach par.5:** z >= 2 gepoolt, beide Seeds mit gleichem Vorzeichen: der Umbau TRAEGT. Nach der Stufung des
 g4-Plans (`PREREG_entity_g4_experiment_plan.md` par.12, 2 <= |z| < 3) ist das Ergebnis "knapp"; Seed 2 allein ist kein
-Nachweis. Ein dritter Seed laeuft nur nach Rueckfrage beim Nutzer.
+Nachweis. Kein dritter Seed (Nutzer 2026-12-25: *"nein reicht so"*).
 
 **Rueckbau:** entfaellt, der Knopf `--line-parts` BLEIBT (Verdikt positiv). Ob die Teile in die Grundzelle der
 naechsten Trainings gehen, steht im g4-Plan (par.12g).

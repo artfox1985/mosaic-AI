@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, Ausflug mit gegen ohne (g4-b15/b16) ohne nachgewiesenen Unterschied, z +0,2, Schritt 2 laeuft (par.12i), lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt auswerten, dann Entscheid ueber die Klasse (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); Policy-Klasse mit umgebautem Weg C erzeugen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); Ausflug-Kontrast Schritt 2: Vielfalt auswerten, dann Entscheid ueber die Klasse (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); Korpus mit umgebautem Weg C abnehmen, dann g4-b18, g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1755,8 +1755,8 @@ FAIL, weil das Manifest die Werte des g4-Val traegt.
 ### par.12g ERGEBNIS g4-b19 gegen g4-b01 (2026-12-25): Linien-Teile tragen, knapp, z +2,74
 
 +1,67 Punkte je Partie (SE 0,61, 80 Bloecke, 800 Partien, beide Seeds positiv: +2,22 und +1,12), 430 : 370 Siege.
-Herleitung, Kennzahlen und Grenzen: `PREREG_entity_line_parts_value_head.md` par.10. "Knapp" nach der Stufung aus par.12;
-dritter Seed nur nach Rueckfrage.
+Herleitung, Kennzahlen und Grenzen: `PREREG_entity_line_parts_value_head.md` par.10. "Knapp" nach der Stufung aus par.12.
+**Kein dritter Seed (Nutzer 2026-12-25: *"nein reicht so"*):** es bleibt bei zwei Seeds und der Stufe "knapp".
 
 **Folge fuer die uebrigen Zellen (Vorschlag der Koordination, kein Entscheid):** die laufenden und registrierten Zellen
 behalten g4-b01 als Grundzelle, sonst waeren ihre Kontraste nicht mehr vergleichbar. Offen ist, ob g4-b19 Erzeuger-Kandidat
@@ -1777,7 +1777,8 @@ fuer g5 wird und die Teile in das g5-Grundrezept gehen.
 - **Arena:** g4-b08 gegen g4-b01, Tags t128 (s1, Arena-Seed 20261484) und t129 (s2, 20261485), Leseregel par.12.
 - **Speicher, vor dem Training zu pruefen:** ein Training auf 5.100 Dateien belegt 26,9 GB (RSS, Protokoll g4-b15s2, Epoche 2)
   bei 32 GB im Rechner; 19 Prozent mehr Dateien waeren hochgerechnet rund 32 GB (HERLEITUNG). Reicht es nicht, wird
-  ausgelagert und das Training langsamer. Der Block-Bau laeuft darum NICHT neben einem Training.
+  ausgelagert und das Training langsamer. **GEMESSEN 2026-12-25 in Epoche 1 von s1:** 34,8 GB belegt, davon rund 18 GB im
+  Arbeitsspeicher, das Training lagert laufend aus (GPU 28 bis 42 Prozent, Sonde mit 14 Threads daneben). Der Block-Bau laeuft darum NICHT neben einem Training.
 
 ### par.12i ERGEBNIS Schritt 1 Ausflug, g4-b15 (mit) gegen g4-b16 (ohne) (2026-12-25): kein Unterschied; Schritt 2
 
@@ -1793,6 +1794,8 @@ z auf den Blockmitteln.
 **Lesart nach par.12 Nr. 7:** weder Schaden (z <= -2) noch Nutzen (z >= 2), also Schritt 2. Die Seeds liegen 2,69 Punkte
 auseinander (SE 1,36, z 2,0). Aufloesung: SE 0,69, ein wahrer Unterschied unter rund 1,4 Punkten bleibt unerkannt; "kein
 Unterschied nachgewiesen" ist kein Beleg fuer "schadet nicht".
+**Nutzer 2026-12-25: *"arena ist auch nicht relevant"*.** Lesart der Koordination: der Gleichstand der Arena zaehlt beim Entscheid
+ueber die Klasse nicht als Argument, weder dafuer noch dagegen; es entscheiden die drei Groessen aus Schritt 2.
 
 **Sechs Standard-Kennzahlen** (je Brett, 400 Bretter je Seite und Seed; mit / ohne):
 
