@@ -117,11 +117,39 @@ def flatten(d: dict, pre: str = "") -> dict:
     return out
 
 
+# Lesung nach PREREG_corpus_diversity_watch.md par.5 und par.10: Groesse -> Schluessel, schlechte Richtung jeweils "faellt".
+SIGN_KEYS = {"W1": ["w1_alle"], "W2": ["w2"], "W3a": [f"w3a_halb.slots.R{r}" for r in (2, 3, 4)], "W3b": ["w3b"]}
+
+
+def signs(new: dict, old: dict) -> dict:
+    """Je Groesse: Zeichen, wenn der Wert von `new` unter dem 95-Prozent-Intervall von `old` liegt. W3a zaehlt als Zeichen,
+    wenn mindestens zwei der Runden 2-4 es zeigen."""
+    out = {}
+    for size, keys in SIGN_KEYS.items():
+        hits = [k for k in keys if new["wert"][k] < old["ci95"][k][0]]
+        out[size] = {"zeichen": len(hits) >= (2 if size == "W3a" else 1), "treffer": hits}
+    return out
+
+
+def compare(artifact_new: dict, artifact_old: dict, pairs: list[tuple[str, str]]) -> dict:
+    """Zeichen je Seed-Paar; eine Groesse zaehlt nur, wenn ALLE Paare sie zeigen (par.5 Regel 1). Warnung nach Regel 2:
+    W4 ist hier nicht gerechnet, also mindestens zwei Zeichen unter W1-W3, davon hoechstens eines W1."""
+    per_pair = {f"{n}<-{o}": signs(artifact_new["gruppen"][n], artifact_old["gruppen"][o]) for n, o in pairs}
+    joint = {size: all(v[size]["zeichen"] for v in per_pair.values()) for size in SIGN_KEYS}
+    non_w1 = sum(joint[s] for s in ("W2", "W3a", "W3b"))
+    warn = non_w1 >= 2 or (non_w1 >= 1 and joint["W1"])
+    return {"je_paar": per_pair, "zeichen_in_allen_paaren": joint, "warnung_ohne_w4": warn}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--files", type=int, default=200, help="Dateien je Gruppe (je 10 Partien)")
-    ap.add_argument("--groups", default=",".join(GROUPS))
+    ap.add_argument("--groups", help="Gruppen kommagetrennt; Default: die mit --group genannten, sonst g2 bis g4-s2")
     ap.add_argument("--w3a-files", type=int, default=20, help="Dateien je Teilstichprobe fuer W3a (gleich in allen Gruppen)")
+    ap.add_argument("--group", action="append", default=[], metavar="NAME=FENSTER:PRAEFIX",
+                    help="weitere Gruppe, z.B. g5-s1=data/window_entity_g5.txt:selfplay_g4-b01s1-policy_")
+    ap.add_argument("--compare", help="Artefakt der Vorgeneration; dazu --pairs")
+    ap.add_argument("--pairs", default="", help="NEU:ALT je Seed, kommagetrennt, z.B. g5-s1:g4-s1,g5-s2:g4-s2")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     t0, c0 = time.monotonic(), time.process_time()
@@ -129,7 +157,17 @@ def main(argv=None) -> int:
               "einheit": {"w1": "nats je Entscheid", "w2": "nats je Steinzug", "w3a": "Anteil distinkter Bretter",
                           "w3b": "nats je Brett"}, "bootstrap": BOOT, "gruppen": {}}
     n_games_total = 0
-    for name in args.groups.split(","):
+    for spec in args.group:
+        name, rest = spec.split("=", 1)
+        window, prefix = rest.rsplit(":", 1)
+        GROUPS[name] = (window, prefix)
+    if args.groups:
+        names_run = [g.strip() for g in args.groups.split(",") if g.strip()]
+    elif args.group:
+        names_run = [spec.split("=", 1)[0] for spec in args.group]
+    else:
+        names_run = ["g2", "g3-s1", "g3-s2", "g4-s1", "g4-s2"]
+    for name in names_run:
         window, prefix = GROUPS[name]
         lines = [ln.strip() for ln in open(_ROOT / window, encoding="utf-8") if ln.strip() and not ln.startswith("#")]
         listed = sorted({n for n in (ln.replace("\\", "/").split("/")[-1] for ln in lines) if n.startswith(prefix)})
@@ -173,6 +211,11 @@ def main(argv=None) -> int:
         result["gruppen"][name] = {"dateien": len(pick), "dateien_im_fenster": len(listed), "dateien_vorhanden": len(names), "partien": n_games,
                                    "wert": flat, "ci95": ci}
         print(f"{name}: fertig, {n_games} Partien", flush=True)
+    if args.compare:
+        old = json.loads(Path(args.compare).read_text(encoding="utf-8"))
+        pairs = [tuple(x.split(":")) for x in args.pairs.split(",") if x]
+        result["vergleich"] = {"gegen": args.compare, **compare(result, old, pairs)}
+        print(json.dumps(result["vergleich"], ensure_ascii=False), flush=True)
     result["laufzeit"] = laufzeit_block(t0, cpu_start=c0, threads=1, n_games=n_games_total)
     Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({g: v["wert"] for g, v in result["gruppen"].items()}, ensure_ascii=False)[:3000], flush=True)

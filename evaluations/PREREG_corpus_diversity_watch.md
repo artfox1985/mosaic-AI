@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | Beleg: W1-W3 gebaut, Basislinie g2-g4 gerechnet (par.9): g4 gegen g3 keine Warnung, kein Zeichen in beiden Seeds; die Policy-Ziele in Runde 1 sind unter S deutlich schaerfer (0,53 gegen 0,64-0,71 nats), das ist allein kein Symptom. W4 nicht gerechnet. -->
-<!-- OFFEN: Einbindung in /mosaic-generation-turnover, Nutzer-Freigabe (par.7); erster Einsatz am g5-Korpus ohne Ausflug-Klasse (par.2) -->
+<!-- OFFEN: erster Einsatz am g5-Korpus ohne Ausflug-Klasse (par.2, Ablauf /mosaic-generation-turnover Schritt 7b) -->
 
 # Vorregistrierung: Vielfalt-Waechter je Generation
 
@@ -137,3 +137,24 @@ policy, bei g2 alle 40 vorhandenen (400 Partien). Intervalle 95 Prozent, Datei-B
 
 Nebenbefund: W3a ist in Runde 5 blind, alle Bretter sind dort am Rundenanfang voll belegt (Anteil 0,005 = 1 von 200 in jeder Gruppe);
 massgeblich sind die Runden 2-4. Laufzeit 1.148 s einkernig (0,137 s je Partie), Maschine nicht exklusiv geprueft.
+
+## par.10 Zaehlregel im Code und Einbindung (2026-12-25, nach der Basislinie, vor jedem g5-Wert)
+
+Der Nutzer hat die Einbindung freigegeben (*"Ja, einbinden"*). Die Lesung aus par.5 ist jetzt im Skript (`--compare`, `--pairs`)
+festgelegt. Wo par.5 offen liess, wie eine Groesse mit mehreren Runden zaehlt, gilt:
+- W1: Schluessel `w1_alle` (alle Runden). Die Runden einzeln werden nur berichtet.
+- W2: `w2`.
+- W3a: Zeichen, wenn mindestens zwei der Runden 2-4 (`w3a_halb.slots.R2` bis `R4`) unter dem Intervall der Vorgeneration liegen.
+  Runde 5 ist blind (par.9).
+- W3b: `w3b`.
+- Eine Groesse zaehlt nur, wenn sie in ALLEN Seed-Paaren ein Zeichen zeigt.
+- Warnung ohne W4: mindestens zwei Zeichen unter W2, W3a und W3b, oder eines davon zusammen mit W1.
+
+Gegenprobe: auf der Basislinie g4 gegen g3 liefert der Code dasselbe wie die Lesung von Hand in par.9. Einzelzeichen in g4-s1 sind W1
+und W3b, in g4-s2 keines; also keine Warnung.
+
+Diese Festlegung fiel NACH Sicht der Basislinie, aber vor jedem g5-Wert. Sie kann die Basislinie nicht mehr kippen: dort ist in
+keiner Groesse ein Zeichen in beiden Seeds.
+
+Einbindung: neuer Schritt 7b in `.claude/skills/mosaic-generation-turnover/SKILL.md`, nach der Korpus-Abnahme und vor dem Netz-Audit
+(Schritt 8). Verglichen wird gegen das Artefakt der Vorgeneration, darum braucht der Waechter deren Dateien nicht.

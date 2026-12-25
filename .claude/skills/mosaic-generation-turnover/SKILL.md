@@ -232,6 +232,24 @@ Ergebnisse in die Fenster-Prereg der neuen Generation, Werte ins Erzeugungsrezep
   `archive/history.md`. Die frueheren `night_run_<Datum>.md` waren eine zweite
   Chronik neben `history.md` und sind dorthin aufgeloest worden.
 
+### 7b. Vielfalt-Waechter am neuen Korpus (Nutzer 2026-12-25)
+
+Pflicht, sobald der Korpus der naechsten Generation abgenommen ist und BEVOR ihr erstes Training startet, also vor
+Schritt 8. Regeln und Lesung: `evaluations/PREREG_corpus_diversity_watch.md` par.5 und par.10. Netzfrei, einkernig,
+darf neben einer Arena laufen (0,137 s je Partie, `docs/measured_runtimes.md`).
+
+```bash
+python -X utf8 -u tools/probes/corpus_diversity_watch.py --group g5-s1=data/window_entity_g5.txt:selfplay_<Erzeuger>s1-policy_ --group g5-s2=data/window_entity_g5.txt:selfplay_<Erzeuger>s2-policy_ --compare evaluations/artifacts/corpus_diversity_watch_<Vorgeneration>.json --pairs g5-s1:g4-s1,g5-s2:g4-s2 --out evaluations/artifacts/corpus_diversity_watch_g5.json
+```
+
+- Verglichen wird gegen das ARTEFAKT der Vorgeneration (fuer g5: `corpus_diversity_watch_baseline.json`, Gruppen
+  `g4-s1`/`g4-s2`), nicht gegen ihre Dateien: die duerfen in Schritt 4 geloescht sein.
+- Nur die Klasse policy des eigenen Erzeugers; Ausflug, Wuerfel und Fremdklassen zaehlen nicht.
+- `vergleich.warnung_ohne_w4` true heisst: W4 rechnen (Robustheits-Sonde, Zweitmaschine), BEVOR ein Vielfalt-Arm
+  vorgeschlagen wird. Ohne Warnung wird kein Vielfalt-Arm gebaut.
+- Ergebnis in `PREREG_corpus_diversity_watch.md` registrieren (Tabelle wie par.9), das neue Artefakt ist die
+  Vergleichsbasis der naechsten Generation.
+
 ### 8. Netz-Audit VOR dem Training der naechsten Generation (Nutzer 2026-12-02)
 
 Pflicht, sobald das Fenster der naechsten Generation steht und BEVOR ihr erstes Training startet. Anlass: die
