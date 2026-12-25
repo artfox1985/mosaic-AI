@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) in g3 gemessen, kein Effekt nachgewiesen (z -1,50, Abschnitt "Offener Punkt M4"). -->
-<!-- OFFEN: Ast S (Punkte-Utility, par.4c): Wiedervorlage offen -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W VERLIERT bei gleicher Rechenzeit, -3,69 Punkte je Partie, z -5,3, bleibt aus (par.4b); S GESTRICHEN 2026-12-25, der Blattwert E[u] enthaelt die Punkte-Utility schon (par.4c); Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) in g3 gemessen, kein Effekt nachgewiesen (z -1,50, Abschnitt "Offener Punkt M4"). -->
+<!-- OFFEN: keine -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -227,6 +227,13 @@ Ausgangspunkt c = 0,2 aus der Vorgeschichte), gepaart, Blockgroesse 5, 2 Seeds, 
 Kein Neutraining. Entscheidungsmetrik: gepoolter Block-z der Siegquote; dazu die sechs
 Standard-Kennzahlen (Spaltenauslastung besonders, weil dort die Vorgeschichte verlor). Regel: nur
 ein Siegquoten-Gewinn (Block-z >= +1,96) uebernimmt den Knopf; mehr Margin allein nicht.
+
+**GESTRICHEN 2026-12-25, nicht gefahren (Nutzer: *"Ja, streichen"*).** Der Ast setzt einen Blattwert P(Sieg) voraus. Seit dem Margin-Kopf ist
+der Blattwert der Linie E[u] mit derselben Form und Skala: V_EU = Summe p_k sigmoid(0,25 x_k) = 0,5 + E[u(x)] (`engine/py/neural_net.py`,
+`MARGIN_UTILITY_K`; `engine/src/entity_infer.rs:128`). In der konvexen Mischung oben ist c = 0 also P(Sieg), und c = 1 entspricht dem
+heutigen Bestand (mit E[u(x)] statt u an einem Punktwert). Beide Enden sind gemessen (M4, `PREREG_entity_g3_experiment_plan.md` par.12): P(Sieg) minus E[u]
+Sieganteil -0,0175 (z -1,50), Margin -1,51 Punkte je Partie (z -3,36). NICHT gemessen ist eine Mischung dazwischen; ein Gewinn
+ueber beide Enden hinaus ist nicht zu erwarten (HERLEITUNG).
 
 ## par.4d Ast R: Sims je Runde (registriert 2026-12-01, VOR Bau und Lauf)
 
