@@ -95,6 +95,9 @@ Folgen, jeweils als eigener vorregistrierter Arm, nie direkt eingeschaltet:
   Partien noetig).
 - **Alles widerlegt:** kein Entdeckungs-Knopf fuer g5 aus dieser Frage.
 
+**Weiterer Verbraucher (2026-12-25):** Zb und Zr sind zugleich die Vorstufe von `PREREG_opponent_reply_breadth.md` par.3 (breiterer Gegner im
+Suchbaum); an der Leseregel hier aendert das nichts.
+
 Sechs Zweige mit je zwei Belegwegen: ein einzelner knapper Beleg kann Zufall sein und wird als solcher benannt.
 
 **Was die Messung NICHT sagt:** ob ein Netz, das mit mehr Entdeckung trainiert, staerker spielt; ob andere Plaene als Zielspalten
