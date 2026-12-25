@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05 mit Linien-Teilen, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g5-Erzeugungsrezept ohne Ausflug-Klasse, ihre Rechenzeit in gewoehnliche Partien (par.12i); g5-Trainingsrezept mit Linien-Teilen bauen (par.12g); Champion g4 bestimmen (Kanten gegen Anker und Vorgaenger), danach Lagebericht; g4-b08, g4-b18 und g4-b09 fahren (par.12 Nr. 5, par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: g4-b08 zweiter Seed und g4-b18 auswerten (par.12h, par.12e); g4-b20 bauen und fahren, sofern g4-b08 nicht klar verliert (par.12k); Huellen-Arena 0,5 gegen 1,0 am Netz g4-b19 (par.12k); Kaltstart g4-b04 und g4-b05, g4-b09 nur bei unklarem g4-b08 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1944,3 +1944,23 @@ rund 2,6 Prozent. Dass die Arena mit SE rund 0,7 Punkten das aufloest, ist unwah
 **Folge:** ob Weg C UEBERHAUPT nuetzt, bleibt ungemessen; der Massstab Nr. 7 wird auf Weg C nicht angewendet, das ist weder ein
 Verdikt dafuer noch dagegen. g4-b18 gegen g4-b08 beantwortet nur, ob der umgebaute Weg C besser ist als der alte. Die Kennungen
 b06 und b07 bleiben vergeben; Masken wurden auf dem Fenster von g4-b18 nicht gebaut, Rezeptklassen gibt es nicht.
+
+### par.12k Fahrplan fuer den Rest von g4 (Nutzer 2026-12-25: *"ja so fahren"*), registriert VOR Bau und Lauf
+
+Reihenfolge; die Zeiten sind Schaetzungen aus `docs/measured_runtimes.md`:
+
+1. **g4-b08 und g4-b18** zu Ende fahren (laufen als Ketten).
+2. **g4-b20, neu:** Fenster von g4-b08 (ohne ST) MIT Linien-Teilen, sonst wie beide. Entfaellt, wenn g4-b08 gepoolt klar verliert
+   (z <= -3). Arena gegen g4-b19, einziger Unterschied ist der Korpus: Tags t138 / t139, Arena-Seeds 20261488 / 20261489, Leseregel
+   par.12. Rezept `models/entity_g4_train_late.recipe.json`; Zieldateien `data/line_parts_g4_nost` baut `tools/build_line_parts.py`.
+   Zweiter Champion-Kandidat neben g4-b19.
+3. **Plan S4, Umfang festgelegt:** nur der Huellen-Abbau, `envelope_search_c` 0,5 (Seite A) gegen 1,0 (Seite B) am Netz g4-b19, beide
+   Seeds, 200 Paare je Seed, Tags t140 / t141, Arena-Seeds 20261492 / 20261493, Leseregel par.12. `c_scale` entfaellt in g4.
+4. **Kaltstart g4-b04 (2 Schichten) und g4-b05 (4 Schichten):** 8 Epochen, `lr_t_max` 8 (Lernplan wie g4-b02), Lernrate unveraendert.
+   SETZUNG, nicht gemessen. g4-b05 gegen g4-b04: Tags t142 / t143, Arena-Seeds 20261494 / 20261495. Vor g4-b05 die Paritaet des
+   nativen Pfads mit 4 Schichten. **g4-b09** nur, wenn g4-b08 unklar ausgeht (abs(z) < 2).
+5. **Champion-Wahl und Lagebericht**, danach fruehestens die Erzeugung g5: beides je eigenes Nutzer-Wort.
+6. **Lambda g4-b10 bis g4-b13** zuletzt, darf neben der g5-Erzeugung nur laufen, wenn deren Lastregel es zulaesst.
+7. **Kartierung** (`PREREG_search_prior_divergence_map.md`) in einer Luecke vor der g5-Erzeugung.
+
+Nicht in g4: Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), adaptive Suche. Die dritte Dosisstufe g4-b17 ist gestrichen.
