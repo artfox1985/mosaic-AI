@@ -8,6 +8,7 @@ import pickle
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -154,6 +155,27 @@ class EndToEndTests(unittest.TestCase):
             classes = art["contrasts"]["excursion"]["without"]["zeroed"]["by_class"]
             self.assertEqual(classes["x-excursion"]["rows"], 10)
             self.assertEqual(classes["x-policy"]["rows"], 0)
+
+    def test_one_wegc_class_leaves_other_windows_untouched(self):
+        # Zweite Klasse mit eigenem Weg-C-Fenster: in keinem Arm auf 0, auch nicht ueber die Kontrolle.
+        other = "selfplay_x-dice_20260101_0002_g30.pkl"
+        files = {FILE_A: _files()[FILE_A], other: _wegc_game("d")}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sys.modules[__name__], "_files", lambda: files):
+            cache, listing, _ = self._setup(tmp)
+            art = brm.build(cache, listing, tmp, os.path.join(tmp, "out"), seed=5, workers=1,
+                            value_target_variant="nortv", allow_missing_blocks=True, wegc_class="x-policy")
+            self.assertEqual(list(art["contrasts"]), ["wegc"])
+            self.assertEqual(art["blocked_rows"]["by_class"]["x-dice"]["rows"], 20)
+            start = 0
+            for name in files:  # Zeilen in der Reihenfolge der Liste
+                if name == other:
+                    break
+                start += len(files[name])
+            blocked = slice(start + 4, start + 24)
+            for arm in ("with", "without"):
+                mask = np.load(os.path.join(tmp, "out", f"wegc_{arm}.npy"))
+                self.assertEqual(int((mask == 0).sum()), 20)
+                self.assertTrue((mask[blocked] == 1).all())
 
     def test_shifted_cache_rounds_abort(self):
         with tempfile.TemporaryDirectory() as tmp:

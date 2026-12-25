@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, elf feste Zellen zu je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74 (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g5-Erzeugungsrezept ohne Ausflug-Klasse, ihre Rechenzeit in gewoehnliche Partien (par.12i); g4-b08 und g4-b09 fahren (par.12 Nr. 5); g4-b18 fahren, dann Maskenbau auf dessen Fenster und g4-b06, g4-b07 (par.12e); Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
+<!-- OFFEN: Kaltstart-Zellen g4-b04 und g4-b05, vorher Epochenzahl und Lernrate festlegen (par.12 Nr. 2); g5-Erzeugungsrezept ohne Ausflug-Klasse, ihre Rechenzeit in gewoehnliche Partien (par.12i); g4-b08, g4-b18 und g4-b09 fahren (par.12 Nr. 5, par.12e); g4-b06 gegen g4-b07 trotz kleiner Dosis fahren (par.12j), Nutzer-Entscheid offen; Plan S4 Such-Arenen ohne Ast W, Umfang offen (par.5a); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), Nutzer-Entscheid offen; Linien-Teile (g4-b19) in die Grundzelle uebernehmen (par.12g), Nutzer-Entscheid offen -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1916,3 +1916,16 @@ nicht vergleichbar. Rueckbau des Erzeugungs-Codes: `PREREG_entity_deviation_excu
 
 Artefakte `g4_b15_t12{4,5}_*`, `excursion_contrast_g4-b15s{1,2}_{g4,g3}val.json`. Laufzeit der Arenen 4.065 s und 4.538 s
 (14 Threads, GEBREMST durch Training bzw. Cache-Bau).
+
+### par.12j Zuschnitt von g4-b06 gegen g4-b07 (umgebauter Weg C, mit gegen ohne), registriert 2026-12-25 VOR Maske und Training
+
+- **Fenster und Cache:** die von g4-b18. **Maske:** `tools/build_row_masks.py --wegc-class g3-b31s1-policy-nost-redraw`, nach dem Cache-Bau
+  von g4-b18. g4-b07 stellt die Zeilen hinter der Abweichstelle (bis zum 20. Entscheid) der neu erzeugten Policy-Klasse auf
+  Gewicht 0, g4-b06 gleich viele Zufallszeilen je Schicht.
+- **Alter Weg C im selben Fenster** (Erzeuger-Seed 2, Wuerfel-Klassen, Altbestand): bleibt in BEIDEN Armen im Training und ist auch
+  aus dem Vorrat der Kontrolle ausgenommen. Sonst verloere nur der Arm "mit" einen Teil davon.
+- **Arena:** g4-b06 gegen g4-b07, Tags t138 (s1, Arena-Seed 20261488) und t139 (s2, 20261489), Leseregel par.12 Nr. 7.
+- **Dosis, gegen das Vorhaben (HERLEITUNG):** in der alten Maske stellte die gleich grosse Klasse g3-b31s2-policy (11.000 Partien) 227.354
+  Fensterzeilen; auf 14.400 Partien hochgerechnet rund 300.000 von 11,7 Mio Trainingszeilen, also rund 2,6 Prozent. Dass die Arena mit
+  SE rund 0,7 Punkten das aufloest, ist unwahrscheinlich; ein Ergebnis kaeme fast sicher aus den drei Groessen von Schritt 2. Darum
+  startet das Paar nicht von selbst, der Nutzer entscheidet.

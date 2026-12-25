@@ -5,7 +5,7 @@
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_cell_arena.ps1 -Cell b01 -Seed 1 [-WaitFor <status>] [-Threads 14] [-DryRun]
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b15", "b18", "b19")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b06", "b08", "b15", "b18", "b19")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -24,6 +24,7 @@ function Fail([string]$why, [int]$code = 1) {
 $cells = @{
     b01 = @{ Ref = "g3-b31s{0}"; RefModel = "models/alphazero_g3-b31s{0}_moments_leafeu.onnx"; Tags = @{ 1 = "t120"; 2 = "t121" }; Seeds = @{ 1 = 20261476; 2 = 20261477 } }
     b02 = @{ Ref = "g4-b01s{0}"; RefModel = "models/alphazero_g4-b01s{0}_leafeu.onnx"; Tags = @{ 1 = "t122"; 2 = "t123" }; Seeds = @{ 1 = 20261478; 2 = 20261479 } }
+    b06 = @{ Ref = "g4-b07s{0}"; RefModel = "models/alphazero_g4-b07s{0}_leafeu.onnx"; Tags = @{ 1 = "t138"; 2 = "t139" }; Seeds = @{ 1 = 20261488; 2 = 20261489 } }
     b08 = @{ Ref = "g4-b01s{0}"; RefModel = "models/alphazero_g4-b01s{0}_leafeu.onnx"; Tags = @{ 1 = "t128"; 2 = "t129" }; Seeds = @{ 1 = 20261484; 2 = 20261485 } }
     b15 = @{ Ref = "g4-b16s{0}"; RefModel = "models/alphazero_g4-b16s{0}_leafeu.onnx"; Tags = @{ 1 = "t124"; 2 = "t125" }; Seeds = @{ 1 = 20261480; 2 = 20261481 } }
     b18 = @{ Ref = "g4-b08s{0}"; RefModel = "models/alphazero_g4-b08s{0}_leafeu.onnx"; Tags = @{ 1 = "t136"; 2 = "t137" }; Seeds = @{ 1 = 20261486; 2 = 20261487 } }
