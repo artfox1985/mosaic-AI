@@ -2,7 +2,7 @@
 
 Quelle: `evaluations/PREREG_route_discovery.md`; bei Widerspruch gilt die Prereg. Verbindung: `docs/additional_machine.md`
 Abschnitt 0, Weg A (Freigabe, Platzhalter HAUPTMASCHINE). Reine CPU-Sonde: keine GPU, keine Partie-Erzeugung, kein Commit,
-kein Push. Zwei Laeufe nacheinander, zusammen grob 4,5 h bei 16 Prozessen (HERLEITUNG aus einem gebremsten Probelauf).
+kein Push. Vier Laeufe nacheinander; beim Tempo vom 2026-12-25 (16 Prozesse) rund 45 h (HERLEITUNG), deshalb zuerst Abschnitt 1a.
 
 ## 1. Vorbedingungen (bei jeder Abweichung: anhalten, melden)
 
@@ -30,22 +30,43 @@ kein Push. Zwei Laeufe nacheinander, zusammen grob 4,5 h bei 16 Prozessen (HERLE
    `fd148dc073f8f22aa1b5e17fe9cfc142f8bf30f8a88c1cbf4a760e433efa417a`, Liste `68d383753393a70a556f14a686f6db0311b6d8432ced4726b6b96ed337adfda1`.
 4. Keine `MOSAIC_*`-Variablen in der Shell, keine andere Last.
 
+## 1a. Aenderung 2026-12-25, waehrend `move` schon laeuft
+
+1. **Laufenden `move` anhalten** (Strg+C), auf den Commit vorspulen, der diesen Abschnitt enthaelt (Abschnitt 1 Nr. 1), dann fortsetzen.
+   Die Rohzeilen bleiben gueltig, Auswahl und Rechnung von `move` sind unveraendert. Ohne diesen Stand kann `plan` abbrechen.
+2. **Beste Prozesszahl suchen:** denselben `move`-Befehl nacheinander mit `--workers 4`, `6`, `8` und `10` je etwa 8 Minuten laufen lassen
+   und mit Strg+C beenden. Verglichen wird "gespielt" je Minute, gezaehlt ab der ersten Fortschrittszeile. 16 Prozesse schafften rund
+   2,2 je Minute. Nichts geht verloren, jeder Start setzt fort. Mit der schnellsten Zahl alle Laeufe fahren.
+3. **Eingaben fuer `replay`** (150 Dateien, 164.032.988 Byte) nach `data\`:
+
+   ```
+   robocopy \\HAUPTMASCHINE\mosaic-AI\data data "selfplay_v35-b16-policy-s400-k12_*.pkl" route_discovery_replay_inputs.csv /Z
+   Import-Csv data\route_discovery_replay_inputs.csv | Where-Object { (Get-FileHash "data\$($_.Name)").Hash -ne $_.Hash }
+   (Get-ChildItem data -Filter selfplay_v35-b16-policy-s400-k12_*.pkl).Count
+   Get-FileHash data\route_discovery_replay_inputs.csv
+   ```
+
+   Zeile 2 gibt NICHTS aus, Zeile 3 `150`, Zeile 4 `9cb793f83a5779587e4ac7d6dfcac069fae6e06e8f2de67f3b88961cc1cf18c9`. Eine andere Zahl aendert die Auswahl: anhalten, melden.
+
 ## 2. Laeufe
 
 Im Terminal aus dem Klon, ohne Pipe, ohne Umleitung, nacheinander:
 
 ```
-python -X utf8 -u tools/probes/route_discovery.py --mode move --positions 2000 --workers 16 --out evaluations/artifacts/route_discovery_move.json
-python -X utf8 -u tools/probes/route_discovery.py --mode plan --positions 2000 --workers 16 --out evaluations/artifacts/route_discovery_plan.json
+python -X utf8 -u tools/probes/route_discovery.py --mode move --positions 2000 --workers <n> --out evaluations/artifacts/route_discovery_move.json
+python -X utf8 -u tools/probes/route_discovery.py --mode plan --positions 2000 --workers <n> --out evaluations/artifacts/route_discovery_plan.json
+python -X utf8 -u tools/probes/route_chain_discovery.py --mode chain --positions 1000 --workers <n> --out evaluations/artifacts/route_discovery_chain.json
+python -X utf8 -u tools/probes/route_chain_discovery.py --mode replay --positions 1500 --workers <n> --out evaluations/artifacts/route_discovery_replay.json
 ```
 
-- Der Koordinator darf `--workers` an Kerne und freien Speicher anpassen; das Ergebnis haengt nicht davon ab.
-- Beim Start muss `[entity_infer] nativer Pfad aktiv` erscheinen. Fortschritt etwa alle 20 s: `x/2000 gespielt`.
+- `<n>` ist die schnellste Prozesszahl aus Abschnitt 1a; das Ergebnis haengt nicht davon ab. `replay` waehlt vor dem Start erst
+  Runden aus (Zeilen `Auswahl ...`), das dauert einige Minuten.
+- Beim Start muss `[entity_infer] nativer Pfad aktiv` erscheinen. Fortschritt etwa alle 20 s: `x/<Ziel> gespielt`.
 - **Nach einem Abbruch** denselben Befehl noch einmal starten: er setzt an den Rohzeilen (`.rows.jsonl`) fort. Bei einem
   Python-Fehler nicht neu starten, sondern melden.
 
 ## 3. Rueckgabe
 
-Bericht als LETZTES nach `data\report_route_discovery.md` (Zeichen zum Abholen): je Lauf die letzte Ausgabezeile, `workers`, Abbrueche und
-Abweichungen, dazu `Get-FileHash` der vier Dateien `evaluations\artifacts\route_discovery_*`. Ergebnisse nicht deuten: das Verdikt faellt
+Bericht nach allen vier Laeufen als LETZTES nach `data\report_route_discovery.md` (Zeichen zum Abholen): je Lauf die letzte Ausgabezeile, `workers`, Abbrueche und
+Abweichungen, dazu `Get-FileHash` der acht Dateien `evaluations\artifacts\route_discovery_*`. Ergebnisse nicht deuten: das Verdikt faellt
 auf der Hauptmaschine.

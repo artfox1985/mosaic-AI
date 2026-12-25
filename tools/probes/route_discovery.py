@@ -173,6 +173,11 @@ def ai_step(game) -> None:
         raise RuntimeError(f"kein Zug in Phase {game.phase()}")
 
 
+def mid_move(game) -> bool:
+    """Angefangener Teilzug (Drehung, Mond-Reihenfolge, Rueckgabe): `valid_moves` nennt dort evtl. noch Steinzuege, die nicht legal sind."""
+    return bool(json.loads(game.state_json_exact()).get("pending_stage"))
+
+
 def plan_step(game, pi: int, col: int, stats: dict) -> None:
     """Ein Schritt von `pi` unter dem Plan; ohne passenden Zug spielt das Netz normal."""
     state = json.loads(game.state_json())
@@ -188,6 +193,9 @@ def plan_step(game, pi: int, col: int, stats: dict) -> None:
         values = win_probs([states[i] for i in top], _W["a"], pi)
         best = top[max(range(len(top)), key=lambda k: (values[k], -k))]
         tce.lay_completion(game, pi, tce.board_key(enum["items"][best]["state"], pi))
+        return
+    if mid_move(game):
+        ai_step(game)
         return
     actions = [{k: v for k, v in m.items() if k != "id"} for m in state["valid_moves"]]
     targets = column_targets(state["players"][pi], col)
@@ -315,9 +323,10 @@ def collect_tasks(files: list[str], mode: str, seed: int, limit_files: int | Non
     return tasks
 
 
-def main() -> int:
+def main(kinds_by_mode: dict = KINDS, collect=collect_tasks, run=run_position) -> int:
+    """`route_chain_discovery.py` nutzt denselben Ablauf mit eigenen Teilen, eigener Auswahl und eigenem Stellungslauf."""
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=("move", "plan"), required=True)
+    ap.add_argument("--mode", choices=tuple(kinds_by_mode), required=True)
     ap.add_argument("--file-list", default="data/window_entity_g4_val.txt")
     ap.add_argument("--model-a", default="models/alphazero_g4-b01s1_leafeu.onnx")
     ap.add_argument("--model-b", default="models/alphazero_g4-b01s2_leafeu.onnx")
@@ -351,7 +360,7 @@ def main() -> int:
         with open(rows_path, "w", encoding="utf-8") as f:
             f.write(json.dumps({"config": config}) + "\n")
     done = {r["key"] for r in rows}
-    tasks = [t for t in collect_tasks(files, a.mode, a.select_seed, a.limit_files) if t["key"] not in done]
+    tasks = [t for t in collect(files, a.mode, a.select_seed, a.limit_files) if t["key"] not in done]
     print(f"{len(files)} Dateien, {len(tasks)} offene Stellungen, {len(done)} schon da ({time.time() - t0:.0f} s)", flush=True)
 
     def n_played() -> int:
@@ -362,7 +371,7 @@ def main() -> int:
             open(rows_path, "a", encoding="utf-8") as f:
         last = time.time()
         # Reihenfolge-treu (`imap`): die Stichprobe haengt nicht davon ab, welche Stellung schnell fertig ist
-        for r in pool.imap(run_position, tasks if n_played() < a.positions else []):
+        for r in pool.imap(run, tasks if n_played() < a.positions else []):
             rows.append(r)
             f.write(json.dumps(r) + "\n")
             f.flush()
@@ -373,9 +382,9 @@ def main() -> int:
                 pool.terminate()
                 break
     played = [r for r in rows if "margins" in r]
-    kinds = KINDS[a.mode]
+    kinds = kinds_by_mode[a.mode]
     summary = summarize(played, kinds)
-    skips = {s: sum(r.get("skip") == s for r in rows) for s in ("no_dismissed", "no_plan")}
+    skips = {s: sum(r.get("skip") == s for r in rows) for s in sorted({r["skip"] for r in rows if "skip" in r})}
     playouts = sum(len(v) for r in played for v in r["margins"].values())
     result = {"prereg": "evaluations/PREREG_route_discovery.md", "config": config, "seen": len(rows), "skips": skips,
               "summary": summary, "playouts": playouts, "position_seconds_sum": round(sum(r["seconds"] for r in played), 1),
