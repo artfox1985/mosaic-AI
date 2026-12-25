@@ -1794,6 +1794,10 @@ fuer g5 wird und die Teile in das g5-Grundrezept gehen.
   bei 32 GB im Rechner; 19 Prozent mehr Dateien waeren hochgerechnet rund 32 GB (HERLEITUNG). Reicht es nicht, wird
   ausgelagert und das Training langsamer. **GEMESSEN 2026-12-25 in Epoche 1 von s1:** 34,8 GB belegt, davon rund 18 GB im
   Arbeitsspeicher, das Training lagert laufend aus (GPU 28 bis 42 Prozent, Sonde mit 14 Threads daneben). Der Block-Bau laeuft darum NICHT neben einem Training.
+- **Speicher behoben 2026-12-25:** Epoche 1 von s1 brauchte mit dem Laden 57 Minuten (g4-b01: 69 Minuten fuer den ganzen
+  Rumpf mit vier Epochen). Seitdem liegen die Eingaben mit einem Byte statt zwei je Wert im Speicher (`engine/py/coded_states.py`, 13 statt 26 GB,
+  verlustfrei). Beleg: Mini-Training (27.116 Zeilen, eine Epoche, cuda, Seed 1) vorher und nachher bitgleich in allen 69
+  Tensoren; 366.328 Zeilen des echten Fensters bitgleich. s1 wurde nach Epoche 1 am Zwischenstand fortgesetzt.
 
 ### par.12i ERGEBNIS Schritt 1 Ausflug, g4-b15 (mit) gegen g4-b16 (ohne) (2026-12-25): kein Unterschied; Schritt 2
 

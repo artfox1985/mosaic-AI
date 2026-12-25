@@ -31,6 +31,7 @@ import os
 import torch
 
 import corpus_dataset as _cd
+from coded_states import compact_states  # ein Byte je Eingabewert im RAM, verlustfrei
 from config import NUM_ACTIONS
 from neural_net import NUM_PLANES_CHANNELS, RANKING_TOPK
 from sparse_policies import compact_policies  # duenne Policy-Ziele im RAM
@@ -276,7 +277,7 @@ def load_window_cache(ds, cache_path_h5, *, final_margin_active, margin_dist_act
     import h5py
 
     with h5py.File(cache_path_h5, 'r') as hf:
-        ds.states = torch.from_numpy(hf['states'][:])
+        ds.states = compact_states(hf['states'])
         # Duenne Policy-Ziele im RAM (sparse_policies.py; Fahrplan Stammdatei par.6c), Datei
         # unveraendert dicht; MOSAIC_POLICIES_DENSE=1 = Bestand.
         ds.policies = compact_policies(hf['policies'])

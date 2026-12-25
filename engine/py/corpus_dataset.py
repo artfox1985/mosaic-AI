@@ -30,6 +30,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset
 from file_cache_key import per_file_cache_key, _special_planes_off_key  # noqa: F401
+from coded_states import CodedStates
 from sparse_policies import SparsePolicies, compact_policies  # duenne Policy-Ziele im RAM
 from trajectory_bootstrap import (confidence_bootstrap_value, format_margin_counts,
                                   format_trajectory_counts, margin_bootstrap_value,
@@ -1542,7 +1543,7 @@ class MosaicDataset(Dataset):
         idx = torch.as_tensor(indices, dtype=torch.long)
 
         def take(field):
-            if torch.is_tensor(field) or isinstance(field, SparsePolicies):
+            if torch.is_tensor(field) or isinstance(field, (SparsePolicies, CodedStates)):
                 return field[idx]
             # Nicht-Tensor-Feld (sollte nicht vorkommen): exakt der Bestandsweg.
             return default_collate([field[int(i)] for i in idx.tolist()])
