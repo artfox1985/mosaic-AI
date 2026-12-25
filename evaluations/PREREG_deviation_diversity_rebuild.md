@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: gebaut (`MOSAIC_DEVIATE_MIN_LEGAL`, Commit `3657117a`, Wheel 2.0.0), Bauform abgenommen 2026-12-24 an je 200 Partien (par.9): keine Zweierwahl mehr, 142 von 142 Partien mit Auswahl unveraendert; Prior-Ziehung gestrichen (par.8). -->
-<!-- OFFEN: Neuerzeugung der Policy-Klasse mit MOSAIC_DEVIATE_MIN_LEGAL 3 auf der Zweitmaschine (Rezept und Kette bei der g4-Planung, PREREG_entity_g4_experiment_plan.md par.12e); Aufnahme in ein Generationsrezept nur, wenn Weg C den Kontrast besteht (par.6) -->
+<!-- STATUS: OFFEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: gebaut (`MOSAIC_DEVIATE_MIN_LEGAL`, Commit `3657117a`, Wheel 2.0.0), Bauform abgenommen an je 200 Partien (par.9), Neuerzeugung (14.400 Partien) abgenommen (PREREG_entity_g4_experiment_plan.md par.12e); Kontrast mit gegen ohne gestrichen (par.12j dort), Nutzen ungemessen (par.10). -->
+<!-- OFFEN: g4-b18 gegen g4-b08, umgebauter gegen alten Weg C (PREREG_entity_g4_experiment_plan.md par.12e); Aufnahme in ein Generationsrezept nach dem Ergebnis von g4-b18 (par.10) -->
 # Weg C umbauen: Neuziehen an Zweierwahlen (Prior-Ziehung gestrichen 2026-12-24)
 
 ## par.1 Auftrag und Bezug
@@ -247,3 +247,15 @@ Stellen nach Runde 1/2/3/4: B 96/57/33/14, N 96/56/33/14. Punkte je Seite 62,9 (
 abweichenden Seite -1,78 gegen -1,82. Nr. 5 und 6 (Seltenheit, Fremdheit) nicht gerechnet: sie sollten V gegen N
 entscheiden, V ist gestrichen. Laufzeit: B 1.292,7 s (6,46 s je Partie, 10 Threads; ab Minute 10 eine einkernige
 Pruefung daneben, GEBREMST), N 1.286,0 s (6,43 s je Partie), Auswertung 543,5 s einkernig.
+
+## par.10 Nachtrag 2026-12-25: Neuerzeugung und Kontraste
+
+Quelle: `PREREG_entity_g4_experiment_plan.md` par.12e und par.12j, dort selbst gelesen.
+- **Neuerzeugung abgenommen:** 1.440 Dateien, 14.400 Partien, Basis-Seed 20420000 statt 20400000 (Nutzer: *"Ja, neue Seeds"*;
+  mit gleichen Seeds waeren rund 71 Prozent der Partien Kopien des Vergleichskorpus, nach der Quote aus par.9). Zaehlung dort:
+  14.032 Weg-C-Stellen, keine mit weniger als 3 Optionen; 3.497 Partien (24,3 Prozent) mit neu gezogener Stelle.
+- **g4-b06 gegen g4-b07 (mit gegen ohne umgebauten Weg C) GESTRICHEN**, nicht gefahren (Nutzer 2026-12-25: *"Nein,
+  streichen"*). Ob Weg C ueberhaupt nuetzt, bleibt ungemessen.
+- **Offen bleibt g4-b18 gegen g4-b08** (umgebaut gegen alt, Tags t136/t137). Grenze dort: der Unterschied traegt neben dem
+  Umbau auch die Korpus-Ziehung (neue Seeds); "kein Unterschied" belegt nicht, dass der Umbau nichts taugt.
+- Der Knopf bleibt im Code; ob er in ein Generationsrezept geht, entscheidet sich nach g4-b18.

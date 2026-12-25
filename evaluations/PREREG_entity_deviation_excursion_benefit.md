@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: in der Entity-Linie kein Nutzen gemessen; der Ausflug trug in der 2D-Linie (v28, ein Seed signifikant). Eine Abweichung kostet -2,82 Punkte je Partie (par.10.4b). Diag-1 (par.10.4f): nur hinter Weg C trifft das Netz die Policy messbar schlechter (+0,19 nats). Beide Klassen bleiben bis zu ihrem Trainings-Kontrast; er laeuft in g4 als g4-b06/b07 (Weg C) und g4-b15/b16 (Ausflug), Leseregel bestaetigt (PREREG_entity_g4_experiment_plan.md par.12). -->
-<!-- OFFEN: Trainings-Kontraste zu Weg C und zum Ausflug als g4-b06/b07 und g4-b15/b16 (PREREG_entity_g4_experiment_plan.md par.12 Nr. 4, 6, 7); Rueckbau des Ausflug-Codes nur, falls sein Kontrast keinen Nutzen zeigt (par.10.6); Optimieren (F3) erst nach dem Ergebnis des Kontrasts (par.10.5 Nr. 4); Kartierung Suche gegen Prior als Vorgabe fuer K7 und Bauform (PREREG_search_prior_divergence_map.md, par.10.7); Umbau Weg C bauen und eigene g4-Policy-Klasse damit neu erzeugen, Kontrast darauf (PREREG_deviation_diversity_rebuild.md par.8); Robustheits-Messung auf fremden Stellungen bauen (par.10.8, Baufragen geklaert); Wuerfel-Klasse als dritte Vielfalt-Klasse pruefen (par.10.9) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen (par.12e dort). Nachtrag par.11. -->
+<!-- OFFEN: g4-b18 gegen g4-b08, umgebauter gegen alten Weg C (PREREG_entity_g4_experiment_plan.md par.12e); Rueckbau des Ausflug-Codes mit dem g5-Rezept (par.11); Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Kartierung Suche gegen Prior (PREREG_search_prior_divergence_map.md); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1270,3 +1270,21 @@ auf eine ungewohnte Eroeffnung des Gegners reagieren koennen.
   geschichtet gezogene Zeilen anderer Klassen, Leseregel dort Nr. 7. Start erst nach den Verdikten zu Weg C und Ausflug.
 - **Die "Reaktion"** (alter Plan (b): Arena gegen einen Gegner mit Wuerfel-Eroeffnung, nur im Self-Play verdrahtet) liesse
   sich ohne Arena-Bau mit der Messung aus par.10.8 pruefen, mit Stellungen aus Wuerfel-Partien als weiterer Stufe.
+
+## par.11 Nachtrag 2026-12-25: Stand der Kontraste aus dem g4-Plan
+
+Quelle: `PREREG_entity_g4_experiment_plan.md`, dort selbst gelesen.
+- **Ausflug (g4-b15 gegen g4-b16), par.12i dort:** gepaarte Arena gepoolt +0,12 Punkte je Partie, z +0,18 (80 Bloecke, 800
+  Partien); in Schritt 2 erfuellt keine der drei Groessen (Trainingseffekt, Vielfalt, Diskrepanz) "besser". **Verdikt dort:
+  die Ausflug-Klasse entfaellt ab der g5-Erzeugung**, Lesart "Nutzen nicht nachgewiesen", nicht "schaedlich"; die laufenden
+  g4-Zellen behalten sie. Damit greift der Rueckbau aus par.10.6: der Erzeugungs-Code des Ausflugs faellt mit dem g5-Rezept
+  (Regel "Rueckbau gehoert zum Verdikt", CLAUDE.md), nicht vorher.
+- **Weg C (g4-b06 gegen g4-b07), par.12j dort: GESTRICHEN, nicht gefahren** (Nutzer 2026-12-25: *"Nein, streichen"*; Grund
+  die kleine Dosis, rund 2,6 Prozent der Trainingszeilen, HERLEITUNG dort). **Ob Weg C ueberhaupt nuetzt, bleibt ungemessen**;
+  das ist weder ein Verdikt dafuer noch dagegen. F1 fuer Weg C ist damit nicht beantwortet.
+- **Umbau Weg C:** gebaut und abgenommen (`PREREG_deviation_diversity_rebuild.md` par.9), die Neuerzeugung der Policy-Klasse
+  (14.400 Partien, `MOSAIC_DEVIATE_MIN_LEGAL` 3, Basis-Seed 20420000) ist abgenommen (par.12e dort: 14.032 Weg-C-Stellen, keine
+  mit weniger als 3 Optionen). Offen ist nur **g4-b18 gegen g4-b08**: misst umgebaut gegen alt, nicht mit gegen ohne.
+- **Folge fuer F3 (par.10.5 Nr. 4):** F3 sollte erst nach dem Ergebnis des Weg-C-Kontrasts kommen. Dieser Kontrast entfaellt;
+  ob F3 ohne Nutzenbeleg weiterverfolgt wird, ist ein Nutzer-Entscheid.
+- Erledigt und dort registriert: Robustheits-Messung (par.10.8, `PREREG_foreign_position_baseline.md` ENTSCHIEDEN).
