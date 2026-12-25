@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b08 zweiter Seed und g4-b18 auswerten (par.12h, par.12e); g4-b20 bauen und fahren, sofern g4-b08 nicht klar verliert (par.12k); Huellen-Arena 0,5 gegen 1,0 am Netz g4-b19 (par.12k); Kaltstart g4-b04 und g4-b05, g4-b09 nur bei unklarem g4-b08 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Huellen-Arena 0,5 gegen 1,0 am Netz g4-b19 (par.12k); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1476,7 +1476,7 @@ ein beliebiger, vor der Ziehung festgelegter Zufallsstart ohne Einfluss auf die 
 | g4-b16 | Ausflug, ohne | Ausflugs-Records auf Gewicht 0 | g4-b15 |
 | g4-b18 | Weg C umgebaut (par.12e) | Policy-Klasse des Fensters von g4-b08 neu erzeugt | g4-b08 |
 
-Das sind zwoelf feste Zellen (24 Trainings); g4-b03 ist entfallen. g4-b06 und g4-b07 sollten seit dem 2026-12-24 auf dem Fenster von g4-b18 laufen (par.12e) und sind am 2026-12-25 GESTRICHEN (par.12j); es bleiben zehn, dazu g4-b19 (par.12g). Stand 2026-12-25: abgeschlossen b01, b02, b14, b15, b16, b19; b08 laeuft, b18 ist eingereiht; b04, b05, b09 sind nicht gestartet.
+Das sind zwoelf feste Zellen (24 Trainings); g4-b03 ist entfallen. g4-b06 und g4-b07 sollten seit dem 2026-12-24 auf dem Fenster von g4-b18 laufen (par.12e) und sind am 2026-12-25 GESTRICHEN (par.12j); es bleiben zehn, dazu g4-b19 (par.12g). Stand 2026-12-25: abgeschlossen b01, b02, b08, b14, b15, b16, b19; b18 laeuft; b04 und b05 sind nicht gestartet, b09 ist entfallen (par.12l).
 
 1. **Lernplan und Lehrerstufe.** Regel wie `PREREG_entity_g3_window.md` par.15.3: je Seed K = Stand mit kleinstem
    Wert-Brier R3 bis R5, P = Epoche mit kleinster `policy_val_loss`; Brier P gegen K gepaart, 1.000 Datei-Ziehungen.
@@ -1964,3 +1964,45 @@ Reihenfolge; die Zeiten sind Schaetzungen aus `docs/measured_runtimes.md`:
 7. **Kartierung** (`PREREG_search_prior_divergence_map.md`) in einer Luecke vor der g5-Erzeugung.
 
 Nicht in g4: Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), adaptive Suche. Die dritte Dosisstufe g4-b17 ist gestrichen.
+
+### par.12l ERGEBNIS g4-b08 gegen g4-b01 (2026-12-25): der Korpus ohne ST TRAEGT, z +4,9
+
+Gepaarte Arena, beide Form S ohne ST, @400, je Seed 200 Paare, Block 5, native Inferenz. Einheit: Punkte je Partie, Margin g4-b08
+minus g4-b01, z auf den Blockmitteln. Zuschnitt par.12h, Leseregel par.12, Auswertung `tools/pool_arena_cells.py g4_b08 t128,t129`.
+
+| Lauf | Siege b08 : b01 | Margin | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- |
+| t128 (s1, 20261484) | 240 : 160 | +4,33 | 0,76 | +5,72 | 40 |
+| t129 (s2, 20261485) | 211 : 189 | +1,14 | 0,73 | +1,55 | 40 |
+| gepoolt | 451 : 349 | **+2,73** | 0,55 | **+4,93** | 80 |
+
+**Verdikt nach par.12 (ab z 3): g4-b08 traegt.** Bei gleicher Rechenzeit der Erzeugung bringt der Korpus ohne ST (2.917 Dateien)
+mehr als der mit ST (1.950 Dateien). Suchform und Partienzahl aendern sich zusammen (par.12h); welcher Teil traegt, ist NICHT getrennt.
+
+**Vorbehalt Seeds:** die beiden Seeds liegen 3,19 Punkte auseinander (SE 1,05, z 3,0), mehr als die Partienstreuung erklaert. Beide sind
+positiv, Seed 2 allein ist kein Nachweis. Das z von 4,9 misst die Streuung der Partien dieser vier Netze, nicht die zwischen
+Trainings; die Groesse des Effekts ist darum unsicherer als die SE von 0,55. Kein dritter Seed (nur nach Rueckfrage beim Nutzer).
+
+**Sechs Standard-Kennzahlen** (je Brett, 400 Bretter je Seite und Seed; b08 / b01):
+
+| Kennzahl | s1 | s2 |
+| --- | --- | --- |
+| Volle Reihen (Ziel 2) | 0,212 / 0,185 | 0,177 / 0,230 |
+| Lange Reihen vollendet / begonnen | 3,04 / 3,93 gegen 2,95 / 3,75 | 3,03 / 3,91 gegen 2,98 / 3,80 |
+| Volle Spalten (Ziel 2) | 1,320 / 1,190 | 1,325 / 1,243 |
+| Spalten >= 4 / >= 3 | 2,42 / 3,44 gegen 2,33 / 3,40 | 2,37 / 3,45 gegen 2,33 / 3,39 |
+| Strafleiste (Punkte) | 8,69 / 8,58 | 8,47 / 8,73 |
+| Eigene Punkte | 70,06 / 65,73 | 70,26 / 69,12 |
+| Margin | +4,33 | +1,14 |
+
+**Netto je Runde** (b08 minus b01, gepoolt): R1 -0,02 (z -0,2), R2 -0,22 (z -1,0), R3 **+1,24 (z 3,9)**, R4 +0,20 (z 0,5), R5 +0,73
+(z 1,8). **Punkte je Wertungsplatte** (gepoolt, n Paare): Vertikale +1,28 (z 3,3, 148), Eckplatten +0,42 (z 1,9, 131), Mehrfarbige
++0,58 (z 1,8, 158), Diagonale +0,13 (z 1,0, 156), Farbenreiche +0,04 (z 0,6, 164), Horizontale +0,01 (z 0,1, 147), Aeussere -0,04
+(z -0,4, 153), Spezialfelder -0,24 (z -0,9, 143); acht Vergleiche, keine Korrektur. Die Strafleiste ist gleich (-0,07, z -0,2).
+
+**Waechter Wert-Kopf** (`PREREG_entity_generation_cost.md` par.14; g4-Val-Satz, Epoche 4, aus den Trainings-Manifesten, b08 gegen b01):
+Policy-Verlust 1,0786 / 1,0783 gegen 1,0920 / 1,0925, Wert-Verlust 4,1293 / 4,1241 gegen 4,1374 / 4,1310, Brier 0,1754 / 0,1755 gegen
+0,1768 / 0,1775 (s1 / s2). Der Wert-Kopf wird nicht schlechter. Vorbehalt aus par.12h (gleiche Basis-Seeds) gilt.
+
+**Folgen:** g4-b20 wird gefahren (Bedingung par.12k Nr. 2 erfuellt). **g4-b09 entfaellt** (nur bei abs(z) < 2 vorgesehen, par.12k Nr. 4);
+damit gibt es keinen Kaltstart-Beleg zu dieser Frage. g4-b08 ist Champion-Kandidat; g4-b08 und g4-b19 haben nie gegeneinander gespielt.
