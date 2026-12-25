@@ -52,6 +52,12 @@
       "epochs": 8,
       "lr_t_max": 8
     },
+    "b08": {
+      "description": "g4-b08 Korpus ohne ST (par.12h): wie b01, aber die Dateien des Erzeugers g3-b31s1 sind durch den Vergleichskorpus ohne ST gleicher Rechenzeit ersetzt (6.067 Trainingsdateien); val_frac so, dass dieselben 100 Val-Dateien gezogen werden.",
+      "file_list": "data/window_entity_g4_nost.txt",
+      "cache_file": "data/.cache_g4_nost.h5",
+      "val_frac": 0.01622
+    },
     "b14": {
       "description": "g4-b14 Dosisstufe D26 (par.11d Nr. 10): halbes Fenster, doppelte Epochen und doppeltes lr_t_max, also gleiche Schrittzahl und Lernratenkurve wie b01; val_frac so, dass dieselben 100 Val-Dateien gezogen werden.",
       "file_list": "data/window_entity_g4_26k.txt",
