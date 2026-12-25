@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | Beleg: vorregistriert 2026-12-25, nichts gebaut, nichts gemessen; drei netzfreie Groessen W1-W3 und die Robustheits-Sonde als W4 (par.3), Leseregel vor Sicht der Zahlen (par.5). -->
-<!-- OFFEN: Auswertung `tools/probes/corpus_diversity_watch.py` bauen (par.4); Basislinie g2, g3, g4 rueckwirkend rechnen (par.6); Einbindung in /mosaic-generation-turnover, Nutzer-Freigabe (par.7); erster Einsatz am g5-Korpus ohne Ausflug-Klasse (par.2) -->
+<!-- STATUS: OFFEN | Frage: Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | Beleg: W1-W3 gebaut, Basislinie g2-g4 gerechnet (par.9): g4 gegen g3 keine Warnung, kein Zeichen in beiden Seeds; die Policy-Ziele in Runde 1 sind unter S deutlich schaerfer (0,53 gegen 0,64-0,71 nats), das ist allein kein Symptom. W4 nicht gerechnet. -->
+<!-- OFFEN: Einbindung in /mosaic-generation-turnover, Nutzer-Freigabe (par.7); erster Einsatz am g5-Korpus ohne Ausflug-Klasse (par.2) -->
 
 # Vorregistrierung: Vielfalt-Waechter je Generation
 
@@ -92,3 +92,48 @@ statt vom Korpus. Das wird beim Lesen der Basislinie benannt, nicht herausgerech
 
 Der Waechter soll nach der Korpus-Abnahme und vor dem Netz-Audit in den Ablauf `/mosaic-generation-turnover`. Die Aenderung des Skills
 wartet auf Nutzer-Freigabe, sobald der Bau steht.
+
+## par.8 Bau und Aenderungen VOR der Basislinie (2026-12-25)
+
+Gebaut: `tools/probes/corpus_diversity_watch.py`. Gesehen vor dieser Festlegung war nur ein Probelauf an je 4 Dateien (40 Partien) von g2
+und g4-s1, zur Pruefung der Felder; keine Basislinie.
+
+- **Felder (im Code gelesen):** W2 liest `played_action.row` der Records mit `type` `stone` (Strafleiste `row` -1,
+  `engine/src/execution.rs:367`, Musterreihen 0-5). W3 liest `state.players[i].dome_grid` (3 x 3 Plaetze, je Platz 4 Felder mit
+  `filled`), Spalte = 2 * Platzspalte + Feldindex mod 2 wie `tools/probes/column_build_structural_probe.py`.
+- **AENDERUNG W3:** der "Anteil verschiedener Endwand-Belegungen" ist blind. Schon die Feinheit `plates` am Rundenanfang ist im
+  Probelauf an 40 Partien in jeder Runde zu 100 Prozent distinkt, die volle Belegung erst recht. W3 wird darum:
+  - W3a: der Anteil verschiedener Kuppelbretter am Rundenanfang, Feinheit `slots` (welche Plaetze belegt), je Runde 2-5. Code aus
+    `tools/probes/generation_probe_report.canon_board`. Der Anteil haengt an n, darum wird er in jeder Gruppe an Teilstichproben
+    gleicher Dateizahl (20 Dateien, 1.000 Ziehungen ohne Zuruecklegen) gerechnet. `plates` wird mitberichtet.
+  - W3b: unveraendert die Entropie des Profils voller Spalten, am letzten Record der Partie. Dort kann die letzte Belegung der Runde 5
+    noch fehlen; das trifft jede Generation gleich.
+- **Bestand der Korpora:** vom g2-Korpus (Klasse `g1-b58-policy`, ein Seed) liegen noch 40 der 200 Fensterdateien vor, von g3 je
+  rund 250 der 1.100 je Seed, von g4 alle. Stichprobe je Gruppe hoechstens 200 Dateien, fester Seed. g2 hat nur einen Seed; Regel 1
+  aus par.5 (beide Seeds) ist fuer g2 nicht anwendbar, g2 dient nur als Verlauf.
+
+## par.9 ERGEBNIS Basislinie (2026-12-25)
+
+Artefakt `evaluations/artifacts/corpus_diversity_watch_baseline.json`. Grundmenge je Gruppe: 200 Dateien (2.000 Partien) der Klasse
+policy, bei g2 alle 40 vorhandenen (400 Partien). Intervalle 95 Prozent, Datei-Bootstrap 1.000; W3a an Teilstichproben von 20 Dateien.
+
+| Groesse (Einheit) | g2 | g3-s1 | g3-s2 | g4-s1 | g4-s2 |
+| --- | --- | --- | --- | --- | --- |
+| W1 alle Runden (nats je Entscheid) | 0,539 | 0,539 [0,534; 0,543] | 0,519 [0,514; 0,524] | 0,514 | 0,526 |
+| W1 Runde 1 | 0,652 | 0,715 [0,712; 0,718] | 0,637 [0,634; 0,640] | 0,534 | 0,544 |
+| W1 Runde 3 | 0,497 | 0,468 [0,460; 0,475] | 0,462 [0,454; 0,469] | 0,508 | 0,524 |
+| W2 Zielreihe erste Zuege (nats je Zug) | 1,012 | 0,999 [0,980; 1,018] | 1,074 [1,053; 1,092] | 1,170 | 1,194 |
+| W3a belegte Plaetze, Anteil distinkt, Runde 2 | 0,146 | 0,178 [0,150; 0,210] | 0,176 [0,145; 0,210] | 0,220 | 0,238 |
+| W3a Runde 4 | 0,226 | 0,260 [0,225; 0,295] | 0,246 [0,210; 0,285] | 0,262 | 0,294 |
+| W3b Profil voller Spalten (nats je Brett) | 1,330 | 1,347 [1,333; 1,360] | 1,341 [1,325; 1,355] | 1,326 | 1,325 |
+
+**Lesung nach par.5, g4 gegen g3:**
+- W1 ueber alle Runden: g4-s1 liegt unter dem Intervall von g3-s1, g4-s2 ueber dem von g3-s2. Kein Zeichen.
+- W1 Runde 1: in beiden Seeds deutlich schaerfer. Das waere ein Zeichen, aber W1 zaehlt allein nicht (par.5 Regel 2). Erklaerung offen;
+  die naheliegende ist der Wechsel der Suchform von Einpass (g3) auf S (g4), den par.6 als Grenze benennt. In Runde 3 geht W1 umgekehrt.
+- W2: in beiden Seeds hoeher, also besser. W3a: gleich oder hoeher.
+- W3b: g4-s1 liegt knapp unter dem Intervall von g3-s1 (-0,02 nats), g4-s2 im Intervall von g3-s2. Kein Zeichen.
+- **Verdikt der Basislinie: keine Warnung.** Kein Hinweis, dass dem g4-Korpus Vielfalt fehlt.
+
+Nebenbefund: W3a ist in Runde 5 blind, alle Bretter sind dort am Rundenanfang voll belegt (Anteil 0,005 = 1 von 200 in jeder Gruppe);
+massgeblich sind die Runden 2-4. Laufzeit 1.148 s einkernig (0,137 s je Partie), Maschine nicht exklusiv geprueft.
