@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: vier Punkte bestaetigt 2026-12-23 (par.2), Bezug seit 2026-12-25 g4-b19 mit Linien-Teilen (par.5), nichts gelaufen; Knopf gebaut. Offline in g2 wollten fruehe Runden weniger Ausgang als R5, in der Arena war kein gleichmaessiger Punkt unterscheidbar (par.1). -->
-<!-- OFFEN: Trainings mit Linien-Teilen gegen g4-b19 fahren (par.4, par.5) -->
+<!-- OFFEN: Zellen g4-b10 bis g4-b13 und Anweisung fuer die zweite Maschine bauen (par.6); Trainings und Arenen gegen g4-b19 dort fahren (par.4, par.5) -->
 
 # Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
 
@@ -61,3 +61,13 @@ bleiben. Es kostet kein zusaetzliches Training.
 
 **Grenze:** die Ziele der Linien-Teile sind erreichte Legepunkte und haengen nicht an lambda. Ein Teil des Wertlernens bleibt also in
 allen Zellen gleich, der Effekt von lambda kann dadurch kleiner ausfallen als ohne Teile (HERLEITUNG, nicht gemessen).
+
+## par.6 Ort: zweite Maschine (Nutzer 2026-12-26)
+
+*"Lambda lassen wir auf der zweitmaschine laufen."* Start nach den Laeufen gegen die eingefrorene Tessa (t146 bis t149). Dort fehlen der
+Fenster-Cache `data/.cache_g4_52k.h5` und `data/line_parts_g4_52k` (nachgesehen 2026-12-26); beide stehen auf der Hauptmaschine bereit. Gebaut wird erst
+nach dem Training g4-b20, weil die Kette dieselben Skripte benutzt. Vor dem ersten Lauf ein Kurztraining dort: ob Speicher und Grafikkarte fuer das
+52.000er Fenster reichen, ist ungemessen (bisher liefen dort Trainings auf 26.000 Partien).
+
+**Grenze:** der Bezug g4-b19 ist auf der Hauptmaschine trainiert, die Zellen auf der zweiten. Ob beide bei gleichem Seed dasselbe Netz liefern,
+ist nicht geprueft.
