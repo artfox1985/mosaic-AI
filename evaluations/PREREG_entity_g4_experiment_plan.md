@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; Vorschlag fuer den Champion ist Huelle 0 (Nutzer 2026-12-26, par.12p)**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b20 bauen und fahren (par.12k); Huelle 0 gegen 0,5 am Champion-Netz pruefen, falls es nicht g4-b19 ist (par.12p); g4-b19 mit halber und voller Huelle gegen Tessa, zweite Maschine (par.12n); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; Vorschlag fuer den Champion ist Huelle 0 (Nutzer 2026-12-26, par.12p)**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: g4-b20 bauen und fahren (par.12k); Huelle 0 gegen 0,5 am Champion-Netz pruefen, falls es nicht g4-b19 ist (par.12p); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2185,3 +2185,36 @@ Spalten in beiden Seeds (-0,15 / -0,12 je Brett, ohne eigenen Test) und einer sc
 ohne Huelle erzeugt wird, dem naechsten Netz beim Spaltenbau schadet, ist ungemessen: das betrifft den g5-Erzeuger, nicht den Champion.
 
 Artefakte `g4_s5_t14{4,5}_*`; Laufzeit 4.204 s und 3.973 s, 14 Threads, GEBREMST durch das Training g4-b20.
+
+### par.12q ERGEBNIS g4-b19 mit halber gegen volle Huelle, gemessen an der eingefrorenen Tessa (2026-12-27): der Gewinn haelt, z +2,3
+
+Registriert in par.12n; zweite Maschine, 2026-12-26 17:22 bis 23:52. Pruefsummen der vier Artefakte gleich, Golden je 10/10. Je Lauf 400 Partien, 40 Bloecke zu
+5 Seeds, Einheit Punkte je Partie, Margin Netz minus Tessa. Das Netz beginnt immer (Schieflage par.12n): die Margins sind zu hoch, D nicht betroffen.
+
+| Lauf | Netz | Huelle | Siege | Punkte Netz / Tessa | Margin | SE |
+| --- | --- | --- | --- | --- | --- | --- |
+| t146 | g4-b19s1 | 0,5 | 359 : 41 | 70,55 / 46,24 | +24,31 | 1,20 |
+| t147 | g4-b19s2 | 0,5 | 376 : 24 | 72,66 / 44,92 | +27,73 | 1,08 |
+| t148 | g4-b19s1 | 1,0 | 360 : 40 | 67,57 / 45,21 | +22,36 | 1,18 |
+| t149 | g4-b19s2 | 1,0 | 368 : 32 | 70,79 / 45,81 | +24,99 | 1,02 |
+
+**D (halb minus voll, gepaart je Block) = +2,35, SE 1,04, z +2,27, 80 Bloecke; nach par.12n: der Gewinn haelt gegen einen fremden Gegner.** Je Seed +1,95 (z +1,2)
+und +2,75 (z +2,1). D / 3,72 = 0,63. Er kommt aus den eigenen Punkten (+2,42, z +2,8); Tessas Punkte aendern sich nicht (+0,07). In Siegen ist fast nichts zu sehen
+(735 gegen 728 von 800), das Netz gewinnt ohnehin gut neun von zehn Partien. Ganz ohne Huelle (Champion-Vorschlag, par.12p) ist gegen die eingefrorene Tessa NICHT gemessen.
+
+**Ohne eigene Regel, g4-b19 gegen g4-b01** (volle Huelle, dieselben Seeds, t148/t149 gegen t132/t133): +1,51 (SE 0,96, z +1,6), kein Unterschied nachgewiesen;
+je Seed -0,09 und +3,12 (z +2,5). g4-b19 mit halber gegen g4-b01 mit voller Huelle: +3,86 (SE 0,96, z +4,0), Netz und Huelle zusammen.
+
+| Kennzahl je Brett (Mittel der Seeds, in Klammern Tessa in denselben Partien) | halbe Huelle | volle Huelle |
+| --- | --- | --- |
+| Vollgemachte Musterreihen | 17,81 (15,91) | 17,71 (15,89) |
+| Volle Spalten; Spalten >= 4 / >= 3 | 1,46; 2,53 / 3,52 (0,74; 2,15 / 3,05) | 1,45; 2,51 / 3,47 (0,70; 2,16 / 3,12) |
+| Strafpunkte | -13,50 (-13,93) | -14,55 (-13,44) |
+| Plattenpunkte gesamt | 10,88 (5,91) | 10,80 (5,34) |
+| Vertikale / Aeussere / Ecken | 10,99 / 10,98 / 10,09 | 11,26 / 10,76 / 9,89 |
+| Mehrfarbige / Horizontale / Diagonale | 4,78 / 1,16 / 0,40 | 4,68 / 0,92 / 0,72 |
+| Farbenreiche / Spezialfelder | 0,21 / -9,22 | 0,26 / -9,29 |
+| Eigene Punkte; Margin | 71,60; +26,02 | 69,18; +23,68 |
+
+Volle Zeilen liefert `referee_arena_summary.py` nicht. **Stoerung in t148:** der Rechner lief zweimal kurz auf Akku und war 1 s im Standby; 96 nachgespielte Partien waren
+gleich (Bericht der zweiten Maschine, hier nicht nachgeprueft). Artefakte `g4_frozen_tessa_t14{6,7,8,9}_*`, Bericht `report_g4_frozen_tessa_envelope.md`.
