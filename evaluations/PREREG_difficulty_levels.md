@@ -1,4 +1,5 @@
-<!-- STATUS: UEBERHOLT | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: Leiter war auf v30 vertagt (par.13); v30 und Tessa sind durch, die Entity-Linie loest Tessa ab. UEBERHOLT (Nutzer 2026-12-02): die Leiter wird neu aufgesetzt, wenn das finale Entity-Netz steht; Zuschnitt und gebaute Schritte (par.4.1/4.1a, Weg A Schritte 1, 2, 1b) bleiben als Vorlage; `models/levels/beginner.spec.json` ist inzwischen entfernt. -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): Heuristik gegen Tessa ohne Suche (t150), Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: t150 auswerten (par.15); t151 nach der Champion-Wahl fahren (par.15); Zuschnitt der Stufen nach beiden Kanten, danach Spiel ohne Suche in die GUI bauen (par.15) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1125,7 +1126,7 @@ spaeterer Nutzer-Entscheid.
 
 Die Leiter war auf v30 vertagt, damit nicht auf ein Modell geeicht wird, das am Ende nicht spielt (par.13). Mit der
 Entity-Linie gilt derselbe Grund fuer Tessa. Neu aufsetzen, wenn das finale Entity-Netz feststeht; Zuschnitt und
-gebaute Schritte dienen dann als Vorlage.
+gebaute Schritte dienen dann als Vorlage. **Wieder aufgenommen 2026-12-26, siehe par.15.**
 
 ## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
 
@@ -1134,3 +1135,39 @@ gebaute Schritte dienen dann als Vorlage.
 ## Rueckbau von hv3 (2026-12-20)
 
 Die Leiter ist UEBERHOLT (Kopf), `models/levels/` und `models/hv3.spec.json` existieren nicht mehr. Auf Nutzer-Anweisung "bau hv3 auch zurueck, die Schwierigkeitsstufen sind ueberholt" ist `HeuristicVariant::Hv3` samt `heuristic_v3.rs`, `plate_builder_v3.rs`, der Startsetzung mit gestreuter Ecke (`choose_start_placement_with_variant`) und dem hv3-Routing im Tiling aus dem Quellstand entfernt (Rueckbauplan Schritt 6b). Eine Spec mit `heuristik_variante: hv3` wird von der Engine abgewiesen; das Artefakt `models/frozen_heuristics/hv3_generator` laeuft nur noch auf seinem mitgelieferten Wheel.
+
+## par.15 Wieder aufgenommen: Kanten zwischen Gegnern ohne Suche (2026-12-26, registriert VOR den Laeufen)
+
+Nutzer 2026-12-26: *"Dann Takte ein für die schwierigkeitsstufen: Heuristik nur gegen Tessa netz (ohne suche). Tessa netz gegen g4 netz
+(ohne suche) champ"*.
+
+**Frage:** wie weit liegen Heuristik, Tessa ohne Suche und der g4-Champion ohne Suche auseinander, und taugen sie als aufeinander folgende
+Stufen? Verbraucher: der Zuschnitt der Stufen in der GUI.
+
+**"Ohne Suche"** heisst Spec-Feld `prior_only_rounds` [1, 2, 3, 4, 5] (`engine/src/net_mcts/prior_player.rs`): im Drafting und in der
+Startsetzung spielt die Seite den wahrscheinlichsten Zug ihres Netzes. Das Tiling bleibt, wie es die Spec der Seite vorgibt. Die Huelle wirkt nur
+in der Suche und spielt hier keine Rolle.
+
+| Tag | Seite A | Seite B | Partien | Seeds | Start |
+| --- | --- | --- | --- | --- | --- |
+| t150 | Tessa (`v35-b16`) ohne Suche | Heuristik `hv1_anchor_seg2` @150, c_puct 0,3, eigenes Wheel | 400 | 20264801-20265000, je zwei Partien | nach t138 |
+| t151 | g4-Champion ohne Suche | Tessa ohne Suche | 400 (200 Paare) | Arena-Seed 20261498 | nach der Champion-Wahl |
+
+Die Heuristik spielt wie an ihrem festen Punkt der Leiter (Elo 1000), also MIT ihrer eigenen kleinen Baumsuche; das ist die LESART des
+Koordinators von "Heuristik nur gegen Tessa netz (ohne suche)". Jede Seite beginnt gleich oft. Tessa laeuft auf der HEUTIGEN Engine, nicht auf
+dem eingefrorenen Wheel (das kennt `prior_only_rounds` nicht); so wuerde sie auch in der GUI spielen.
+
+**Pruefungen vor dem Lauf (2026-12-26):** 10 Partien g4-b19s1 gegen Tessa, beide ohne Suche, und 4 Partien Tessa ohne Suche gegen die Heuristik
+laufen durch, Golden-Selbsttest der Heuristik GRUEN. Handshake zur Heuristik ROT (Vertragshash verschieden), wie bei jeder Anker-Kante ueber
+`--force-cross-era` vorgesehen. Tessa auf heutigem gegen eingefrorenes Wheel, 10 Golden-Stellungen, Policy-Ziel bei 1 und 16 Simulationen: 9 gleich
+(Abweichung unter 1e-6), 1 verschieden (Stellung 6, Runde 3; bis 0,12). Tessa hier ist also fast, nicht genau, das eingefrorene Artefakt; die
+Ursache ist nicht untersucht.
+
+**Auswertung:** Siege, Punkte je Partie und Margin mit SE auf Bloecken zu 5 Seeds (40 Bloecke), Elo-Abstand mit Intervall, die sechs
+Standard-Kennzahlen. **Leseregel (Setzung):** zwei Gegner sind als Stufen verschieden ab z 3 der Margin. Gewinnt eine Seite mehr als 95 Prozent der
+Partien, ist der Elo-Abstand nur eine Untergrenze und der Schritt fuer zwei benachbarte Stufen zu gross; dann braucht es eine Zwischenstufe, und der
+Zuschnitt geht an den Nutzer.
+
+**Grenze:** `prior_only_rounds` wirkt nur im Arena-Pfad, nicht in der GUI (Modul-Doc). Eine Stufe ohne Suche braucht dort einen eigenen Bau.
+
+Kette: `tools/chains/level_nosearch_arena.ps1 -Edge heuristic` und `-Edge champion -Net -Model -Spec`.
