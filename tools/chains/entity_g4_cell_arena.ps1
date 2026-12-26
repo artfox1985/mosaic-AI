@@ -4,9 +4,10 @@
 # Zellen, Tags und Arena-Seeds stehen in $cells (gegreppt frei 2026-12-23; t116/t117 mit 20261474/75 gehoeren Ast W).
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_cell_arena.ps1 -Cell b01 -Seed 1 [-WaitFor <status>] [-Threads 14] [-Resume] [-DryRun]
+# Zelle s4 (par.12k Nr. 3, Huellen-Abbau): beide Seiten Netz g4-b19sN, Seite A mit envelope_search_c 0,5 statt 1,0.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b15", "b18", "b19", "b20")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b15", "b18", "b19", "b20", "s4")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -31,6 +32,8 @@ $cells = @{
     b18 = @{ Ref = "g4-b08s{0}"; RefModel = "models/alphazero_g4-b08s{0}_leafeu.onnx"; Tags = @{ 1 = "t136"; 2 = "t137" }; Seeds = @{ 1 = 20261486; 2 = 20261487 } }
     b19 = @{ Ref = "g4-b01s{0}"; RefModel = "models/alphazero_g4-b01s{0}_leafeu.onnx"; Tags = @{ 1 = "t126"; 2 = "t127" }; Seeds = @{ 1 = 20261482; 2 = 20261483 } }
     b20 = @{ Ref = "g4-b19s{0}"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t138"; 2 = "t139" }; Seeds = @{ 1 = 20261488; 2 = 20261489 } }
+    s4 = @{ Ref = "g4-b19s{0}"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t140"; 2 = "t141" }; Seeds = @{ 1 = 20261492; 2 = 20261493 }
+           NameA = "g4-b19s{0}-env05"; ModelA = "models/alphazero_g4-b19s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }
 }
 $c = $cells[$Cell]
 $tag = $c.Tags[$Seed]
@@ -41,6 +44,7 @@ $modelA = "models/alphazero_$($nameA)_leafeu.onnx"
 $modelB = $c.RefModel -f $Seed
 $specA = "models/$nameA.spec.json"
 $specB = "evaluations/artifacts/g3_b31st_specs/p2_g3-b31s$($Seed)_S.spec.json"
+if ($c.SpecA) { $nameA = $c.NameA -f $Seed; $modelA = $c.ModelA -f $Seed; $specA = $c.SpecA }
 
 if ($WaitFor -and -not $DryRun) {
     "wartet auf $WaitFor seit $(Get-Date -Format s)" | Set-Content $status
@@ -56,7 +60,7 @@ if ($WaitFor -and -not $DryRun) {
 $shellEnv = @(Get-ChildItem Env: | Where-Object { $_.Name -like "MOSAIC_*" -and $_.Name -ne "MOSAIC_ENTITY_NATIVE" } | ForEach-Object { $_.Name })
 if ($shellEnv.Count -gt 0) { Fail "MOSAIC_*-Variablen in der Shell: $($shellEnv -join ', ') (entfernen)" 2 }
 foreach ($f in @($modelA, $modelB, $specA, $specB)) { if (-not (Test-Path $f)) { Fail "fehlt: $f" 2 } }
-if ((Get-FileHash $specA).Hash -ne (Get-FileHash $specB).Hash) { Fail "Specs der Seiten verschieden: $specA, $specB" 2 }
+if (-not $c.SpecA -and (Get-FileHash $specA).Hash -ne (Get-FileHash $specB).Hash) { Fail "Specs der Seiten verschieden: $specA, $specB" 2 }
 $out = "evaluations/artifacts/$($prefix)_$($tag)_p2_$($nameA)_vs_$($nameB)_s$($arenaSeed)_fixed200.json"
 if (Test-Path $out) { Fail "liegt schon: $out" 2 }
 $hasPartial = Test-Path "$out.partial.json"
