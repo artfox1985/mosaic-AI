@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Zuschnitt der Stufen nach beiden Kanten, danach Spiel ohne Suche in die GUI bauen (par.15) -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1217,3 +1217,17 @@ Horizontale +0,7, Aeussere +0,4, Farbenreiche +0,1.
 **Elo-Abstand +308** [258; 368] (95 Prozent, 5.000 Block-Ziehungen), ueber die Kette mit par.16 also rund 1449 gegen den Fixpunkt 1000 (Summe der beiden
 Abstaende, keine direkte Kante). **Nach par.15** verschieden und unter 95 Prozent Siegen, damit zulaessig; der Schritt ist aber gut doppelt so gross wie der
 von der Heuristik zu Tessa. Vorlaeufig, t151 zaehlt. Artefakte `level_nosearch_t152_*`; Laufzeit 160,6 s, 14 Threads, GEBREMST durch das Training g4-b20.
+
+## par.18 Zuschnitt der Stufen (Nutzer 2026-12-26: *"ja, tessa mit suche als zwischenstufe nehmen"*)
+
+| Stufe | Gegner | Elo (Leiter, 2026-12-26) |
+| --- | --- | --- |
+| 1 | Heuristik `hv1_anchor_seg2` @150 | 1000 (Fixpunkt) |
+| 2 | Tessa `v35-b16` ohne Suche | 1141 [1109; 1175] |
+| 3 | g4-Champion ohne Suche | rund 1449, vorlaeufig aus dem Vorablauf mit g4-b19 (par.17); t151 zaehlt |
+| 4 | Tessa `v35-b16` mit Suche @400 | 1672 [1615; 1734] |
+| 5 | g4-Champion mit Suche @400 | rund 2100 bis 2200, je nach Netz und Huelle |
+
+Entschieden hat der Nutzer Stufe 4; die Stufen 1 bis 3 folgen seinem Auftrag aus par.15, Stufe 5 ist der staerkste Gegner. Der Abstand von 4 nach 5 bleibt mit
+ueber 400 Elo der groesste. Die Kanten Tessa mit Suche gegen Tessa ohne Suche und gegen g4 ohne Suche sind nicht direkt gespielt; die Reihenfolge folgt aus
+der Leiter. In der GUI ist davon noch nichts gebaut.
