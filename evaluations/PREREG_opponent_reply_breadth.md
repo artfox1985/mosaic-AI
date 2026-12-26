@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Schaden uns plausible Gegnerantworten, die das Netz kaum beachtet, oefter, als g4-b01 glaubt, sodass ein breiterer Gegner im Suchbaum lohnt? | Beleg: vorregistriert 2026-12-25, nichts gebaut, nichts gemessen; Vorstufe ist der Teil move aus PREREG_route_discovery.md (par.3). -->
-<!-- OFFEN: Vorstufe aus dem Teil move lesen (par.3); danach Sonde bauen und fahren oder nach par.3 streichen -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Schaden uns plausible Gegnerantworten, die das Netz kaum beachtet, oefter, als g4-b01 glaubt, sodass ein breiterer Gegner im Suchbaum lohnt? | Beleg: NEIN nach der Vorstufe: nie besuchte Zuege sind widerlegt (Zb und Zr, `PREREG_route_discovery.md` par.7), der eigene Lauf entfaellt und der breitere Gegner wird nicht gebaut (par.3); "besucht, aber selten" bleibt ungemessen. -->
+<!-- OFFEN: keine -->
 
 # Gegnerantworten: ist der Gegner im Suchbaum zu eng?
 
@@ -55,6 +55,10 @@ Regel (Setzung des Koordinators, festgelegt ohne Kenntnis der Ausgaenge; der Tei
 - **`move` Zb UND Zr WIDERLEGT:** der eigene Lauf entfaellt, der breitere Gegner wird nicht gebaut. Der Rest "besucht, aber selten" bleibt
   ungemessen und wird so benannt.
 - **sonst:** Sonde bauen und fahren (par.2).
+
+**ERGEBNIS der Vorstufe (2026-12-26): Zb UND Zr WIDERLEGT** (`PREREG_route_discovery.md` par.7, je 2.000 Stellungen): D -0,074 [-0,093; -0,054] und
+-0,060 [-0,079; -0,042], W -0,029 [-0,096; +0,030] und -0,054 [-0,120; +0,007]. Nach der Regel oben entfaellt der eigene Lauf (par.2, par.4), und
+der breitere Gegner wird nicht gebaut. Ungemessen bleibt der Rest "besucht, aber selten".
 
 ## par.4 Leseregel des eigenen Laufs (vor dem Lauf, Schwellen wie `PREREG_route_discovery.md` par.4, nicht gemessen), je Gb und Gr
 

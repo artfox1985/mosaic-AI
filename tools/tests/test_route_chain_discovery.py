@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Reine Funktionen von tools/probes/route_chain_discovery.py (evaluations/PREREG_route_discovery.md)."""
+import json
 import os
 import random
 import sys
@@ -37,6 +38,20 @@ class RouteChainDiscoveryTest(unittest.TestCase):
         items = [{"key": str(i), "gain": g} for i, g in enumerate([.1, .5, .3, .5, -.2])]
         self.assertEqual([t["key"] for t in rcd.top_share(items, 0.4)], ["1", "3"])
         self.assertEqual(rcd.interleave([[1, 2], [3, 4, 5]]), [1, 3, 2, 4, 5])
+
+    def test_bridge_counts_placed_dome_tiles(self):
+        # Record ohne exakte Felder: die Bruecke liefert 0, die gelegten Platten stehen in tokens_used
+        class Bridge:
+            @staticmethod
+            def state_json_to_exact_json(state, _seed):
+                return json.dumps({**json.loads(state), "dome_tiles_placed_this_round_exact": [0, 0]})
+        old = rcd.rd._W.get("mr")
+        rcd.rd._W["mr"] = Bridge
+        try:
+            state = json.loads(rcd.exact_state_json({"state": {"players": [{"tokens_used": 1}, {"tokens_used": 2}]}}, 1))
+        finally:
+            rcd.rd._W["mr"] = old
+        self.assertEqual(state["dome_tiles_placed_this_round_exact"], [1, 2])
 
 
 if __name__ == "__main__":

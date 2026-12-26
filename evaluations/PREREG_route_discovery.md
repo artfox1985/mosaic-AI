@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gibt es Zuege, Zugketten oder ganze Runden-Plaene, die Suche und Prior von g4-b01 verwerfen, die aber besser ausgehen, als das Netz glaubt, sodass die g5-Erzeugung mehr Entdeckung braucht? | Beleg: vorregistriert 2026-12-25, vier Teile (move, plan, chain, replay) gebaut und im Probelauf gelaufen (par.5); der Hauptlauf auf der zweiten Maschine laeuft, kein Ergebnis gelesen. -->
-<!-- OFFEN: Hauptlauf move, plan, chain, replay auf der zweiten Maschine (tools/chains/route_discovery_remote.md); Auswertung nach par.4 -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Gibt es Zuege, Zugketten oder ganze Runden-Plaene, die Suche und Prior von g4-b01 verwerfen, die aber besser ausgehen, als das Netz glaubt, sodass die g5-Erzeugung mehr Entdeckung braucht? | Beleg: KEIN Entdeckungs-Knopf fuer g5: fuenf der sechs Zweige widerlegt (Zb, Zr, P, Cb, Cr), Nachspielen vorhandener Ketten (K) unentschieden, W +0,018 [-0,047; +0,090]; jeder Zweig spielt schlechter als die Suche (par.7). -->
+<!-- OFFEN: keine -->
 
 # Entdeckung: uebersieht das Netz Zuege oder ganze Routen?
 
@@ -128,3 +128,48 @@ unveraendertem Tempo rund 45 h fuer alle vier Teile.
 ## par.6 Stand
 
 2026-12-25: vorregistriert, Sonden `tools/probes/route_discovery.py` und `tools/probes/route_chain_discovery.py` samt Tests gebaut. Kein Engine-Umbau, kein neues Wheel.
+
+## par.7 ERGEBNIS (2026-12-26): fuenf Zweige widerlegt, das Nachspielen unentschieden
+
+Hauptlauf auf der zweiten Maschine, 2026-12-25 15:14 bis 2026-12-26 15:46. Grundmenge und Einheit wie par.2 (Stellungen; Runde 1 bis 4).
+D, W, Sieg und Netz B in Siegchance je Partie, Zweig minus F, CI 95 % aus dem Datei-Bootstrap der Sonde (57 Dateien, bei K 206). n(W) zaehlt
+Stellung mal Mischung, in der der Zweig vorn lag. Die Mittelwerte sind aus den Rohzeilen mit eigenem Code nachgerechnet, gleich; die CI
+weichen nur im Rahmen der Ziehung ab.
+
+| Zweig | n | D (Fehler des Netzes) | W (Wiederholung), n(W) | Sieg gegen F | Netz B sagt | Margin | Verdikt par.4 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Zb, verworfener Zug, bester Netzwert | 2.000 | -0,074 [-0,093; -0,054] | -0,029 [-0,096; +0,030], 565 | -0,108 | -0,034 | -5,03 | WIDERLEGT |
+| Zr, verworfener Zug, Zufall | 2.000 | -0,060 [-0,079; -0,042] | -0,054 [-0,120; +0,007], 495 | -0,135 | -0,075 | -6,50 | WIDERLEGT |
+| P, fremde Zielspalte eine Runde | 2.000 | -0,025 [-0,041; -0,010] | -0,086 [-0,159; -0,012], 441 | -0,174 | -0,149 | -9,21 | WIDERLEGT |
+| Cb, beste von 16 Ketten | 1.000 | -0,011 [-0,037; +0,015] | -0,039 [-0,107; +0,031], 293 | -0,081 | -0,071 | -4,17 | WIDERLEGT |
+| Cr, zufaellige Kette | 1.000 | -0,026 [-0,046; -0,006] | -0,218 [-0,307; -0,126], 177 | -0,212 | -0,186 | -11,10 | WIDERLEGT |
+| K, Kette aus vorhandener Partie | 1.500 | -0,014 [-0,037; +0,012] | +0,018 [-0,047; +0,090], 514 | -0,073 | -0,059 | -3,62 | UNENTSCHIEDEN |
+
+Die CI der Tabelle sind die der Sonde, die Aufteilungen unten stammen aus der Nachrechnung (2.000 Ziehungen).
+
+- **K** verfehlt "widerlegt" nur an der oberen Grenze von W. Je Quelle (n je 750): eigene Partien W +0,057 [-0,044; +0,154], Sieg -0,052,
+  Margin -1,71; Tessa W -0,025 [-0,120; +0,074], Sieg -0,095, Margin -5,53. Nur Stellungen ohne gebrochenen Zug (n 152): W -0,140
+  [-0,395; +0,109], D -0,045 [-0,118; +0,028], Sieg -0,123, Margin -3,11. Kein Anzeichen, dass die Kette ganz gehalten besser waere. Kettenzuege
+  gehalten / angepasst / gebrochen: 10.593 / 1.963 / 5.229.
+- **Je Runde** liegt kein CI von D oder W irgendeines Zweigs ganz ueber 0 (24 Runden-Zweig-Paare).
+- **P** hielt den Plan wirklich: 3,6 Planzuege je Runde, 2,95 gefuellte Zellen der Zielspalte am Ende gegen 1,50 bei F.
+- **Zb** ist in 1.265 von 2.000 Stellungen eine Kuppelplatte, die Suche waehlt in 1.772 einen Steinzug; nur Steinzuege (n 735): D -0,063
+  [-0,091; -0,035], W -0,049 [-0,161; +0,057].
+- **Richtung des Netzfehlers:** D ist bei Zb und Zr klar NEGATIV. Netz B haelt verworfene Zuege fuer besser, als sie ausgehen, nicht fuer
+  schlechter.
+
+**Folgen nach par.4:** kein Entdeckungs-Knopf fuer g5 aus dieser Frage. K: keine Aenderung, keine weitere Messung ohne Nutzer-Wort. Die
+Vorstufe von `PREREG_opponent_reply_breadth.md` par.3 ist damit entschieden (Zb UND Zr widerlegt).
+
+**Grenzen:** par.4, letzter Absatz. Dazu: gespielt wurde mit `envelope_search_c` 1,0 (Spec von g4-b01); die halbe Huelle ist staerker
+(`PREREG_entity_g4_experiment_plan.md` par.12m), hier aber nicht gemessen.
+
+**Fehler in `replay`, auf der zweiten Maschine behoben:** `state_json_to_exact_json` setzt den Zaehler der in der Runde gelegten Platten auf 0,
+sobald `can_place_dome` wahr ist (`engine/src/serialize.rs`, Kategorie 3). Bei Records ohne exakte Felder (Tessa) bot das Spiel dadurch
+eine dritte Platte an. Korrektur in `exact_state_json`: Zaehler aus `tokens_used`. Geprueft auf der Hauptmaschine an 8.156 Records mit
+exakten Feldern (4 Dateien g3-b31): Zaehler und `tokens_used` sind in jedem gleich. Zwei verfaelschte Stellungen wurden neu gerechnet;
+`move`, `plan` und `chain` nutzen nur Records mit exakten Feldern. Ob andere Sonden, die Tessa-Records ueber die Bruecke laden,
+betroffen sind, ist UNGEPRUEFT.
+
+Artefakte `evaluations/artifacts/route_discovery_{move,plan,chain,replay}.json` samt `.rows.jsonl`. Laufzeit in Prozess-Sekunden 119.391 /
+68.821 / 116.294 / 48.588; vier Prozesse sind dort am schnellsten.

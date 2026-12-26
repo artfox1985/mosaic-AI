@@ -190,7 +190,10 @@ def exact_state_json(rec: dict, seed: int) -> str:
     if "state_exact_fields" in rec:
         return pc.union_state_json(rec)
     state = json.loads(rd._W["mr"].state_json_to_exact_json(json.dumps(rec["state"]), seed))
-    return json.dumps({**state, **SWITCHES})
+    # Die Bruecke kennt nur can_place_dome und setzt den Plattenzaehler dann auf 0 (serialize.rs, Kategorie 3); jede Platte
+    # verbraucht ein Spielerplaettchen, also steht die richtige Zahl in tokens_used.
+    placed = {"dome_tiles_placed_this_round_exact": [p["tokens_used"] for p in state["players"]]}
+    return json.dumps({**state, **SWITCHES, **placed})
 
 
 def is_main(rec: dict) -> bool:
