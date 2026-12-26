@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), nahe am vollen g4; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Nutzer-Entscheid offen: g4 mit wenig Suche als Stufe (par.19); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); t154 (g4 mit 25 Simulationen, par.20) auswerten; Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1263,3 +1263,12 @@ Horizontale +0,8, Farbenreiche +0,2, Diagonale +0,1 (KI enthaelt 0).
 g4 (rund 2100 bis 2200, andere Kanten). Zum Vergleich, mit anderem Netz, anderen Seeds und eingefrorenem Gegner: g4-b01 mit voller Suche 366 : 34, Margin +22,46
 (t132, `PREREG_entity_g4_experiment_plan.md`). Eine Stufe in der Mitte braeuchte deutlich weniger Suche; ungemessen. Wie viel 100 gegen 400 Simulationen beim
 selben Netz kosten, ist nicht direkt gespielt. Artefakte `level_nosearch_t153_*`; Laufzeit 4.376 s, 14 Threads, GEBREMST durch das Training g4-b20.
+
+## par.20 Kante t154: g4-b19 mit 25 Simulationen gegen Tessa mit Suche (2026-12-27, registriert VOR dem Lauf)
+
+Nutzer 2026-12-27: *"Ja, 25 testen"*. **Frage:** liegt g4 mit einem Sechzehntel der Suche in der Mitte zwischen Stufe 4 (1672) und Stufe 5 (2100 bis 2200)?
+
+- Aufbau wie par.19, nur alle Budgets durch 16 (abgerundet): main 35, rotation 4, moon_order 6, stack_sub 12, slot_only 25, Runde 5 25. Netz, Spec ohne Huelle,
+  Gegner Tessa @400 unveraendert. 200 Paare, Block 5, Tag t154, Arena-Seed 20266701.
+- **Leseregel (Setzung):** Mitte der Luecke = Elo-Abstand zu Tessa zwischen +100 und +300. Darunter ist die Stufe zu nah an Tessa, darueber zu nah am vollen g4.
+  Der Zuschnitt bleibt Nutzer-Entscheid; vorlaeufig wie par.19, bis der Champion feststeht.
