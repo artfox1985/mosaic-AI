@@ -1,18 +1,19 @@
 # Schwierigkeitsstufen: Kanten zwischen Gegnern OHNE Suche (evaluations/PREREG_difficulty_levels.md par.15; Nutzer 2026-12-26).
 #   -Edge heuristic : Tessa ohne Suche (Seite A) gegen die Heuristik hv1_anchor_seg2 @150 (Seite B, eigenes Wheel), Tag t150
 #   -Edge champion  : Champion g4 ohne Suche (Seite A) gegen Tessa ohne Suche (Seite B), Tag t151; braucht -Net, -Model, -Spec
+#                     Vorablauf vor der Champion-Wahl: zusaetzlich -Tag t152 -ArenaSeed 20261499 (par.17)
 # "Ohne Suche" = Spec-Feld prior_only_rounds [1..5]: im Drafting und in der Startsetzung der wahrscheinlichste Zug des Netzes,
 # das Tiling bleibt wie in der Spec der Seite. Je 400 Partien (200 Paare), jede Seite beginnt gleich oft.
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   pwsh -NoProfile -File tools/chains/level_nosearch_arena.ps1 -Edge heuristic [-WaitFor <status>] [-DryRun]
 param(
     [Parameter(Mandatory = $true)][ValidateSet("heuristic", "champion")][string]$Edge,
-    [string]$Net = "", [string]$Model = "", [string]$Spec = "",
+    [string]$Net = "", [string]$Model = "", [string]$Spec = "", [string]$Tag = "t151", [int]$ArenaSeed = 20261498,
     [int]$Threads = 14, [int]$Workers = 10, [string]$WaitFor = "", [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
-$status = "logs/level_nosearch_$Edge.status"
+$status = if ($Edge -eq "champion") { "logs/level_nosearch_$($Edge)_$Tag.status" } else { "logs/level_nosearch_$Edge.status" }
 function Fail([string]$why) {
     if (-not $DryRun) { "FEHLER $(Get-Date -Format s) $why" | Set-Content $status }
     Write-Host "FEHLER: $why"; exit 1
@@ -51,11 +52,11 @@ if ($Edge -eq "heuristic") {
         "--seeds", $seeds, "--force-cross-era", "--start-rule", "paired", "--workers", "$Workers", "--out", $out)
 } else {
     $champSpec = "$dir/$($Net)_nosearch.spec.json"
-    $out = "evaluations/artifacts/level_nosearch_t151_p2_$($Net)-nosearch_vs_v35-b16-nosearch_s20261498_fixed200.json"
+    $out = "evaluations/artifacts/level_nosearch_$($Tag)_p2_$($Net)-nosearch_vs_v35-b16-nosearch_s$($ArenaSeed)_fixed200.json"
     $runArgs = @("-X", "utf8", "-u", "tools/paired_gating.py", "--model-a", $Model, "--model-b", "$tessa/model.onnx",
         "--name-a", "$Net-nosearch", "--name-b", "v35-b16-nosearch", "--spec-a", $champSpec, "--spec-b", $tessaSpec,
         "--max-pairs", "200", "--fixed-length", "--sims", "400", "--c-puct", "1.5", "--block-size", "5", "--h1", "0.65",
-        "--seed", "20261498", "--threads", "$Threads", "--board-calls", "sequential", "--log-games", "--no-promote-winner", "--out", $out)
+        "--seed", "$ArenaSeed", "--threads", "$Threads", "--board-calls", "sequential", "--log-games", "--no-promote-winner", "--out", $out)
 }
 if (Test-Path $out) { Fail "liegt schon: $out" }
 if ($DryRun) { Write-Host "DRY-RUN: python $($runArgs -join ' ')"; exit 0 }

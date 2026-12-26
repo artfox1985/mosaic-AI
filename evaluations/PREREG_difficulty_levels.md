@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
 <!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Zuschnitt der Stufen nach beiden Kanten, danach Spiel ohne Suche in die GUI bauen (par.15) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
@@ -1193,3 +1193,27 @@ Punkte je Wertungsplatte, wo aktiv (Tessa / Heuristik): Vertikale 8,29 / 0,57, E
 **Verdikt nach par.15:** verschieden (z ueber 3) und unter 95 Prozent Siegen, also als benachbarte Stufen brauchbar. Nutzer 2026-12-26: *"tessa netz sieht
 verwendbar aus und auch nicht zu weit weg vom 1000er anker"*. Artefakte `level_nosearch_t150_*` samt `_summary.json`; Laufzeit 158 s, 10 Prozesse,
 GEBREMST durch das Training g4-b20.
+
+## par.17 Vorablauf t152: g4-b19 ohne Suche gegen Tessa ohne Suche (2026-12-26, registriert VOR dem Lauf)
+
+Nutzer 2026-12-26: *"ja, vorablauf mit g4-b19 starten"*. Der Champion steht noch nicht fest; der Vorablauf zeigt, ob der Schritt ueber Tessa ohne Suche als
+Stufe in Frage kommt. Aufbau und Leseregel wie t151 (par.15), Netz g4-b19s1, Spec `models/g4-b19s1.spec.json`, Arena-Seed 20261499, 200 Paare.
+**Gilt nicht als Ergebnis fuer die Stufe:** t151 laeuft mit dem gewaehlten Champion auf seinem eigenen Seed und zaehlt allein, auch wenn g4-b19 es wird.
+
+**ERGEBNIS t152 (2026-12-26):** 400 Partien, 40 Bloecke zu 5 Paaren, Einheit Punkte je Partie.
+
+| Groesse | g4-b19s1 ohne Suche | Tessa ohne Suche |
+| --- | --- | --- |
+| Siege | 342 (85,5 %) | 58 |
+| Eigene Punkte | 69,2 | 48,4 |
+| Margin | **+20,79** (SE 1,13, z +18,5) | |
+| Volle Reihen; lange Reihen vollendet / begonnen | 0,23; 3,17 / 4,15 | 0,06; 3,12 / 4,49 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,28 / 2,53 / 3,54 | 0,95 / 2,17 / 3,07 |
+| Strafleiste (Punkte) | 10,0 | 8,8 |
+
+Punkte je Wertungsplatte (g4-b19 minus Tessa, gepaart): Mehrfarbige +3,8, Vertikale +3,4, Spezialfelder +3,3, Diagonale +1,0, Eckplatten +0,9,
+Horizontale +0,7, Aeussere +0,4, Farbenreiche +0,1.
+
+**Elo-Abstand +308** [258; 368] (95 Prozent, 5.000 Block-Ziehungen), ueber die Kette mit par.16 also rund 1449 gegen den Fixpunkt 1000 (Summe der beiden
+Abstaende, keine direkte Kante). **Nach par.15** verschieden und unter 95 Prozent Siegen, damit zulaessig; der Schritt ist aber gut doppelt so gross wie der
+von der Heuristik zu Tessa. Vorlaeufig, t151 zaehlt. Artefakte `level_nosearch_t152_*`; Laufzeit 160,6 s, 14 Threads, GEBREMST durch das Training g4-b20.
