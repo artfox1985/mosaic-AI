@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): Heuristik gegen Tessa ohne Suche (t150), Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t150 auswerten (par.15); t151 nach der Champion-Wahl fahren (par.15); Zuschnitt der Stufen nach beiden Kanten, danach Spiel ohne Suche in die GUI bauen (par.15) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Zuschnitt der Stufen nach beiden Kanten, danach Spiel ohne Suche in die GUI bauen (par.15) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1171,3 +1171,25 @@ Zuschnitt geht an den Nutzer.
 **Grenze:** `prior_only_rounds` wirkt nur im Arena-Pfad, nicht in der GUI (Modul-Doc). Eine Stufe ohne Suche braucht dort einen eigenen Bau.
 
 Kette: `tools/chains/level_nosearch_arena.ps1 -Edge heuristic` und `-Edge champion -Net -Model -Spec`.
+
+## par.16 ERGEBNIS t150: Tessa ohne Suche gegen die Heuristik (2026-12-26): verschieden, Schritt klein genug fuer Nachbarstufen
+
+400 Partien, 40 Bloecke zu 5 Seeds, jede Seite beginnt 200-mal. Einheit Punkte je Partie, Margin Tessa minus Heuristik.
+
+| Groesse | Tessa ohne Suche | Heuristik @150 |
+| --- | --- | --- |
+| Siege | 277 (69,3 %) | 123 |
+| Eigene Punkte | 53,2 | 42,3 |
+| Margin | **+10,93** (SE 1,04, z +10,5) | |
+| Vollgemachte Musterreihen je Brett | 17,27 | 15,79 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,19 / 2,45 / 3,38 | 0,07 / 1,63 / 3,51 |
+| Strafpunkte | -19,6 | -16,3 |
+
+Punkte je Wertungsplatte, wo aktiv (Tessa / Heuristik): Vertikale 8,29 / 0,57, Eckplatten 9,80 / 3,52, Aeussere 11,06 / 9,19, Mehrfarbige
+1,42 / 3,69, Horizontale 0,87 / 1,33, Diagonale 0,23 / 0,00, Farbenreiche 0,05 / 0,30, Spezialfelder -11,28 / -10,73.
+
+**Elo-Abstand +141** [109; 173] (95 Prozent, 5.000 Block-Ziehungen); die Heuristik ist der Fixpunkt 1000, Tessa ohne Suche liegt also bei rund 1141.
+
+**Verdikt nach par.15:** verschieden (z ueber 3) und unter 95 Prozent Siegen, also als benachbarte Stufen brauchbar. Nutzer 2026-12-26: *"tessa netz sieht
+verwendbar aus und auch nicht zu weit weg vom 1000er anker"*. Artefakte `level_nosearch_t150_*` samt `_summary.json`; Laufzeit 158 s, 10 Prozesse,
+GEBREMST durch das Training g4-b20.
