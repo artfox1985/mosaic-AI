@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle auswerten (par.12m); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle auswerten (par.12m); g4-b19 mit halber und voller Huelle gegen Tessa, zweite Maschine (par.12n); Nutzer-Entscheid offen: Referee laesst immer Seite A beginnen (par.12n); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1655,6 +1655,10 @@ Kette `tools/chains/entity_g4_frozen_tessa.ps1`, Anweisung `tools/chains/entity_
 - z(D) >= 2: der Generationsschritt haelt gegen einen fremden Gegner; berichtet wird auch das Verhaeltnis D / 12,11 ohne eigene Schwelle.
 - z(D) <= -2: g4-b01 ist gegen Tessa schwaecher als sein Vorgaenger; Befund an den Nutzer, bevor weitere Zellen auf b01 aufsetzen.
 - dazwischen: kein Zuwachs gegen Tessa nachgewiesen.
+**Korrektur 2026-12-26:** "in beiden Sitzordnungen" heisst hier nur Brettwechsel. In allen 1.600 Partien von t132-t135 beginnt das Netz, nie
+Tessa (`first_player` gleich `board_a`, gezaehlt; Ursache und Groesse par.12n). D ist gepaart und beiderseits gleich betroffen; die absoluten
+Margins und die Leiterwerte gegen `v35-b16_frozen` sind zugunsten des Netzes verschoben.
+
 Die Hoehe ist mit g3-b30 (t106/t107, dort +16,85 fuer Seed 2) nicht direkt vergleichbar, dessen Spec war eine andere. Dazu die sechs
 Standard-Kennzahlen je Seite und die Elo-Kanten. Rauchtest auf der Hauptmaschine: 2 Partien, Golden 10/10, externe Startsetzung an.
 
@@ -2055,3 +2059,38 @@ Paare, Tags t144 / t145, Arena-Seeds 20261496 / 20261497, Leseregel par.12. Ents
 als Vorschlag nur ab, wenn 0 gepoolt mit z >= 3 vorn liegt; bei abs(z) < 2 bleibt es bei 0,5; 2 bis 3 geht als knapp an den Nutzer.
 
 Artefakte `g4_s4_t14{0,1}_*`; Laufzeit 3.982 s und 4.022 s (14 Threads, GEBREMST durch das Training g4-b18).
+
+### par.12n Haelt der Huellen-Gewinn gegen die eingefrorene Tessa? (registriert 2026-12-26 VOR dem Lauf, zweite Maschine)
+
+Nutzer 2026-12-26: *"ja, beide vorbereiten, halbe hülle zuerst"*.
+
+**Frage:** par.12m misst die halbe Huelle nur am Netz gegen sich selbst (+3,72). Haelt der Gewinn gegen einen fremden Gegner? Nebennutzen:
+g4-b19 bekommt eine Kante zur Leiter. Verbraucher: Champion-Wahl, Lagebericht, Suchform des g5-Erzeugers.
+
+**Aufbau** wie par.12d: Referee gegen `models/frozen_champions/v35-b16` mit eigenem Wheel, je Lauf 200 Seeds zu je 2 Partien mit Brettwechsel
+= 400 Partien @400, Block 5 Seeds, dieselben Seeds wie dort. Seite A ist g4-b19, Form S ohne ST; Tessa spielt ihre eingefrorene Spec.
+
+**Bekannte Schieflage (gefunden beim Rauchtest 2026-12-26):** `tools/frozen_referee_match.py` setzt `first_player` und `board_a` beide auf
+`i % 2`, also beginnt immer Seite A. Folgen: (1) die absolute Margin ist zu hoch; der Beginnende liegt in 2.000 Partien Netz gegen Netz
+(t128, t129, t136, t140, t141) um +1,99 Punkte vorn (SE 0,42 je Partie gerechnet, ohne Paarung), gegen Tessa selbst ungemessen. (2) Die zweite
+Partie eines Seeds ist teils nur die gespiegelte erste (t132: 52 von 200 Seeds gleicher Endstand und gleiche Zugzahl). D bleibt lesbar, beide Arme
+haben dieselbe Schieflage. Fuer diese vier Laeufe bleibt der Ablauf darum unveraendert, sonst waere t132/t133 kein Bezug mehr. Ob der
+Referee kuenftig auch Tessa beginnen laesst, entscheidet der Nutzer: es betrifft alle Kanten gegen eingefrorene Artefakte.
+
+| Lauf | Netz | `envelope_search_c` | Seeds |
+| --- | --- | --- | --- |
+| t146 | g4-b19s1 | 0,5 | 20264401-20264600 |
+| t147 | g4-b19s2 | 0,5 | 20264601-20264800 |
+| t148 | g4-b19s1 | 1,0 | 20264401-20264600 |
+| t149 | g4-b19s2 | 1,0 | 20264601-20264800 |
+
+**Leseregel** (Einheit Punkte je Partie, 80 Bloecke): D = (0,5 minus Tessa) minus (1,0 minus Tessa), gepaart je Block.
+- z(D) >= 2: der Gewinn haelt gegen einen fremden Gegner; berichtet wird auch D / 3,72, ohne eigene Schwelle.
+- z(D) <= -2: gegen Tessa schadet die halbe Huelle; Befund an den Nutzer, 0,5 geht nicht als Vorschlag in Champion und g5-Erzeuger.
+- dazwischen: gegen Tessa kein Unterschied nachgewiesen. Der Vorschlag aus par.12m bleibt, mit diesem Vorbehalt.
+
+**Aufloesung (HERLEITUNG):** in par.12d hatte D eine SE von 1,09, nachweisbar ist also etwa ab 2,2 Punkten. Kommt wie dort nur ein Drittel
+des direkten Abstands an (rund 1,2), bleibt der Lauf voraussichtlich ohne Nachweis; das ist dann kein Beleg gegen die halbe Huelle.
+
+Ohne eigene Regel berichtet: g4-b19 gegen g4-b01 (t132/t133, dieselben Seeds, volle Huelle), die sechs Standard-Kennzahlen je Seite, die
+Elo-Kanten. Kette `tools/chains/entity_g4_frozen_tessa.ps1 -Set envelope`, Anweisung `entity_g4_frozen_tessa_envelope_remote.md` daneben.
