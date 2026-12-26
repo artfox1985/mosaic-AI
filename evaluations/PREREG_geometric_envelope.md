@@ -3120,3 +3120,6 @@ ausgeschlossen worden.
 bleiben gleich, die Strafleiste faellt um rund einen Punkt. **Damit gilt der Satz aus par.14c ("das Geruest kann NICHT weg", 1,0 als
 Rezeptbestandteil) fuer die v-Linie, nicht fuer die Entity-Linie ab g4.** Zahlen, Grenzen und der offene Test mit 0:
 `PREREG_entity_g4_experiment_plan.md` par.12m.
+
+**Folgetest 0 gegen 0,5 am selben Netz (2026-12-26):** +1,66 Punkte je Partie zugunsten 0, z +2,83, 422 : 378 (800 Partien, zwei Netze),
+knapp, Entscheid beim Nutzer; volle Spalten 1,26 gegen 1,39 je Brett. Voller Bericht `PREREG_entity_g4_experiment_plan.md` par.12p.
