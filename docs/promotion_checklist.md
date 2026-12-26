@@ -40,6 +40,9 @@ Gedaechtnis:
    oben zoege (`tools/elo_tracker.py` Z.117-120: "die Siegquote einer solchen
    Kante ist nach oben verzerrt; der Fit kann das nicht korrigieren").
    **Kosten:** rund 7 statt 21 min (gemessen 1.246/1.281 s fuer 150 Partien).
+   **Beginner:** seit dem 2026-12-26 beginnt im Referee in jedem Paar jede Seite einmal (`--start-rule paired`, Voreinstellung);
+   vorher begann immer Seite A, also das neue Netz. Aeltere Referee-Kanten sind darum eher zu hoch
+   (`evaluations/PREREG_entity_g4_experiment_plan.md` par.12n).
    Vorher: festes n=150 (Praezedenz v18/v19/v20-Verankerung). Seit der Kapselung:
    Anker-Identitaet in der Zeile als `Heuristik_hv1_anchor_seg2` fuehren (seit der Neuverankerung 2026-09-12; davor `Heuristik_hv1_anchor`, seit der
    Umbenennung am 2026-08-28; aeltere CSV-Zeilen tragen `Heuristik_v2huelle`

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle auswerten (par.12m); g4-b19 mit halber und voller Huelle gegen Tessa, zweite Maschine (par.12n); Nutzer-Entscheid offen: Referee laesst immer Seite A beginnen (par.12n); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle auswerten (par.12m); g4-b19 mit halber und voller Huelle gegen Tessa, zweite Maschine (par.12n); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2074,8 +2074,20 @@ g4-b19 bekommt eine Kante zur Leiter. Verbraucher: Champion-Wahl, Lagebericht, S
 `i % 2`, also beginnt immer Seite A. Folgen: (1) die absolute Margin ist zu hoch; der Beginnende liegt in 2.000 Partien Netz gegen Netz
 (t128, t129, t136, t140, t141) um +1,99 Punkte vorn (SE 0,42 je Partie gerechnet, ohne Paarung), gegen Tessa selbst ungemessen. (2) Die zweite
 Partie eines Seeds ist teils nur die gespiegelte erste (t132: 52 von 200 Seeds gleicher Endstand und gleiche Zugzahl). D bleibt lesbar, beide Arme
-haben dieselbe Schieflage. Fuer diese vier Laeufe bleibt der Ablauf darum unveraendert, sonst waere t132/t133 kein Bezug mehr. Ob der
-Referee kuenftig auch Tessa beginnen laesst, entscheidet der Nutzer: es betrifft alle Kanten gegen eingefrorene Artefakte.
+haben dieselbe Schieflage. Fuer diese vier Laeufe bleibt der Ablauf darum unveraendert (`--start-rule side_a`), sonst waere t132/t133 kein Bezug mehr.
+
+**Umgebaut 2026-12-26** (Nutzer: *"Ja, umbauen"*): der Referee laesst als Voreinstellung in jedem Paar jede Seite einmal beginnen, wie die
+Netz-Arenen (`seating` in `tools/frozen_referee_match.py`, `--start-rule paired`, Test `tools/tests/test_frozen_referee_seating.py`). Das
+Artefakt traegt `start_rule`; fehlt das Feld, begann immer Seite A.
+
+**Reichweite:** betroffen sind alle Laeufe ueber den Referee, also auch die Anker-Kanten gegen die eingefrorene Heuristik (gezaehlt an allen
+Artefakten mit Partie-Records unter `evaluations/artifacts/` mit anchor, referee, frozen oder hv4 im Namen: Seite A beginnt in jeder Partie).
+Netz-gegen-Netz-Arenen sind nicht betroffen (t128, t129, t136, t140, t141: jede Seite beginnt 200 von 400 Partien).
+
+**Leiter (HERLEITUNG, keine Messung):** rechnet man den 36 Referee-Kanten des Registers einen Beginner-Vorteil von 27 Elo an (54 Prozent
+Siege des Beginnenden in den 2.000 Partien oben), sinken alle Netze gegen den Anker gemeinsam um rund 30 Elo, g4-b01 von 2094 auf rund 2064.
+Die Abstaende der Netze untereinander aendern sich nicht, `v35-b16_frozen` sinkt um 3. Das Register bleibt unveraendert; ob der Vorteil gegen
+Tessa oder die Heuristik gleich gross ist, ist ungemessen. Neue Referee-Kanten sind mit alten nur mit diesem Vorbehalt vergleichbar.
 
 | Lauf | Netz | `envelope_search_c` | Seeds |
 | --- | --- | --- | --- |
@@ -2094,3 +2106,37 @@ des direkten Abstands an (rund 1,2), bleibt der Lauf voraussichtlich ohne Nachwe
 
 Ohne eigene Regel berichtet: g4-b19 gegen g4-b01 (t132/t133, dieselben Seeds, volle Huelle), die sechs Standard-Kennzahlen je Seite, die
 Elo-Kanten. Kette `tools/chains/entity_g4_frozen_tessa.ps1 -Set envelope`, Anweisung `entity_g4_frozen_tessa_envelope_remote.md` daneben.
+
+### par.12o ERGEBNIS g4-b18 gegen g4-b08, umgebauter gegen alten Weg C (2026-12-26): kein Unterschied nachgewiesen
+
+Gepaarte Arena, Form S ohne ST auf beiden Seiten, @400, je Seed 200 Paare, Block 5, native Inferenz. Einheit: Punkte je Partie, Margin
+g4-b18 minus g4-b08, z auf den Blockmitteln. Zuschnitt par.12e, Leseregel par.12, Auswertung `tools/pool_arena_cells.py g4_b18 t136,t137`.
+
+| Lauf | Siege b18 : b08 | Margin | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- |
+| t136 (s1, 20261486) | 184 : 216 | +0,37 | 1,07 | +0,35 | 40 |
+| t137 (s2, 20261487) | 213 : 187 | +0,52 | 0,98 | +0,53 | 40 |
+| gepoolt | 397 : 403 | **+0,45** | 0,72 | **+0,62** | 80 |
+
+**Verdikt nach par.12 (|z| unter 2): kein Unterschied.** Bei dieser SE waere erst ein Gewinn ab rund 1,4 Punkten aufgefallen (z 2).
+
+| Kennzahl (b18 / b08) | s1 | s2 |
+| --- | --- | --- |
+| Volle Reihen | 0,182 / 0,260 | 0,233 / 0,250 |
+| Lange Reihen vollendet / begonnen | 3,00 / 3,95 gegen 3,00 / 3,91 | 2,99 / 3,92 gegen 3,04 / 3,88 |
+| Volle Spalten | 1,273 / 1,230 | 1,285 / 1,255 |
+| Spalten >= 4 / >= 3 | 2,35 / 3,43 gegen 2,34 / 3,46 | 2,32 / 3,37 gegen 2,43 / 3,48 |
+| Strafleiste (Punkte) | 8,56 / 9,00 | 8,12 / 8,92 |
+| Eigene Punkte | 69,78 / 69,41 | 71,07 / 70,55 |
+| Margin | +0,37 | +0,52 |
+
+Netto je Runde (b18 minus b08, gepoolt): R1 -0,28 (z -3,5), R2 +0,26 (z 1,2), R3 +0,66 (z 2,1), R4 +0,41 (z 1,0), R5 -0,71 (z -1,8).
+Punkte je Wertungsplatte (gepoolt, n Paare): Vertikale +0,27 (z 0,7, 141), Eckplatten +0,24 (z 1,2, 168), Spezialfelder +0,08 (z 0,3, 145),
+Diagonale +0,03 (z 0,2, 148), Farbenreiche -0,03 (z -0,4, 125), Mehrfarbige -0,03 (z -0,1, 153), Aeussere -0,08 (z -0,8, 156), Horizontale
+-0,17 (z -1,5, 164). Keine Platte traegt einen Unterschied.
+
+**Grenzen (par.12e):** neu erzeugt ist nur die Policy-Klasse des Erzeuger-Seeds 1, es sind andere Partien, und die Wuerfel-Klasse behaelt den
+alten Weg C. Gemessen ist umgebaut gegen alt, NICHT mit gegen ohne Weg C.
+
+**Folge:** fuer das g5-Rezept gibt es aus dieser Messung keinen Grund fuer oder gegen den Umbau. Bezug fuer weitere Zellen bleibt g4-b08
+bzw. g4-b19. Artefakte `g4_b18_t13{6,7}_*`; Laufzeit 4.089 s (zwei Segmente) und 4.151 s, 14 Threads, GEBREMST durch Training.

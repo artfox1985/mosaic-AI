@@ -342,8 +342,7 @@ def _play_block(job: dict) -> list[dict]:
         # --workers > 1 starb im Kindprozess an einem KeyError; der serielle
         # Pfad benutzt diese Funktion nicht und hat es deshalb nie gezeigt.
         for i, seed in job["indexed_seeds"]:
-            first_player = i % 2
-            board_a = i % 2  # Brettwechsel-Pflicht, wie paired_arena-Konvention
+            first_player, board_a = seating(i, job["start_rule"])
             external_list = []
             if job["externe_b"]:
                 external_list.append(1 - board_a)
@@ -372,6 +371,17 @@ def _play_block(job: dict) -> list[dict]:
         if worker_a:
             worker_a.close()
     return results
+
+
+def seating(index: int, start_rule: str) -> tuple[int, int]:
+    """(first_player, board_a) der Partie `index`; gepaarte Laeufe geben je Seed zwei Partien hintereinander.
+
+    `paired` wie in den Netz-Arenen: das Brett wechselt je Partie, der beginnende Platz erst je Paar, also beginnt in
+    jedem Paar jede Seite einmal. `side_a` ist das Verhalten bis 2026-12-26: Brett und Beginner wechselten gemeinsam,
+    dadurch begann IMMER Seite A. Nur noch fuer Laeufe, die mit alten Artefakten gepaart gelesen werden.
+    """
+    board_a = index % 2
+    return (board_a if start_rule == "side_a" else (index // 2) % 2), board_a
 
 
 def play_one_game(
@@ -613,6 +623,8 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=1,
                     help="gleichzeitige Referee-Prozesse. Partien sind unabhaengig; je Prozess "
                          "startet ein eigener Worker (bzw. ein Paar). 1 = seriell wie bisher.")
+    ap.add_argument("--start-rule", choices=("paired", "side_a"), default="paired",
+                    help="paired: in jedem Paar beginnt jede Seite einmal. side_a: immer Seite A (Stand bis 2026-12-26)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -827,6 +839,7 @@ def main() -> int:
         "externe_b": external_sides_active, "externe_a": external_sides_a_active,
         "heuristic_a": args.heuristic_a,
         "force_start_slot_artifact": args.force_start_slot_artifact,
+        "start_rule": args.start_rule,
     }
 
     t_start = time.perf_counter()
@@ -841,8 +854,7 @@ def main() -> int:
         # weiterbenutzt, kein zweiter Start. Bestandsverhalten.
         games = []
         for i, seed in blocks[0]:
-            first_player = i % 2
-            board_a = i % 2
+            first_player, board_a = seating(i, args.start_rule)
             external_list = []
             if external_sides_active:
                 external_list.append(1 - board_a)
@@ -933,6 +945,8 @@ def main() -> int:
         "sims_worker": args.sims_worker,
         "c_puct_worker": args.c_puct_worker,
         "n_games": len(seeds),
+        # Fehlt das Feld, stammt der Lauf von vor dem 2026-12-26 und Seite A begann immer.
+        "start_rule": args.start_rule,
         "seeds": seeds,
         "elapsed_s": elapsed,
         "total_steps": total_move_count,

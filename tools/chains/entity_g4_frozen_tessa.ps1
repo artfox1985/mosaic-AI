@@ -34,6 +34,7 @@ if ($Set -eq "envelope") {
 }
 if ($Only) { $runs = @($runs | Where-Object { $_.Tag -eq $Only }); if ($runs.Count -eq 0) { Fail "unbekannter Tag $Only" } }
 $t0 = Get-Date
+# --start-rule side_a: das Netz beginnt immer, wie in t132-t135; sonst waeren die Laeufe nicht mit ihnen gepaart lesbar (par.12n).
 foreach ($r in $runs) {
     $spec = if ($r.Spec) { $r.Spec } else { "models/g4-b01s1.spec.json" }   # Form S ohne ST; ohne eigene Spec fuer alle Netze dieselbe Datei
     foreach ($f in @($r.Model, $spec, "models/frozen_champions/v35-b16/manifest.json")) { if (-not (Test-Path $f)) { Fail "fehlt: $f" } }
@@ -44,7 +45,7 @@ foreach ($r in $runs) {
     $seeds = (0..($n - 1) | ForEach-Object { "$($first + $_)"; "$($first + $_)" }) -join ","
     $refArgs = @("-X", "utf8", "-u", "tools/frozen_referee_match.py", "--artifact-dir", "models/frozen_champions/v35-b16",
         "--model-a", $r.Model, "--spec-a", $spec, "--sims-a", "400", "--sims-worker", "400",
-        "--n-games", "$(2 * $n)", "--seeds", $seeds, "--force-cross-era", "--workers", "$Workers", "--out", $out)
+        "--n-games", "$(2 * $n)", "--seeds", $seeds, "--force-cross-era", "--start-rule", "side_a", "--workers", "$Workers", "--out", $out)
     if ($DryRun) { Write-Host "DRY-RUN $($r.Tag): $($r.Net), $(2 * $n) Partien, Seeds $first bis $($first + $n - 1), $spec, $out"; continue }
     if (-not $Smoke) { "laeuft $($r.Net) gegen v35-b16_frozen Tag $($r.Tag) seit $(Get-Date -Format s)" | Set-Content $status }
     Write-Host "=== $(Get-Date -Format s) $($r.Tag) $($r.Net) gegen v35-b16_frozen"
