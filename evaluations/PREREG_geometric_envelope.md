@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Entlastet die geometrische Einhuellende den Value-Kopf und spielt das Netz dadurch stabiler? | Beleg: JA auf den Arena-Groessen (par.13), Rezeptbestandteil seit v24-b07. **par.14 GEFAHREN 2026-09-23**, dasselbe Netz beidseits, nur die Spec getauscht: mit Knopf **462:338, Block-z +3,94**; die Form haelt auch ohne ihn, der Knopf ist **0,4 volle Spalten** je Partie wert. **Nutzer-Entscheid: der Knopf bleibt an** (par.14c). Ab v33 laeuft Schwarm a ohne Knopf (par.14d); die Vielfaltssonde zeigt dort nur +1,1 Prozent Zustaende (par.14e), v34-Entscheid offen. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Entlastet die geometrische Einhuellende den Value-Kopf und spielt das Netz dadurch stabiler? | Beleg: JA auf den Arena-Groessen (par.13), Rezeptbestandteil seit v24-b07. **par.14 GEFAHREN 2026-09-23**, dasselbe Netz beidseits, nur die Spec getauscht: mit Knopf **462:338, Block-z +3,94**; die Form haelt auch ohne ihn, der Knopf ist **0,4 volle Spalten** je Partie wert. **Nutzer-Entscheid: der Knopf bleibt an** (par.14c). Ab v33 laeuft Schwarm a ohne Knopf (par.14d); die Vielfaltssonde zeigt dort nur +1,1 Prozent Zustaende (par.14e), v34-Entscheid offen. **Entity-Linie g4: 0,5 schlaegt 1,0 am selben Netz, +3,72, z +5,6 (par.15).** -->
 
 # Vorregistrierung: das geometrische Gelaender (Dreiecks-Einhuellende)
 
@@ -3113,3 +3113,10 @@ gefahren.
 par.14a(a), ob huellenfreies Spiel dem Value-Kopf Abdeckung bringt, ist an diesem Ort mit
 "kaum" beantwortet; der andere Ort (Ausflug) ist in par.14d aus einem Grund der Ziel-Verzerrung
 ausgeschlossen worden.
+
+## par.15 Entity-Linie, Netz g4-b19 (2026-12-26): die halbe Huelle schlaegt die volle
+
+`envelope_search_c` 0,5 gegen 1,0 am selben Netz: +3,72 Punkte je Partie, z +5,64, 464 : 336 (800 Partien, zwei Netze). Volle Spalten
+bleiben gleich, die Strafleiste faellt um rund einen Punkt. **Damit gilt der Satz aus par.14c ("das Geruest kann NICHT weg", 1,0 als
+Rezeptbestandteil) fuer die v-Linie, nicht fuer die Entity-Linie ab g4.** Zahlen, Grenzen und der offene Test mit 0:
+`PREREG_entity_g4_experiment_plan.md` par.12m.

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Huellen-Arena 0,5 gegen 1,0 am Netz g4-b19 (par.12k); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle, Nutzer-Freigabe offen (par.12m); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2006,3 +2006,51 @@ Policy-Verlust 1,0786 / 1,0783 gegen 1,0920 / 1,0925, Wert-Verlust 4,1293 / 4,12
 
 **Folgen:** die Erzeugung laeuft ab g5 ohne ST (Nutzer 2026-12-25: *"st verwenden wir nicht mehr in der erzeugung"*). g4-b20 wird gefahren (Bedingung par.12k Nr. 2 erfuellt). **g4-b09 entfaellt** (nur bei abs(z) < 2 vorgesehen, par.12k Nr. 4);
 damit gibt es keinen Kaltstart-Beleg zu dieser Frage. g4-b08 ist Champion-Kandidat; g4-b08 und g4-b19 haben nie gegeneinander gespielt.
+
+### par.12m ERGEBNIS Plan S4, Huellen-Abbau am Netz g4-b19 (2026-12-26): halbe Huelle TRAEGT, z +5,6
+
+Gepaarte Arena, dasselbe Netz auf beiden Seiten, Seite A mit `envelope_search_c` 0,5, Seite B mit 1,0 (einziger Unterschied der
+Specs), sonst Form S ohne ST, @400, je Seed 200 Paare, Block 5, native Inferenz. Einheit: Punkte je Partie, Margin 0,5 minus 1,0, z auf
+den Blockmitteln. Zuschnitt par.12k Nr. 3, Leseregel par.12, Auswertung `tools/pool_arena_cells.py g4_s4 t140,t141`.
+
+| Lauf | Siege 0,5 : 1,0 | Margin | SE | z | Bloecke |
+| --- | --- | --- | --- | --- | --- |
+| t140 (g4-b19s1, 20261492) | 241 : 159 | +3,74 | 0,93 | +4,00 | 40 |
+| t141 (g4-b19s2, 20261493) | 223 : 177 | +3,71 | 0,95 | +3,92 | 40 |
+| gepoolt | 464 : 336 | **+3,72** | 0,66 | **+5,64** | 80 |
+
+**Verdikt nach par.12 (ab z 3): `envelope_search_c` 0,5 traegt.** Beide Netze zeigen dieselbe Groesse.
+
+**Sechs Standard-Kennzahlen** (je Brett, 400 Bretter je Seite und Seed; 0,5 / 1,0):
+
+| Kennzahl | s1 | s2 |
+| --- | --- | --- |
+| Volle Reihen (Ziel 2) | 0,253 / 0,225 | 0,237 / 0,198 |
+| Lange Reihen vollendet / begonnen | 3,03 / 3,98 gegen 2,90 / 3,84 | 3,00 / 3,94 gegen 2,97 / 3,80 |
+| Volle Spalten (Ziel 2) | 1,313 / 1,283 | 1,290 / 1,323 |
+| Spalten >= 4 / >= 3 | 2,46 / 3,48 gegen 2,34 / 3,37 | 2,43 / 3,53 gegen 2,38 / 3,38 |
+| Strafleiste (Punkte) | 7,71 / 8,88 | 7,83 / 8,80 |
+| Eigene Punkte | 73,69 / 69,96 | 71,99 / 68,28 |
+| Margin | +3,74 | +3,71 |
+
+**Netto je Runde** (0,5 minus 1,0, gepoolt): R1 +0,87 (z 8,5), R2 +1,50 (z 7,0), R3 +0,80 (z 2,8), R4 +0,50 (z 1,2), R5 -0,62 (z -1,9).
+In Runde 1 werden 0,42 Reihen je Brett mehr fertig (z 14,5). **Punkte je Wertungsplatte** (gepoolt, n Paare): Spezialfelder +0,70
+(z 2,6, 149), Eckplatten +0,41 (z 2,0, 155), Diagonale +0,40 (z 2,6, 138), Mehrfarbige +0,31 (z 0,9, 153), Horizontale +0,13 (z 1,2,
+168), Aeussere +0,12 (z 1,0, 139), Farbenreiche +0,03 (z 0,4, 136), Vertikale -0,28 (z -0,8, 162); acht Vergleiche, keine Korrektur.
+
+**Lesart:** in g1 kostete der Wegfall der Huelle noch 8 bis 10 Punkte und halbierte die vollen Spalten
+(`PREREG_entity_search_knobs.md`, Ast H); am Netz g4-b19 haelt die halbe Huelle die Spalten und spart Strafleiste. Dass der Wertkopf den
+Spaltenbau inzwischen selbst traegt, ist eine HERLEITUNG, nicht gemessen.
+
+**Grenzen:** gemessen ist nur 0,5 gegen 1,0 am selben Netz; 0 ist an einem g4-Netz NICHT gemessen, das Optimum kann tiefer liegen.
+Gegen einen anderen Gegner (Tessa) und an anderen g4-Netzen ist der Gewinn ungemessen.
+
+**Folge nach der Vorab-Regel (par.5a, Plan S4: "ein tragender S4-Knopf geht in die Arena-Specs von g4 und in den Erzeuger
+von g5"):** 0,5 ist gesetzt fuer den Champion und den Erzeuger von g5, sofern der Folgetest 0 gegen 0,5 nichts anderes ergibt. Die
+schon festgelegten Netz-gegen-Netz-Arenen (g4-b18, g4-b20, g4-b05) behalten 1,0 auf beiden Seiten, sonst waeren sie mit den gefahrenen
+nicht vergleichbar.
+
+**Vorschlag Folgetest (NICHT freigegeben):** `envelope_search_c` 0 (Seite A) gegen 0,5 (Seite B) am Netz g4-b19, beide Seeds, je 200
+Paare, Tags t144 / t145, Arena-Seeds 20261496 / 20261497, Leseregel par.12.
+
+Artefakte `g4_s4_t14{0,1}_*`; Laufzeit 3.982 s und 4.022 s (14 Threads, GEBREMST durch das Training g4-b18).

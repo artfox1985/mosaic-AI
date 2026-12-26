@@ -365,7 +365,7 @@ Block-z -4,42 (13 Bloecke). 0:0-Anteil ueberall 0.
   **Ergebnis 2026-12-02:** gebuchtes Netz ohne Strafleiste haelt mit und mehr (91:119, Block-z fuer B +2,32); die
   Strafleisten-Korrektur FAELLT fuer das gebuchte Netz, g2-Erzeuger g1-b58 (Stammdatei par.6c, Ergebnis).
 - Huelle: ohne sie halbieren sich die vollen Spalten (1,02 -> 0,55; 0,94 -> 0,46) und es fehlen 8-10 Punkte je
-  Partie; der Spaltenbau haengt beim Margin-Kopf noch an der Kruecke. Sechs Kennzahlen in den Artefakten; Reihen und
+  Partie; der Spaltenbau haengt beim Margin-Kopf noch an der Kruecke. (Stand g1. Am Netz g4-b19 schlaegt 0,5 die 1,0, `PREREG_entity_g4_experiment_plan.md` par.12m.) Sechs Kennzahlen in den Artefakten; Reihen und
   Plattenpunkte je Kriterium dort.
 
 ## par.4g Ast T: Knoepfe automatisch je Netz und Sims-Zahl (registriert 2026-12-01, nicht gebaut; ZURUECKGESTELLT)
