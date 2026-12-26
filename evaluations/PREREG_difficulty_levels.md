@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), nahe am vollen g4; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Nutzer-Entscheid offen: g4 mit wenig Suche als Stufe (par.19); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1243,3 +1243,23 @@ groessten Schritt?
 - **Seite B:** Tessa `v35-b16` MIT Suche @400, eigene Spec, heutige Engine.
 - 200 Paare, Block 5, Tag t153, Arena-Seed 20265501. Auswertung und Leseregel wie par.15; als Zwischenstufe brauchbar, wenn A mit z >= 3 vorn liegt und
   unter 95 Prozent der Partien gewinnt. Vorlaeufig: der Lauf wird mit dem gewaehlten Champion wiederholt, falls es nicht g4-b19 wird.
+
+**ERGEBNIS t153 (2026-12-26):** 400 Partien, 40 Bloecke zu 5 Paaren, Einheit Punkte je Partie.
+
+| Groesse | g4-b19s1 mit 100 Simulationen | Tessa mit Suche @400 |
+| --- | --- | --- |
+| Siege | 354 (88,5 %) | 46 |
+| Eigene Punkte | 78,5 | 56,3 |
+| Margin | **+22,19** (SE 0,84, z +26,4) | |
+| Volle Reihen; lange Reihen vollendet / begonnen | 0,30; 3,15 / 4,07 | 0,06; 3,10 / 4,43 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,50 / 2,52 / 3,61 | 0,88 / 2,32 / 3,20 |
+| Strafleiste (Punkte) | 8,6 | 6,1 |
+
+Punkte je Wertungsplatte (g4-b19 minus Tessa, gepaart): Vertikale +5,9, Mehrfarbige +2,2, Eckplatten +2,1, Aeussere +1,0, Spezialfelder +0,8,
+Horizontale +0,8, Farbenreiche +0,2, Diagonale +0,1 (KI enthaelt 0).
+
+**Elo-Abstand +354** [301; 418] (95 Prozent, 5.000 Block-Ziehungen), mit Tessa bei 1672 also rund 2027 (Summe, Unsicherheit der Tessa-Zahl nicht eingerechnet).
+**Nach der Regel oben zulaessig** (z >= 3, unter 95 Prozent), aber der Schritt von Stufe 4 wird kaum kleiner: ein Viertel der Suche liegt nur wenig unter dem vollen
+g4 (rund 2100 bis 2200, andere Kanten). Zum Vergleich, mit anderem Netz, anderen Seeds und eingefrorenem Gegner: g4-b01 mit voller Suche 366 : 34, Margin +22,46
+(t132, `PREREG_entity_g4_experiment_plan.md`). Eine Stufe in der Mitte braeuchte deutlich weniger Suche; ungemessen. Wie viel 100 gegen 400 Simulationen beim
+selben Netz kosten, ist nicht direkt gespielt. Artefakte `level_nosearch_t153_*`; Laufzeit 4.376 s, 14 Threads, GEBREMST durch das Training g4-b20.
