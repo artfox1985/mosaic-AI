@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen (par.12e dort). Nachtrag par.11. -->
-<!-- OFFEN: g4-b18 gegen g4-b08, umgebauter gegen alten Weg C (PREREG_entity_g4_experiment_plan.md par.12e); Rueckbau des Ausflug-Codes mit dem g5-Rezept (par.11); Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Kartierung Suche gegen Prior (PREREG_search_prior_divergence_map.md); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). -->
+<!-- OFFEN: Rueckbau des Ausflug-Codes mit dem g5-Rezept (par.11); Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Kartierung Suche gegen Prior (PREREG_search_prior_divergence_map.md); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1284,7 +1284,16 @@ Quelle: `PREREG_entity_g4_experiment_plan.md`, dort selbst gelesen.
   das ist weder ein Verdikt dafuer noch dagegen. F1 fuer Weg C ist damit nicht beantwortet.
 - **Umbau Weg C:** gebaut und abgenommen (`PREREG_deviation_diversity_rebuild.md` par.9), die Neuerzeugung der Policy-Klasse
   (14.400 Partien, `MOSAIC_DEVIATE_MIN_LEGAL` 3, Basis-Seed 20420000) ist abgenommen (par.12e dort: 14.032 Weg-C-Stellen, keine
-  mit weniger als 3 Optionen). Offen ist nur **g4-b18 gegen g4-b08**: misst umgebaut gegen alt, nicht mit gegen ohne.
+  mit weniger als 3 Optionen). Offen war nur **g4-b18 gegen g4-b08**: misst umgebaut gegen alt, nicht mit gegen ohne (Ergebnis par.12).
 - **Folge fuer F3 (par.10.5 Nr. 4):** F3 sollte erst nach dem Ergebnis des Weg-C-Kontrasts kommen. Dieser Kontrast entfaellt;
   ob F3 ohne Nutzenbeleg weiterverfolgt wird, ist ein Nutzer-Entscheid.
 - Erledigt und dort registriert: Robustheits-Messung (par.10.8, `PREREG_foreign_position_baseline.md` ENTSCHIEDEN).
+
+## par.12 Nachtrag 2026-12-26: g4-b18 gegen g4-b08
+
+Quelle: `PREREG_entity_g4_experiment_plan.md` par.12o. Umgebauter gegen alten Weg C, 800 Partien gepaart: +0,45 Punkte je Partie, SE 0,72, z +0,62. **Kein
+Unterschied nachgewiesen.** Damit ist fuer Weg C in g4 weder der Nutzen (g4-b06/b07 gestrichen) noch ein Vorteil des Umbaus gemessen.
+
+**Entscheid 2026-12-26 (Nutzer: *"Ja, mit Knopf behalten"*):** Weg C bleibt in g5, mit dem Knopf des Umbaus
+(`PREREG_deviation_diversity_rebuild.md` par.12). Der Nutzen von Weg C bleibt ungemessen. Der Vielfalt-Waechter (`PREREG_corpus_diversity_watch.md`) zeigt am
+g4-Korpus keine Warnung; kostet ein Wegfall von Weg C in g5 Vielfalt, zeigt der Waechter es am g5-Korpus.

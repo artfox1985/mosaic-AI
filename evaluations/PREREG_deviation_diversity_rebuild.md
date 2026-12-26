@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: gebaut (`MOSAIC_DEVIATE_MIN_LEGAL`, Commit `3657117a`, Wheel 2.0.0), Bauform abgenommen an je 200 Partien (par.9), Neuerzeugung (14.400 Partien) abgenommen (PREREG_entity_g4_experiment_plan.md par.12e); Kontrast mit gegen ohne gestrichen (par.12j dort), Nutzen ungemessen (par.10). -->
-<!-- OFFEN: g4-b18 gegen g4-b08, umgebauter gegen alten Weg C (PREREG_entity_g4_experiment_plan.md par.12e); Aufnahme in ein Generationsrezept nach dem Ergebnis von g4-b18 (par.10) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie wird Weg C umgebaut, damit an Zweierwahlen kein erzwungener Abweichzug mehr entsteht (Neuziehen der Stelle), und nimmt der Umbau die Bauform ab? | Beleg: gebaut (`MOSAIC_DEVIATE_MIN_LEGAL`, Commit `3657117a`), Bauform abgenommen (par.9); gegen den alten Weg C kein Unterschied, +0,45 Punkte je Partie, z +0,62 (par.11). Nutzer 2026-12-26: Weg C bleibt in g5, mit Knopf 3 (par.12). -->
+<!-- OFFEN: keine -->
 # Weg C umbauen: Neuziehen an Zweierwahlen (Prior-Ziehung gestrichen 2026-12-24)
 
 ## par.1 Auftrag und Bezug
@@ -258,4 +258,28 @@ Quelle: `PREREG_entity_g4_experiment_plan.md` par.12e und par.12j, dort selbst g
   streichen"*). Ob Weg C ueberhaupt nuetzt, bleibt ungemessen.
 - **Offen bleibt g4-b18 gegen g4-b08** (umgebaut gegen alt, Tags t136/t137). Grenze dort: der Unterschied traegt neben dem
   Umbau auch die Korpus-Ziehung (neue Seeds); "kein Unterschied" belegt nicht, dass der Umbau nichts taugt.
-- Der Knopf bleibt im Code; ob er in ein Generationsrezept geht, entscheidet sich nach g4-b18.
+- Der Knopf bleibt im Code; ob er in ein Generationsrezept geht, entscheidet sich nach g4-b18 (Ergebnis par.11).
+
+## par.11 Ergebnis g4-b18 gegen g4-b08 (2026-12-26)
+
+Quelle: `PREREG_entity_g4_experiment_plan.md` par.12o, dort selbst gelesen. Gepaarte Arena, Form S ohne ST, @400, 2 x 200 Paare (800 Partien), Einheit Punkte je
+Partie, b18 minus b08: t136 +0,37 (z +0,35), t137 +0,52 (z +0,53), **gepoolt +0,45, SE 0,72, z +0,62, Siege 397 : 403. Kein
+Unterschied nachgewiesen**; erst ein Gewinn ab rund 1,4 Punkten waere aufgefallen. Keine Wertungsplatte traegt einen Unterschied.
+
+Lesung: der umgebaute Weg C ist nicht nachweisbar besser als der alte, und nicht schlechter. Die Grenzen aus par.10 gelten: neu
+erzeugt ist nur die Policy-Klasse von Erzeuger-Seed 1, mit anderen Partien, und der Umbau trifft rund 24 Prozent dieser Partien.
+
+**Offener Nutzer-Entscheid:** geht `MOSAIC_DEVIATE_MIN_LEGAL` 3 ins g5-Erzeugungsrezept, oder wird der Knopf zurueckgebaut
+(Regel "Rueckbau gehoert zum Verdikt", CLAUDE.md)? Fuer die Aufnahme spricht kein Messnutzen, sondern die Bauform: ohne Knopf ist
+ein Viertel der Weg-C-Abweichungen an Zweierwahlen erzwungen und damit keine Wahl (par.2b). Gegen die Aufnahme spricht, dass der Nutzen
+von Weg C selbst ungemessen ist (g4-b06/b07 gestrichen); faellt Weg C in g5 ganz, ist der Knopf ohne Verbraucher.
+
+## par.12 Entscheid 2026-12-26: Knopf bleibt, Weg C in g5 mit `MOSAIC_DEVIATE_MIN_LEGAL` 3
+
+Nutzer: *"Ja, mit Knopf behalten"*. Grund ist die Bauform, nicht ein Messnutzen (par.11): ohne Knopf ist rund ein Viertel der Abweichungen an
+Zweierwahlen erzwungen. Damit gilt "bleibt" im Sinne der Rueckbau-Regel (CLAUDE.md), der Knopf wird nicht zurueckgebaut.
+
+Folge fuer das g5-Erzeugungsrezept, das es noch nicht gibt (Suche in `models/` am 2026-12-26 ohne Treffer fuer `g5`): die Klasse
+policy setzt `MOSAIC_DEVIATE_MIN_LEGAL` 3 und erwartet `deviate_min_legal` 3 in `expect_engine_config`, wie die Klasse N in
+`models/deviate_redraw_acceptance.recipe.json`. Ob auch die Wuerfel-Klasse, die heute den alten Weg C behaelt, umgestellt wird,
+legt das g5-Rezept fest.
