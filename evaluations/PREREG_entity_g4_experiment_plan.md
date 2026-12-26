@@ -2139,7 +2139,9 @@ Diagonale +0,03 (z 0,2, 148), Farbenreiche -0,03 (z -0,4, 125), Mehrfarbige -0,0
 alten Weg C. Gemessen ist umgebaut gegen alt, NICHT mit gegen ohne Weg C.
 
 **Folge:** fuer das g5-Rezept gibt es aus dieser Messung keinen Grund fuer oder gegen den Umbau. **Nutzer-Entscheid 2026-12-26:** Weg C bleibt in
-g5, die Klasse policy mit `MOSAIC_DEVIATE_MIN_LEGAL` 3; offen ist die Wuerfel-Klasse (`PREREG_deviation_diversity_rebuild.md` par.12). Bezug fuer weitere Zellen bleibt g4-b08
+g5, die Klasse policy mit `MOSAIC_DEVIATE_MIN_LEGAL` 3 (`PREREG_deviation_diversity_rebuild.md` par.12). Die Wuerfel-Klasse wird genauso
+umgestellt (Nutzer 2026-12-26: *"Ja, umstellen"*), ebenfalls mit `expect_engine_config` `deviate_min_legal` 3. Grund ist die Bauform, kein Messnutzen;
+an der Wuerfel-Klasse ist der Umbau ungemessen. Bezug fuer weitere Zellen bleibt g4-b08
 bzw. g4-b19. Artefakte `g4_b18_t13{6,7}_*`; Laufzeit 4.089 s (zwei Segmente) und 4.151 s, 14 Threads, GEBREMST durch Training.
 
 ### par.12p ERGEBNIS Folgetest ohne Huelle gegen halbe Huelle am Netz g4-b19 (2026-12-26): 0 knapp vorn, z +2,8, geht an den Nutzer
