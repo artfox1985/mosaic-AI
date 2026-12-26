@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle, Nutzer-Freigabe offen (par.12m); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: g4-b18 auswerten (par.12e); g4-b20 bauen und fahren (par.12k); Folgetest ohne Huelle gegen halbe Huelle auswerten (par.12m); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g); Wiedervorlage g5: Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2050,7 +2050,8 @@ vor, war aber selbst nur ein Vorschlag des Koordinators; beides entscheidet der 
 schon festgelegten Netz-gegen-Netz-Arenen (g4-b18, g4-b20, g4-b05) behalten 1,0 auf beiden Seiten, sonst waeren sie mit den gefahrenen
 nicht vergleichbar.
 
-**Vorschlag Folgetest (NICHT freigegeben):** `envelope_search_c` 0 (Seite A) gegen 0,5 (Seite B) am Netz g4-b19, beide Seeds, je 200
-Paare, Tags t144 / t145, Arena-Seeds 20261496 / 20261497, Leseregel par.12.
+**Folgetest, registriert VOR dem Lauf (Nutzer 2026-12-26: *"Ja, testen"*):** `envelope_search_c` 0 (Seite A) gegen 0,5 (Seite B) am Netz g4-b19, beide Seeds, je 200
+Paare, Tags t144 / t145, Arena-Seeds 20261496 / 20261497, Leseregel par.12. Entscheid (Setzung vor dem Lauf): 0 loest 0,5
+als Vorschlag nur ab, wenn 0 gepoolt mit z >= 3 vorn liegt; bei abs(z) < 2 bleibt es bei 0,5; 2 bis 3 geht als knapp an den Nutzer.
 
 Artefakte `g4_s4_t14{0,1}_*`; Laufzeit 3.982 s und 4.022 s (14 Threads, GEBREMST durch das Training g4-b18).

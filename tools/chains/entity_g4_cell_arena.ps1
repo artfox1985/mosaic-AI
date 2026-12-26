@@ -5,9 +5,11 @@
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   pwsh -NoProfile -File tools/chains/entity_g4_cell_arena.ps1 -Cell b01 -Seed 1 [-WaitFor <status>] [-Threads 14] [-Resume] [-DryRun]
 # Zelle s4 (par.12k Nr. 3, Huellen-Abbau): beide Seiten Netz g4-b19sN, Seite A mit envelope_search_c 0,5 statt 1,0.
+# Zelle s5 (par.12m, Folgetest): Netz g4-b19sN, Seite A ohne Huelle (0), Seite B mit halber (0,5).
+# Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b15", "b18", "b19", "b20", "s4")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b15", "b18", "b19", "b20", "s4", "s5")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -34,6 +36,9 @@ $cells = @{
     b20 = @{ Ref = "g4-b19s{0}"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t138"; 2 = "t139" }; Seeds = @{ 1 = 20261488; 2 = 20261489 } }
     s4 = @{ Ref = "g4-b19s{0}"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t140"; 2 = "t141" }; Seeds = @{ 1 = 20261492; 2 = 20261493 }
            NameA = "g4-b19s{0}-env05"; ModelA = "models/alphazero_g4-b19s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }
+    s5 = @{ Ref = "g4-b19s{0}-env05"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t144"; 2 = "t145" }; Seeds = @{ 1 = 20261496; 2 = 20261497 }
+           NameA = "g4-b19s{0}-env00"; ModelA = "models/alphazero_g4-b19s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
+           SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }
 }
 $c = $cells[$Cell]
 $tag = $c.Tags[$Seed]
@@ -45,6 +50,7 @@ $modelB = $c.RefModel -f $Seed
 $specA = "models/$nameA.spec.json"
 $specB = "evaluations/artifacts/g3_b31st_specs/p2_g3-b31s$($Seed)_S.spec.json"
 if ($c.SpecA) { $nameA = $c.NameA -f $Seed; $modelA = $c.ModelA -f $Seed; $specA = $c.SpecA }
+if ($c.SpecB) { $specB = $c.SpecB }
 
 if ($WaitFor -and -not $DryRun) {
     "wartet auf $WaitFor seit $(Get-Date -Format s)" | Set-Content $status
@@ -67,7 +73,15 @@ $hasPartial = Test-Path "$out.partial.json"
 if ($Resume -and -not $hasPartial) { Fail "-Resume, aber kein Zwischenstand: $out.partial.json" 2 }
 if ($hasPartial -and -not $Resume) { Fail "Zwischenstand liegt, ohne -Resume wuerde er ueberschrieben: $out.partial.json" 2 }
 if (-not $DryRun) {
-    $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match 'paired_gating|self_play\.py' })
+    function Get-BusyArena { @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match 'paired_gating|self_play\.py' }) }
+    $busy = @(Get-BusyArena)
+    if ($WaitFor -and $busy.Count -gt 0) {
+        "wartet auf freie Maschine seit $(Get-Date -Format s)" | Set-Content $status
+        # zwei freie Blicke hintereinander: die Auswertungen der Vorgaengerin sollen durch sein
+        $free = 0
+        while ($free -lt 2) { Start-Sleep -Seconds 30; if (@(Get-BusyArena).Count -eq 0) { $free++ } else { $free = 0 } }
+        $busy = @(Get-BusyArena)
+    }
     if ($busy.Count -gt 0) { Fail "andere Arena oder Erzeugung laeuft (PID $(($busy | ForEach-Object { $_.ProcessId }) -join ', '))" 2 }
 }
 $env:MOSAIC_ENTITY_NATIVE = "1"
