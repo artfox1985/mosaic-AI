@@ -5,19 +5,21 @@
 #   -Edge fewsims   : -Net mit einem Viertel der Suche (@100, alle Budgets der Spec durch 4) gegen Tessa MIT Suche @400, Tag t153,
 #                     Arena-Seed 20265501 (par.19); braucht -Net, -Model, -Spec
 #                     andere Suchmenge: -Sims 25 -Tag t154 -ArenaSeed 20266701 (par.20; Teiler 400 / Sims)
+#                     -SelfPlay: Gegner ist dasselbe Netz mit voller Suche (-Spec, @400) statt Tessa (par.21)
 # "Ohne Suche" = Spec-Feld prior_only_rounds [1..5]: im Drafting und in der Startsetzung der wahrscheinlichste Zug des Netzes,
 # das Tiling bleibt wie in der Spec der Seite. Je 400 Partien (200 Paare), jede Seite beginnt gleich oft.
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   pwsh -NoProfile -File tools/chains/level_nosearch_arena.ps1 -Edge heuristic [-WaitFor <status>] [-DryRun]
 param(
     [Parameter(Mandatory = $true)][ValidateSet("heuristic", "champion", "fewsims")][string]$Edge,
-    [string]$Net = "", [string]$Model = "", [string]$Spec = "", [string]$Tag = "t151", [int]$ArenaSeed = 20261498, [int]$Sims = 100,
+    [string]$Net = "", [string]$Model = "", [string]$Spec = "", [string]$Tag = "t151", [int]$ArenaSeed = 20261498, [int]$Sims = 100, [switch]$SelfPlay,
     [int]$Threads = 14, [int]$Workers = 10, [string]$WaitFor = "", [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
-if ($Edge -eq "fewsims" -and $Sims -eq 100) { $Tag = "t153"; $ArenaSeed = 20265501 }
-$status = if ($Edge -eq "champion") { "logs/level_nosearch_$($Edge)_$Tag.status" } elseif ($Sims -ne 100) { "logs/level_nosearch_$($Edge)_$Tag.status" } else { "logs/level_nosearch_$Edge.status" }
+if ($SelfPlay -and ($Edge -ne "fewsims" -or $Tag -eq "t151")) { Write-Host "FEHLER: -SelfPlay braucht -Edge fewsims, -Tag und -ArenaSeed"; exit 1 }
+if ($Edge -eq "fewsims" -and $Sims -eq 100 -and -not $SelfPlay) { $Tag = "t153"; $ArenaSeed = 20265501 }
+$status = if ($Edge -eq "champion") { "logs/level_nosearch_$($Edge)_$Tag.status" } elseif ($Sims -ne 100 -or $SelfPlay) { "logs/level_nosearch_$($Edge)_$Tag.status" } else { "logs/level_nosearch_$Edge.status" }
 function Fail([string]$why) {
     if (-not $DryRun) { "FEHLER $(Get-Date -Format s) $why" | Set-Content $status }
     Write-Host "FEHLER: $why"; exit 1
@@ -57,9 +59,11 @@ if ($Edge -eq "heuristic") {
         "--seeds", $seeds, "--force-cross-era", "--start-rule", "paired", "--workers", "$Workers", "--out", $out)
 } elseif ($Edge -eq "fewsims") {
     $fewSpec = "$dir/$($Net)_sims$Sims.spec.json"
-    $out = "evaluations/artifacts/level_nosearch_$($Tag)_p2_$($Net)-sims$($Sims)_vs_v35-b16_s$($ArenaSeed)_fixed200.json"
-    $runArgs = @("-X", "utf8", "-u", "tools/paired_gating.py", "--model-a", $Model, "--model-b", "$tessa/model.onnx",
-        "--name-a", $Net, "--name-b", "v35-b16", "--spec-a", $fewSpec, "--spec-b", "$tessa/spec.json",
+    $oppName, $oppModel, $oppSpec = if ($SelfPlay) { $Net, $Model, $Spec } else { "v35-b16", "$tessa/model.onnx", "$tessa/spec.json" }
+    $nameA = if ($SelfPlay) { "$Net-sims$Sims" } else { $Net }
+    $out = "evaluations/artifacts/level_nosearch_$($Tag)_p2_$($Net)-sims$($Sims)_vs_$($oppName)_s$($ArenaSeed)_fixed200.json"
+    $runArgs = @("-X", "utf8", "-u", "tools/paired_gating.py", "--model-a", $Model, "--model-b", $oppModel,
+        "--name-a", $nameA, "--name-b", $oppName, "--spec-a", $fewSpec, "--spec-b", $oppSpec,
         "--max-pairs", "200", "--fixed-length", "--sims-a", "$Sims", "--sims-b", "400", "--c-puct", "1.5", "--block-size", "5", "--h1", "0.65",
         "--seed", "$ArenaSeed", "--threads", "$Threads", "--board-calls", "sequential", "--log-games", "--no-promote-winner", "--out", $out)
 } else {

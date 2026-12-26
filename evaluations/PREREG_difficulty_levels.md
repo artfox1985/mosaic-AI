@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), nahe am vollen g4; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); t154 (g4 mit 25 Simulationen, par.20) auswerten; Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); t154 (g4 mit 25 Simulationen, par.20) und t163 (100 gegen volle Suche, par.21) auswerten; Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1272,3 +1272,14 @@ Nutzer 2026-12-27: *"Ja, 25 testen"*. **Frage:** liegt g4 mit einem Sechzehntel 
   Gegner Tessa @400 unveraendert. 200 Paare, Block 5, Tag t154, Arena-Seed 20266701.
 - **Leseregel (Setzung):** Mitte der Luecke = Elo-Abstand zu Tessa zwischen +100 und +300. Darunter ist die Stufe zu nah an Tessa, darueber zu nah am vollen g4.
   Der Zuschnitt bleibt Nutzer-Entscheid; vorlaeufig wie par.19, bis der Champion feststeht.
+
+## par.21 Kante t163: g4-b19 mit 100 Simulationen gegen sich selbst mit voller Suche (2026-12-27, registriert VOR dem Lauf)
+
+Nutzer 2026-12-27: *"spannend dass 100 sims und 400 nicht viel auseinanderliegen"*, auf den Vorschlag des direkten Vergleichs *"Ja, direkt testen"*. **Frage:** was kostet
+ein Viertel der Suche am selben Netz? Par.19 zeigt es nur ueber Tessa, gegen die g4 ohnehin rund neun von zehn Partien gewinnt.
+
+- **Seite A:** g4-b19s1 ohne Huelle, Budgets durch 4 (Spec wie par.19). **Seite B:** dasselbe Netz, dieselbe Spec mit vollen Budgets (main 565, "@400").
+- 200 Paare, Block 5, Tag t163, Arena-Seed 20267101, ein Netz-Seed. Margin A minus B, z auf 40 Bloecken: z <= -2 heisst, weniger Suche kostet; abs(z) < 2 heisst
+  kein Unterschied nachgewiesen, NICHT gleich stark (bei einer SE um 1 erst ab rund 2 Punkten sichtbar).
+- **Vergleichswert:** Tessa @100 gegen @400 verlor -11,96 Punkte je Partie, KI [-15,97; -7,95], 50 Partien, in Runde 5 beide mit 400 (`PREREG_entity_g2_generation_sims.md` par.4c).
+- **Verbraucher:** Zuschnitt der Stufen. Fuer die Suchmenge des g5-Erzeugers folgt daraus allein nichts, dort zaehlt auch die Guete der Lernziele.
