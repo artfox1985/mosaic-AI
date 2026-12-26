@@ -2045,8 +2045,8 @@ Spaltenbau inzwischen selbst traegt, ist eine HERLEITUNG, nicht gemessen.
 **Grenzen:** gemessen ist nur 0,5 gegen 1,0 am selben Netz; 0 ist an einem g4-Netz NICHT gemessen, das Optimum kann tiefer liegen.
 Gegen einen anderen Gegner (Tessa) und an anderen g4-Netzen ist der Gewinn ungemessen.
 
-**Folge nach der Vorab-Regel (par.5a, Plan S4: "ein tragender S4-Knopf geht in die Arena-Specs von g4 und in den Erzeuger
-von g5"):** 0,5 ist gesetzt fuer den Champion und den Erzeuger von g5, sofern der Folgetest 0 gegen 0,5 nichts anderes ergibt. Die
+**Vorschlag, KEIN Entscheid:** 0,5 in die Spec des Champions und des Erzeugers von g5. par.5a sah das fuer einen tragenden S4-Knopf
+vor, war aber selbst nur ein Vorschlag des Koordinators; beides entscheidet der Nutzer mit Champion-Wahl und g5-Rezept. Die
 schon festgelegten Netz-gegen-Netz-Arenen (g4-b18, g4-b20, g4-b05) behalten 1,0 auf beiden Seiten, sonst waeren sie mit den gefahrenen
 nicht vergleichbar.
 
