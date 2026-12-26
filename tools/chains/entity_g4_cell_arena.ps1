@@ -3,12 +3,14 @@
 # 200 Paare je Seed, Block 5. Leseregel: Margin A minus B, gepoolt 80 Bloecke, |z| >= 2. Darf neben einem GPU-Training laufen.
 # Zellen, Tags und Arena-Seeds stehen in $cells (gegreppt frei 2026-12-23; t116/t117 mit 20261474/75 gehoeren Ast W).
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
-#   pwsh -NoProfile -File tools/chains/entity_g4_cell_arena.ps1 -Cell b01 -Seed 1 [-WaitFor <status>] [-Threads 14] [-DryRun]
+#   pwsh -NoProfile -File tools/chains/entity_g4_cell_arena.ps1 -Cell b01 -Seed 1 [-WaitFor <status>] [-Threads 14] [-Resume] [-DryRun]
+# -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b15", "b18", "b19", "b20")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
+    [switch]$Resume,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -57,6 +59,9 @@ foreach ($f in @($modelA, $modelB, $specA, $specB)) { if (-not (Test-Path $f)) {
 if ((Get-FileHash $specA).Hash -ne (Get-FileHash $specB).Hash) { Fail "Specs der Seiten verschieden: $specA, $specB" 2 }
 $out = "evaluations/artifacts/$($prefix)_$($tag)_p2_$($nameA)_vs_$($nameB)_s$($arenaSeed)_fixed200.json"
 if (Test-Path $out) { Fail "liegt schon: $out" 2 }
+$hasPartial = Test-Path "$out.partial.json"
+if ($Resume -and -not $hasPartial) { Fail "-Resume, aber kein Zwischenstand: $out.partial.json" 2 }
+if ($hasPartial -and -not $Resume) { Fail "Zwischenstand liegt, ohne -Resume wuerde er ueberschrieben: $out.partial.json" 2 }
 if (-not $DryRun) {
     $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match 'paired_gating|self_play\.py' })
     if ($busy.Count -gt 0) { Fail "andere Arena oder Erzeugung laeuft (PID $(($busy | ForEach-Object { $_.ProcessId }) -join ', '))" 2 }
@@ -68,7 +73,7 @@ $arenaArgs = @("-X", "utf8", "-u", "tools/paired_gating.py",
     "--name-a", $nameA, "--name-b", $nameB, "--spec-a", $specA, "--spec-b", $specB,
     "--max-pairs", "200", "--fixed-length", "--sims", "400", "--c-puct", "1.5", "--block-size", "5",
     "--h1", "0.65", "--seed", "$arenaSeed", "--threads", "$Threads", "--board-calls", "sequential",
-    "--log-games", "--no-promote-winner", "--out", $out)
+    "--log-games", "--no-promote-winner", "--out", $out) + $(if ($Resume) { @("--resume") } else { @() })
 if ($DryRun) { Write-Host "DRY-RUN Tag ${tag}: python $($arenaArgs -join ' ')"; exit 0 }
 
 $t0 = Get-Date
