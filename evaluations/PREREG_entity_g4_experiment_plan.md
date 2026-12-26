@@ -2047,7 +2047,7 @@ In Runde 1 werden 0,42 Reihen je Brett mehr fertig (z 14,5). **Punkte je Wertung
 Spaltenbau inzwischen selbst traegt, ist eine HERLEITUNG, nicht gemessen.
 
 **Grenzen:** gemessen ist hier nur 0,5 gegen 1,0 am selben Netz; 0 gegen 0,5 steht in par.12p.
-Gegen einen anderen Gegner (Tessa) und an anderen g4-Netzen ist der Gewinn ungemessen.
+Gegen die eingefrorene Tessa haelt der Gewinn (par.12q); an anderen g4-Netzen ist er ungemessen.
 
 **Vorschlag, KEIN Entscheid:** 0,5 in die Spec des Champions und des Erzeugers von g5. par.5a sah das fuer einen tragenden S4-Knopf
 vor, war aber selbst nur ein Vorschlag des Koordinators; beides entscheidet der Nutzer mit Champion-Wahl und g5-Rezept. Die

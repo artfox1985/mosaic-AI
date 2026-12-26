@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: vier Punkte bestaetigt 2026-12-23 (par.2), Bezug seit 2026-12-25 g4-b19 mit Linien-Teilen (par.5), nichts gelaufen; Knopf gebaut. Offline in g2 wollten fruehe Runden weniger Ausgang als R5, in der Arena war kein gleichmaessiger Punkt unterscheidbar (par.1). -->
-<!-- OFFEN: Zellen g4-b10 bis g4-b13 und Anweisung fuer die zweite Maschine bauen (par.6); Trainings und Arenen gegen g4-b19 dort fahren (par.4, par.5) -->
+<!-- OFFEN: Trainings und Arenen der Zellen g4-b10 bis g4-b13 auf der zweiten Maschine fahren und auswerten (par.7) -->
 
 # Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
 
@@ -66,8 +66,24 @@ allen Zellen gleich, der Effekt von lambda kann dadurch kleiner ausfallen als oh
 
 *"Lambda lassen wir auf der zweitmaschine laufen."* Start nach den Laeufen gegen die eingefrorene Tessa (t146 bis t149). Dort fehlen der
 Fenster-Cache `data/.cache_g4_52k.h5` und `data/line_parts_g4_52k` (nachgesehen 2026-12-26); beide stehen auf der Hauptmaschine bereit. Gebaut wird erst
-nach dem Training g4-b20, weil die Kette dieselben Skripte benutzt. Vor dem ersten Lauf ein Kurztraining dort: ob Speicher und Grafikkarte fuer das
-52.000er Fenster reichen, ist ungemessen (bisher liefen dort Trainings auf 26.000 Partien).
+nach dem Training g4-b20, weil die Kette dieselben Skripte benutzt. **Berichtigt 2026-12-27:** Trainings auf 52.000 Partien liefen dort schon
+(g3-b06 und g3-b08, 2026-12-13, Rumpf 2.789 bis 3.224 s, `docs/measured_runtimes.md`); das vorgesehene Kurztraining entfaellt.
 
 **Grenze:** der Bezug g4-b19 ist auf der Hauptmaschine trainiert, die Zellen auf der zweiten. Ob beide bei gleichem Seed dasselbe Netz liefern,
 ist nicht geprueft.
+
+## par.7 Bau und Festlegung der Laeufe (2026-12-27, VOR dem ersten Lauf)
+
+Rezeptklassen `b10` bis `b13` in `models/entity_g4_train_late.recipe.json` (Fenster, Cache, Linien-Teile und 4 Epochen wie g4-b19, einziger Unterschied
+`value_target_lambda_by_round`), Ablauf `tools/chains/entity_g4_lambda_sweep.ps1`, Anweisung `tools/chains/entity_g4_lambda_sweep_remote.md`.
+
+| Zelle | Tags (s1 / s2) | Arena-Seeds (s1 / s2) |
+| --- | --- | --- |
+| g4-b10 | t155 / t156 | 20261502 / 20261503 |
+| g4-b11 | t157 / t158 | 20261504 / 20261505 |
+| g4-b12 | t159 / t160 | 20261506 / 20261507 |
+| g4-b13 | t161 / t162 | 20261508 / 20261509 |
+
+Arenen wie alle Netz-gegen-Netz-Arenen dieser Generation: beide Seiten Suchform S ohne ST, volle Huelle, @400, 200 Paare je Seed, Block 5. Leseregel par.3 mit
+Bezug g4-b19 (par.5). Die Blockstufen lesen lambda aus derselben Rezeptklasse
+(`tools/probes/round_block_probe.py`, `prepare_margin_side_mix`), eine Zelle aendert also nicht nur den Rumpf.

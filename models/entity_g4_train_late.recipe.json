@@ -50,6 +50,26 @@
       "cache_file": "data/.cache_g4_nost.h5",
       "val_frac": 0.01622,
       "line_parts": "data/line_parts_g4_nost/line_parts.npy"
+    },
+    "b10": {
+      "description": "g4-b10 lambda-Sweep (PREREG_entity_g4_lambda_sweep.md par.2, par.5): wie g4-b19, nur value_target_lambda_by_round, frueh weniger Ausgang.",
+      "line_parts": "data/line_parts_g4_52k/line_parts.npy",
+      "value_target_lambda_by_round": "0.15,0.15,0.3,0.3,0.3"
+    },
+    "b11": {
+      "description": "g4-b11 lambda-Sweep (PREREG_entity_g4_lambda_sweep.md par.2, par.5): wie g4-b19, nur value_target_lambda_by_round, spaet mehr Ausgang.",
+      "line_parts": "data/line_parts_g4_52k/line_parts.npy",
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.5,0.5"
+    },
+    "b12": {
+      "description": "g4-b12 lambda-Sweep (PREREG_entity_g4_lambda_sweep.md par.2, par.5): wie g4-b19, nur value_target_lambda_by_round, frueh weniger, spaet mehr Ausgang.",
+      "line_parts": "data/line_parts_g4_52k/line_parts.npy",
+      "value_target_lambda_by_round": "0.15,0.15,0.3,0.5,0.5"
+    },
+    "b13": {
+      "description": "g4-b13 lambda-Sweep (PREREG_entity_g4_lambda_sweep.md par.2, par.5): wie g4-b19, nur value_target_lambda_by_round, gleichmaessig weniger Ausgang.",
+      "line_parts": "data/line_parts_g4_52k/line_parts.npy",
+      "value_target_lambda_by_round": "0.15,0.15,0.15,0.15,0.15"
     }
   }
 }
