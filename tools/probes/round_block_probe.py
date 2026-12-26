@@ -874,6 +874,16 @@ def extract_features(model, ds, rows, device, batch_size, feat_dtype, label):
             "seconds": round(time.time() - t_local, 1)}
 
 
+def release_inputs(ds):
+    """Gibt Eingaben und Policy-Ziele des Trainings-Datensatzes frei: nach Features und Lehrer-Tabelle liest sie niemand mehr
+    (danach nur noch `set_value_subsample_epoch`, das Runde und Margin braucht). Rund 12 GB beim Fenster von g4-b08."""
+    import gc
+    for name in ("states", "policies", "masks"):
+        if hasattr(ds, name):
+            setattr(ds, name, None)
+    gc.collect()
+
+
 def val_block_values(model, val, rows, device, batch_size=8192):
     """V_P/V_EU des eigenen Blocks fuer Val-Zeilen `rows` (numpy-Index)."""
     import torch
@@ -1312,6 +1322,7 @@ def main() -> int:
               f"Blockzeilen mit Quelle {t_block_frac:.4f}, davon mit Spielerwechsel (Anteil an allen "
               f"Blockzeilen) {t_flip_frac:.4f}", flush=True)
 
+    release_inputs(ds)
     # ---- Val ---- (Cache ueber den Fenster-Schluessel; fehlt er, Abbruch statt seriellem Neubau,
     # Bauform checkpoint_val_eval.py)
     wk = corpus_dataset.window_cache_key(str(DATA_DIR), val_files,
