@@ -1231,3 +1231,15 @@ von der Heuristik zu Tessa. Vorlaeufig, t151 zaehlt. Artefakte `level_nosearch_t
 Entschieden hat der Nutzer Stufe 4; die Stufen 1 bis 3 folgen seinem Auftrag aus par.15, Stufe 5 ist der staerkste Gegner. Der Abstand von 4 nach 5 bleibt mit
 ueber 400 Elo der groesste. Die Kanten Tessa mit Suche gegen Tessa ohne Suche und gegen g4 ohne Suche sind nicht direkt gespielt; die Reihenfolge folgt aus
 der Leiter. In der GUI ist davon noch nichts gebaut.
+
+## par.19 Kante t153: g4-b19 mit 100 Simulationen gegen Tessa mit Suche (2026-12-26, registriert VOR dem Lauf)
+
+Nutzer 2026-12-26: *"dann mach mir g4 netz mit 100 sims gegen tessa."* **Frage:** liegt g4 mit wenig Suche zwischen Stufe 4 und 5 (par.18), fuellt es also den
+groessten Schritt?
+
+- **Seite A:** g4-b19s1, Form S ohne ST, ohne Huelle (`evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json`, der Champion-Vorschlag). **"100 Simulationen"** ist
+  gemessen an der Zaehlung der Leiter: ein Netz "@400" sucht am Hauptentscheid 565-mal, weil die Spec Budgets je Knotenart setzt. Alle Budgets sind darum
+  durch 4 geteilt: main 141, rotation 16, moon_order 24, stack_sub 50, slot_only 100, Runde 5 100.
+- **Seite B:** Tessa `v35-b16` MIT Suche @400, eigene Spec, heutige Engine.
+- 200 Paare, Block 5, Tag t153, Arena-Seed 20265501. Auswertung und Leseregel wie par.15; als Zwischenstufe brauchbar, wenn A mit z >= 3 vorn liegt und
+  unter 95 Prozent der Partien gewinnt. Vorlaeufig: der Lauf wird mit dem gewaehlten Champion wiederholt, falls es nicht g4-b19 wird.
