@@ -474,17 +474,16 @@ function renderHintHighlights() {
     if (cand.type === 'stone') {
       // Nutzer-Feedback: nicht die ganze Fabrik-Karte hervorheben, sondern
       // GENAU die Farbgruppe (Fliesen + Stückzahl) der empfohlenen Farbe --
-      // eindeutiger als "irgendwo in dieser Fabrik". Bei GF (factory_id=null)
-      // ist die Farbe evtl. sowohl im Sonnen- als auch im Mondbereich der
-      // Großfabrik vorhanden (Regeltext parst nur Farbe+Ziel, keine Sonne/
-      // Mond-Unterscheidung) -- Fallback markiert dann die erste passende
-      // Gruppe (Sonne zuerst), zusätzlich den globalen Mondbereich-Pool.
+      // eindeutiger als "irgendwo in dieser Fabrik". `Mondpool` = geteilte
+      // Mondfliesen (Kasten ueber den Fabriken); sonst ist factory_id=null die
+      // große Fabrik.
       let srcEl;
-      if (a.factory_id !== null) {
+      if (a.source === 'Mondpool') {
+        srcEl = document.querySelector(`#factories-panel .cgroup[data-src="SMALL_FACTORY_MOON"][data-color="${a.color}"]`);
+      } else if (a.factory_id !== null) {
         srcEl = document.querySelector(`#factories-list-area .fcard[data-fid="${a.factory_id}"] .cgroup[data-color="${a.color}"]`);
       } else {
-        srcEl = document.querySelector(`#factories-list-area .fcard[data-fid="GF"] .cgroup[data-color="${a.color}"]`)
-             || document.querySelector(`#auslage-area .cgroup[data-src="SMALL_FACTORY_MOON"][data-fid="ALL"][data-color="${a.color}"]`);
+        srcEl = document.querySelector(`#factories-list-area .fcard[data-fid="GF"] .cgroup[data-color="${a.color}"]`);
       }
       mark(srcEl, cand);
       mark(document.querySelector(`#board${humanPi} .prow[data-ri="${a.row}"]`), cand);
