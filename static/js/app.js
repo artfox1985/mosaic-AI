@@ -236,9 +236,6 @@ async function startNewGame() {
   const seedRaw    = document.getElementById('ng-seed').value.trim();
   const seed       = seedRaw === '' ? null : parseInt(seedRaw);
   const teacherLevel = aiEnabled ? parseInt(document.getElementById('ng-teacher-level').value) || 0 : 0;
-  const debugBtnOn   = document.getElementById('ng-debug-toggle').checked;
-  const debugBtn     = document.getElementById('ki-debugger-btn');
-  if (debugBtn) debugBtn.style.display = debugBtnOn ? '' : 'none';
 
   // Spielerprofile (Nutzer-Feature 2026-08-02): P1 immer moeglich, P2 nur
   // bei Mensch-gegen-Mensch (gegen die KI hat "Spieler 2" kein Profil).

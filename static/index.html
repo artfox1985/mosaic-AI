@@ -21,7 +21,6 @@
   <div style="display:flex;gap:6px">
     <button class="btn pri" onclick="openNewGameModal()">Neu starten</button>
     <button onclick="showActiveScoringTiles()" class="btn">🎯 Aktive Ziele</button>
-	<button id="ki-debugger-btn" onclick="window.open('/debug','_blank')" class="btn">🔬 KI-Debugger</button>
     <button id="teacher-hint-btn" class="btn" style="display:none" onclick="requestHint()" title="Zeigt die Top-Kandidaten der Lehrer-Analyse auf dem Brett">💡 Tipp</button>
     <button onclick="downloadGameLog()" class="btn" title="Spiel-Log der aktuellen Partie herunterladen">📄 Log</button>
     <button id="tutorial-btn" onclick="openTutorial()" class="btn" style="display:none" title="Erklärvideo zu Oberfläche und Spielregeln ansehen">🎬 Erklärvideo</button>
@@ -287,13 +286,6 @@
              oninput="selectDifficulty(this.value)">
       <div class="lv-ends"><span>leicht</span><span class="lv-hint">Zahl = Spielstärke (Elo)</span><span>schwer</span></div>
       <div id="ng-level-wins"></div>
-
-      <div class="sep" style="margin:10px 0"></div>
-
-      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer;font-size:11px">
-        <input type="checkbox" id="ng-debug-toggle" checked style="cursor:pointer">
-        🔬 KI-Debugger-Button anzeigen
-      </label>
 
       <div class="sep" style="margin:10px 0"></div>
 
