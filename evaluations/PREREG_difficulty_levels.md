@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, g4 mit 25 Simulationen rund 1875 (par.20, gemessen an g4-b19), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: Kante t169 der Stufe 5 am Champion g4-b20 mit 25 Simulationen, bis dahin Partien ungewertet (par.22, par.23) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: Stufe 5 in der GUI auf den Leiterwert von t169 setzen und werten (par.23) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1400,3 +1400,22 @@ Nutzer 2026-12-27: *"Ja, messen"* (Stufe 5 am Champion, damit ihre Partien gewer
 - **Leseregel (Setzung, wie par.20):** Elo-Abstand zu Tessa zwischen +100 und +300: die Stufe bleibt, ihre Elo-Zahl wird der Leiterwert und ihre
   Partien werden gewertet. Ausserhalb: Wert und Wertung ebenso, der Zuschnitt geht aber als Frage an den Nutzer.
 - Der Vergleich mit t154 ist nicht gepaart (anderes Netz, andere Startstellungen).
+
+**ERGEBNIS t169 (2026-12-27):** 400 Partien, 40 Bloecke zu 5 Paaren, Einheit Punkte je Partie.
+
+| Groesse | g4-b20s2 mit 25 Simulationen | Tessa mit Suche @400 |
+| --- | --- | --- |
+| Siege | 325 (81,3 %) | 75 |
+| Eigene Punkte | 74,0 | 58,2 |
+| Margin | **+15,74** (SE 0,88, z +17,8) | |
+| Volle Reihen; lange Reihen vollendet / begonnen | 0,28; 3,19 / 4,08 | 0,11; 3,14 / 4,42 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,51 / 2,49 / 3,50 | 0,97 / 2,35 / 3,29 |
+| Strafleiste (Punkte) | 9,6 | 5,8 |
+
+Punkte je Wertungsplatte (g4-b20 minus Tessa, gepaart): Vertikale +5,0, Mehrfarbige +2,2, Eckplatten +2,1, Spezialfelder +1,6, Aeussere +0,7,
+Horizontale +0,6, Diagonale +0,1 und Farbenreiche 0,0 (bei beiden enthaelt das KI 0).
+
+**Elo-Abstand +255** [217; 295] (95 Prozent, 5.000 Block-Ziehungen), **Leiterwert nach dem Fit 1927 [1865; 2000]** (Knoten `g4-b20s2-env00` @25). **Nach der
+Leseregel** (+100 bis +300, auch das ganze KI) bleibt die Stufe, mit 1927 als Zahl und gewerteten Partien. Die Knoten der uebrigen Stufen aendern sich
+durch die neue Kante nicht. Seitenzuordnung, Bilanz und Plattenwaechter 400/400. Artefakte `level_nosearch_t169_*`; Laufzeit 3.869 s, 14 Threads,
+GEBREMST durch das Training g4-b04.
