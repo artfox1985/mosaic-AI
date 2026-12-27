@@ -1,6 +1,6 @@
 // Tutorial-Spiel: fuehrt einen Neuling durch eine echte Partie (Server-Teil: guided_game.py).
 // Runde 1 und 2: ein Schritt nach dem anderen, alles andere ist gesperrt. Runde 3 und 4: drei Zuege zur Wahl, nur
-// sie sind anklickbar; beim Fliesenlegen dort alle erlaubten Felder.
+// sie sind anklickbar; beim Fliesenlegen dort ein Vorschlag.
 // Runde 5: freies Spiel. Nicht zu verwechseln mit tutorial.js, dem Erklaervideo.
 //
 // Die Fuehrung greift nicht in app.js ein: ein Takt liest den Spielzustand (S und die offenen Fenster), sucht das
@@ -95,9 +95,8 @@ const GUIDE_INTROS = [
   {key: 'round3', when: () => S.round === 3 && S.phase === 'drafting', title: 'Runde 3: jetzt wählst du',
    text: () => `Ab jetzt zeige ich dir die drei besten Züge. Sie tragen die Nummern #1, #2 und #3. Such dir einen
      davon aus.`},
-  {key: 'tiling3', when: () => S.round === 3 && S.phase === 'tiling', title: 'Fliesen legen: du entscheidest',
-   text: () => `Alle erlaubten Felder leuchten blau. Mein Vorschlag ist gestrichelt umrandet, du darfst ein anderes Feld
-     nehmen.`},
+  {key: 'tiling3', when: () => S.round === 3 && S.phase === 'tiling', title: 'Fliesen in die Kuppel legen',
+   text: () => `Alle erlaubten Felder leuchten blau, das beste hat den orangen Ring. Dort legst du deine Fliese hin.`},
   {key: 'round5', when: () => S.round === 5 && S.phase === 'drafting', title: 'Runde 5: du spielst allein',
    text: () => `Das ist die letzte Runde, und du schaffst sie ohne Hilfe. Neue Kuppelplatten gibt es nicht mehr. Reihen,
      die jetzt nicht voll werden, bringen nichts mehr. Fülle also, was du noch fertig bekommst.`},
@@ -352,7 +351,7 @@ function guideOptionTitle(m) {
 // Was gerade in der Leiste steht: {head, text, why, rules, side, target, soft, block}
 function guideView() {
   const head = `Tutorial · Runde ${S.round} von 5`;
-  const guided = S.round <= 2 || (S.round <= 4 && S.phase === 'drafting');   // nur Vorgegebenes ist anklickbar
+  const guided = S.round <= 4;   // nur Vorgegebenes ist anklickbar
   const intro = currentIntro();
   if (intro) {
     return {head, text: intro.title, why: intro.text(), block: guided,
@@ -382,9 +381,7 @@ function guideView() {
   if (a.mode === 'choice') return choiceView(head, a.options);
   reopenStackDialog(a.move);
   const [target, text] = guideTarget(a.move);
-  const suggest = !guided;
-  return {head, text: suggest ? `Mein Vorschlag: ${text}` : text, why: a.why.join(' '), rules: GUIDE.lessons,
-          target, soft: suggest, block: !suggest};
+  return {head, text, why: a.why.join(' '), rules: GUIDE.lessons, target, block: true};
 }
 
 function guideElement(id, parentHTML) {
