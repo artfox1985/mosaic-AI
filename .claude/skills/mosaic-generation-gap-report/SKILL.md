@@ -79,8 +79,12 @@ Herkunft: Bestandsaufnahme vom 2026-12-09, `tools/chains/entity_path_to_2000_rep
    - Genauigkeit eines Haupteffekts: halbe gegen halbe Laufzahl (8 gegen 8 bei 16 Laeufen).
    - Mehr als 8 Faktoren: auswaehlen, der Rest geht in die naechste Generation.
    - Fallzahl: welcher Effekt bei welchem n sichtbar ist. Planungsgroessen: Block-SD rund 5,7 Punkte je Partie
-     (Block = 5 Paare), Seed-Streuung tau rund 0,6 (k = 10, nicht signifikant; neu messen mit
-     `tools/probes/arena_seed_variance.py`).
+     (Block = 5 Paare). Seed-Streuung der Trainingszellen: tau 0,7 bis 0,9 (tau^2 0,45 bis 0,82, g4, k = 11,
+     Intervall 0,3 bis 1,9, nicht robust gegen das Weglassen einer Zelle; `PREREG_arena_seed_variance.md` par.7).
+     Eine Zelle mit 2 Seeds zu 200 Paaren hat damit SE 0,8 bis 0,9 statt 0,64 und zeigt einen Effekt erst ab rund
+     1,6 bis 1,8 Punkten (z 2). Suchknoepfe am selben Netz bekommen keinen Seed-Anteil (ebd.). Je Generation an den
+     eigenen Zellen neu messen:
+     `python tools/probes/arena_seed_variance.py evaluations/artifacts --name-pattern "^g<N>_b\d+_t\d+_" --neutralize-run-tag`.
    - Trainingshebel vor der Erzeugung festlegen; Suchknoepfe (W, U, Huelle, Stauchung) als eigener Plan auf
      einem fertigen Netz.
    - Ueberzaehlige Kandidaten gehen in die naechste Generation, nicht als Zusatzarm.
