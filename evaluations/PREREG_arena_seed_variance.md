@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel seit 2026-12-23 (par.6): ein Trainings-Arm mit 2 <= abs(z) < 3 nach zwei Seeds ist "knapp"; dritter Seed nur nach Rueckfrage mit Nutzen gegen Rechenzeit; nicht rueckwirkend. Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 ebenso: +0,75 [-1,18; +2,68] (par.5b); indirekte Lesungen ueberzeichneten beide Seed-Abstaende. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: g2 (26 Arenen, par.2): Ueberstreuung fast ganz aus EINER Arena, tau^2 0,07 bis 0,69. g4 (11 Trainingszellen, par.7): tau^2 0,82, ohne g4-b08 0,45; Linien-Teile und g4-b20 laegen mit Seed-Anteil bei z 1,8 bis 2,0. Suchknoepfe streuen nicht (k = 4). Regel par.6 bleibt: 2 <= abs(z) < 3 nach zwei Seeds ist "knapp". Seed-Duelle g2-b87: kein messbarer Unterschied (par.5). -->
 <!-- OFFEN: keine -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
@@ -239,3 +239,85 @@ par.2) und waere damit eine unsichere Zahl in jedem Urteil. Stattdessen eine Han
 - **Geltung:** ab jetzt, NICHT rueckwirkend; die registrierten Verdikte bleiben. Nicht fuer Arenen, in denen beide Seiten
   dasselbe Netz spielen (Suchknoepfe), und nicht fuer Kontraste mit eigener bestaetigter Leseregel.
 - **Kosten:** ein Training und eine Arena je Fall.
+
+## par.7 Nachmessung an den g4-Zellen (2026-12-27, Nutzer: *"dann lass es nachmessen"*)
+
+Anlass: der Lagebericht g4 (`tools/chains/entity_gap_report_g4.md` Abschnitt 6) hatte die Seed-Streuung der g4-Zellen grob auf
+tau 0,7 geschaetzt und die knappen Verdikte daran gehaengt. Nachmessung an vorhandenen Artefakten, NACH den Laeufen, nicht
+vorregistriert. Keine neue Partie; die sechs Standard-Kennzahlen entfallen darum (ausgewertet wird nur die Margin je Arena).
+
+**Sonde erweitert** (`tools/probes/arena_seed_variance.py`): `--name-pattern` (Regex auf den Dateinamen, Standard wie bisher),
+`--neutralize-run-tag` (die Seeds einer g4-Zelle tragen verschiedene Laufnummern, t122 / t123), Likelihood-Schaetzung mit
+Profil-Intervall (Modell d ~ N(0, SE_d^2 + 2 tau^2)), Kennwerte ohne die Arena mit dem groessten |z_d|, Gruppen mit gemeinsamer
+Seite, gepooltes z je Arena mit Seed-Anteil, `--out`. Gegenprobe: der Standardaufruf gibt heute k = 27 und Summe z_d^2 46,9; die
+27. Arena ist t19 (g2-b87 gegen g2-b16, z_d -0,76, nach dem 2026-12-10 entstanden), ohne sie 46,3 wie in par.2 (HERLEITUNG:
+46,9 minus 0,76^2). Ohne w4: k = 26, Summe 30,3, tau^2 0,06 (par.2: 29,7 und 0,072 bei k = 25).
+
+**Grundmenge und Einheit:** die 11 Trainingszellen von g4 mit beiden Seeds (g4-b01, b02, b08, b10 bis b13, b15, b18, b19, b20), je
+Seed 200 Paare = 40 Bloecke, zusammen 22 Arenen und 8.800 Partien. Einheit Punkte Margin je Partie, hier als Kandidat minus
+Bezug geschrieben (die Sonde druckt B minus A, in diesen Dateien also Bezug minus Kandidat). Aufruf:
+`python tools/probes/arena_seed_variance.py evaluations/artifacts --name-pattern "^g4_b\d+_t\d+_" --neutralize-run-tag`.
+Artefakt `evaluations/artifacts/arena_seed_variance_g4_cells.json` (Laufzeit 4,4 s Wanduhr, 1 Thread, neben einem Training und
+einer Arena, fuer die Zahlen ohne Belang).
+
+| Zelle | Seed 1 (SE) | Seed 2 (SE) | d | z_d | gepoolt | z bei tau^2 0 | z bei 0,82 | z bei 0,96 |
+|---|---|---|---|---|---|---|---|---|
+| g4-b01 gegen g3-b31 | +11,33 (0,83) | +12,89 (1,00) | -1,56 | -1,20 | +12,11 | +18,63 | +13,25 | +12,75 |
+| g4-b02 gegen g4-b01 | +1,22 (0,87) | +0,57 (1,02) | +0,65 | +0,48 | +0,89 | +1,33 | +0,96 | +0,93 |
+| g4-b08 gegen g4-b01 | +4,33 (0,76) | +1,14 (0,73) | +3,19 | **+3,03** | +2,73 | +5,18 | +3,29 | +3,14 |
+| g4-b10 gegen g4-b19 | +0,49 (1,01) | -2,06 (0,80) | +2,56 | **+1,99** | -0,79 | -1,22 | -0,86 | -0,83 |
+| g4-b11 gegen g4-b19 | +1,11 (0,74) | -0,21 (0,88) | +1,33 | +1,15 | +0,45 | +0,78 | +0,52 | +0,50 |
+| g4-b12 gegen g4-b19 | +0,77 (0,89) | +0,00 (0,84) | +0,76 | +0,62 | +0,38 | +0,63 | +0,43 | +0,42 |
+| g4-b13 gegen g4-b19 | +0,14 (0,84) | -1,55 (0,86) | +1,69 | +1,40 | -0,71 | -1,17 | -0,80 | -0,77 |
+| g4-b15 gegen g4-b16 | -1,22 (0,99) | +1,47 (0,93) | -2,68 | **-1,97** | +0,12 | +0,18 | +0,13 | +0,13 |
+| g4-b18 gegen g4-b08 | +0,37 (1,07) | +0,52 (0,98) | -0,15 | -0,11 | +0,45 | +0,62 | +0,46 | +0,45 |
+| g4-b19 gegen g4-b01 | +2,22 (0,79) | +1,12 (0,93) | +1,10 | +0,90 | +1,67 | +2,73 | +1,89 | +1,81 |
+| g4-b20 gegen g4-b19 | +1,10 (1,05) | +2,85 (1,02) | -1,75 | -1,19 | +1,98 | +2,70 | +2,03 | +1,96 |
+
+Die Spalte "z bei tau^2 0" rechnet mit dem SE innerhalb der Seeds; die registrierten z poolen 80 Bloecke als eine Stichprobe und
+liegen darum leicht tiefer, wo die Seeds auseinanderliegen (g4-b08: registriert +4,9, `PREREG_entity_g4_experiment_plan.md`
+par.12l).
+
+**Kennwerte (Ausgabe der Sonde):**
+
+- Summe z_d^2 = 24,6 bei 11 erwartet (chi^2 mit 11 Freiheitsgraden, p 0,010); 3 von 11 mit |z_d| > 1,96 (g4-b08, b10, b15).
+- tau^2 nach Momenten 0,82 (tau 0,91 Punkte je Partie), nach Likelihood 0,96 mit Profil-Intervall 95 % [0,09; 3,74], als tau
+  [0,30; 1,93]. Likelihood-Quotient gegen tau^2 = 0: 5,39 (Schwelle 3,84).
+- Ohne g4-b08: k = 10, Summe 15,4 (p 0,117), tau^2 0,45 (tau 0,67). Knapp die Haelfte der geschaetzten Streuung haengt also
+  an EINER Zelle, wie in g2 an w4; der Rest liegt ueber der Erwartung, ist fuer sich aber nicht signifikant.
+- Mittlere Block-SD 5,70. SE einer Zelle mit 2 Seeds zu 40 Bloecken: 0,91 mit tau^2 0,82, davon die Haelfte Seed-Anteil; bei
+  gleicher Partienzahl 4 Seeds zu 20 Bloecken 0,78, 8 Seeds zu 10 Bloecken 0,71.
+
+**Gemeinsamer Bezug (die d sind nicht unabhaengig, p 0,010 ist darum ein Nennwert):**
+
+| Bezug | Zellen | Mittel der d (SE, z) | Varianz der d gegen Rauschen | tau^2 des Arms |
+|---|---|---|---|---|
+| g4-b01 | b02, b08, b19 | +1,65 (0,70, z +2,35) | 1,85 gegen 1,47 | 0,19 |
+| g4-b19 | b10 bis b13, b20 | +0,92 (0,57, z +1,61) | 2,64 gegen 1,61 | 0,52 |
+
+Alle drei Arme gegen g4-b01 gewinnen bei Seed 1 mehr als bei Seed 2. Ein Teil der Streuung kann darum am Seed-Abstand des
+BEZUGS liegen (g4-b01s2 staerker als s1) statt an den Armen (HERLEITUNG; par.5 hat gezeigt, dass solche indirekten Lesungen
+Seed-Abstaende ueberzeichnen, ein direktes Duell von g4-Seeds gibt es nicht). Fuer das Urteil ueber EINE Zelle ist das gleich:
+dort zaehlt die Streuung der Differenz Arm minus Bezug, und die misst tau^2.
+
+**Suchknoepfe am selben Netz** (g4_s4, s5, s6 und der W-Check an g3-b31, k = 4, 3.200 Partien; Artefakt
+`evaluations/artifacts/arena_seed_variance_g4_knobs.json`): Summe z_d^2 1,1 bei 4 erwartet (p 0,89), tau^2 nach Likelihood 0,00,
+obere Grenze 1,80. Kein Hinweis auf Seed-Streuung; die Ausnahme der Suchknoepfe in par.6 ist damit gestuetzt, bei k = 4 aber nicht
+eng eingegrenzt.
+
+**Nebenlesung g3** (16 Arenen mit Namen `g3_*fixed200`, Trainingszellen und Suchknoepfe gemischt, kein Artefakt): Summe 24,1 bei 16
+(p 0,086), tau^2 0,41, Profil-Intervall [0,00; 1,95].
+
+**Lesung:**
+
+- Es gibt einen Hinweis auf Streuung zwischen den Trainings-Seeds der g4-Zellen (Nennwert p 0,010), er ist aber nicht robust:
+  ohne g4-b08 p 0,117, und die d teilen sich Bezugsnetze. Die Groesse ist unsicher (tau 0,3 bis 1,9). Ein fester Seed-Anteil
+  im Standardfehler bleibt deshalb eine unsichere Zahl; par.6 gilt unveraendert.
+- Die zwei als "knapp" registrierten Verdikte laegen mit Seed-Anteil an der Schwelle 2 oder darunter: Linien-Teile (g4-b19, +1,67)
+  bei z 1,8 bis 1,9, Korpus ohne ST mit Linien-Teilen (g4-b20, +1,98) bei z 2,0. Der Korpus ohne ST am alten Wertkopf (g4-b08,
+  +2,73) haelt mit z 3,1 bis 3,3 und faellt erst an der oberen Intervallgrenze auf 1,9. Der Generationsschritt (g4-b01) haelt in
+  jeder Lesung. Die registrierten Urteile und die Nutzer-Entscheide dazu (`PREREG_entity_g4_experiment_plan.md` par.12g, par.12l,
+  par.12r) bleiben; die Stufe "knapp" beschreibt die beiden ersten richtig.
+- **Planungsgroesse fuer g5 (HERLEITUNG):** eine Zelle mit 2 Seeds hat SE 0,8 bis 0,9 (tau^2 0,45 bis 0,82) statt 0,64 aus dem
+  Blockrauschen allein. Ein Effekt erreicht z 2 ab rund 1,6 bis 1,8 Punkten und z 3 ab rund 2,4 bis 2,7.
+- **Nicht gemessen:** der direkte Abstand zweier g4-Seeds desselben Rezepts (par.5 nur an g2-b87); ein dritter Seed in g4.
