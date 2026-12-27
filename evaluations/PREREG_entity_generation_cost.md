@@ -636,7 +636,7 @@ die Ausflug-Klasse damit nicht.
 **ERGEBNIS Warmstart (2026-12-25): der Korpus ohne ST traegt.** g4-b08 gegen g4-b01, gepaarte Arena ohne ST auf beiden Seiten: +2,73
 Punkte je Partie (SE 0,55, z +4,93, 80 Bloecke, 800 Partien; Seeds +4,33 und +1,14), Wert-Kopf nicht schlechter. Kennzahlen und
 Vorbehalte: `PREREG_entity_g4_experiment_plan.md` par.12l. Der Kaltstart-Vergleich g4-b09 entfaellt (dort par.12k Nr. 4).
-- **ENTSCHIEDEN (Nutzer 2026-12-25: *"st verwenden wir nicht mehr in der erzeugung"*):** ab g5 wird ohne ST erzeugt. S bleibt an, wie im gemessenen Korpus. Der Start der
+- **ENTSCHIEDEN (Nutzer 2026-12-25: *"st verwenden wir nicht mehr in der erzeugung"*):** ab g5 wird ohne ST erzeugt. S bleibt an, wie im gemessenen Korpus; die Huelle faellt weg (Nutzer 2026-12-27, `PREREG_entity_g4_experiment_plan.md` par.12u). Der Start der
   g5-Erzeugung braucht ein eigenes Nutzer-Wort.
 - **Grenze:** gemessen ist mehr billige gegen weniger teure Partien bei gleicher Rechenzeit, nicht ST bei gleicher Partienzahl.
 - **Hebel 3 bis 5** verbilligen die Aufzaehlung von ST (par.5 bis par.7); ohne ST in der Erzeugung haben sie dort keinen Nutzen und ENTFALLEN. Damit

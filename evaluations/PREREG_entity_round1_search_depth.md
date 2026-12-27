@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Macht eine 16-fach tiefere Suche in Runde 1 bei g4-b01 mehr Reihen fertig, und gewinnt sie damit Punkte? | Beleg: JA, beides (par.7): +0,48 fertige Musterreihen in Runde 1 (z +16,6) und +3,78 Punkte je Partie (z +6,1, 80 Bloecke, 800 Partien), beide Seeds einzeln ueber z +4. Rund die Haelfte des Gewinns faellt erst in Runde 2 und 3 an. Ob daraus ein Trainings-Arm wird, ist ein Nutzer-Entscheid im g4-Plan (par.12c dort). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Macht eine 16-fach tiefere Suche in Runde 1 bei g4-b01 mehr Reihen fertig, und gewinnt sie damit Punkte? | Beleg: JA, beides (par.7): +0,48 fertige Musterreihen in Runde 1 (z +16,6) und +3,78 Punkte je Partie (z +6,1, 80 Bloecke, 800 Partien), beide Seeds einzeln ueber z +4. Rund die Haelfte des Gewinns faellt erst in Runde 2 und 3 an. Der Wertkopf erkennt den besseren Aufbau: +2,52 vorhergesagt gegen +2,77 tatsaechlich (par.9). -->
 <!-- OFFEN: keine -->
 # Tiefere Suche in Runde 1: ist die punktarme Eroeffnung ein Suchfehler?
 
@@ -95,3 +95,50 @@ Korrektur sind z-Werte um 2 Hinweise. Punkte und Margin oben.
 also rund 11 s mehr je Partie, wenn EINE Seite tief sucht. HERLEITUNG: tiefe Runde 1 auf beiden Seiten einer Erzeugung kostete rund 22 s je Partie
 zusaetzlich, fuer 5.000 Partien rund 30 Stunden, fuer 52.000 rund 13 Tage. Ein Arm ginge nur auf einem kleinen Teil der Partien oder mit weniger als
 16-facher Tiefe; wie viel eine kleinere Stufe bringt, ist nicht gemessen.
+
+## par.8 Nachfrage: erkennt der Wertkopf den besseren Aufbau? (registriert 2026-12-27, VOR der Auswertung)
+
+Nutzer 2026-12-27 zum Vorschlag aus dem Lagebericht g4 (`tools/chains/entity_gap_report_g4.md`, N1): *"dann mach das"*. par.5 liess offen, ob der Wert
+den Aufbau richtig bewertet. In t130/t131 hat Seite A nachweislich besser eroeffnet; ab Runde 2 spielen beide Seiten gleich.
+
+**Messung:** Sonde `tools/probes/r1_build_value_residual.py`, kein neuer Lauf, keine neue Partie. Jede Partie wird bis zum Beginn von Runde 2 nachgespielt, das
+Netz bewertet die Stellung OHNE Suche (Mittel der Margin-Verteilung `margin_leaf_logits`, dazu `value_p`), verglichen mit dem tatsaechlichen Rest der
+Partie. Residuum = tatsaechlicher Rest minus Vorhersage, Punkte je Partie, Sicht der Seite A, SE ueber Bloecke. Zweite Groesse: Steigung des Residuums auf
+den Unterschied der in Runde 1 gelegten Steine, Punktestand-Abstand als Kontrolle, Standardfehler nach Bloecken gebuendelt.
+
+- **Hauptmenge:** t130/t131, Netz g4-b01s1 / s2, 800 Partien, 80 Bloecke.
+- **Zweite Menge (heutiges Netz):** t138/t139 und t167/t168, bewertet mit g4-b20s1 / s2, 1.600 Partien, 160 Bloecke; dort zaehlt nur die Steigung.
+
+**Leseregel:** mittleres Residuum der Hauptmenge z >= 2: der Wertkopf unterschaetzt den besseren Aufbau, der Hebel ist (auch) das Wertziel. Sonst: keine
+Unterschaetzung nachgewiesen, genannt wird die obere Grenze (Mittel plus 2 SE); ist die Vorhersage selbst mit z >= 2 positiv, erkennt das Netz den Vorteil
+wenigstens zum Teil, und der Fehler in Runde 1 liegt eher in Suche und Prior. Steigung der zweiten Menge z >= 2: ein gelegter Stein aus Runde 1 ist beim
+heutigen Netz unterbewertet. Erwartete Aufloesung: SE rund 0,6 Punkte wie bei der Margin in par.7, also sieht der Test nur Fehler ab rund 1,2 Punkten.
+
+**Grenzen:** das Residuum sieht nur, was sich in Punkten auszahlt, wenn beide Seiten mit diesem Netz weiterspielen. Die Steigung ist ein Zusammenhang, kein
+Eingriff. Rauchtest vor der Registrierung: 32 Partien, nur Nachspielbarkeit und Gleichheit mit dem Engine-Wert (hoechstens 1,4e-6), Ergebnisse nicht angesehen.
+
+## par.9 Ergebnis der Nachfrage (2026-12-27): der Wertkopf erkennt den Aufbau
+
+Artefakte `evaluations/artifacts/r1_build_value_residual_g4-b01.json` und `_g4-b20.json`; 2.400 von 2.400 Partien nachgespielt, groesste Abweichung zum
+Engine-Wert 2,9e-6. Punkte je Partie, Sicht der Seite A, SE ueber Bloecke.
+
+| Groesse, Hauptmenge t130/t131 (800 Partien, 80 Bloecke) | Mittel | SE | z |
+| --- | --- | --- | --- |
+| Vorsprung zu Beginn von Runde 2 (Punktestand) | +1,01 | 0,10 | +9,8 |
+| Rest der Partie, vom Netz vorhergesagt | +2,52 | 0,19 | +13,0 |
+| Rest der Partie, tatsaechlich | +2,77 | 0,61 | +4,5 |
+| **Residuum** | **+0,24** | 0,60 | **+0,4** |
+
+**Verdikt nach par.8: keine Unterschaetzung nachgewiesen, obere Grenze 1,4 Punkte; die Vorhersage selbst ist klar positiv.** Das Netz sieht den Vorteil
+aus Runde 1, sobald die Steine liegen. Der Fehler in Runde 1 liegt damit eher in Suche und Prior als im Wertziel: tiefere Suche ist der passende Hebel
+(`PREREG_entity_early_round_depth.md`). Siegwahrscheinlichkeit: 57,3 % vorhergesagt gegen 59,8 % (Differenz 2,5 Prozentpunkte, SE 1,7).
+
+**Steigung je zusaetzlich gelegtem Stein aus Runde 1** (Punktestand als Kontrolle): Hauptmenge vorhergesagt +3,45, tatsaechlich +4,46, Residuum +1,00 (SE 0,85,
+z +1,2). **Zweite Menge** (t138, t139, t167, t168, Netz g4-b20, 1.600 Partien, 160 Bloecke): vorhergesagt +3,75, tatsaechlich +3,32, Residuum -0,43 (SE 0,53,
+z -0,8). Ein Stein aus Runde 1 ist beim heutigen Netz also nicht nachweisbar unterbewertet.
+
+Das mittlere Residuum der zweiten Menge (+1,57, z +3,3) ist kein Gegenbeleg: dort spielt Seite A auch nach Runde 1 staerker (Netz oder Suchform), das
+kann die Stellung nicht zeigen; par.8 liest dort darum nur die Steigung.
+
+**Nicht gezeigt:** ob das Netz Eroeffnungen richtig bewertet, die weder es selbst noch seine tiefe Suche spielt (etwa die von Claude, 34,9 Punkte nach Runde 3).
+Die sechs Standard-Kennzahlen entfallen, es gibt keine neue Partie; die der Hauptmenge stehen in par.7. Laufzeit im Artefakt, GEBREMST (Training daneben).

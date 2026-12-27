@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Paritaets-Fixture neu erzeugen (par.12s); Kaltstart g4-b04 und g4-b05 (par.12t); danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: Paritaets-Fixture neu erzeugen (par.12s); Kaltstart g4-b04 und g4-b05 (par.12t); Huelle aus der Engine zurueckbauen und Stufe 4 neu besetzen, Nutzer-Entscheid offen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2329,7 +2329,7 @@ begann immer das Netz, andere Seeds, andere Netze) nicht gepaart vergleichbar. G
 
 **Lesart der Huelle:** wie an g4-b19 kommt der Gewinn aus der Strafleiste (-1,57 je Brett, z -5,4) und den Runden 1 und 2 (+0,77, z 7,8; +1,15,
 z 4,9). Anders als dort kosten die vollen Spalten nichts Eindeutiges (-0,08 / +0,03 je Seed), und Runde 5 ist nicht nachweisbar schwaecher (-0,19, z -0,5).
-**Grenzen:** Netz gegen sich selbst; ueber den g5-Erzeuger ist damit weiter nichts entschieden (par.12p). Artefakte `g4_promotion_t16{4,5,6}_*`,
+**Grenzen:** Netz gegen sich selbst; der g5-Erzeuger ist am selben Tag eigens entschieden worden (par.12u). Artefakte `g4_promotion_t16{4,5,6}_*`,
 `g4_s6_t16{7,8}_*`; Laufzeiten in `docs/measured_runtimes.md`.
 
 ### 12t. Kaltstart g4-b04 (2 Schichten) und g4-b05 (4 Schichten), VOR dem Training
@@ -2344,3 +2344,20 @@ Form beider Seiten, festgelegt 2026-12-27 VOR den Netzen: S ohne ST und OHNE Hue
 Ein Vergleich gegen den warm gestarteten Champion vermengt Tiefe mit Warmstart und braucht eine eigene Registrierung.
 Paritaet des nativen Pfads mit 4 Schichten vorab geprueft an einem Kunstnetz (Gewichte von g4-b20s2, Schichten 3 und 4 aus 1 und 2
 mal 0,9 / 1,1): nativer Pfad meldet 4 Bloecke, groesste Abweichung 0,00014 (policy), bestanden. Die Kette prueft das echte Netz erneut.
+
+### 12u. ENTSCHIEDEN (Nutzer 2026-12-27): g5-Erzeugung ohne Huelle, Huelle wird zurueckgebaut
+
+*"ja ohne hülle und bau sie auch zurück"*, auf die Frage, ob g5 so erzeugt werden soll, wie der Champion spielt.
+
+- **Erzeugung g5:** `envelope_search_c` 0. Im Spiel gemessen (par.12m, par.12p, par.12s); als Korpus NICHT gemessen, Grund ist die Gleichheit von Erzeuger
+  und gemessener Spielform.
+- **Rueckbau:** der Such-Term der geometrischen Einhuellenden und seine Knoepfe verlassen die Engine. Eingefrorene Champions behalten ihr eigenes Wheel.
+  Arenen gegen g4-b19 und aeltere Netze MIT Huelle brauchen danach das bisherige Wheel oder eine Spec ohne Huelle.
+- **Lagebericht g4** liegt vor (`tools/chains/entity_gap_report_g4.md`); seine Frage N1 ist beantwortet (`PREREG_entity_round1_search_depth.md` par.9).
+- **Reihenfolge:** erst das Wheel mit `round_sims_factor` bauen und pruefen (t170 / t171), dann der Rueckbau als eigener Bau mit eigener Pruefung (Anker,
+  Champion gegen sich selbst Zug fuer Zug gleich, weil seine Spec 0 traegt).
+- **Folge fuer die Schwierigkeitsstufen (gelesen 2026-12-27):** Stufe 4 "Schwer" ist Tessa (v35-b16) @400 auf der LEBENDEN Engine mit `envelope_search_c` 1,0
+  (`difficulty_levels.py`, `models/frozen_champions/v35-b16/spec.json`). Ohne den Term spielt sie anders, ihre Elo 1672 gilt dann nicht mehr. Wie die
+  Stufe danach besetzt wird: Nutzer-Entscheid offen.
+- **Alte Specs:** der Parser lehnt unbekannte Schluessel ab, und die Specs der Netze tragen die Huellen-Felder. Der Rueckbau braucht eine Uebergangsregel:
+  Felder entfernter Knoepfe werden angenommen, solange der Term darin aus ist (Gewicht 0), sonst Fehler mit Hinweis.
