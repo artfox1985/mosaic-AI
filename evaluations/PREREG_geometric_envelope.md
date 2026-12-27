@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Entlastet die geometrische Einhuellende den Value-Kopf und spielt das Netz dadurch stabiler? | Beleg: JA auf den Arena-Groessen (par.13), Rezeptbestandteil seit v24-b07. **par.14 GEFAHREN 2026-09-23**, dasselbe Netz beidseits, nur die Spec getauscht: mit Knopf **462:338, Block-z +3,94**; die Form haelt auch ohne ihn, der Knopf ist **0,4 volle Spalten** je Partie wert. **Nutzer-Entscheid: der Knopf bleibt an** (par.14c). Ab v33 laeuft Schwarm a ohne Knopf (par.14d); die Vielfaltssonde zeigt dort nur +1,1 Prozent Zustaende (par.14e), v34-Entscheid offen. **Entity-Linie g4: 0,5 schlaegt 1,0 am selben Netz, +3,72, z +5,6 (par.15).** -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Entlastet die geometrische Einhuellende den Value-Kopf und spielt das Netz dadurch stabiler? | Beleg: JA auf den Arena-Groessen (par.13), Rezeptbestandteil seit v24-b07. **par.14 GEFAHREN 2026-09-23**, dasselbe Netz beidseits, nur die Spec getauscht: mit Knopf **462:338, Block-z +3,94**; die Form haelt auch ohne ihn, der Knopf ist **0,4 volle Spalten** je Partie wert. **Nutzer-Entscheid: der Knopf bleibt an** (par.14c). Ab v33 laeuft Schwarm a ohne Knopf (par.14d); die Vielfaltssonde zeigt dort nur +1,1 Prozent Zustaende (par.14e), v34-Entscheid offen. **Entity-Linie g4: 0,5 schlaegt 1,0 (+3,72, z +5,6), 0 schlaegt 0,5 (g4-b20: +2,62, z +4,2); der Champion spielt ohne (par.15).** -->
 
 # Vorregistrierung: das geometrische Gelaender (Dreiecks-Einhuellende)
 
@@ -3123,3 +3123,6 @@ Rezeptbestandteil) fuer die v-Linie, nicht fuer die Entity-Linie ab g4.** Zahlen
 
 **Folgetest 0 gegen 0,5 am selben Netz (2026-12-26):** +1,66 Punkte je Partie zugunsten 0, z +2,83, 422 : 378 (800 Partien, zwei Netze),
 knapp, Entscheid beim Nutzer; volle Spalten 1,26 gegen 1,39 je Brett. Voller Bericht `PREREG_entity_g4_experiment_plan.md` par.12p.
+
+**An g4-b20 bestaetigt (2026-12-27):** 0 gegen 0,5 am selben Netz +2,62 Punkte je Partie, z +4,2, 441 : 359 (800 Partien, zwei Netze); der Champion
+spielt ohne Huelle. Bericht ebenda par.12s.

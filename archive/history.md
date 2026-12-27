@@ -24578,3 +24578,17 @@ par.11d Nr. 1-9.
   (Nebensitzung, Freigabe des Nutzers je Pfad); lokal bleiben `main` und `parked/param-head-warmstart`.
 - **Offen beim Wechsel:** Start der Erzeugung (Nutzer), Planform-Vorschlag par.5a, Netz-Audit (Skill-Schritt 8)
   vor dem ersten g4-Training.
+
+# Promotion g4-b20s2 (2026-12-27, Entity-Linie)
+
+**`g4-b20s2_leafeu` ist Champion, mit der Suche ohne Huelle** (`envelope_search_c` 0, Form S ohne ST; Nutzer: *"dann mach b20 ohne huelle als
+neuen champ"*). In der GUI spielt es mit ST. Herleitung und Kennzahlen: `PREREG_entity_g4_experiment_plan.md` par.12r (Abnahme), par.12p und
+**par.12s** (Vollzug).
+
+* **Kanten:** gegen g3-b31s1 (Champion-1) **348:52** (t164, n 400, +20,41 Punkte je Partie, z 26,7); Anker `hv1_anchor_seg2` @150 **50:0** (t165, n 50);
+  eingefrorene Tessa v35-b16 (Champion-2) **379:21** (t166, n 400, +28,46, z 34,5); ohne Suche gegen Tessa ohne Suche 347:53 (t151).
+* **Huelle 0 gegen 0,5 am selben Netz:** 441:359 (t167/t168, n 800, +2,62, z 4,2); die Spec bleibt bei 0.
+* **Elo nach dem Fit** (Leitersegment 2, Anker fix 1000): `g4-b20s2-env00@400` **2211 [2141; 2294]**; g3-b18s2 1886 [1825; 1947]; Tessa 1672 [1621; 1729].
+* **Diagnostiken:** 5b Anzeige-Fit A -0,0205 / B 1,2546 in `server.py`; 5c sigma/Prior 3,13, nur notiert (Schwelle gestrichen).
+* **Artefakt** `models/frozen_champions/g4-b20s2/`, Golden Probe (10 Sonden, 40 Partien), Referee-Selbsttest gruen. Zwei-Champion-Regel: v35-b16 wird als
+  eingefrorener Vergleichsgegner weiter gebraucht.

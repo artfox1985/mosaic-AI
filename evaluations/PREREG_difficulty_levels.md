@@ -1245,7 +1245,7 @@ von der Heuristik zu Tessa. Vorlaeufig, t151 zaehlt. Artefakte `level_nosearch_t
 | 2 | Tessa `v35-b16` ohne Suche | 1141 [1109; 1175] |
 | 3 | g4-Champion ohne Suche | rund 1467 (t151, par.15; der Vorablauf mit g4-b19 gab 1449) |
 | 4 | Tessa `v35-b16` mit Suche @400 | 1672 [1615; 1734] |
-| 5 | g4-Champion mit Suche @400 | rund 2100 bis 2200, je nach Netz und Huelle |
+| 5 | g4-Champion mit Suche @400 | 2211 [2141; 2294] (g4-b20s2 ohne Huelle, Fit 2026-12-27) |
 
 Entschieden hat der Nutzer Stufe 4; die Stufen 1 bis 3 folgen seinem Auftrag aus par.15, Stufe 5 ist der staerkste Gegner. Der Abstand von 4 nach 5 bleibt mit
 ueber 400 Elo der groesste. Die Kanten Tessa mit Suche gegen Tessa ohne Suche und gegen g4 ohne Suche sind nicht direkt gespielt; die Reihenfolge folgt aus
