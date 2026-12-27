@@ -154,11 +154,12 @@ Gedaechtnis:
    --n-states 300` (gemessen 2026-09-25: 708 s). Seit 2026-09-25 heisst die Ausgabe nach dem
    Modell; vorher schrieb jeder Lauf ohne `--out` in denselben Pfad, und das v31-Ergebnis steht
    deshalb unter `gumbel_scale_calibration.json`. Der Aera-Wechsel v18->v21 hat das Verhaeltnis
-   von 1,232 auf 2,287 verschoben; R3 lag mit 2,972 praktisch auf der
-   Schwelle. **Ueberschreitet die Gesamt-Kennzahl 3, oeffnet sich die
-   c_visit/c_scale-Familie per REGEL wieder** (kein Ermessen) -- zugleich
-   Verfallsdatum-Waechter fuer die H0-Befunde der Wurzel-Regler-Familie
-   (in anderem Balance-Regime gemessen).
+   von 1,232 auf 2,287 verschoben. **Der Wert wird nur NOTIERT, er loest nichts aus.** Die
+   fruehere Schwelle ("Gesamt-Kennzahl ueber 3 oeffnet die c_visit/c_scale-Familie per Regel")
+   ist gestrichen (Nutzer-Entscheid 2026-12-27): beide Gegenproben mit weniger Suchgewicht
+   brachten nichts (`PREREG_gumbel_c_scale_arm.md` par.5; `engine/src/net_mcts/gumbel.rs`,
+   "GEGENPROBE"; beide an 2D-Netzen), und die Entity-Champions lagen beide Male ueber 3
+   (3,72 und 3,13).
 
    5d. **Netz-Paritaets-Fixture neu erzeugen** (seit 2026-08-28):
 

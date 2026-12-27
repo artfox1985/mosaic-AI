@@ -1,6 +1,6 @@
 ---
 name: mosaic-champion-promotion
-description: Ablauf beim Champion-Wechsel in diesem Projekt - neues Netz wird amtierender Champion. Nutze das, sobald ein Kandidat das Gating bestanden hat. Deckt ab - set_champion, die drei Elo-Kanten (Gating, Anker, Champion-2), Pflicht-Diagnostiken, Anzeige-Kalibrierung in server.py, sigma-Prior-Waechter, Netz-Paritaets-Fixture, Nachziehen von Prereg-Kopf, Dashboard-Quellen und Historie.
+description: Ablauf beim Champion-Wechsel in diesem Projekt - neues Netz wird amtierender Champion. Nutze das, sobald ein Kandidat das Gating bestanden hat. Deckt ab - set_champion, die drei Elo-Kanten (Gating, Anker, Champion-2), Pflicht-Diagnostiken, Anzeige-Kalibrierung in server.py, sigma-Prior-Balance (nur notieren), Netz-Paritaets-Fixture, Nachziehen von Prereg-Kopf, Dashboard-Quellen und Historie.
 ---
 
 # Champion-Wechsel
@@ -17,7 +17,7 @@ Stellen, an denen es in der Vergangenheit schiefging.
 3. Elo-Kante **Anker** (`Heuristik_hv1_anchor_seg2`, Artefakt `models/frozen_heuristics/hv1_anchor_seg2` seit 2026-09-12), **festes n=50** ohne Fruehstopp (gesenkt 2026-09-19, Nutzer-Entscheid: die Kante ist bei rund 90 Prozent Siegquote ein Sanity-Check, kein Rangmass; als Fruehstopp gebaut waere sie NICHT, weil `frozen_referee_match` kein SPRT kennt und ein Stopp den Punktschaetzer nach oben zoege)
 4. Elo-Kante **Champion-2** (Vorvorgaenger, @400)
 5. Pflicht-Diagnostiken am Sieger, inklusive 5b Anzeige-Kalibrierung,
-   5c sigma/Prior-Balance und 5d Netz-Paritaets-Fixture
+   5c sigma/Prior-Balance (nur notieren) und 5d Netz-Paritaets-Fixture
 6. Promotions-Prereg (Kopf auf ENTSCHIEDEN) und history-Kapitel nachziehen; das Dashboard folgt daraus von selbst
 
 ## Die Stellen, an denen es schiefging

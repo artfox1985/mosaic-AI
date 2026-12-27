@@ -194,8 +194,8 @@ Lauf auf der ruhigen Maschine wiederholen und auf Partiegleichheit pruefen.
 - **Backup- und Alt-Regel-Korpora kommen NIE wieder ins Training.**
 - **Promotions-Checkliste: `promotion_checklist.md`.** Enthaelt u.a. 5b
   Anzeige-Kalibrierung (Platt-Refit je Champion, mit Verteilungs-Caveat) und
-  5c sigma/Prior-Balance-Waechter (Kennzahl > 3 oeffnet die c_visit-Familie
-  per Regel). **Nachschub bei Gating-Fehlschlag**: Langform im Archiv, hier
+  5c sigma/Prior-Balance (wird nur notiert; die Schwelle 3 ist seit 2026-12-27
+  gestrichen). **Nachschub bei Gating-Fehlschlag**: Langform im Archiv, hier
   nur der Merkposten, dass beides existiert und gilt.
 - **Nie auf plattenblindes Normalspiel eichen.** Kalibrierung, Skalenkonstanten
   und Zielraten nicht gegen die Verteilung heutiger Netze, wenn genau deren

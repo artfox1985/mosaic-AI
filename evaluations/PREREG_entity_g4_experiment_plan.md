@@ -2280,7 +2280,8 @@ ueber der Schwelle 3 der Checkliste. **KEIN Kandidat fuer g5** (berichtigt 2026-
 Gegenteil): beide Gegenproben mit weniger Suchgewicht brachten nichts. `c_scale` 0,3 kostete beide Seiten zusammen zehn Punkte je
 Partie (`engine/src/net_mcts/gumbel.rs`, Kommentar "GEGENPROBE"), 0,36 holte den Spaltenbau nicht zurueck
 (`PREREG_gumbel_c_scale_arm.md` par.5). Beide sind an 2D-Netzen gemessen, an der Entity-Linie nicht. Der Wert ist eine
-Beschreibung, kein Mangel: bei der Entity-Linie lag er beide Male ueber 3.
+Beschreibung, kein Mangel: bei der Entity-Linie lag er beide Male ueber 3. Die Schwelle ist seit 2026-12-27 aus der Checkliste
+gestrichen (Nutzer: *"Ja, streichen"*); 5c wird nur noch notiert.
 
 ### 12t. Kaltstart g4-b04 (2 Schichten) und g4-b05 (4 Schichten), VOR dem Training
 
