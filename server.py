@@ -870,8 +870,9 @@ def _teacher_feedback_from_snapshot(analysis: dict | None, kind: str, played_key
     danach (die ist ohnehin kein eigener Analyse-Kandidat). Hängt bei Erfolg
     einen Eintrag an `_teacher_history` (für /api/teacher/summary) und gibt
     das Response-Feld {rang, delta_win_pp, bester_zug_description} zurück,
-    oder None (kein Match / keine Analyse verfügbar -> kein teacher_feedback
-    im Response, aber der Zug selbst bleibt unberührt)."""
+    oder None (keine Analyse verfügbar -> kein teacher_feedback im Response,
+    aber der Zug selbst bleibt unberührt). Hat der Lehrer den Zug nicht
+    untersucht, bewertet er die Stellung NACH dem Zug (`rang` None)."""
     if not analysis or played_key is None:
         return None
     moves = analysis.get("moves") or []
@@ -879,7 +880,7 @@ def _teacher_feedback_from_snapshot(analysis: dict | None, kind: str, played_key
         return None
     matches = [m for m in moves if _teacher_move_key(m.get("type"), m.get("description", "")) == played_key]
     if not matches:
-        return None
+        return _teacher_unexamined_feedback(analysis, kind)
     ranked = sorted(moves, key=lambda m: -(m.get("mcts_q") or 0.0))
     top_q = ranked[0].get("mcts_q") or 0.0
     top_desc = _teacher_describe_move(ranked[0])
@@ -891,6 +892,19 @@ def _teacher_feedback_from_snapshot(analysis: dict | None, kind: str, played_key
         "kind": kind, "rang": rang, "delta_win_pp": delta, "top_desc": top_desc,
     })
     return {"rang": rang, "delta_win_pp": delta, "bester_zug_description": top_desc}
+
+
+def _teacher_unexamined_feedback(analysis: dict, kind: str) -> dict | None:
+    """Rueckmeldung zu einem Zug ausserhalb der untersuchten Kandidaten (`_rust` steht schon NACH dem Zug)."""
+    # Verdeckt gezogen: die Folgestellung kennt die Platte, die beim Entscheid niemand kannte. Nach dem letzten
+    # Zug der Runde gibt es keinen Entscheid mehr. Beides: Rueckmeldung ohne Zahl.
+    rateable = kind != "dome_stack_peek" and _rust.phase() == "drafting"
+    fb = _teacher_player.unexamined_feedback(analysis, _teacher_compute_analysis() if rateable else None, 1 - _ai_player)
+    if fb is None:
+        return None
+    top_desc = _teacher_describe_move(max(analysis["moves"], key=lambda m: m.get("mcts_q") or 0.0))
+    _teacher_history.append({"round": _rust.round_number(), "kind": kind, "top_desc": top_desc, **fb})
+    return {**fb, "bester_zug_description": top_desc}
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────
@@ -2328,28 +2342,7 @@ def ai_hint():
 @app.route('/api/teacher/summary', methods=['GET'])
 def teacher_summary():
     """Endbilanz des Coach-Modus (Stufe 3) der laufenden/letzten Partie."""
-    hist = _teacher_history
-    n = len(hist)
-    if n == 0:
-        return jsonify({
-            "ok": True, "count": 0, "avg_delta_win_pp": None,
-            "top1_rate": None, "top3_rate": None, "worst": [],
-        })
-    avg = sum(h["delta_win_pp"] for h in hist) / n
-    top1 = sum(1 for h in hist if h["rang"] == 1)
-    top3 = sum(1 for h in hist if h["rang"] <= 3)
-    worst = sorted(hist, key=lambda h: -h["delta_win_pp"])[:3]
-    return jsonify({
-        "ok": True,
-        "count": n,
-        "avg_delta_win_pp": round(avg, 1),
-        "top1_rate": round(top1 / n, 3),
-        "top3_rate": round(top3 / n, 3),
-        "worst": [{
-            "round": h["round"], "kind": h["kind"], "rang": h["rang"],
-            "delta_win_pp": h["delta_win_pp"], "top_desc": h["top_desc"],
-        } for h in worst],
-    })
+    return jsonify({"ok": True, **_teacher_player.summary(_teacher_history)})
 
 
 if __name__ == '__main__':

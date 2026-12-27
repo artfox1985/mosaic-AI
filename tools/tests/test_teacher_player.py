@@ -41,6 +41,22 @@ class TeacherSimsTest(unittest.TestCase):
         self.assertEqual(tp.MASTER.elo, max(lv.elo for lv in tp.levels.LEVELS))
         self.assertEqual(tp.MASTER.model, tp.levels.CHAMPION)
 
+    def test_unexamined_move_is_rated_from_the_position_after_it(self):
+        analysis = {"num_actions": 200, "moves": [{"mcts_q": 0.6}, {"mcts_q": 0.4}]}
+        after = {"current_player": 1, "moves": [{"mcts_q": 0.7}, {"mcts_q": 0.1}]}
+        self.assertEqual(tp.unexamined_feedback(analysis, after, 0), {"rang": None, "delta_win_pp": 30.0})
+        self.assertEqual(tp.unexamined_feedback(analysis, after, 1), {"rang": None, "delta_win_pp": 0.0})
+        self.assertEqual(tp.unexamined_feedback(analysis, None, 0), {"rang": None, "delta_win_pp": None})
+        self.assertIsNone(tp.unexamined_feedback({**analysis, "num_actions": 2}, after, 0))
+
+    def test_summary_counts_unexamined_moves(self):
+        row = {"round": 1, "kind": "stone", "top_desc": "x"}
+        out = tp.summary([{**row, "rang": 1, "delta_win_pp": 0.0}, {**row, "rang": None, "delta_win_pp": 20.0},
+                          {**row, "rang": None, "delta_win_pp": None}])
+        self.assertEqual((out["count"], out["avg_delta_win_pp"], out["top1_rate"]), (3, 10.0, 0.333))
+        self.assertEqual([w["delta_win_pp"] for w in out["worst"]], [20.0, 0.0])
+        self.assertEqual(tp.summary([])["avg_delta_win_pp"], None)
+
 
 @unittest.skipIf(server is None or getattr(server, "_mr", None) is None, "server.py oder mosaic_rust fehlt")
 class ServerTeacherTest(unittest.TestCase):
@@ -71,6 +87,22 @@ class ServerTeacherTest(unittest.TestCase):
         self.assertTrue(hints[0]["ok"], hints[0])
         self.assertEqual(hints[0]["candidates"], hints[2]["candidates"])
         self.assertEqual(hints[1]["candidates"], hints[2]["candidates"])
+
+    def test_every_kind_of_move_gets_feedback(self):
+        if server._champion_onnx_path(server._CHAMPION_MODEL) is None:
+            self.skipTest("Champion-Netz fehlt")
+        self.hint(1)
+        server._teacher_level, server._teacher_cache = 3, {"key": None, "analysis": None}
+        known = {server._teacher_move_key(m["type"], m["description"])
+                 for m in server._teacher_cached_or_fresh_analysis()["moves"]}
+        # Ein Steinzug auf die Strafleiste, den der Lehrer nicht untersucht hat.
+        move = next(m for m in server._rust_state()["valid_moves"] if m["type"] == "stone" and m["row"] == -1
+                    and server._teacher_played_key("stone", color=m["color"], factory_id=m["factory_id"], row=-1,
+                                                   source=m["source"]) not in known)
+        fb = self.post("/api/move/stone", move)["teacher_feedback"]
+        self.assertIsNone(fb["rang"])
+        self.assertGreater(fb["delta_win_pp"], 0)
+        self.assertEqual(self.client.get("/api/teacher/summary").get_json()["count"], 1)
 
     def test_missing_net_is_an_error_not_a_weaker_teacher(self):
         original, server._champion_onnx_path = server._champion_onnx_path, lambda name: None

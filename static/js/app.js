@@ -545,10 +545,18 @@ function showTeacherFeedback(fb) {
     document.body.appendChild(el);
   }
   const isTop1 = fb.rang === 1;
-  const head = isTop1 ? '✅ Bester Zug!' : `Rang ${fb.rang} · −${fb.delta_win_pp.toFixed(1)} Prozentpunkte`;
-  const sub = isTop1
-    ? 'Genau das hätte die KI auch gespielt.'
-    : `Stärker gewesen wäre: ${mapFactoryNamesInText(stripTileIdsInText(fb.bester_zug_description))}`;
+  const best = mapFactoryNamesInText(stripTileIdsInText(fb.bester_zug_description));
+  let head = isTop1 ? '✅ Bester Zug!' : `Rang ${fb.rang} · −${(fb.delta_win_pp ?? 0).toFixed(1)} Prozentpunkte`;
+  let sub = isTop1 ? 'Genau das hätte die KI auch gespielt.' : `Stärker gewesen wäre: ${best}`;
+  if (fb.rang === null) {  // Zug ausserhalb der untersuchten Kandidaten, delta fehlt nach dem letzten Zug der Runde
+    if (fb.delta_win_pp === 0) {
+      head = '👍 Guter Zug!';
+      sub = `Er stand nicht auf der Liste des Lehrers, ist aber etwa so gut wie: ${best}`;
+    } else {
+      head = fb.delta_win_pp === null ? 'Nicht in der engeren Wahl' : `−${fb.delta_win_pp.toFixed(1)} Prozentpunkte`;
+      sub = `${fb.delta_win_pp === null ? '' : 'Der Lehrer hatte diesen Zug nicht in der engeren Wahl. '}Stärker gewesen wäre: ${best}`;
+    }
+  }
   el.innerHTML = `<div class="tt-head">${head}</div><div class="tt-sub">${sub}</div>`;
   el.classList.add('show');
   clearTimeout(window._teacherToastTimer);
@@ -3678,14 +3686,14 @@ async function showEndResults(results, ratingUpdates) {
       if (sum.ok && sum.count > 0) {
         const worstHTML = sum.worst.map(w => `
           <li style="font-size:10px;margin-bottom:2px">
-            Runde ${w.round}: −${w.delta_win_pp.toFixed(1)} pp (Rang ${w.rang}) - besser: ${w.top_desc}
+            Runde ${w.round}: −${w.delta_win_pp.toFixed(1)} pp (${w.rang === null ? 'nicht in der engeren Wahl' : `Rang ${w.rang}`}) - besser: ${w.top_desc}
           </li>`).join('');
         teacherHTML = `
           <div class="sep" style="margin:10px 0"></div>
           <div class="lbl">🎓 Lehrer-Bilanz</div>
           <div style="font-size:11px;margin-bottom:6px">
             ${sum.count} bewertete Züge · Ø Abweichung vom Bestzug:
-            <strong>${sum.avg_delta_win_pp.toFixed(1)} pp</strong> ·
+            <strong>${sum.avg_delta_win_pp === null ? '-' : `${sum.avg_delta_win_pp.toFixed(1)} pp`}</strong> ·
             Top-1: <strong>${(sum.top1_rate*100).toFixed(0)}%</strong> ·
             Top-3: <strong>${(sum.top3_rate*100).toFixed(0)}%</strong>
           </div>
