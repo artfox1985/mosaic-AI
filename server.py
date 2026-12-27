@@ -83,6 +83,25 @@ try:
 except ImportError:
     pass
 
+_LOCAL_ORIGIN = _re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
+
+
+@app.before_request
+def _reject_foreign_pages():
+    """CORS verbietet einer fremden Webseite nur, die ANTWORT zu lesen; ein einfacher POST ohne Vorabfrage lief trotzdem und
+    startete eine neue Partie (Review 2026-12-28 Nr. 8). Erlaubt: dieselbe Adresse (auch im Heimnetz) und lokale
+    Urspruenge. Anfragen ohne diese Kopfzeilen (Werkzeuge, Tests) kommen nicht aus einer fremden Seite."""
+    if not request.path.startswith("/api/"):
+        return None
+    origin = request.headers.get("Origin")
+    if origin:
+        foreign = not _LOCAL_ORIGIN.match(origin) and origin.split("://", 1)[-1] != request.host
+    else:
+        foreign = request.headers.get("Sec-Fetch-Site") == "cross-site"
+    if foreign:
+        return jsonify({"ok": False, "error": "Anfrage von einer fremden Webseite abgelehnt."}), 403
+    return None
+
 # ── MIME-Types fix (besonders Windows) ───────────────────────────────────────
 # Auf Windows liest Pythons mimetypes-Modul die Registry, wo .js oft OHNE
 # charset=utf-8 registriert ist → Multibyte-Zeichen zerbrechen. Wir erzwingen
@@ -1152,13 +1171,21 @@ def new_game():
     # Spielerprofile: aufgeloeste Profil-Daten (fuer sofortige Rating-Anzeige
     # im Frontend ohne Extra-Request) + KI-Elo-Anker (falls gegen KI gespielt
     # wird) -- Schaetzwerte (is_estimate=True) markiert das Frontend mit "~".
-    response['profile_p0'] = _pp.get_profile(_profile_p0) if _profile_p0 else None
-    response['profile_p1'] = _pp.get_profile(_profile_p1) if _profile_p1 else None
+    response.update(_rating_payload())
+    return jsonify(response)
+
+
+def _rating_payload() -> dict:
+    """Profile, KI-Anker und "ungewertet" der laufenden Partie: beim Start und nach einem Neuladen der Seite."""
+    response = {
+        'profile_p0': _pp.get_profile(_profile_p0) if _profile_p0 else None,
+        'profile_p1': _pp.get_profile(_profile_p1) if _profile_p1 else None,
+    }
     # Coach-Stufe 3 macht die Partie schon ab Start ungewertet (s.o.) --
     # Frontend zeigt das persistente "ungewertet"-Badge dann sofort, ohne
     # auf einen Tipp-Klick zu warten.
     response['hints_used'] = _hints_used_this_game
-    if ai_enabled:
+    if _ai_player is not None:
         ai_identity = _ai_model or "Heuristik"
         ai_elo, ai_is_estimate, ai_node = _ai_anchor()
         response['ai_rating'] = {
@@ -1166,7 +1193,7 @@ def new_game():
             "elo": round(ai_elo, 1) if ai_elo is not None else None,
             "is_estimate": ai_is_estimate,
         }
-    return jsonify(response)
+    return response
 
 
 @app.route('/api/debug/replay_log', methods=['POST'])
@@ -2013,6 +2040,8 @@ def ai_config():
         "sims": _ai_sims,
         "model": _ai_model or "heuristic",
         "level": _level_opponent.level.id if _level_opponent else None,
+        "teacher_level": _teacher_level,
+        **(_rating_payload() if _rust is not None else {}),
     })
 
 

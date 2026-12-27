@@ -24,7 +24,7 @@ _TOOLS = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_TOOLS))
 sys.path.insert(0, str(_TOOLS / "probes"))
 
-from block_stats import block_means, block_t  # noqa: E402
+from block_stats import block_means, block_t, cluster_se  # noqa: E402
 
 
 class BlockMeans(unittest.TestCase):
@@ -61,6 +61,20 @@ class BlockT(unittest.TestCase):
         _, m, t = block_t([1, 1, 1, 1, 1, 3, 3, 3, 3, 3], 5)
         self.assertEqual(m, 2.0)
         self.assertGreater(t, 0.0)
+
+
+class ClusterSe(unittest.TestCase):
+    def test_equal_blocks_match_the_se_of_block_means(self):
+        values, blocks = [1, 3, 2, 6, 5, 9, 0, 2], [0, 0, 1, 1, 2, 2, 3, 3]
+        means = block_means(values, 2)
+        m = sum(means) / 4
+        expected = (sum((x - m) ** 2 for x in means) / 3 / 4) ** 0.5
+        se, k = cluster_se(values, blocks)
+        self.assertEqual(k, 4)
+        self.assertAlmostEqual(se, expected)
+
+    def test_single_block_has_no_se(self):
+        self.assertEqual(cluster_se([1.0, 2.0], [0, 0]), (None, 1))
 
 
 class AllThreeCallersShareTheRule(unittest.TestCase):

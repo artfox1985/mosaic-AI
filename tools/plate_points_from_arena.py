@@ -61,7 +61,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from block_stats import block_means  # noqa: E402
+from block_stats import block_means, cluster_se  # noqa: E402
 
 BASIS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASIS / "tools"))
@@ -267,7 +267,7 @@ def has_side_names(games: list[dict]) -> bool:
     return False
 
 
-def paired_diff(pairs: dict, a: str, b: str, getter) -> dict:
+def paired_diff(pairs: dict, a: str, b: str, getter, block: int | None = None) -> dict:
     """Gepaarte Differenz A minus B, gemittelt JE PAAR, dann ueber die Paare.
 
     `paare` bildet `pair_index` auf die Partien des Paares ab; jede Partie
@@ -278,8 +278,11 @@ def paired_diff(pairs: dict, a: str, b: str, getter) -> dict:
 
     `hole(rec)` gibt den Wert oder None; eine Partie, in der einer der beiden
     Werte fehlt, faellt aus (Waechter, keine Auswahl: die Wertungsplatten sind
-    seed-bestimmt und damit immer beidseitig aktiv)."""
-    per_pair, n_games = [], 0
+    seed-bestimmt und damit immer beidseitig aktiv).
+
+    Mit `block` (Paare je Block) kommen `se_block` und `n_bloecke` dazu; der Block eines Paares ist
+    `pair_index // block`, wie in `pool_arena_cells.py`. `se` bleibt die SE ueber die Paare."""
+    per_pair, pair_keys, n_games = [], [], 0
     for _pk, pair_games in pairs.items():
         diffs = []
         for ge in pair_games:
@@ -292,14 +295,17 @@ def paired_diff(pairs: dict, a: str, b: str, getter) -> dict:
             diffs.append(va - vb)
         if diffs:
             per_pair.append(sum(diffs) / len(diffs))
+            pair_keys.append(_pk)
             n_games += len(diffs)
     s = stat(per_pair)
     s["n_paare"] = s.pop("n")
     s["n_partien"] = n_games
+    if block and per_pair and all(isinstance(k, int) for k in pair_keys):
+        s["se_block"], s["n_bloecke"] = cluster_se(per_pair, [k // block for k in pair_keys])
     return s
 
 
-def model_report(artifact: dict, games: list[dict]) -> dict:
+def model_report(artifact: dict, games: list[dict], block: int | None = None) -> dict:
     """Kennzahlen JE MODELL ueber beide Bretter/Orientierungen, plus die
     gepaarte Differenz je Modellpaar."""
     by_model: dict[str, list[dict]] = {}
@@ -390,11 +396,11 @@ def model_report(artifact: dict, games: list[dict]) -> dict:
                                   "1,96*SE ueber die Paare",
                "felder": {}, "je_kriterium": {}}
         for f in FELDER:
-            paired["felder"][f] = paired_diff(pairs, a, b, lambda r, f=f: r[f]) | {
+            paired["felder"][f] = paired_diff(pairs, a, b, lambda r, f=f: r[f], block) | {
                 "einheit": EINHEIT[f] + " (A minus B)"}
         for k in criteria:
             d = paired_diff(pairs, a, b,
-                            lambda r, k=k: r["je_kriterium"].get(k))
+                            lambda r, k=k: r["je_kriterium"].get(k), block)
             if d["n_paare"]:
                 paired["je_kriterium"][k] = d | {
                     "einheit": "Punkte je Partie (A minus B), nur Partien mit "
@@ -409,6 +415,11 @@ def _z(s: dict, key: str = "mittel", width: int = 8, nk: int = 2,
     if v is None:
         return f"{'--':>{width}}"
     return f"{v:>{width}.{nk}f}" if not vorz else f"{v:>+{width}.{nk}f}"
+
+
+def _block_z(s: dict) -> str:
+    se = s.get("se_block")
+    return f"  Block-z {s['mittel'] / se:>+5.1f} ({s['n_bloecke']} Bloecke)" if se else ""
 
 
 def print_model_report(rep: dict, source: str) -> None:
@@ -467,7 +478,7 @@ def print_model_report(rep: dict, source: str) -> None:
         ci = (f"[{s['ci95'][0]:>+8.3f}, {s['ci95'][1]:>+8.3f}]"
               if s["ci95"] else f"{'--':>22}")
         print(f"{f:<16} {s['n_paare']:>7} {s['n_partien']:>9} "
-              f"{_z(s, width=9, nk=3, vorz=True)} {ci:>22}")
+              f"{_z(s, width=9, nk=3, vorz=True)} {ci:>22}{_block_z(s)}")
     if paired["je_kriterium"]:
         print(f"\nGEPAART je Kriterium ({paired['a']} minus {paired['b']}):")
         for k, s in paired["je_kriterium"].items():
@@ -475,7 +486,7 @@ def print_model_report(rep: dict, source: str) -> None:
                   if s["ci95"] else "--")
             print(f"  {k[:24]:<26} nPaare={s['n_paare']:>4} "
                   f"nPartien={s['n_partien']:>4} "
-                  f"{_z(s, width=8, nk=3, vorz=True)}  KI {ci}")
+                  f"{_z(s, width=8, nk=3, vorz=True)}  KI {ci}{_block_z(s)}")
 
 
 def write_out(a, model_reports: dict, legacy: dict,
@@ -545,7 +556,7 @@ def main() -> None:
         # Nutzer nicht ausdruecklich ein Brett gewaehlt hat. Ein `@seite`
         # bleibt das aeltere, engere Verlangen und schlaegt durch.
         if seite is None and has_side_names(games):
-            rep = model_report(head, games)
+            rep = model_report(head, games, a.block)
             rep["artefakt"] = pf.name
             model_reports[k] = rep
             continue

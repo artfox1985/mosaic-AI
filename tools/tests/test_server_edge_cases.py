@@ -60,6 +60,25 @@ class ServerEdgeCases(unittest.TestCase):
     def snapshot(self):
         return (server._rust, server._game_log_path, server._profile_p0, server._game_rated)
 
+    # Review 2026-12-28 Nr. 8
+    def test_foreign_page_cannot_start_a_game(self):
+        before = self.snapshot()
+        for headers in ({"Origin": "https://evil.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}):
+            resp = self.client.post("/api/new_game", data="x", content_type="text/plain", headers=headers)
+            self.assertEqual(resp.status_code, 403, headers)
+            self.assertEqual(self.snapshot(), before, headers)
+        for origin in ("http://localhost", "http://127.0.0.1:5000"):
+            self.assertTrue(self.client.get("/api/state", headers={"Origin": origin}).get_json()["ok"], origin)
+
+    # Review 2026-12-28 Nr. 7
+    def test_ai_config_carries_what_a_reload_needs(self):
+        r = self.post("/api/new_game", {"names": ["A", "B"], "ai_enabled": True, "level": 1, "teacher_level": 2})
+        self.assertTrue(r["ok"], r)
+        cfg = self.client.get("/api/ai/config").get_json()
+        self.assertEqual(cfg["teacher_level"], 2)
+        for key in ("profile_p0", "profile_p1", "hints_used", "ai_rating"):
+            self.assertEqual(cfg[key], r[key], key)
+
     # Befund 8 / 12
     def test_bad_new_game_leaves_running_game_untouched(self):
         before = self.snapshot()

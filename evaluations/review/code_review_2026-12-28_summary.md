@@ -26,3 +26,16 @@ Netz-Eingaenge und Inferenz: kein Fund. Suchkern (Perspektive, Zufallsknoten, Ha
 **Nicht gelesen:** JSON-Pfad des Encoders in `features.rs`, `round_transition_deep.rs`, `chip_stage.rs`, `chip_policy.rs`, `entity_row_info.rs`, `stage3.rs`,
 `search_common`, `tools/frozen_champion_worker.py`, `tools/build_cache_parallel.py`, mehrere Merkmals- und Verlustmodule in `engine/py`, die meisten
 Sonden. `train.py`, `lib.rs`, `py.rs` und `static/js/app.js` nur in Teilen. `envelope.rs` ausgelassen, weil es zurueckgebaut wird.
+
+## Behebung (Nutzer 2026-12-28: "Ja, beheben")
+
+- **Behoben und geprueft:** Nr. 1, 6, 7 (im Browser an einem eigenen Testserver nachgestellt: Ueberspringen, Neuladen vor der Wahl,
+  Neuladen im Stapelzug vor und nach dem Aufhoeren), Nr. 8 (`tools/tests/test_server_edge_cases.py`), Nr. 9 (`se_block`,
+  `cluster_se` in `tools/block_stats.py`), Nr. 11. Dazu die Beschriftung "Standard: H/V/D": stehen bleiben die drei ausgelosten Platten.
+- **Geschrieben, wartet auf Bau und Rust-Tests:** Nr. 2, 3, 5, 12, 13. Zu Nr. 5: Platten und Marken zaehlen immer gemeinsam hoch, die Zahl
+  ist also exakt aus `tokens_used` ablesbar.
+- **Nr. 10, Festlegung:** die Rundenbloecke bleiben bei 4 Epochen, jetzt ausdruecklich als `BlockEpochs` in
+  `tools/chains/entity_block_stages.ps1` (auch g4-b20 lief so).
+- **Nr. 4, Richtigstellung:** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, eine Korrektur aendert ihn nicht. Betroffen sind die
+  lebende Heuristik (Stufe 1 der Oberflaeche) und die Drift-Pruefung, die sie mit dem Anker vergleicht. Offen.
+- **Nr. 9, Wirkung an t142:** ueber 40 Bloecke bleiben die Aussagen (Eckplatten z +2,7, Vertikale +2,9, Aeussere +2,6; Margin +0,2).

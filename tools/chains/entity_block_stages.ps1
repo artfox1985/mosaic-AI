@@ -13,6 +13,9 @@ function Get-EntityBlockPlan {
         [Parameter(Mandatory = $true)][string]$ValList,
         [Parameter(Mandatory = $true)][string]$Device,
         [Parameter(Mandatory = $true)][int]$Bound,
+        # Epochen JEDER Blockstufe, unabhaengig von den Epochen des Rumpfs (auch g4-b20 lief so). `lr_t_max` kommt
+        # dagegen aus dem Rezept: bei Rezept 8 / T_max 8 endet die Stufe auf halber Lernrate.
+        [int]$BlockEpochs = 4,
         [Parameter(Mandatory = $true)][string]$ParityGlob  # Korpus mit hidden_bonus_chip_kinds und pending_stage
     )
     $a1Name = "$($Name)_a1"
@@ -25,7 +28,7 @@ function Get-EntityBlockPlan {
         Target = "models/alphazero_$Name.pth"; FinalOut = "evaluations/artifacts/round_block_posttrain_$Name.json"
         Onnx = "models/alphazero_$($Name)_leafeu.onnx"; Parity = "evaluations/artifacts/entity_native_margin_parity_$Name.json"
     }
-    $common = @("--recipe", $RecipePath, "--recipe-class", $RecipeClass, "--train-list", $TrainList, "--val-list", $ValList, "--device", $Device)
+    $common = @("--recipe", $RecipePath, "--recipe-class", $RecipeClass, "--train-list", $TrainList, "--val-list", $ValList, "--device", $Device, "--epochs", "$BlockEpochs")
     $probe = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoint", $Ckpt) + $common
     $p.A1Args = $probe + @("--out", $p.A1Out, "--save-checkpoint", $p.A1, "--save-version", $a1Name)
     $p.S1Args = $probe + @("--out", $p.Stage1Out, "--save-checkpoint", $p.Stage1, "--save-version", $stage1Name,

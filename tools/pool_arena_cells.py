@@ -51,8 +51,10 @@ def main() -> None:
             print("  ", "A" if name == d["name_a"] else "B", "voll", side["volle_spalten"], {x: round(k[x], 3) for x in COLUMN_KEYS})
         paired = list(load(prefix, tag, "plate_points")["modell_reports"].values())[0]["gepaart"]
         sign = 1 if paired["a"] == d["name_a"] else -1
+        if not any("se_block" in v for v in paired["felder"].values()):
+            print("   ACHTUNG: z der Felder ueber Paare statt Bloecke; plate_points_from_arena.py --block 5 neu laufen lassen")
         for key, v in list(paired["felder"].items()) + list(paired["je_kriterium"].items()):
-            by_field[key].append((sign * v["mittel"], v["se"], v["n_paare"]))
+            by_field[key].append((sign * v["mittel"], v.get("se_block") or v["se"], v["n_paare"]))
         rounds.append(load(prefix, tag, "rounds")["reports"][0])
     print("POOL", wins, describe(blocks_all))
     print("A minus B:")

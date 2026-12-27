@@ -150,6 +150,9 @@ def run_arm(env_name: str, value: str, model: str, net_sims: int, heur_sims: int
             raise RuntimeError(f"Arm {value} Block {block_idx} ({block_label}) "
                                f"rc={proc.returncode}: {proc.stderr[-2000:]}")
         block = json.loads(proc.stdout)
+        aborted = [(done + i, g.get("abort_reason")) for i, g in enumerate(block) if g.get("completed") is False]
+        if aborted:
+            raise RuntimeError(f"Arm {value} Block {block_idx} ({block_label}): UNVOLLSTAENDIGE Partien {aborted}, nicht gewertet")
         games.extend(block)
         # K1-Zaehler des Workers (stderr-Zeile, siehe paired_arena_arm_worker.py)
         for line in proc.stderr.splitlines():

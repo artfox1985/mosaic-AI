@@ -56,6 +56,23 @@ def block_means(values: list[float], block: int) -> list[float]:
     return out
 
 
+def cluster_se(values: list[float], blocks: list[int]) -> tuple[float | None, int]:
+    """SE des Mittels, wenn die Werte innerhalb eines Blocks zusammenhaengen; `blocks[i]` ist der Block von `values[i]`.
+
+    Bei gleich grossen Bloecken genau die SE der Blockmittel. Anders als diese bleibt sie richtig, wenn die Bloecke
+    verschieden viele Werte tragen (Punkte einer Wertungsplatte, die nur in manchen Partien aktiv ist).
+    """
+    sums: dict[int, float] = {}
+    n = len(values)
+    mean = sum(values) / n if n else 0.0
+    for v, b in zip(values, blocks, strict=True):
+        sums[b] = sums.get(b, 0.0) + v - mean
+    k = len(sums)
+    if k < 2:
+        return None, k
+    return math.sqrt(k / (k - 1) * sum(s * s for s in sums.values())) / n, k
+
+
 def block_t(values: list[float], block: int) -> tuple[list[float], float, float]:
     """Blockmittel, ihr Mittelwert und der t-Wert gegen 0.
 

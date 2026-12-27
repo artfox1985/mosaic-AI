@@ -149,6 +149,7 @@ def run_arena(competitors, games_per_matchup=100, threads=0, seed=None, chunk=10
                                   seed=base_seed + mi * 1_000_000 + chunk_idx,
                                   num_threads=threads)
             results = json.loads(raw)
+            reject_incomplete_games(results, done, base_seed + mi * 1_000_000 + chunk_idx)
             chunk_idx += 1
 
             for g in results:
@@ -268,6 +269,7 @@ def run_net_arena(model, net_sims=200, heur_sims=60, games=100, threads=0,
                                   n_games=n, seed=base_seed + chunk_idx,
                                   num_threads=threads, c=c, c_puct=c_puct)
         results = json.loads(raw)
+        reject_incomplete_games(results, done, base_seed + chunk_idx)
         chunk_idx += 1
 
         for g in results:
@@ -402,6 +404,7 @@ def run_net_vs_net(model_a, model_b, sims_a=200, sims_b=200, games=100,
                                          n_games=n, seed=base_seed + chunk_idx,
                                          num_threads=threads, c_puct_a=cp_a, c_puct_b=cp_b)
         results = json.loads(raw)
+        reject_incomplete_games(results, done, base_seed + chunk_idx)
         chunk_idx += 1
         for g in results:
             done += 1
@@ -478,6 +481,14 @@ def run_net_vs_net(model_a, model_b, sims_a=200, sims_b=200, games=100,
         avg_floor_gegner=floor[name_b] / done if done else None,
         zerozero_anteil=wins["ZeroZero"] / done if done else None,
     )
+
+
+def reject_incomplete_games(results, first_game_index, chunk_seed):
+    """Bricht den Lauf ab, wenn eine Partie nicht zu Ende gespielt wurde: ihr Stand ist kein Ergebnis."""
+    incomplete = find_incomplete_stage3_games(results, first_game_index, chunk_seed)
+    if incomplete:
+        raise RuntimeError(f"Arena: {len(incomplete)} UNVOLLSTAENDIGE Partie(n), nicht gewertet: {incomplete}. "
+                           f"Bisher gewertet: {first_game_index} Partien.")
 
 
 def find_incomplete_stage3_games(results, first_game_index, chunk_seed):

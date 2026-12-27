@@ -296,7 +296,7 @@ function adoptNewGame(d) {
   // hints_used=true kommt vom Server schon HIER, wenn Coach-Stufe 3 gewaehlt
   // wurde (automatisches Zug-Feedback nach jedem Zug) -- die Partie ist dann
   // von Anfang an ungewertet, kein Warten auf einen Tipp-Klick noetig.
-  RATING_INFO = {p0: d.profile_p0 || null, p1: d.profile_p1 || null, ai: d.ai_rating || null, unrated: !!d.hints_used};
+  adoptRatingInfo(d);
   if (d.teacher_level !== undefined) TEACHER_LEVEL = d.teacher_level;
   if (d.seed !== undefined) {
     window._gameSeed    = d.seed;
@@ -304,6 +304,11 @@ function adoptNewGame(d) {
     console.log(`🎲 Spiel gestartet | Seed: ${d.seed} | Log: ${d.log_file}`);
   }
   render();
+}
+
+// Profil- und KI-Elo der laufenden Partie, aus /new_game oder nach einem Neuladen aus /ai/config.
+function adoptRatingInfo(d) {
+  RATING_INFO = {p0: d.profile_p0 || null, p1: d.profile_p1 || null, ai: d.ai_rating || null, unrated: !!d.hints_used};
 }
 
 async function newGame() {
@@ -2656,8 +2661,12 @@ function openStackPicker() {
   // (ohne Display-Auswahl) und den ersten (Pflicht-)Zug sofort ziehen -- laut
   // Regelwerk muss mind. 1x gezogen werden, sobald man sich fürs Ziehen
   // entschieden hat.
+  // Liegen schon gezogene Platten in der Hand (Seite mitten im Zug neu geladen),
+  // nur den Dialog wieder oeffnen: jede weitere Ziehung kostet einen Punkt.
+  const inHand = (S.pending_stack_draw || []).length > 0;
   openDomeModal(pi, -1, -1, /*stackOnly=*/true);
-  setTimeout(()=>{ stackPeekMore(); }, 50);
+  if(!inHand) setTimeout(()=>{ stackPeekMore(); }, 50);
+  else if(S.stack_draw_stopped) stackStopAndChoose();
 }
 
 function openDomeModal(pi, sr, sc, stackOnly=false) {
@@ -3556,6 +3565,15 @@ async function confirmScoringTiles() {
   }
 }
 
+// "Ueberspringen" laesst die Standardplatten stehen. Die KI muss danach genauso angestossen werden wie nach dem
+// Bestaetigen: ist sie Nicht-Startspieler, legt sie zuerst, und sonst stuende die Partie (Review 2026-12-28 Nr. 1).
+async function skipScoringTiles() {
+  document.getElementById('scoring-overlay').style.display='none';
+  if (AI_ENABLED) {
+    await aiDoStartTile();
+  }
+}
+
 async function aiDoStartTile() {
   // start_placed=true → bereits gelegt, nichts tun
   const aiPlayer = S.players[AI_PLAYER];
@@ -3985,6 +4003,10 @@ makeDraggable('scoring-overlay');
     } else {
       AI_ENABLED = false;
     }
+    if (aiData.ok) {
+      TEACHER_LEVEL = aiData.teacher_level || 0;
+      adoptRatingInfo(aiData);
+    }
 
     // 3. Verbrauchte Bonusplaettchen der laufenden Partie zurueckholen
     //    (rein clientseitige Spur, siehe trackChipGhosts) -- VOR dem ersten
@@ -3995,10 +4017,14 @@ makeDraggable('scoring-overlay');
     render();
     
     // 5. Stupser für die KI: Falls sie vor dem Reload dran war, muss sie jetzt ziehen!
-	if (AI_ENABLED && aiIsDue()) {
-    await triggerAIMove();
-  }
-    
+    // Fehlt noch eine Startplatte, ist das kein normaler KI-Zug: erst die Wahl der Wertungsplatten, dann die Startplatte.
+    if (!S.players.every(p => p.start_placed)) {
+      if (!S.scoring_confirmed && !S.players.some(p => p.start_placed)) await openScoringModal();
+      else if (AI_ENABLED) await aiDoStartTile();
+    } else if (AI_ENABLED && aiIsDue()) {
+      await triggerAIMove();
+    }
+
   } else {
     // Kein aktives Spiel gefunden
     openNewGameModal();
