@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; **Champion g4-b20 gegen Tessa, beide ohne Suche: 347 : 53, +326 Elo, rund 1467 (par.15)**; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), gegen sich selbst mit voller Suche aber 104 : 296, -182 Elo (par.21); **mit 25 Simulationen 305 : 95, +203 Elo, liegt in der Luecke zwischen Stufe 4 und 5 (par.20)**. Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: Nutzer-Entscheid offen: g4 mit 25 Simulationen als eigene Stufe (par.20); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, g4 mit 25 Simulationen rund 1875 (par.20, gemessen an g4-b19), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: Kante der Stufe 5 am Champion g4-b20 mit 25 Simulationen, bis dahin Partien ungewertet (par.22) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1341,3 +1341,52 @@ Spezialfelder -0,4, Aeussere -0,3, Diagonale +0,1, Farbenreiche +0,0) enthaelt d
 1,0 / 1,7 / 1,9 / 2,4 / 1,8 Punkte), die Endwertung traegt 1,4 bei. Er ist aehnlich gross wie bei Tessa (-11,96, anderer Aufbau in Runde 5). Der Vergleich ueber
 Tessa hatte den Abstand verdeckt: dort gewinnen beide Suchmengen rund neun von zehn Partien. Ein Netz-Seed, gemessen an g4-b19, nicht am Champion.
 Artefakte `level_nosearch_t163_*`; Laufzeit 2.435 s, 14 Threads, GEBREMST durch das Training g4-b05.
+
+## par.22 BAU: sechs Stufen in der GUI (Nutzer 2026-12-27: *"experten einstellung brauchen wir nicht. dann will ich eine grafik die demonstriert was leicht und schwer bedeutet. mach die 6 stufen. dafür haben wir ja den champ mit weniger sims"*)
+
+| Stufe | Name | Gegner | Elo | Partie gewertet |
+| --- | --- | --- | --- | --- |
+| 1 | Einsteiger | Heuristik @150 | 1000 | ja |
+| 2 | Leicht | Tessa `v35-b16` ohne Suche | 1141 | ja |
+| 3 | Mittel | Champion g4-b20s2 ohne Suche | 1467 | ja |
+| 4 | Schwer | Tessa mit Suche @400 | 1672 | ja |
+| 5 | Experte | Champion mit 25 Simulationen (alle Budgets durch 16) | rund 1875 | **nein** |
+| 6 | Meister | Champion mit voller Suche @400 | 2211 | ja |
+
+Damit ist der offene Entscheid aus par.20 gefallen. Die Namen sind ein Vorschlag, den der Nutzer in der Fuenfer-Fassung gesehen hat; "Experte" kam dazu.
+
+- **Eine Tabelle:** `difficulty_levels.LEVELS`; Server, Regler und Grafik (`/api/levels`, `static/js/difficulty.js`) lesen nur sie. Die freien Felder
+  fuer Netz und Simulationen sind aus dem Dialog entfernt; `model`/`sims` bleiben Parameter von `/api/new_game`. Die alten Presets sind zurueckgebaut.
+- **Grafik:** ein Balken je Stufe, Hoehe nach Elo, dazu zehn Punkte "gewinnt etwa n von 10 Partien gegen die Stufe darunter". n ist aus dem
+  Elo-Abstand GERECHNET (7, 9, 8, 8, 9), nicht je Nachbarpaar gemessen: 3 gegen 4 und 5 gegen 6 haben nicht direkt gespielt.
+- **Ohne Suche** spielt `level_player.py` ueber `FrozenWorkerEngine`, den Einstieg der Arena. `PyGame.ai_step_net_json` ist kein Ersatz: Suchmenge 0
+  findet keinen Zug, Suchmenge 1 trifft den Arena-Zug nur in 183 von 2.500 (Tessa) und 129 von 1.847 (Champion) Drafting-Entscheiden.
+- **Stufe 5 ohne ST** (Tiling-Aufzaehlung im Suchblatt), weil par.20 so gemessen hat; Stufe 6 spielt die GUI-Spec des Champions MIT ST
+  (Nutzer 2026-12-24), die 2211 stammen von der Form ohne ST.
+- **Wertung:** nur mit direkter Leiter-Kante. Stufe 5 hat am Champion keine. Wechselt der Champion, gelten die Kanten der Stufen 3 und 6 nicht mehr, die
+  Partien werden ungewertet, bis `MEASURED_CHAMPION` und die Zahlen neu gemessen sind.
+
+**Zwei Fallen, beide beim Pruefen gefunden und behoben:**
+
+1. **Falsches Netz.** Der Name `v35-b16` loest im Server auf `models/alphazero_v35-b16.onnx` auf. Das ist ein anderer Trainingsstand als das
+   eingefrorene Paket (dessen Quelle ist `..._brierbest.onnx`; SHA-256 9db69e82 gegen 68f2e058). Die Stufen nehmen Tessas Netz immer aus dem Paket.
+2. **Falscher Suchwert.** Tessas Spec nennt `floor_shaping_w` nicht. Die Engine nimmt dann die Umgebung, und dort steht im Server der Wert des
+   Champions (0 statt Default 0,3). `isolate_from_environment` nennt solche Felder ausdruecklich.
+
+**ERGEBNIS der Pruefung (2026-12-27, `tools/probes/level_server_fidelity.py`):** je Stufe eine ganze Partie ueber die Server-Endpunkte gegen dieselbe
+Partie in einem Prozess ohne Knoepfe mit den Spec-Dateien der Arenen. Verglichen ist der Hash des vollstaendigen Zustands nach jedem Schritt beider
+Spieler (Drafting und Tiling).
+
+| Stufe | Schritte | davon KI-Zuege im Drafting | Abweichungen | s je KI-Zug (max) |
+| --- | --- | --- | --- | --- |
+| 1 | 193 | 64 | 0 | 0,04 (0,17) |
+| 2 | 213 | 93 | 0 | 0,02 (0,05) |
+| 3 | 170 | 61 | 0 | 0,01 (0,02) |
+| 4 | 206 | 96 | 0 | 0,77 (1,61) |
+| 5 | 194 | 83 | 0 | 0,02 (0,04) |
+| 6 | 202 | 90 | 0 | 0,57 (4,60) |
+
+**Gegenprobe:** Stufe 4 ohne `isolate_from_environment` weicht ab, der Vergleich sieht den Fehler also. Zum Einstieg ohne Suche zusaetzlich 2.453 Zuege
+aus 22 Partien gegen den Arena-Worker, 0 Abweichungen. Eine Partie je Stufe zeigt gleiche Bauform, keine Spielstaerke. Bei Stufe 1 laufen beide Seiten
+auf dem heutigen Wheel; dass die Heuristik dort dem eingefrorenen Anker gleicht, prueft die Anker-Invarianz, nicht dieser Lauf. Laufzeiten GEBREMST
+(Training und Arena daneben).

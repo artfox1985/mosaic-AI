@@ -39,7 +39,7 @@ def set_champion(name: str, dry_run: bool = False) -> Path:
         return champion_path
     champion_path.write_text(name + "\n", encoding="utf-8")
     print(f"Champion gesetzt: {old!r} -> {name!r} ({champion_path}).")
-    print("Wirkt erst nach einem Server-Neustart (DIFFICULTY_PRESETS wird beim Modul-Import gelesen).")
+    print("Wirkt erst nach einem Server-Neustart (champion.txt wird beim Modul-Import gelesen).")
     return champion_path
 
 

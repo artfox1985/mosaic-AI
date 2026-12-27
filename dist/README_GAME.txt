@@ -44,25 +44,23 @@ rule; if you hit a technical passage, you can safely skip it.
 
 AI STRENGTH
 -----------
-There are no preset difficulty levels yet — they are on the roadmap. Instead,
-the "Gegen KI spielen" (play against AI) dialog exposes the two raw controls:
+Switch on "Gegen den Computer spielen" (play against the computer) in the new
+game dialog and pick one of six levels with the slider:
 
-- "Modell-Version" (model version): which opponent plays. Leave it at the
-  default for the bundled champion network, or type "heuristic" to face the
-  handcrafted heuristic AI instead — clearly weaker, and it needs no network.
-- "Simulationen" (simulations): how much the AI thinks per move. Default 400
-  is full strength; lower numbers play faster and somewhat weaker.
+  1  Einsteiger   simple rules, only a short look ahead
+  2  Leicht       Tessa (an older network), plays on instinct
+  3  Mittel       Sumsi (the current champion), plays on instinct
+  4  Schwer       Tessa, thinking ahead
+  5  Experte      Sumsi, thinking ahead a little
+  6  Meister      Sumsi, thinking ahead at full strength
 
-Fair warning if you are looking for an easy game: turning the simulations
-down does NOT give you a beginner opponent. The final round is played by an
-exact solver rather than the network, so the AI's endgame stays essentially
-perfect at any setting. Real difficulty levels — ones that also dial back the
-endgame and let the AI make plausible human-sized mistakes — are planned but
-not built yet.
+The bars show the playing strength (Elo) of each level. The ten dots show how
+many out of ten games a level is expected to win against the one below it.
+Level 5 is not rated for player profiles yet.
 
 TEACHER MODE
 ------------
-When you start a game in "Gegen KI spielen" (play against the AI) mode, you
+When you start a game in "Gegen den Computer spielen" (play against the computer) mode, you
 can additionally pick a teacher level:
 - Off:              no help (default).
 - Candidates:       a "💡 Tipp" button in the top bar highlights the best

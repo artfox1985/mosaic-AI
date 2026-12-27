@@ -47,6 +47,7 @@ from flask import Flask, request, jsonify, send_from_directory
 import threading
 from config import MODELS_DIR
 import player_profiles as _pp
+import tutorial_video
 
 # Frozen-Modus (PyInstaller onedir, Task #96): static/-Daten liegen neben der
 # EXE (sys._MEIPASS), nicht relativ zu __file__ -- Bestandsverhalten (Dev)
@@ -64,6 +65,7 @@ except ImportError:
 
 STATIC_DIR = APP_DIR / 'static'
 app = Flask(__name__, static_folder=str(STATIC_DIR))
+tutorial_video.register(app, APP_DIR)
 try:
     from flask_cors import CORS
     # Code-Review 2026-09-26 Befund 21: `CORS(app)` ohne Argumente liess JEDE
@@ -115,6 +117,7 @@ ELO_LOG_DIR.mkdir(parents=True, exist_ok=True)
 # ── KI-Konfiguration ─────────────────────────────────────────────────────────
 _ai_player   = None        # 0 oder 1 — welcher Spieler ist die KI
 _ai_sims     = 300         # MCTS-Basis-Simulationen der Rust-KI
+_level_opponent = None     # Gegner der gewaehlten Schwierigkeitsstufe (difficulty_levels.py); None = freie Wahl per API
 _ai_model    = None        # None = Heuristik; sonst Versionsname (z.B. "v8") -> Netz-Modus
 _ai_c_puct   = 1.5         # PUCT-Konstante im Netz-Modus (Standard wie net_mcts.rs)
 _last_ai_log = None        # voller Such-Trace des zuletzt gespielten KI-Drafting-Zugs
@@ -221,6 +224,7 @@ _CHAMPION_MODEL = _load_champion_model()
 # Fassungen zwoelf Felder hinter `net_mcts.rs::KNOWN_FIELDS`.
 from spec_env import SPEC_TO_ENV as _SPEC_TO_ENV, apply_spec_env as _apply_spec_env
 import champion_gui_spec as _cgs
+import difficulty_levels as _levels
 
 
 def _resolve_champion_spec(name: str):
@@ -277,7 +281,7 @@ def _apply_champion_spec_env(name: str) -> None:
               + ", ".join(bericht["unbekannt"]))
 
 
-# Volle Staerke der GUI ("expert"/_default): ab dieser Basis gilt die Sims-Zuteilung der Arena.
+# Volle Staerke des Champions: ab dieser Basis gilt die Sims-Zuteilung der Arena.
 ARENA_BASE_SIMS = 400
 
 
@@ -285,8 +289,8 @@ def _champion_spec_for_sims() -> dict | None:
     """Spec des Champions, wenn die laufende Partie ihn mit voller Staerke spielt; sonst None.
 
     Nutzer 2026-12-24 ("die gui auf den hauptentscheid anpassen"): die GUI sucht mit denselben Sims
-    je Knotenart wie die Arena (Hauptentscheid 565) statt pauschal 400. Die schwaecheren Stufen
-    (60/150 Sims) behalten ihren eigenen Wert, sonst waeren sie keine schwaecheren Stufen mehr."""
+    je Knotenart wie die Arena (Hauptentscheid 565) statt pauschal 400. Gilt nur
+    fuer die freie Wahl per API; eine Stufe rechnet ihre Sims selbst (`LevelOpponent.step_sims`)."""
     if _CHAMPION_SIDE_SPEC_PATH is None or _ai_model != _CHAMPION_MODEL or _ai_sims != ARENA_BASE_SIMS:
         return None
     return _json.loads(_CHAMPION_SIDE_SPEC_PATH.read_text(encoding="utf-8"))
@@ -294,6 +298,8 @@ def _champion_spec_for_sims() -> dict | None:
 
 def _net_step_sims() -> int:
     """Sims des anstehenden Netz-Entscheids (auch fuer die Analyse-Anzeige derselben Stellung)."""
+    if _level_opponent is not None:
+        return _level_opponent.step_sims(_rust_state())
     spec = _champion_spec_for_sims()
     return _ai_sims if spec is None else _cgs.arena_sims(_rust_state(), spec, _ai_sims)
 
@@ -318,26 +324,12 @@ def _attach_champion_spec(game, model_name) -> str | None:
         return f"Champion-Spec {_CHAMPION_SIDE_SPEC_PATH.name} nicht ladbar ({e}) -- Env-Defaults gelten."
     return None
 
-# Difficulty Presets — Format: {"model": "<version>", "sims": <int>}
-DIFFICULTY_PRESETS = {
-    # medium/hard/expert/_default zeigen alle auf denselben amtierenden
-    # Champion (nur die Sim-Zahl unterscheidet die Staerke) -- der Name
-    # kommt dynamisch aus `models/champion.txt`, s.o. `_load_champion_model`.
-    "easy":   {"model": "heuristic",     "sims": 60},
-    "medium": {"model": _CHAMPION_MODEL, "sims": 60},
-    "hard":   {"model": _CHAMPION_MODEL, "sims": 150},
-    "expert": {"model": _CHAMPION_MODEL, "sims": 400},
-    "_default": {"model": _CHAMPION_MODEL, "sims": 400},
-}
 
-def _resolve_difficulty(difficulty: str, model: str = None, sims: int = None) -> dict:
-    """Löst Schwierigkeit auf: explizite Parameter > Preset > _default."""
-    if model is not None and sims is not None:
-        return {"model": model, "sims": sims}
-    preset = DIFFICULTY_PRESETS.get(difficulty)
-    if preset is not None:
-        return preset
-    return DIFFICULTY_PRESETS["_default"]
+def _ai_anchor():
+    """(Elo, geschaetzt?, Knoten) des laufenden KI-Gegners."""
+    if _level_opponent is not None:
+        return _level_opponent.rating_anchor(_pp.estimate_ai_anchor)
+    return _pp.estimate_ai_anchor(_ai_model or "Heuristik", _ai_sims)
 
 
 def _inside_models_dir(p: Path) -> bool:
@@ -925,17 +917,26 @@ def debug_page():
     return send_from_directory(STATIC_DIR, 'debug.html')
 
 
+def _make_level_opponent(game, level):
+    return _levels.LevelOpponent(_mr, game, level, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+
+
+@app.route('/api/levels', methods=['GET'])
+def get_levels():
+    """Schwierigkeitsstufen fuer den Dialog "Neues Spiel" (eine Tabelle: `difficulty_levels.LEVELS`)."""
+    return jsonify({"ok": True, **_levels.levels_payload()})
+
+
 @app.route('/api/new_game', methods=['POST'])
 @_with_ai_lock
 def new_game():
-    global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path
+    global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path, _level_opponent
     global _teacher_level, _teacher_sims, _teacher_coach_sims, _teacher_history, _teacher_cache
     global _profile_p0, _profile_p1, _game_rated, _hints_used_this_game
     data = _json_body()
     names_raw  = data.get('names', ['Spieler 1', 'Spieler 2'])
     seed       = data.get('seed', None)
     ai_enabled = data.get('ai_enabled', False)
-    difficulty = data.get('difficulty', 'medium')
     ai_side    = data.get('ai_side', 1)   # 0 = KI ist P1, 1 = KI ist P2
 
     # Code-Review 2026-09-26 Befunde 4 und 22: alle Zahlen aus dem Rumpf
@@ -962,8 +963,13 @@ def new_game():
         ai_player_req = int(ai_side) if ai_enabled else None
         teacher_sims       = _capped_sims(data.get('teacher_sims', 800) or 800, "teacher_sims")
         teacher_coach_sims = _capped_sims(data.get('teacher_coach_sims', 400) or 400, "teacher_coach_sims")
-        preset = _resolve_difficulty(difficulty, model_raw, data.get('sims')) if ai_enabled else None
-        ai_sims_req = _capped_sims(preset.get('sims') or 100, "sims") if ai_enabled else None
+        # Stufe (GUI) oder freie Wahl ueber `model` und `sims` (nur API); eine genannte Stufe geht vor.
+        level, ai_sims_req = None, None
+        if ai_enabled and (data.get('level') is not None or model_raw is None):
+            level = _levels.get_level(data.get('level') or _levels.DEFAULT_LEVEL)
+            ai_sims_req = level.sims
+        elif ai_enabled:
+            ai_sims_req = _capped_sims(data.get('sims') or ARENA_BASE_SIMS, "sims")
     except (TypeError, ValueError, OverflowError) as e:
         return jsonify(err(f"Ungültige Eingabe: {e}"))
     if first_player_req is not None and first_player_req not in (0, 1):
@@ -1000,8 +1006,16 @@ def new_game():
 
     model_warning = None
     new_ai_model = None
-    if ai_enabled:
-        requested_model = preset.get('model')
+    new_level_opponent = None
+    if level is not None:
+        # Kein stiller Ersatz durch die Heuristik: eine Stufe spielt ihren Gegner oder gar nicht.
+        try:
+            new_level_opponent = _make_level_opponent(new_rust, level)
+        except Exception as e:
+            return jsonify(err(f"Stufe '{level.name}' kann nicht starten: {e}"))
+        new_ai_model = new_level_opponent.model
+    elif ai_enabled:
+        requested_model = model_raw
         model_path = _resolve_model_path(requested_model)
         if model_path is not None:
             try:
@@ -1041,6 +1055,9 @@ def new_game():
         "ai_player":    new_ai_player,
         "ai_model":     new_ai_model or "heuristic",
         "ai_sims":      new_ai_sims if ai_enabled else None,
+        "level":        level.id if level else None,
+        "level_name":   level.name if level else None,
+        "level_spec":   new_level_opponent.spec if new_level_opponent else None,
         "teacher_level":      teacher_level,
         "teacher_sims":       teacher_sims if teacher_level else None,
         "teacher_coach_sims": teacher_coach_sims if teacher_level == 3 else None,
@@ -1072,6 +1089,7 @@ def new_game():
     _rust, _rust_logged, _game_log_path = new_rust, 0, new_log_path
     _ai_debug_history = []
     _ai_player, _ai_model = new_ai_player, new_ai_model
+    _level_opponent = new_level_opponent
     _ai_sims = new_ai_sims
     _profile_p0, _profile_p1 = new_profile_p0, new_profile_p1
     _game_rated = False
@@ -1105,6 +1123,7 @@ def new_game():
     response['ai_enabled']  = ai_enabled
     response['ai_player']   = _ai_player
     response['ai_model']    = _ai_model or "heuristic"
+    response['level']       = level.id if level else None
     if model_warning:
         response['warning'] = model_warning
     response['log_file']    = _game_log_path.name
@@ -1124,7 +1143,7 @@ def new_game():
     response['hints_used'] = _hints_used_this_game
     if ai_enabled:
         ai_identity = _ai_model or "Heuristik"
-        ai_elo, ai_is_estimate, ai_node = _pp.estimate_ai_anchor(ai_identity, _ai_sims)
+        ai_elo, ai_is_estimate, ai_node = _ai_anchor()
         response['ai_rating'] = {
             "node": ai_node or f"{ai_identity}@{_ai_sims}",
             "elo": round(ai_elo, 1) if ai_elo is not None else None,
@@ -1152,7 +1171,7 @@ def debug_replay_log():
     Datei (`_replay`-Suffix). Das ist wichtig, wenn das Original ein
     Beweisstueck ist.
     """
-    global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path
+    global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path, _level_opponent
     global _teacher_level, _teacher_sims, _teacher_coach_sims, _teacher_history, _teacher_cache
     global _profile_p0, _profile_p1, _game_rated, _hints_used_this_game
 
@@ -1211,7 +1230,14 @@ def debug_replay_log():
     if model_raw is not None and not isinstance(model_raw, str):
         return jsonify(err(f"Log-Kopf: ai_model muss Text sein (war {model_raw!r})."))
     new_ai_model = model_raw if model_raw and model_raw != "heuristic" else None
-    if new_ai_model:
+    new_level_opponent = None
+    if header.get('level') is not None:
+        try:
+            new_level_opponent = _make_level_opponent(new_rust, _levels.get_level(header['level']))
+        except Exception as e:
+            return jsonify(err(f"Stufe aus dem Log-Kopf kann nicht starten: {e}"))
+        new_ai_model, new_ai_sims = new_level_opponent.model, new_level_opponent.level.sims
+    elif new_ai_model:
         model_path = _resolve_model_path(new_ai_model)
         if model_path is None:
             return jsonify(err(f"Netz '{new_ai_model}' aus dem Log-Kopf nicht gefunden."))
@@ -1236,6 +1262,7 @@ def debug_replay_log():
     _rust_logged = _rust.log_len()
     _ai_debug_history = []
     _ai_player, _ai_sims, _ai_model = ai_player_raw, new_ai_sims, new_ai_model
+    _level_opponent = new_level_opponent
     _teacher_level, _teacher_sims, _teacher_coach_sims = 0, 800, 400
     _teacher_history, _teacher_cache = [], {"key": None, "analysis": None}
     _profile_p0 = _profile_p1 = None
@@ -1816,7 +1843,7 @@ def _apply_elo_for_finished_game(state: dict) -> dict:
             out["note"] = "Kein Profil ausgewählt - Spiel ungewertet."
             return out
         ai_identity = _ai_model or "Heuristik"
-        ai_elo, ai_is_estimate, ai_node = _pp.estimate_ai_anchor(ai_identity, _ai_sims)
+        ai_elo, ai_is_estimate, ai_node = _ai_anchor()
         # Elo-Betrugsschutz (Nutzer 2026-08-06): GEWERTET wird nur gegen
         # Konfigurationen mit DIREKTER Arena-Kante (is_estimate=False).
         # Vorher wertete auch der Sims-Tier-SCHAETZWERT -- damit liess sich
@@ -1824,9 +1851,9 @@ def _apply_elo_for_finished_game(state: dict) -> dict:
         # @400-Staerke geschaetzt). Historien-Eintrag wird trotzdem
         # geschrieben (rated:false, Transparenz wie beim Tipp-Fall).
         if rated and ai_is_estimate:
-            out["note"] = (f"{ai_identity}@{_ai_sims} hat keinen direkten Arena-Anker "
+            out["note"] = (f"{ai_node or f'{ai_identity}@{_ai_sims}'} hat keinen direkten Arena-Anker "
                            f"(nur Schätzwert) - Spiel ungewertet. Gewertete Spiele nur "
-                           f"gegen verankerte Konfigurationen (z.B. @400).")
+                           f"gegen Gegner mit gemessener Stärke.")
             rated = False
             unrated_reason = _pp.UNRATED_NO_DIRECT_ANCHOR
         if ai_elo is None and rated:
@@ -1965,6 +1992,7 @@ def ai_config():
         "ai_player": _ai_player,
         "sims": _ai_sims,
         "model": _ai_model or "heuristic",
+        "level": _level_opponent.level.id if _level_opponent else None,
     })
 
 
@@ -1992,7 +2020,9 @@ def ai_move():
         return jsonify(err("Nicht der Zug der KI" if phase == "drafting"
                            else "Mensch ist noch am Tilen"))
     try:
-        if _ai_model is not None:
+        if _level_opponent is not None:
+            res = _level_opponent.step(_rust, _ai_c_puct)
+        elif _ai_model is not None:
             # Netz-Modus: kein Text-Trace (anders als Heuristik), dafür Priors+PUCT-Stats im debug-Dict.
             res = _json.loads(_rust.ai_step_net_json(_net_step_sims(), _ai_c_puct, True))
         else:
@@ -2040,10 +2070,13 @@ def ai_start_tile():
         # Noch nicht die KI dran (Nicht-Startspieler zuerst) → warten.
         return jsonify({"ok": True, "state": _rust_view_state(), "skipped": True})
     try:
-        spec = _champion_spec_for_sims()
-        # Ohne Champion-Spec bleibt es beim Default der Engine (300 Sims).
-        res = _json.loads(_rust.ai_start_tile_json(_ai_player) if spec is None else
-                          _rust.ai_start_tile_json(_ai_player, _cgs.arena_start_sims(spec, _ai_sims)))
+        if _level_opponent is not None:
+            res = _level_opponent.place_start_tile(_rust, _ai_player)
+        else:
+            spec = _champion_spec_for_sims()
+            # Ohne Champion-Spec bleibt es beim Default der Engine (300 Sims).
+            res = _json.loads(_rust.ai_start_tile_json(_ai_player) if spec is None else
+                              _rust.ai_start_tile_json(_ai_player, _cgs.arena_start_sims(spec, _ai_sims)))
     except Exception as e:
         return jsonify(err(str(e)))
     _flush_game_log()

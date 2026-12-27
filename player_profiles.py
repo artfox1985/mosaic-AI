@@ -100,7 +100,7 @@ def expected_score(rating_a: float, rating_b: float) -> float:
 _anchor_cache: dict | None = None
 
 # Sims-Tier-Diskont fuer KI-Gegner OHNE direkte Arena-Kante bei GENAU dieser
-# Sims-Zahl (z.B. DIFFICULTY_PRESETS "medium"/"hard" = Champion bei 60/150
+# Sims-Zahl (z.B. freie Wahl per API: Champion bei 60/150
 # Sims -- die Arena misst Champion-Kanten ausschliesslich bei 400 Sims).
 # GESCHAETZT, NICHT empirisch validiert -- im Projekt existieren keine
 # Sims-Sweep-Arena-Daten (gleiches Modell bei mehreren Sims-Stufen
@@ -242,7 +242,7 @@ def estimate_ai_anchor(identity: str, sims: int):
     sims_b=150 (statt player_b="Heuristik"), der einen eigenen Knoten
     "Heuristik@150@150" erzeugt, verschieden vom echten fixen Anker
     "Heuristik@150" (node_key("Heuristik", 150)). Solange `identity` hier
-    IMMER der reine Modellname ohne "@" ist (so wie es DIFFICULTY_PRESETS/
+    IMMER der reine Modellname ohne "@" ist (so wie es difficulty_levels.py/
     _ai_model in server.py liefern), betrifft das diese Funktion nicht."""
     for name in _ladder_identities(identity):
         found = _anchor_for_identity(name, sims)

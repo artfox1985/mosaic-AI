@@ -1570,3 +1570,22 @@ body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);pad
    der Musterreihe, solange deren Klick die vorgemerkte Fliese BESTAETIGT hat.
    Entfallen mit dem Gesten-Tausch (Nutzer 2026-09-09) -- bestaetigt wird jetzt
    am Kuppelfeld, und das pulsiert bereits ueber `.ds.pending-place`. */
+
+/* Schwierigkeit im Dialog "Neues Spiel" (static/js/difficulty.js): ein Farbton, die gewaehlte Stufe kraeftig,
+   alle anderen grau. */
+#ng-level-name{font-size:18px;font-weight:700;line-height:1.2}
+#ng-level-text{font-size:12px;color:var(--text2);min-height:32px;margin-top:2px}
+#ng-level-stairs svg{display:block;width:100%}
+.lv-step{cursor:pointer}
+.lv-bar{fill:var(--border2)}
+.lv-step:hover .lv-bar{fill:var(--text3)}
+.lv-step.on .lv-bar{fill:var(--blau)}
+.lv-val,.lv-no{font-size:11px;text-anchor:middle;fill:var(--text2)}
+.lv-step.on text{fill:var(--text);font-weight:700}
+#ng-level{display:block;width:calc(100% - 8.33% * 2 + 16px);margin:4px auto 0;height:28px;accent-color:var(--blau);cursor:pointer}
+.lv-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--text2)}
+.lv-hint{color:var(--text3)}
+#ng-level-wins{font-size:12px;min-height:36px;margin-top:8px}
+.lv-dots{display:flex;gap:5px;margin-bottom:5px}
+.lv-dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--border2)}
+.lv-dots i.won{background:var(--blau);border-color:var(--blau)}

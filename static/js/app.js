@@ -70,7 +70,9 @@ let AI_PLAYER   = 1;   // die KI ist immer Spieler 2 (Index 1)
 // EINE Stelle statt verstreuter Literale: der Name wandert ueber `names` in den
 // Log-Kopf, und die Auswertung nimmt ohnehin das strukturierte Feld `ai_player`,
 // nie den Namen -- Alt-Logs mit 'KI' bleiben damit lesbar.
+// Seit den Schwierigkeitsstufen nur noch der Rueckfall: der Gegner einer Stufe traegt seinen Namen aus /api/levels.
 const AI_DISPLAY_NAME = 'Sumsi';
+function chosenOpponentName() { return selectedDifficulty()?.opponent || AI_DISPLAY_NAME; }
 let AI_THINKING = false;
 
 // Lehrer-Modus (Task #97): 0=aus, 1=Kandidaten, 2=+Bewertungen, 3=+Coach-Feedback.
@@ -82,6 +84,8 @@ function setAIThinking(on) {
   AI_THINKING = on;
   let overlay = document.getElementById('ai-thinking-overlay');
   if (!overlay) return;
+  const name = S?.players?.[AI_PLAYER]?.name || AI_DISPLAY_NAME;
+  overlay.querySelector('.thinking-text').textContent = `${name} denkt`;
   overlay.style.display = on ? 'flex' : 'none';
 }
 
@@ -99,8 +103,6 @@ async function api(path, body=null) {
     throw new Error(`Server-Fehler (Code ${r.status}): ${text.substring(0, 150)}...`);
   }
 }
-
-let CURRENT_CHAMPION = null;   // vom Server geladener amtierender Champion (models/champion.txt)
 
 // Spielerprofile / Elo (Nutzer-Feature 2026-08-02). RATING_INFO haelt die
 // vom Server bei /new_game aufgeloesten Profile + KI-Anker fuer die LAUFENDE
@@ -136,7 +138,7 @@ function _ratingBadgeHTML(pi) {
       return ` <span class="rating-badge unknown" title="${t}">?</span>`;
     }
     const val = Math.round(ai.elo);
-    const title = `KI-Elo-Anker ${ai.node}${ai.is_estimate ? ' (geschätzt -- keine direkte Arena-Kante bei dieser Sims-Zahl)' : ''}`;
+    const title = `KI-Elo-Anker ${ai.node}${ai.is_estimate ? ' (geschätzt)' : ''}`;
     return ` <span class="rating-badge" title="${title}">${ai.is_estimate ? '~' : ''}${val}</span>`;
   }
   const prof = pi === 0 ? RATING_INFO.p0 : RATING_INFO.p1;
@@ -154,8 +156,7 @@ function _ratingBadgeHTML(pi) {
   if (AI_ENABLED && ai && (ai.elo == null || ai.is_estimate)) {
     const t = ai.elo == null
       ? `Kein Elo-Anker fuer ${ai.node} - diese Partie zählt nicht fürs Rating.`
-      : `${ai.node} ist nur ein Schätzwert (keine direkte Arena-Kante bei dieser `
-        + `Sims-Zahl) - diese Partie zählt nicht fürs Rating. Gewertet wird z.B. auf Stufe Experte.`;
+      : `Die Stärke von ${ai.node} ist nur geschätzt - diese Partie zählt nicht fürs Rating.`;
     return ` <span class="rating-badge unrated" title="${t}">ungewertet</span>`;
   }
   return ` <span class="rating-badge" title="Profil-Rating (Elo)">${Math.round(prof.rating)}</span>`;
@@ -163,16 +164,7 @@ function _ratingBadgeHTML(pi) {
 
 function openNewGameModal() {
   document.getElementById('newgame-overlay').style.display = 'flex';
-  // Modell-Feld beim Öffnen IMMER auf den aktuellen Champion setzen (Nutzer-
-  // Anstoss 2026-07-27) -- statt eines im HTML hart kodierten Versionsnamens,
-  // der bei jedem Champion-Wechsel veraltet waere.
-  api('/champion').then(d => {
-    if (d.ok && d.model) {
-      CURRENT_CHAMPION = d.model;
-      const el = document.getElementById('ng-model');
-      if (el) el.value = d.model;
-    }
-  }).catch(() => {});
+  loadDifficultyLevels();
   ngLoadProfiles();
 }
 
@@ -229,7 +221,7 @@ function ngUpdateStartLabels() {
   const p2nameEl = document.getElementById('ng-name-p2');
   const p2name  = (p2nameEl && p2nameEl.value.trim()) || 'Spieler 2';
   const p2label = document.getElementById('ng-start-p2-text');
-  if (p2label) p2label.textContent = aiOn ? AI_DISPLAY_NAME : p2name;
+  if (p2label) p2label.textContent = aiOn ? chosenOpponentName() : p2name;
   const p1label = document.getElementById('ng-start-p1-text');
   if (p1label) p1label.textContent = p1name;
 }
@@ -240,9 +232,7 @@ async function startNewGame() {
   const playerName = document.getElementById('ng-name').value.trim() || 'Spieler 1';
   const aiEnabled  = document.getElementById('ng-ai-toggle').checked;
   const p2NameEl   = document.getElementById('ng-name-p2');
-  const player2Name = aiEnabled ? AI_DISPLAY_NAME : ((p2NameEl && p2NameEl.value.trim()) || 'Spieler 2');
-  const model      = document.getElementById('ng-model').value.trim() || CURRENT_CHAMPION || 'v16_best';
-  const sims       = parseInt(document.getElementById('ng-sims').value) || 400;
+  const player2Name = aiEnabled ? chosenOpponentName() : ((p2NameEl && p2NameEl.value.trim()) || 'Spieler 2');
   const seedRaw    = document.getElementById('ng-seed').value.trim();
   const seed       = seedRaw === '' ? null : parseInt(seedRaw);
   const teacherLevel = aiEnabled ? parseInt(document.getElementById('ng-teacher-level').value) || 0 : 0;
@@ -275,8 +265,7 @@ async function startNewGame() {
     names:        [playerName, player2Name],
     ai_enabled:   aiEnabled,
     ai_side:      1,
-    model:        model,
-    sims:         sims,
+    level:        DIFFICULTY.selected,
     first_player: firstPlayer,
     teacher_level: teacherLevel,
     teacher_sims:  teacherSims,

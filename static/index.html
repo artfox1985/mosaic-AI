@@ -24,6 +24,7 @@
 	<button id="ki-debugger-btn" onclick="window.open('/debug','_blank')" class="btn">🔬 KI-Debugger</button>
     <button id="teacher-hint-btn" class="btn" style="display:none" onclick="requestHint()" title="Zeigt die Top-Kandidaten der Lehrer-Analyse auf dem Brett">💡 Tipp</button>
     <button onclick="downloadGameLog()" class="btn" title="Spiel-Log der aktuellen Partie herunterladen">📄 Log</button>
+    <button id="tutorial-btn" onclick="openTutorial()" class="btn" style="display:none" title="Erklärvideo zu Oberfläche und Spielregeln ansehen">🎬 Erklärvideo</button>
     <div id="game-seed-display" style="display:none;font-size:10px;color:var(--text3);margin-left:4px;align-self:center;white-space:nowrap"></div>
   </div>
 </div>
@@ -211,7 +212,7 @@
 </div>
 
 <div class="overlay" id="newgame-overlay" style="display:none">
-  <div class="modal" style="max-width:420px">
+  <div class="modal" style="max-width:420px;max-height:96vh;overflow-y:auto">
     <h3>🧩 Neues Spiel</h3>
 
     <div class="sep" style="margin:8px 0 12px"></div>
@@ -261,8 +262,8 @@
     <!-- KI Toggle -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
       <div>
-        <div style="font-size:12px;font-weight:600">Gegen Sumsi spielen</div>
-        <div style="font-size:10px;color:var(--text2)">AlphaZero als Gegner</div>
+        <div style="font-size:12px;font-weight:600">Gegen den Computer spielen</div>
+        <div style="font-size:10px;color:var(--text2)">Du bestimmst, wie stark er spielt</div>
       </div>
       <label style="position:relative;display:inline-block;width:40px;height:22px;cursor:pointer">
         <input type="checkbox" id="ng-ai-toggle" onchange="ngToggleAI()"
@@ -277,26 +278,17 @@
     <!-- KI-Einstellungen (nur sichtbar wenn KI aktiv) -->
     <div id="ng-ai-settings" style="display:none;margin-bottom:12px;padding:10px;
          background:var(--bg);border:1px solid var(--border);border-radius:8px">
-      <div class="lbl" style="margin-bottom:8px">KI-Einstellungen</div>
+      <!-- Schwierigkeit: gezeichnet von static/js/difficulty.js aus /api/levels -->
+      <div class="lbl" id="ng-level-no">Schwierigkeit</div>
+      <div id="ng-level-name"></div>
+      <div id="ng-level-text"></div>
+      <div id="ng-level-stairs"></div>
+      <input id="ng-level" type="range" min="1" max="6" step="1" aria-label="Schwierigkeit"
+             oninput="selectDifficulty(this.value)">
+      <div class="lv-ends"><span>leicht</span><span class="lv-hint">Zahl = Spielstärke (Elo)</span><span>schwer</span></div>
+      <div id="ng-level-wins"></div>
 
-      <div style="display:flex;gap:8px;margin-bottom:8px">
-        <div style="flex:1">
-          <div style="font-size:10px;color:var(--text2);margin-bottom:4px">Modell-Version <span style="color:var(--text3)">(oder „heuristic")</span></div>
-          <input id="ng-model" type="text" value="" placeholder="wird beim Öffnen automatisch auf den Champion gesetzt"
-            style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:5px;
-                   background:var(--bg2,#fff);color:var(--text);font-family:inherit;font-size:11px;box-sizing:border-box">
-        </div>
-        <div style="flex:1">
-          <div style="font-size:10px;color:var(--text2);margin-bottom:4px">Simulationen</div>
-          <input id="ng-sims" type="number" value="400" min="1" max="5000"
-            style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:5px;
-                   background:var(--bg2,#fff);color:var(--text);font-family:inherit;font-size:11px;box-sizing:border-box">
-        </div>
-      </div>
-
-      <div style="font-size:10px;color:var(--text2)">
-        Mehr Simulationen = Sumsi spielt stärker, aber langsamer.
-      </div>
+      <div class="sep" style="margin:10px 0"></div>
 
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer;font-size:11px">
         <input type="checkbox" id="ng-debug-toggle" checked style="cursor:pointer">
@@ -346,7 +338,7 @@
                border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:11px">
           <input type="radio" name="ng-start" id="ng-start-p2" value="1"
                  onchange="ngUpdateStartLabels()">
-          <span id="ng-start-p2-text">Sumsi / Spieler 2</span>
+          <span id="ng-start-p2-text">Spieler 2</span>
         </label>
         <label style="flex:1;display:flex;align-items:center;gap:6px;padding:7px 10px;
                border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:11px">
@@ -390,7 +382,9 @@
   </div>
 </div>
 
+<script src="/static/js/difficulty.js"></script>
 <script src="/static/js/app.js"></script>
+<script src="/static/js/tutorial.js"></script>
 
 </body>
 </html>
