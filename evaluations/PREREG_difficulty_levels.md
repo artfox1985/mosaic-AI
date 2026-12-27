@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), nahe am vollen g4; **mit 25 Simulationen 305 : 95, +203 Elo, liegt in der Luecke zwischen Stufe 4 und 5 (par.20)**; offen Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); t163 (100 gegen volle Suche, par.21) auswerten; Nutzer-Entscheid offen: g4 mit 25 Simulationen als eigene Stufe (par.20); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), gegen sich selbst mit voller Suche aber 104 : 296, -182 Elo (par.21); **mit 25 Simulationen 305 : 95, +203 Elo, liegt in der Luecke zwischen Stufe 4 und 5 (par.20)**; offen Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Nutzer-Entscheid offen: g4 mit 25 Simulationen als eigene Stufe (par.20); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1261,8 +1261,8 @@ Horizontale +0,8, Farbenreiche +0,2, Diagonale +0,1 (KI enthaelt 0).
 **Elo-Abstand +354** [301; 418] (95 Prozent, 5.000 Block-Ziehungen), mit Tessa bei 1672 also rund 2027 (Summe, Unsicherheit der Tessa-Zahl nicht eingerechnet).
 **Nach der Regel oben zulaessig** (z >= 3, unter 95 Prozent), aber der Schritt von Stufe 4 wird kaum kleiner: ein Viertel der Suche liegt nur wenig unter dem vollen
 g4 (rund 2100 bis 2200, andere Kanten). Zum Vergleich, mit anderem Netz, anderen Seeds und eingefrorenem Gegner: g4-b01 mit voller Suche 366 : 34, Margin +22,46
-(t132, `PREREG_entity_g4_experiment_plan.md`). Eine Stufe in der Mitte braeuchte deutlich weniger Suche; ungemessen. Wie viel 100 gegen 400 Simulationen beim
-selben Netz kosten, ist nicht direkt gespielt. Artefakte `level_nosearch_t153_*`; Laufzeit 4.376 s, 14 Threads, GEBREMST durch das Training g4-b20.
+(t132, `PREREG_entity_g4_experiment_plan.md`). Eine Stufe in der Mitte braeuchte deutlich weniger Suche (gemessen in par.20). **Berichtigt 2026-12-27 durch
+par.21:** "nur wenig unter dem vollen g4" stimmt nicht, direkt gegeneinander kosten 100 statt 400 Simulationen 182 Elo. Artefakte `level_nosearch_t153_*`; Laufzeit 4.376 s, 14 Threads, GEBREMST durch das Training g4-b20.
 
 ## par.20 Kante t154: g4-b19 mit 25 Simulationen gegen Tessa mit Suche (2026-12-27, registriert VOR dem Lauf)
 
@@ -1303,3 +1303,22 @@ ein Viertel der Suche am selben Netz? Par.19 zeigt es nur ueber Tessa, gegen die
   kein Unterschied nachgewiesen, NICHT gleich stark (bei einer SE um 1 erst ab rund 2 Punkten sichtbar).
 - **Vergleichswert:** Tessa @100 gegen @400 verlor -11,96 Punkte je Partie, KI [-15,97; -7,95], 50 Partien, in Runde 5 beide mit 400 (`PREREG_entity_g2_generation_sims.md` par.4c).
 - **Verbraucher:** Zuschnitt der Stufen. Fuer die Suchmenge des g5-Erzeugers folgt daraus allein nichts, dort zaehlt auch die Guete der Lernziele.
+
+**ERGEBNIS t163 (2026-12-27):** 400 Partien, 40 Bloecke zu 5 Paaren, Einheit Punkte je Partie.
+
+| Groesse | 100 Simulationen | volle Suche (@400) |
+| --- | --- | --- |
+| Siege | 104 (26,0 %) | 296 |
+| Eigene Punkte | 68,2 | 78,4 |
+| Margin | **-10,25** (SE 0,86, z -12,0) | |
+| Volle Reihen; lange Reihen vollendet / begonnen | 0,14; 3,04 / 3,98 | 0,36; 3,09 / 3,97 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,33 / 2,34 / 3,31 | 1,44 / 2,47 / 3,55 |
+| Strafleiste (Punkte) | 8,4 | 6,4 |
+
+Punkte je Wertungsplatte (100 minus volle Suche, gepaart): Horizontale -1,0, Vertikale -1,0, Eckplatten -0,6; bei den uebrigen fuenf (Mehrfarbige -0,5,
+Spezialfelder -0,4, Aeussere -0,3, Diagonale +0,1, Farbenreiche +0,0) enthaelt das KI 0.
+
+**Weniger Suche kostet deutlich: Elo-Abstand -182** [-220; -147] (95 Prozent, 5.000 Block-Ziehungen). Der Verlust faellt in jeder Runde an (Rundensaldo
+1,0 / 1,7 / 1,9 / 2,4 / 1,8 Punkte), die Endwertung traegt 1,4 bei. Er ist aehnlich gross wie bei Tessa (-11,96, anderer Aufbau in Runde 5). Der Vergleich ueber
+Tessa hatte den Abstand verdeckt: dort gewinnen beide Suchmengen rund neun von zehn Partien. Ein Netz-Seed, gemessen an g4-b19, nicht am Champion.
+Artefakte `level_nosearch_t163_*`; Laufzeit 2.435 s, 14 Threads, GEBREMST durch das Training g4-b05.
