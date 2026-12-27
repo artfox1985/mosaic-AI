@@ -1,14 +1,14 @@
-# Arbeitsanweisung: lambda-Sweep g4-b10 bis g4-b13 (zweite Maschine)
+# Arbeitsanweisung: lambda-Zusatzpunkt g4-b21 (zweite Maschine)
 
-Quelle: `evaluations/PREREG_entity_g4_lambda_sweep.md` par.7; bei Widerspruch gilt die Prereg. Verbindung: `docs/additional_machine.md`
+Quelle: `evaluations/PREREG_entity_g4_lambda_sweep.md` par.9; bei Widerspruch gilt die Prereg. Verbindung: `docs/additional_machine.md`
 Abschnitt 0, Weg A (Platzhalter HAUPTMASCHINE). Kein Commit, kein Push, `player_profiles.json` nicht anfassen. Bei jeder Abweichung:
-anhalten, nichts reparieren, melden.
+anhalten, nichts reparieren, melden. Die Zellen g4-b10 bis g4-b13 sind gelaufen und ausgewertet (par.8); ihre Dateien bleiben liegen.
 
 ## 1. Umfang
 
-Acht Trainings (vier Zellen zu je 2 Seeds, Grafikkarte) und acht Arenen zu 400 Partien gegen g4-b19 (CPU). Beide Teile laufen
-nebeneinander, jede Arena wartet auf ihr Training. Ein Rumpf auf 52.000 Partien dauerte hier am 2026-12-13 rund 47 bis 54 Minuten; die
-Stufen danach und die Arenen dieser Bauform sind hier nicht gemessen. Nach jeder fertigen Zelle ist ein Halt ohne Verlust moeglich.
+Zwei Trainings (Zelle g4-b21, 2 Seeds, Grafikkarte) und zwei Arenen zu 400 Partien gegen g4-b19 (CPU). Beide Teile laufen nebeneinander, jede
+Arena wartet auf ihr Training. Gemessen an g4-b10 bis g4-b13 auf dieser Maschine: Training 4.848 bis 7.948 s, Arena rund 3.400 s je Seed (10 Threads);
+daraus zusammen rund 3,6 bis 5,4 Stunden (HERLEITUNG).
 
 ## 2. Vorbereitung
 
@@ -19,7 +19,7 @@ Stufen danach und die Arenen dieser Bauform sind hier nicht gemessen. Nach jeder
    git merge --ff-only FETCH_HEAD
    ```
 
-2. **Dateien** (rund 5,8 GB zu holen, 5.215 Dateien nach Liste, alle per sha256 geprueft; vorhandene mit anderem Inhalt werden nur gemeldet):
+2. **Dateien:** alle Eingaben liegen vom Sweep noch dort, der Befehl prueft sie per sha256 (5.215 Dateien) und holt nur, was fehlt:
 
    ```
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g4_lambda_sweep.ps1 -Part fetch -Source \\HAUPTMASCHINE\mosaic-AI
@@ -42,7 +42,8 @@ Stufen danach und die Arenen dieser Bauform sind hier nicht gemessen. Nach jeder
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g4_lambda_sweep.ps1 -Part train -DryRun
 ```
 
-Erwartet: keine Zeile mit `WARNUNG` oder `FEHLER`, achtmal `Cache fehlt: False`.
+Erwartet: achtmal `schon fertig` (g4-b10 bis g4-b13), dann zweimal g4-b21 mit `Cache fehlt: False`, keine Zeile mit `WARNUNG` oder `FEHLER`.
+Erscheint eine der alten Zellen als neuer Lauf: anhalten und melden.
 
 ## 4. Start
 
@@ -53,23 +54,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g4_lambd
 ```
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g4_lambda_sweep.ps1 -Part arena -Threads 14
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g4_lambda_sweep.ps1 -Part arena -Threads 10
 ```
 
-Die Thread-Zahl darf an die Maschine angepasst werden (`docs/additional_machine.md` Abschnitt 0a); sie steht dann im Bericht.
+10 Threads wie im Sweep; eine andere Zahl steht dann im Bericht.
 
-**In der ersten Epoche der ersten Zelle pruefen:** der Cache-Schluessel `f7f09a74f516` wird bestaetigt, 9.880.549 Zustaende, und die Vorgabe
-`0.15,0.15,0.3,0.3,0.3` erscheint. Belegung des Grafikspeichers melden. Bricht der Lauf mit Speichermangel ab: anhalten, nichts verkleinern.
+**In der ersten Epoche von g4-b21s1 pruefen:** der Cache-Schluessel `f7f09a74f516` wird bestaetigt, 9.880.549 Zustaende, und die Vorgabe
+`0.3,0.3,0.3,0.7,0.7` erscheint. Bricht der Lauf mit Speichermangel ab: anhalten, nichts verkleinern.
 
-Status: `logs/g4_b1<n>_s<N>_train.status` und `logs/g4_b1<n>_arena_s<N>.status`. **Nach einem Abbruch** nicht einfach neu starten: die Kette
+Status: `logs/g4_b21_s<N>_train.status` und `logs/g4_b21_arena_s<N>.status`. **Nach einem Abbruch** nicht einfach neu starten: die Kette
 verweigert vorhandene Zieldateien. Stand melden.
 
 ## 5. Ruecktransport
 
-Die Hauptmaschine holt selbst ab. Als LETZTES den Bericht `evaluations\artifacts\report_g4_lambda_sweep.md` schreiben: je Seed Wanduhr von
-Training und Arena, gewaehlte Epoche, Paritaet bestanden ja/nein, Threads, Torch-Version, Nebenlast oder Akkubetrieb, jede Abweichung.
-Davor die Pruefsummen:
+Die Hauptmaschine holt selbst ab. Erst die Pruefsummen:
 
 ```
-Get-FileHash models\*g4-b1[0-3]s*, evaluations\artifacts\*g4*b1[0-3]* | Select-Object Hash, Path | Export-Csv evaluations\artifacts\hashes_g4_lambda_sweep.csv -NoTypeInformation
+Get-FileHash models\*g4-b21s*, evaluations\artifacts\*g4*b21* | Select-Object Hash, Path | Export-Csv evaluations\artifacts\hashes_g4_lambda_b21.csv -NoTypeInformation
 ```
+
+Als LETZTES den Bericht `evaluations\artifacts\report_g4_lambda_b21.md` schreiben: je Seed Wanduhr von Training und Arena, gewaehlte Epoche,
+Paritaet bestanden ja/nein, Threads, Torch-Version, Nebenlast oder Akkubetrieb, jede Abweichung.

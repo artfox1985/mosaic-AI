@@ -1,4 +1,4 @@
-# lambda-Sweep g4 auf der zweiten Maschine (evaluations/PREREG_entity_g4_lambda_sweep.md par.7): ruft je Zelle und Seed die
+# lambda-Sweep g4 auf der zweiten Maschine (evaluations/PREREG_entity_g4_lambda_sweep.md par.7, Zusatzpunkt b21 par.9): ruft je Zelle und Seed die
 # Bestandsketten auf, hier steht nur die Reihenfolge. Anweisung: tools/chains/entity_g4_lambda_sweep_remote.md.
 #   -Part fetch -Source \\HAUPTMASCHINE\mosaic-AI : fehlende Dateien nach Liste holen, ALLE per sha256 pruefen (liest nur die Quelle)
 #   -Part train : acht Trainings (GPU) nacheinander, tools/chains/entity_g4_train.ps1
@@ -40,8 +40,9 @@ if ($Part -eq "fetch") {
     exit 0
 }
 
-# Reihenfolge = Rang: erst die beiden Achsen einzeln, dann zusammen, zuletzt der gleichmaessige Punkt; je Zelle beide Seeds
-foreach ($cell in @("b10", "b11", "b12", "b13")) {
+# Reihenfolge = Rang: erst die beiden Achsen einzeln, dann zusammen, dann der gleichmaessige Punkt,
+# zuletzt der Zusatzpunkt b21; je Zelle beide Seeds
+foreach ($cell in @("b10", "b11", "b12", "b13", "b21")) {
     foreach ($seed in @(1, 2)) {
         $trainStatus = "logs/g4_$($cell)_s$($seed)_train.status"
         $own = if ($Part -eq "train") { $trainStatus } else { "logs/g4_$($cell)_arena_s$seed.status" }

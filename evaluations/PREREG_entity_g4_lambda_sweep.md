@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: keiner der vier Punkte von 0,3 unterscheidbar (z hoechstens 1,2 im Betrag, je 80 Bloecke, par.8), 0,3 bleibt; spaet mehr Ausgang zeigt nach oben (Haupteffekt +0,81, z +1,5), ohne Nachweis. Offen ist nur ein Zusatzpunkt mit 0,7 in Runde 4 und 5. -->
-<!-- OFFEN: Zusatzpunkt 0,7 in Runde 4 und 5, Nutzer-Entscheid offen (par.8) -->
+<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: keiner der vier Punkte von 0,3 unterscheidbar (z hoechstens 1,2 im Betrag, je 80 Bloecke, par.8), 0,3 bleibt; spaet mehr Ausgang zeigt nach oben (Haupteffekt +0,81, z +1,5), ohne Nachweis. Offen ist nur der Zusatzpunkt g4-b21 mit 0,7 in Runde 4 und 5 (par.9). -->
+<!-- OFFEN: Zusatzpunkt g4-b21 (0,7 in Runde 4 und 5) trainieren, spielen und auswerten (par.9) -->
 
 # Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
 
@@ -117,3 +117,31 @@ Mehrfarbige -0,75) sind bei 32 Vergleichen ohne Korrektur Hinweise, kein Befund.
 
 **Offene Frage, Nutzer 2026-12-27:** *"es scheint so als machen wir noch einen run mit 0.7 in den späteren runden"*. Dafuer spricht die Richtung des spaeten
 Haupteffekts und der groessere Kontrast; dagegen, dass 0,7 in g2 offline in jeder Runde schlechter war (`PREREG_entity_g2_lambda_sweep.md` par.3).
+
+## par.9 Zusatzpunkt g4-b21: 0,7 in Runde 4 und 5 (registriert 2026-12-27, VOR dem Lauf, NACH par.8)
+
+Nutzer 2026-12-27: *"Ja, vorbereiten"*. lambda je Runde `0.3,0.3,0.3,0.7,0.7`, sonst alles wie g4-b10 bis g4-b13 (Fenster, Cache, Linien-Teile, 4 Epochen,
+Warmstart, zweite Maschine), Bezug g4-b19, 2 Seeds.
+
+| Zelle | Tags (s1 / s2) | Arena-Seeds (s1 / s2) |
+| --- | --- | --- |
+| g4-b21 | t172 / t173 | 20261516 / 20261517 |
+
+**Frage:** traegt ein groesserer Schritt in der Richtung, die in par.8 oben lag (spaet mehr Ausgang, Haupteffekt +0,81, z +1,5)? Der Punkt ist
+nach Ansicht der Ergebnisse aus par.8 gewaehlt; entschieden wird darum NUR an den neuen Partien dieser Zelle, nicht gepoolt mit g4-b11 oder g4-b12.
+
+**Leseregel (vor dem Lauf):** Margin je Partie, Zelle minus g4-b19, gepoolt 80 Bloecke.
+
+- z >= 3: 0,7 in Runde 4 und 5 geht ins Trainingsrezept von g5.
+- 2 <= z < 3: "knapp" (`PREREG_arena_seed_variance.md` par.6), der Nutzer entscheidet; ein dritter Seed nur nach Rueckfrage.
+- z < 2: 0,3 bleibt in allen Runden, der Sweep ist abgeschlossen, kein weiterer lambda-Punkt in g4.
+
+**Bericht ohne Verdikt:** die Reihe 0,3 / 0,5 / 0,7 in Runde 4 und 5 bei 0,3 in den uebrigen Runden (g4-b19, g4-b11, g4-b21), `policy_val_loss` und Brier je
+Epoche, die sechs Standard-Kennzahlen.
+
+**Grenzen:** mit SE rund 0,6 aus dem Blockrauschen (par.8: 0,58 bis 0,66) wird z = 3 erst ab rund 1,8 Punkten erreicht, mit Seed-Anteil ab 2,4 bis 2,7
+(`PREREG_arena_seed_variance.md` par.7); ein kleinerer echter Gewinn bliebe unentdeckt. In g2 war 0,7 offline in jeder Runde
+schlechter (`PREREG_entity_g2_lambda_sweep.md` par.3).
+
+**Ablauf:** Rezeptklasse `b21` in `models/entity_g4_train_late.recipe.json`, `tools/chains/entity_g4_lambda_sweep.ps1` (fertige Zellen werden
+uebersprungen), Anweisung `tools/chains/entity_g4_lambda_sweep_remote.md`. Aufwand aus par.8: Training 4.848 bis 7.948 s, Arena rund 3.400 s je Seed.
