@@ -36,6 +36,8 @@ Sonden. `train.py`, `lib.rs`, `py.rs` und `static/js/app.js` nur in Teilen. `env
   ist also exakt aus `tokens_used` ablesbar.
 - **Nr. 10, Festlegung:** die Rundenbloecke bleiben bei 4 Epochen, jetzt ausdruecklich als `BlockEpochs` in
   `tools/chains/entity_block_stages.ps1` (auch g4-b20 lief so).
-- **Nr. 4, Richtigstellung:** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, eine Korrektur aendert ihn nicht. Betroffen sind die
-  lebende Heuristik (Stufe 1 der Oberflaeche) und die Drift-Pruefung, die sie mit dem Anker vergleicht. Offen.
+- **Nr. 4, mitgenommen (Nutzer 2026-12-28), wartet auf Bau und Rust-Tests:** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, die
+  Korrektur aendert ihn nicht; die lebende Heuristik weicht ohnehin seit Weg A (2026-12-19) von ihm ab. Betroffen sind Stufe 1 der Oberflaeche
+  und die Drift-Referenz `hv1_wega`. Schlaegt deren Pruefung nach dem Bau an, muessen die Abweichungen in Runde 5 beginnen; dann wird die
+  Referenz mit Nutzer-Wort neu eingefroren.
 - **Nr. 9, Wirkung an t142:** ueber 40 Bloecke bleiben die Aussagen (Eckplatten z +2,7, Vertikale +2,9, Aeussere +2,6; Margin +0,2).
