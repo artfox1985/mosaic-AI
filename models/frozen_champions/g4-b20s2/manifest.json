@@ -1,0 +1,53 @@
+{
+ "champion": "g4-b20s2_leafeu",
+ "freeze_date": "2026-12-27",
+ "preliminary": false,
+ "name_dialect": "hv",
+ "model_file": "model.onnx",
+ "pth_file": "model.pth",
+ "spec_file": "spec.json",
+ "model_source": "models/alphazero_g4-b20s2_leafeu.onnx",
+ "pth_source": "models/alphazero_g4-b20s2.pth",
+ "role": "Champion der g4 (Nutzer-Entscheid 2026-12-27: g4-b20 ohne Huelle).",
+ "seed_note": "Seed 2 gewaehlt: in allen indirekten Vergleichen vorn (t139 gegen t138); direkt gegen Seed 1 nicht gespielt, ein Staerkeunterschied ist nicht belegt.",
+ "spec_source": "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json",
+ "spec_note": "Suchform S ohne ST, OHNE Huelle (envelope_search_c 0). models/g4-b20s2.spec.json ist die Form der Abnahme-Arena t139 mit voller Huelle und NICHT die Champion-Spec; die GUI-Form mit ST ist models/g4-b20s2_leafeu.spec.json.",
+ "sha256": {
+  "model.onnx": "64bc8c7a143db1bdaf019faeb99d5d968ddffdf683cadaec980692fceeae568d",
+  "model.pth": "8198ad9e6a7cfb5eb28a2e93d6f8ea29ab190fa7c84bdb17990f98b14dd8e34d",
+  "spec.json": "a18e4085ca67812c26bf9212e6f3d20d638d63d76bc9921dd580446b44aa1a05"
+ },
+ "onnx_metadata": {
+  "mosaic.input_rescale": "v1",
+  "mosaic.feature_formula": "2",
+  "mosaic.entity_row_info": "v1",
+  "mosaic.value_head_param": "logistic"
+ },
+ "input_size": 888,
+ "num_actions": 467,
+ "contract_hash": "a1741081e1b02a96",
+ "contract_note": "contract_hash, input_size und num_actions aus mosaic_rust.engine_config_json(), 2026-12-27.",
+ "engine_version": "2.0.0",
+ "wheels": [
+  "mosaic_rust-2.0.0-cp314-cp314-win_amd64.whl"
+ ],
+ "wheel_sha256": "87eb02096b339c030b2bf7318473d5d8f0c7d1bfe7cc38ee705b96d7f2399911",
+ "wheel_note": "Das live installierte Wheel zur Einfrierzeit (direct_url.json sha256 87eb0209..., geprueft 2026-12-27); auf diesem Wheel lief t139.",
+ "worker_python": {
+  "interpreter_relative": "venv/Scripts/python.exe",
+  "interpreter_note": "Relativ zu diesem Verzeichnis. Windows-venv, Python 3.14, pip install --no-index --no-deps aus der Wheel-Kopie (nur mosaic_rust), angelegt 2026-12-27."
+ },
+ "native_inference": "Die Spec traegt Seiten-Felder; Golden Probe, Referee und Server setzen MOSAIC_ENTITY_NATIVE=1 selbst (docs/promotion_checklist.md, Zusatz Entity-Champion).",
+ "training_manifest": "models/manifest_train_g4-b20s2_p_20261226_202228.json",
+ "prereg": "evaluations/PREREG_entity_g4_experiment_plan.md",
+ "repo_note": "model.onnx, model.pth, Wheel und venv sind NICHT im Repo (.gitignore); getrackt werden Spec, Manifest, Golden Probe und wheel.sha256.",
+ "protokoll": {
+  "kinds": [
+   "drafting",
+   "tiling",
+   "start_placement"
+  ],
+  "hinweis": "Der Worker entscheidet auch Tiling und Startsetzung auf dem eingefrorenen Wheel (FrozenWorkerEngine.tiling/start_placement vorhanden, geprueft 2026-12-24 an g3-b31s1, gleiche Bauform)."
+ },
+ "golden_probe_note": "10 Sonden aus 40 Partien, davon 3 mit pending_dome_choice, seed-base 916001, 1867 s (GEBREMST), 2026-12-27. Referee-Selbsttest gruen: 10 Sonden, 0 Abweichungen, Vertragshash gleich (evaluations/artifacts/referee_selftest_g4-b20s2.json)."
+}
