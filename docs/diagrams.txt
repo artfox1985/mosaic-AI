@@ -61,12 +61,11 @@ box orange | Urteil der Suche | Gewicht 0,7
 row
 box violet | Lernziel: Punktabstand bis zum Spielende | wer gewinnt: Mischung aus beiden | wie hoch: der wirkliche Endstand
 row
-box blue | Wertkopf | sagt für jeden Abstand eine Wahrscheinlichkeit | Teilsummen für 24 Linien: 6 Spalten und | 6 Reihen je Spieler
+box blue | Kurve aus zwei Zahlen | Mitte: erwarteter Punktabstand | Breite: wie unsicher | Form fest: logistische Verteilung | Mitte = Summe aus 24 Linien plus Rest
+box blue | Zusatzausgang je Runde 1 bis 4 | keine feste Form: | 111 Einzelwahrscheinlichkeiten, | Abstand -55 bis +55, | nach dem Haupttraining gelernt
 row
-box blue | Eigener Ausgang je Runde | für Runde 1 bis 4, danach einzeln nachtrainiert
-row
-box orange | Eine Zahl für die Suche | knappe Siege zählen weniger als klare
-note: Phasen mit gewürfelten Zügen zählen nicht für den Wert. Bauform: g4-b20.
+box orange | Eine Zahl für die Suche | Runde 1 bis 4: Zusatzausgang, Runde 5: Kurve | knappe Siege zählen weniger als klare
+note: Die 24 Linien sind 6 Spalten und 6 Reihen je Spieler, eigene plus, gegnerische minus. Phasen mit gewürfelten Zügen zählen nicht für den Wert. Bauform: g4-b20.
 
 # ==window_generation==
 title: Trainingsfenster des Champions g4-b20

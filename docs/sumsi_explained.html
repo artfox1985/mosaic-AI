@@ -64,9 +64,9 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">Mosaic-AI · champion since 18 December 2026</div>
+  <div class="eyebrow">Mosaic-AI · champion since 27 December 2026 · internal name g4-b20</div>
   <h1>How Sumsi Thinks</h1>
-  <p class="lead">Sumsi is a program that plays a tile-laying board game (a private re-creation of <em>Azul Duel</em>) against people. To save some time, we created a simple heuristic model who is able to play the game on a basic level. This was also our baseline (Elo 1000). The Elo rating is widely known from chess. A difference of 100 Elo points means ~ 64 % win rate for the higher rated player. This page shows what happens inside the computer when Sumsi makes a move, and how it learned to play. No formulas, but at the level where it actually runs.</p>
+  <p class="lead">Sumsi is a program that plays a tile-laying board game (a private re-creation of <em>Azul Duel</em>) against people. To save some time, we created a simple heuristic model who is able to play the game on a basic level. This was also our baseline (Elo 1000). The Elo rating is widely known from chess. A difference of 100 Elo points means ~ 64 % win rate for the higher rated player. This page shows what happens inside the computer when Sumsi makes a move, and how it learned to play. Almost no formulas, but at the level where it actually runs.</p>
   <div class="legend"><span class="l-net">Network (the gut feeling)</span><span class="l-search">Search (the calculating)</span><span class="l-data">Games and data</span><span class="l-result">Result</span></div>
 </header>
 
@@ -90,7 +90,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <rect x="290" y="40" width="210" height="150" rx="8" fill="var(--search-soft)" stroke="var(--search)" stroke-width="2"/>
         <text x="395" y="70" text-anchor="middle" font-size="17" font-weight="600" fill="var(--fg)">Search</text>
         <text x="395" y="96" text-anchor="middle" font-size="13" fill="var(--fg)">really tries moves out,</text>
-        <text x="395" y="118" text-anchor="middle" font-size="13" fill="var(--fg)">400 attempts per move,</text>
+        <text x="395" y="118" text-anchor="middle" font-size="13" fill="var(--fg)">several hundred attempts,</text>
         <text x="395" y="144" text-anchor="middle" font-size="13" font-weight="600" fill="var(--search)">asks the network at every end</text>
         <text x="395" y="166" text-anchor="middle" font-size="13" font-weight="600" fill="var(--search)">and adds it all up</text>
         <path d="M230 95 H290" stroke="var(--net)" stroke-width="2" fill="none" marker-end="url(#a1)"/>
@@ -113,11 +113,11 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
   <h2>The board becomes numbers</h2>
   <div class="step">
     <div>
-      <p>A network cannot see a board, only numbers. So every position is translated first: each cell of the 6 x 6 dome is described in 79 layers (which color lies here, which color may still go here, which cell scores a bonus, and so on). Sumsi's network treats the 36 cells like a table of people in conversation: every cell can look at all the others and ask "what is around me, and what does that mean for scoring?" (this mechanism is called attention). That suits a game where points come from patterns spanning several cells. On top come 888 single numbers for everything that is not on the board: the factory displays, the penalty track, the scores, the round, the three active scoring tiles.</p>
+      <p>A network cannot see a board, only numbers. So every position is translated first: each cell of the 6 x 6 dome is described in 79 layers (which color lies here, which color may still go here, which cell scores a bonus, and so on). Sumsi's network treats the 36 cells like a table of people in conversation: every cell can look at all the others and ask "what is around me, and what does that mean for scoring?" (this mechanism is called attention). That suits a game where points come from patterns spanning several cells. On top come 1,127 single numbers for everything that is not on the board: the factory displays, the penalty track, the scores, the round, the three active scoring tiles, half-finished decisions such as a dome tile already drawn.</p>
       <p>From this wall of numbers the network computes two answers:</p>
       <ol class="plain">
         <li><strong>Move choice</strong> (the "policy"): for each of the 451 conceivable moves a number between 0 and 1, "how promising". Illegal moves are masked out beforehand.</li>
-        <li><strong>Evaluation</strong> (the "value"): one number between 0 and 1, the probability of still winning this game. Sumsi's network does not guess this directly. It predicts <em>by how many points</em> the game will be won or lost, and the win chance is read off that, which gives it a finer signal than a plain yes or no.</li>
+        <li><strong>Evaluation</strong> (the "value"): how good the position is for the player. Sumsi's network does not guess a win chance directly. It predicts <em>by how many points</em> the game will be won or lost, as a curve, and the win chance is read off that curve. The next section looks at it up close.</li>
       </ol>
       <p>This answer takes a fraction of a millisecond. But it is only a feeling: the network has not tried any of the moves.</p>
     </div>
@@ -140,7 +140,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
           <g font-family="IBM Plex Mono,monospace" font-size="9" fill="var(--fg)">
             <text x="6" y="16">0 1 0 0 1 0 0 1 0 0</text><text x="6" y="30">1 0 0 0 0 1 0 0 0 1</text><text x="6" y="44">0 0 1 0 0 0 1 0 0 0</text>
             <text x="6" y="58">0 1 0 1 0 0 0 0 1 0</text><text x="6" y="72">1 0 0 0 1 0 0 1 0 0</text><text x="6" y="86">0 0 0 1 0 0 1 0 0 1</text>
-            <text x="6" y="100">0 1 0 0 0 1 0 0 1 0</text><text x="6" y="114">.. 79 x 36 + 888 ..</text>
+            <text x="6" y="100">0 1 0 0 0 1 0 0 1 0</text><text x="6" y="114">. 79 x 36 + 1127 .</text>
           </g>
         </g>
         <path d="M312 94 H350" stroke="var(--muted)" stroke-width="2" marker-end="url(#g1)"/>
@@ -153,15 +153,15 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <path d="M432 130 H460" stroke="var(--net)" stroke-width="2" marker-end="url(#g2)"/>
         <text x="466" y="52" font-size="12" font-weight="600" fill="var(--fg)">moves</text>
         <text x="466" y="68" font-size="11" fill="var(--muted)">451 values</text>
-        <text x="466" y="124" font-size="12" font-weight="600" fill="var(--fg)">win chance</text>
-        <text x="466" y="140" font-size="11" fill="var(--muted)">one number</text>
+        <text x="466" y="124" font-size="12" font-weight="600" fill="var(--fg)">margin</text>
+        <text x="466" y="140" font-size="11" fill="var(--muted)">a curve</text>
         <g transform="translate(20,200)">
           <text x="0" y="0" font-size="12" fill="var(--muted)">Example for the move choice (the highest values):</text>
           <g font-size="11" fill="var(--fg)">
             <rect x="0" y="12" width="150" height="14" fill="var(--net)"/><text x="156" y="23">0.38 · blue tiles onto row 2</text>
             <rect x="0" y="32" width="90" height="14" fill="var(--net)" opacity=".7"/><text x="96" y="43">0.23 · red tiles onto row 4</text>
             <rect x="0" y="52" width="40" height="14" fill="var(--net)" opacity=".45"/><text x="46" y="63">0.10 · place a dome tile</text>
-            <text x="0" y="86" fill="var(--muted)">... and 411 more, most of them close to 0</text>
+            <text x="0" y="86" fill="var(--muted)">... and 448 more, most of them close to 0</text>
           </g>
         </g>
         <defs>
@@ -169,9 +169,50 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
           <marker id="g2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="var(--net)"/></marker>
         </defs>
       </svg>
-      <figcaption>The numbers in the example are made up; the structure and sizes (79 layers per cell, 888 numbers, 451 moves) are the real ones.</figcaption>
+      <figcaption>The numbers in the example are made up; the structure and sizes (79 layers per cell, 1,127 numbers, 451 moves) are the real ones.</figcaption>
     </figure>
   </div>
+</section>
+
+<section>
+  <div class="stepnum">Stage 1, up close · The evaluation</div>
+  <h2>Two numbers draw a curve</h2>
+  <div class="step">
+    <div>
+      <p>How do you say "I am probably ahead, but I am not sure"? Sumsi's network says it with a bell-shaped curve over all possible final margins. It does not have to invent the whole curve. It outputs just <strong>two numbers</strong>, and a fixed formula (the <em>logistic distribution</em>) draws the rest:</p>
+      <ol class="plain">
+        <li><strong>The centre:</strong> the margin it expects, for example "6 points ahead at the end".</li>
+        <li><strong>The width:</strong> how unsure it is. Wide early in the game, when a lot can still happen, narrow when little is left to play.</li>
+      </ol>
+      <p>The win chance is the part of the curve on the winning side. That is why the same expected lead can mean 62 % or 88 %: only the width differs.</p>
+      <p><strong>Where the centre comes from.</strong> The network adds up 24 small forecasts, one for each of the 6 columns and 6 rows of both players: "how many placement points will this line still bring?" Own lines count plus, the opponent's lines count minus. A remainder covers everything else, such as scoring tiles and penalties. The points already on the scoreboard are added at the end; the network only has to predict what is still to come.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 520 370" role="img" aria-label="Two bell curves with the same centre, 6 points ahead: the wide one gives a 62 percent win chance, the narrow one 88 percent">
+        <text x="40" y="24" font-size="12" font-weight="600" fill="var(--fg)">Early in the game: centre +6, wide</text>
+        <path d="M260 142 L260.0 76.2 L261.4 75.9 L262.8 75.6 L264.1 75.2 L265.5 75.0 L266.9 74.7 L268.2 74.4 L269.6 74.2 L271.0 73.9 L272.4 73.7 L273.8 73.5 L275.1 73.3 L276.5 73.1 L277.9 72.9 L279.2 72.8 L280.6 72.6 L282.0 72.5 L283.4 72.4 L284.8 72.3 L286.1 72.2 L287.5 72.1 L288.9 72.1 L290.2 72.0 L291.6 72.0 L293.0 72.0 L294.4 72.0 L295.8 72.0 L297.1 72.1 L298.5 72.1 L299.9 72.2 L301.2 72.3 L302.6 72.4 L304.0 72.5 L305.4 72.6 L306.8 72.8 L308.1 72.9 L309.5 73.1 L310.9 73.3 L312.2 73.5 L313.6 73.7 L315.0 73.9 L316.4 74.2 L317.8 74.4 L319.1 74.7 L320.5 75.0 L321.9 75.2 L323.2 75.6 L324.6 75.9 L326.0 76.2 L327.4 76.5 L328.8 76.9 L330.1 77.3 L331.5 77.6 L332.9 78.0 L334.2 78.4 L335.6 78.8 L337.0 79.2 L338.4 79.7 L339.8 80.1 L341.1 80.5 L342.5 81.0 L343.9 81.4 L345.2 81.9 L346.6 82.4 L348.0 82.9 L349.4 83.4 L350.8 83.9 L352.1 84.4 L353.5 84.9 L354.9 85.4 L356.2 85.9 L357.6 86.4 L359.0 86.9 L360.4 87.5 L361.8 88.0 L363.1 88.6 L364.5 89.1 L365.9 89.6 L367.2 90.2 L368.6 90.7 L370.0 91.3 L371.4 91.9 L372.8 92.4 L374.1 93.0 L375.5 93.5 L376.9 94.1 L378.2 94.7 L379.6 95.2 L381.0 95.8 L382.4 96.3 L383.8 96.9 L385.1 97.5 L386.5 98.0 L387.9 98.6 L389.2 99.1 L390.6 99.7 L392.0 100.2 L393.4 100.8 L394.8 101.3 L396.1 101.9 L397.5 102.4 L398.9 103.0 L400.2 103.5 L401.6 104.1 L403.0 104.6 L404.4 105.1 L405.8 105.6 L407.1 106.2 L408.5 106.7 L409.9 107.2 L411.2 107.7 L412.6 108.2 L414.0 108.7 L415.4 109.2 L416.8 109.7 L418.1 110.2 L419.5 110.7 L420.9 111.2 L422.2 111.7 L423.6 112.1 L425.0 112.6 L426.4 113.1 L427.8 113.5 L429.1 114.0 L430.5 114.4 L431.9 114.9 L433.2 115.3 L434.6 115.7 L436.0 116.2 L437.4 116.6 L438.8 117.0 L440.1 117.4 L441.5 117.8 L442.9 118.3 L444.2 118.7 L445.6 119.0 L447.0 119.4 L448.4 119.8 L449.8 120.2 L451.1 120.6 L452.5 120.9 L453.9 121.3 L455.2 121.7 L456.6 122.0 L458.0 122.4 L459.4 122.7 L460.8 123.1 L462.1 123.4 L463.5 123.7 L464.9 124.0 L466.2 124.4 L467.6 124.7 L469.0 125.0 L470.4 125.3 L471.8 125.6 L473.1 125.9 L474.5 126.2 L475.9 126.5 L477.2 126.8 L478.6 127.0 L480.0 127.3 L480 142 Z" fill="var(--net-soft)"/>
+        <path d="M40.0 136.2 L42.8 136.0 L45.5 135.7 L48.2 135.5 L51.0 135.2 L53.8 134.9 L56.5 134.6 L59.2 134.3 L62.0 134.0 L64.8 133.7 L67.5 133.4 L70.2 133.0 L73.0 132.7 L75.8 132.3 L78.5 131.9 L81.2 131.5 L84.0 131.1 L86.8 130.7 L89.5 130.3 L92.2 129.8 L95.0 129.4 L97.8 128.9 L100.5 128.4 L103.2 127.8 L106.0 127.3 L108.8 126.8 L111.5 126.2 L114.2 125.6 L117.0 125.0 L119.8 124.4 L122.5 123.7 L125.2 123.1 L128.0 122.4 L130.8 121.7 L133.5 120.9 L136.2 120.2 L139.0 119.4 L141.8 118.7 L144.5 117.8 L147.2 117.0 L150.0 116.2 L152.8 115.3 L155.5 114.4 L158.2 113.5 L161.0 112.6 L163.8 111.7 L166.5 110.7 L169.2 109.7 L172.0 108.7 L174.8 107.7 L177.5 106.7 L180.2 105.6 L183.0 104.6 L185.8 103.5 L188.5 102.4 L191.2 101.3 L194.0 100.2 L196.8 99.1 L199.5 98.0 L202.2 96.9 L205.0 95.8 L207.8 94.7 L210.5 93.5 L213.2 92.4 L216.0 91.3 L218.8 90.2 L221.5 89.1 L224.2 88.0 L227.0 86.9 L229.8 85.9 L232.5 84.9 L235.2 83.9 L238.0 82.9 L240.8 81.9 L243.5 81.0 L246.2 80.1 L249.0 79.2 L251.8 78.4 L254.5 77.6 L257.2 76.9 L260.0 76.2 L262.8 75.6 L265.5 75.0 L268.2 74.4 L271.0 73.9 L273.8 73.5 L276.5 73.1 L279.2 72.8 L282.0 72.5 L284.8 72.3 L287.5 72.1 L290.2 72.0 L293.0 72.0 L295.8 72.0 L298.5 72.1 L301.2 72.3 L304.0 72.5 L306.8 72.8 L309.5 73.1 L312.2 73.5 L315.0 73.9 L317.8 74.4 L320.5 75.0 L323.2 75.6 L326.0 76.2 L328.8 76.9 L331.5 77.6 L334.2 78.4 L337.0 79.2 L339.8 80.1 L342.5 81.0 L345.2 81.9 L348.0 82.9 L350.8 83.9 L353.5 84.9 L356.2 85.9 L359.0 86.9 L361.8 88.0 L364.5 89.1 L367.2 90.2 L370.0 91.3 L372.8 92.4 L375.5 93.5 L378.2 94.7 L381.0 95.8 L383.8 96.9 L386.5 98.0 L389.2 99.1 L392.0 100.2 L394.8 101.3 L397.5 102.4 L400.2 103.5 L403.0 104.6 L405.8 105.6 L408.5 106.7 L411.2 107.7 L414.0 108.7 L416.8 109.7 L419.5 110.7 L422.2 111.7 L425.0 112.6 L427.8 113.5 L430.5 114.4 L433.2 115.3 L436.0 116.2 L438.8 117.0 L441.5 117.8 L444.2 118.7 L447.0 119.4 L449.8 120.2 L452.5 120.9 L455.2 121.7 L458.0 122.4 L460.8 123.1 L463.5 123.7 L466.2 124.4 L469.0 125.0 L471.8 125.6 L474.5 126.2 L477.2 126.8 L480.0 127.3" fill="none" stroke="var(--net)" stroke-width="2"/>
+        <path d="M40 142 H480" stroke="var(--muted)"/>
+        <path d="M260 38 V147" stroke="var(--fg)" stroke-dasharray="4 3"/>
+        <path d="M293 72 V142" stroke="var(--search)" stroke-width="2"/>
+        <text x="480" y="58" text-anchor="end" font-size="15" font-weight="600" fill="var(--net)">win chance 62 %</text>
+        <g font-size="11" fill="var(--muted)" text-anchor="middle"><text x="95" y="159">30 behind</text><text x="260" y="159">level</text><text x="425" y="159">30 ahead</text></g>
+        <text x="40" y="200" font-size="12" font-weight="600" fill="var(--fg)">Late in the game: centre +6, narrow</text>
+        <path d="M260 318 L260.0 279.4 L261.4 276.9 L262.8 274.3 L264.1 271.6 L265.5 268.8 L266.9 266.0 L268.2 263.1 L269.6 260.2 L271.0 257.2 L272.4 254.3 L273.8 251.4 L275.1 248.5 L276.5 245.6 L277.9 242.9 L279.2 240.3 L280.6 237.8 L282.0 235.5 L283.4 233.4 L284.8 231.5 L286.1 229.9 L287.5 228.5 L288.9 227.4 L290.2 226.6 L291.6 226.2 L293.0 226.0 L294.4 226.2 L295.8 226.6 L297.1 227.4 L298.5 228.5 L299.9 229.9 L301.2 231.5 L302.6 233.4 L304.0 235.5 L305.4 237.8 L306.8 240.3 L308.1 242.9 L309.5 245.6 L310.9 248.5 L312.2 251.4 L313.6 254.3 L315.0 257.2 L316.4 260.2 L317.8 263.1 L319.1 266.0 L320.5 268.8 L321.9 271.6 L323.2 274.3 L324.6 276.9 L326.0 279.4 L327.4 281.8 L328.8 284.1 L330.1 286.3 L331.5 288.3 L332.9 290.3 L334.2 292.2 L335.6 294.0 L337.0 295.6 L338.4 297.2 L339.8 298.7 L341.1 300.1 L342.5 301.4 L343.9 302.6 L345.2 303.7 L346.6 304.8 L348.0 305.8 L349.4 306.7 L350.8 307.5 L352.1 308.3 L353.5 309.1 L354.9 309.7 L356.2 310.4 L357.6 311.0 L359.0 311.5 L360.4 312.0 L361.8 312.5 L363.1 312.9 L364.5 313.3 L365.9 313.7 L367.2 314.0 L368.6 314.3 L370.0 314.6 L371.4 314.9 L372.8 315.1 L374.1 315.3 L375.5 315.6 L376.9 315.7 L378.2 315.9 L379.6 316.1 L381.0 316.2 L382.4 316.4 L383.8 316.5 L385.1 316.6 L386.5 316.7 L387.9 316.8 L389.2 316.9 L390.6 317.0 L392.0 317.1 L393.4 317.2 L394.8 317.2 L396.1 317.3 L397.5 317.3 L398.9 317.4 L400.2 317.4 L401.6 317.5 L403.0 317.5 L404.4 317.6 L405.8 317.6 L407.1 317.6 L408.5 317.7 L409.9 317.7 L411.2 317.7 L412.6 317.7 L414.0 317.8 L415.4 317.8 L416.8 317.8 L418.1 317.8 L419.5 317.8 L420.9 317.8 L422.2 317.9 L423.6 317.9 L425.0 317.9 L426.4 317.9 L427.8 317.9 L429.1 317.9 L430.5 317.9 L431.9 317.9 L433.2 317.9 L434.6 317.9 L436.0 317.9 L437.4 317.9 L438.8 317.9 L440.1 318.0 L441.5 318.0 L442.9 318.0 L444.2 318.0 L445.6 318.0 L447.0 318.0 L448.4 318.0 L449.8 318.0 L451.1 318.0 L452.5 318.0 L453.9 318.0 L455.2 318.0 L456.6 318.0 L458.0 318.0 L459.4 318.0 L460.8 318.0 L462.1 318.0 L463.5 318.0 L464.9 318.0 L466.2 318.0 L467.6 318.0 L469.0 318.0 L470.4 318.0 L471.8 318.0 L473.1 318.0 L474.5 318.0 L475.9 318.0 L477.2 318.0 L478.6 318.0 L480.0 318.0 L480 318 Z" fill="var(--net-soft)"/>
+        <path d="M40.0 318.0 L42.8 318.0 L45.5 318.0 L48.2 318.0 L51.0 318.0 L53.8 318.0 L56.5 318.0 L59.2 318.0 L62.0 318.0 L64.8 318.0 L67.5 318.0 L70.2 318.0 L73.0 318.0 L75.8 318.0 L78.5 318.0 L81.2 318.0 L84.0 318.0 L86.8 318.0 L89.5 318.0 L92.2 318.0 L95.0 318.0 L97.8 318.0 L100.5 318.0 L103.2 318.0 L106.0 318.0 L108.8 318.0 L111.5 318.0 L114.2 318.0 L117.0 318.0 L119.8 318.0 L122.5 318.0 L125.2 318.0 L128.0 318.0 L130.8 318.0 L133.5 318.0 L136.2 318.0 L139.0 318.0 L141.8 318.0 L144.5 318.0 L147.2 317.9 L150.0 317.9 L152.8 317.9 L155.5 317.9 L158.2 317.9 L161.0 317.9 L163.8 317.9 L166.5 317.8 L169.2 317.8 L172.0 317.8 L174.8 317.7 L177.5 317.7 L180.2 317.6 L183.0 317.5 L185.8 317.4 L188.5 317.3 L191.2 317.2 L194.0 317.1 L196.8 316.9 L199.5 316.7 L202.2 316.5 L205.0 316.2 L207.8 315.9 L210.5 315.6 L213.2 315.1 L216.0 314.6 L218.8 314.0 L221.5 313.3 L224.2 312.5 L227.0 311.5 L229.8 310.4 L232.5 309.1 L235.2 307.5 L238.0 305.8 L240.8 303.7 L243.5 301.4 L246.2 298.7 L249.0 295.6 L251.8 292.2 L254.5 288.3 L257.2 284.1 L260.0 279.4 L262.8 274.3 L265.5 268.8 L268.2 263.1 L271.0 257.2 L273.8 251.4 L276.5 245.6 L279.2 240.3 L282.0 235.5 L284.8 231.5 L287.5 228.5 L290.2 226.6 L293.0 226.0 L295.8 226.6 L298.5 228.5 L301.2 231.5 L304.0 235.5 L306.8 240.3 L309.5 245.6 L312.2 251.4 L315.0 257.2 L317.8 263.1 L320.5 268.8 L323.2 274.3 L326.0 279.4 L328.8 284.1 L331.5 288.3 L334.2 292.2 L337.0 295.6 L339.8 298.7 L342.5 301.4 L345.2 303.7 L348.0 305.8 L350.8 307.5 L353.5 309.1 L356.2 310.4 L359.0 311.5 L361.8 312.5 L364.5 313.3 L367.2 314.0 L370.0 314.6 L372.8 315.1 L375.5 315.6 L378.2 315.9 L381.0 316.2 L383.8 316.5 L386.5 316.7 L389.2 316.9 L392.0 317.1 L394.8 317.2 L397.5 317.3 L400.2 317.4 L403.0 317.5 L405.8 317.6 L408.5 317.7 L411.2 317.7 L414.0 317.8 L416.8 317.8 L419.5 317.8 L422.2 317.9 L425.0 317.9 L427.8 317.9 L430.5 317.9 L433.2 317.9 L436.0 317.9 L438.8 317.9 L441.5 318.0 L444.2 318.0 L447.0 318.0 L449.8 318.0 L452.5 318.0 L455.2 318.0 L458.0 318.0 L460.8 318.0 L463.5 318.0 L466.2 318.0 L469.0 318.0 L471.8 318.0 L474.5 318.0 L477.2 318.0 L480.0 318.0" fill="none" stroke="var(--net)" stroke-width="2"/>
+        <path d="M40 318 H480" stroke="var(--muted)"/>
+        <path d="M260 214 V323" stroke="var(--fg)" stroke-dasharray="4 3"/>
+        <path d="M293 226 V318" stroke="var(--search)" stroke-width="2"/>
+        <text x="480" y="234" text-anchor="end" font-size="15" font-weight="600" fill="var(--net)">win chance 88 %</text>
+        <g font-size="11" fill="var(--muted)" text-anchor="middle"><text x="95" y="335">30 behind</text><text x="260" y="335">level</text><text x="425" y="335">30 ahead</text></g>
+        <path d="M40 356 H60" stroke="var(--search)" stroke-width="2"/><text x="66" y="360" font-size="11" fill="var(--muted)">centre</text>
+        <rect x="130" y="348" width="20" height="12" fill="var(--net-soft)" stroke="var(--net)"/><text x="156" y="360" font-size="11" fill="var(--muted)">games won: the shaded share is the win chance</text>
+      </svg>
+      <figcaption>The two positions are made up; the curve and the percentages follow from the real formula: win chance = 1 / (1 + e<sup>-centre/width</sup>). The heights of the two curves are not to the same scale.</figcaption>
+    </figure>
+  </div>
+  <div class="note net" style="margin-top:22px"><strong>Rounds 1 to 4 have their own specialist.</strong> The curve with two numbers is the network's main evaluation, and the search uses it in round 5. For each of the rounds 1 to 4 there is an extra output, trained afterwards on that round only. It is not tied to a bell shape: it gives a separate probability for each of 111 steps, from 55 points lost to 55 points gained until the end of the game.</div>
+  <div class="note" style="margin-top:22px"><strong>What the search reads off.</strong> Not the bare win chance. A clear win counts more than a narrow one: a win by 1 point is worth 0.56, a win by 10 points 0.92, a draw 0.50. So Sumsi keeps building its lead instead of being content with a bare win.</div>
 </section>
 
 <section>
@@ -181,8 +222,8 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
     <div>
       <p>Now the calculator. The search takes the network's suggestions and tries them out, but not all of them equally thoroughly. This is how one move runs:</p>
       <ol class="plain">
-        <li><strong>Pick candidates.</strong> Out of all legal moves the search takes the 16 with the best network values, with a small pinch of randomness so it is not always the same ones.</li>
-        <li><strong>Try.</strong> For one candidate it plays the move, then the most likely reply, then its own move again, a few moves deep. At the end it asks the network: "how good is it here?" That is one attempt.</li>
+        <li><strong>Pick candidates.</strong> Out of all legal moves the search takes up to 16 with the best network values, with a small pinch of randomness so it is not always the same ones.</li>
+        <li><strong>Try.</strong> For one candidate it plays the move, then the most likely reply, then its own move again, a few moves deep. At the end it asks the network "how good is it here?", once from each player's point of view, and takes the middle of the two answers. That is one attempt.</li>
         <li><strong>Halve.</strong> After a round of attempts the weaker half of the candidates is dropped. The rest get more attempts. This repeats: 16, 8, 4, 2.</li>
         <li><strong>Add up.</strong> After many hundred attempts every candidate has an average evaluation of everything that was tried behind it. The best one is played.</li>
       </ol>
@@ -224,7 +265,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
     </figure>
   </div>
   <div class="note" style="margin-top:22px"><strong>Why not just calculate everything?</strong> A game has dozens of moves with up to a hundred options each. The number of possible games is larger than the number of atoms in the universe. The search gets by with a few hundred attempts only because the network tells it beforehand where trying pays off.</div>
-  <div class="note" style="margin-top:22px"><strong>How many attempts?</strong> The number of attempts per move is a setting. More attempts cost more time per move; in the game's new-game dialog you can change it, and the default is 400. Too few attempts and the search is no better than the gut feeling it starts from.</div>
+  <div class="note" style="margin-top:22px"><strong>How many attempts?</strong> The number of attempts per move is a setting. More attempts cost more time per move; in the game's new-game dialog you can change it, and the default is 400. At that setting Sumsi spends 565 attempts on an ordinary move, 64 to 400 on small follow-up decisions such as turning a dome tile, and 400 in round 5. Too few attempts and the search is no better than the gut feeling it starts from.</div>
 </section>
 
 <section>
@@ -232,14 +273,14 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
   <h2>The gap between feeling and calculation is the lesson</h2>
   <div class="step">
     <div>
-      <p>This is the part that makes the whole thing learn. Before the search starts, the network has already made its guess: "move A 0.38, move E 0.23, ...". After many hundred attempts the search has its own verdict, from actually trying: "move A got 61 % of the attempts, move E 21 %, move C 9 %".</p>
+      <p>This is the part that makes the whole thing learn. Before the search starts, the network has already made its guess: "move A 0.38, move E 0.23, ...". After many hundred attempts the search has its own verdict, from actually trying: "move A 0.61, move E 0.21, move B 0.03".</p>
       <p>Put the two side by side and three things can happen:</p>
       <ol class="plain">
         <li><strong>They agree.</strong> The network guessed what the search confirmed. There is nothing to learn from this position; the correction is close to zero.</li>
         <li><strong>They disagree.</strong> The network liked move B, the search found it does nothing. The difference between the two is exactly the correction that training applies to the network: push B down, pull A up. The bigger the surprise, the bigger the step.</li>
         <li><strong>The search is worse than the feeling.</strong> This can happen when the search gets too few attempts. Then the "lesson" is noise, and training makes the network worse.</li>
       </ol>
-      <p>The same idea holds for the evaluation. The network says "62 % win"; the game is then played to the end and either won or lost. The distance between the guess and the actual outcome is the second correction.</p>
+      <p>The same idea holds for the evaluation. The network says "62 % win". Two things correct it: how the game really ended (weight 0.3) and what the search thought of the position (weight 0.7). One game can be decided by luck; the search's opinion is steadier. How large the win was is learned from the real final score alone.</p>
     </div>
     <figure>
       <svg viewBox="0 0 520 340" role="img" aria-label="Network guess next to search verdict; the difference is the correction">
@@ -247,7 +288,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <text x="20" y="22" font-size="12" font-weight="600" fill="var(--fg)">One position, three candidate moves</text>
         <g font-size="11" fill="var(--muted)">
           <text x="150" y="52" text-anchor="middle">network guess</text>
-          <text x="370" y="52" text-anchor="middle">search verdict (share of many hundred attempts)</text>
+          <text x="370" y="52" text-anchor="middle">search verdict (after many hundred attempts)</text>
         </g>
         <g font-size="12" fill="var(--fg)">
           <text x="20" y="84">move A</text>
@@ -261,12 +302,12 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
           <rect x="300" y="150" width="63" height="18" fill="var(--search)"/><text x="369" y="164" font-size="11">0.21</text>
         </g>
         <g stroke="var(--result)" stroke-width="2" fill="none">
-          <path d="M194 79 L300 79" marker-end="url(#k1)" stroke-dasharray="4 3"/>
-          <path d="M167 119 L300 119" marker-end="url(#k1)" stroke-dasharray="4 3"/>
+          <path d="M230 79 L300 79" marker-end="url(#k1)" stroke-dasharray="4 3"/>
+          <path d="M203 119 L300 119" marker-end="url(#k1)" stroke-dasharray="4 3"/>
         </g>
         <g font-size="11" fill="var(--result)" font-weight="600">
-          <text x="247" y="66" text-anchor="middle">+0.23: pull up</text>
-          <text x="233" y="106" text-anchor="middle">-0.26: push down</text>
+          <text x="262" y="68" text-anchor="middle">+0.23: pull up</text>
+          <text x="250" y="108" text-anchor="middle">-0.26: push down</text>
           <text x="233" y="146" text-anchor="middle" fill="var(--muted)" font-weight="400">agree: nothing to learn</text>
         </g>
         <rect x="20" y="196" width="480" height="58" rx="6" fill="var(--result-soft)" stroke="var(--result)" stroke-width="1.5"/>
@@ -274,14 +315,14 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <text x="260" y="240" text-anchor="middle" font-size="11" fill="var(--fg)">Training nudges the network's numbers so its next guess lands closer to the verdict.</text>
         <g font-size="11" fill="var(--muted)">
           <text x="20" y="284">The same for the evaluation:</text>
-          <text x="20" y="304">guess "62 % win"  ·  the game is then actually lost  ·  correction: this kind of position is worth less than 62 %.</text>
-          <text x="20" y="326">If the search is weaker than the guess (too few attempts), the arrows point the wrong way and training hurts.</text>
+          <text x="20" y="304">guess "62 % win"  ·  game lost, search said 50 %  ·  correction: worth less than 62 %.</text>
+          <text x="20" y="326">With too few attempts the arrows point the wrong way and training hurts.</text>
         </g>
       </svg>
-      <figcaption>Example values are made up. Real: the move target is the search's share of attempts, the evaluation target is the game outcome.</figcaption>
+      <figcaption>Example values are made up. Real: the move target is the search's verdict over all moves; the evaluation target mixes game outcome (0.3) and search verdict (0.7).</figcaption>
     </figure>
   </div>
-  <div class="note net" style="margin-top:22px"><strong>Why this keeps paying.</strong> Every time the network closes the gap, the search starts its many hundred attempts from better suggestions, so its verdict gets better too, and the gap opens again at a higher level. Feeling and calculation pull each other up. Is there still something left to learn? The project measured this on a sibling of Sumsi that was trained later. Its search predicted who wins slightly but measurably better than the network alone, and in almost half of the positions it chose a different move than the network's favorite. One generation of training closed only about a tenth of the gap between the network's move suggestions and the search's verdict. So the lesson is far from used up. And the search's moves are not just different, they are better: when the same network played once with search and once without, the side with search won 783 of 800 games, by 32 points on average.</div>
+  <div class="note net" style="margin-top:22px"><strong>Why this keeps paying.</strong> Every time the network closes the gap, the search starts its many hundred attempts from better suggestions, so its verdict gets better too, and the gap opens again at a higher level. Feeling and calculation pull each other up. Is there still something left to learn? The project measured this on another network of the same family. Its search predicted who wins slightly but measurably better than the network alone, and in almost half of the positions it chose a different move than the network's favorite. One generation of training closed only about a tenth of the gap between the network's move suggestions and the search's verdict. So the lesson is far from used up. And the search's moves are not just different, they are better: when the same network played once with search and once without, the side with search won 783 of 800 games, by 32 points on average.</div>
 </section>
 
 <section>
@@ -291,9 +332,9 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
     <div>
       <p>Nobody showed the program what a good move is. The first player was a simple hand-written rule-of-thumb program (it still defines 1000 on the Elo scale), and later networks were trained from games like this. A network that starts with random numbers plays badly. Even so, the search in front of it is already a little better than the bare network, because it tries things. That difference is the teacher, and this is the loop it runs in:</p>
       <ol class="plain">
-        <li><strong>Self-play.</strong> The program plays thousands of games against itself, both sides with search, several hundred attempts per move.</li>
-        <li><strong>Write it down.</strong> At every move it stores the position, how often the search tried each candidate, and in the end who won.</li>
-        <li><strong>Adjust.</strong> In training, the numbers in the network are shifted step by step so that its move choice gets closer to the search's distribution and its win chance closer to the actual outcome.</li>
+        <li><strong>Self-play.</strong> The program plays thousands of games against itself, both sides with search, several hundred attempts per move. For today's Sumsi that was about 62,000 games from three generations, 11.7 million positions.</li>
+        <li><strong>Write it down.</strong> At every move it stores the position, what the search thought of each candidate and of the position, and in the end by how much the game was won.</li>
+        <li><strong>Adjust.</strong> In training, the numbers in the network are shifted step by step so that its move choice gets closer to the search's verdict and its curve closer to how such games really end.</li>
         <li><strong>Prove it.</strong> The new network plays the reigning champion in a long match, always both colors from the same starting conditions. Only if the lead is statistically certain does it become the new champion.</li>
       </ol>
       <p>Then it all starts over, with the better network playing the self-play games.</p>
@@ -307,7 +348,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
           <text x="260" y="57" text-anchor="middle" font-size="11">thousands of games, net + search</text>
           <rect x="340" y="130" width="170" height="64" rx="8" fill="var(--data-soft)" stroke="var(--data)" stroke-width="2"/>
           <text x="425" y="154" text-anchor="middle" font-weight="600">2 · Write it down</text>
-          <text x="425" y="171" text-anchor="middle" font-size="11">position, search shares,</text>
+          <text x="425" y="171" text-anchor="middle" font-size="11">position, search verdict,</text>
           <text x="425" y="186" text-anchor="middle" font-size="11">outcome of the game</text>
           <rect x="170" y="262" width="180" height="64" rx="8" fill="var(--net-soft)" stroke="var(--net)" stroke-width="2"/>
           <text x="260" y="286" text-anchor="middle" font-weight="600">3 · Training</text>
@@ -342,37 +383,29 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
       <ol class="plain">
         <li>Every game is <strong>played twice</strong>, once with the sides swapped, with the same factory displays and scoring tiles. Nobody can draw "good cards".</li>
         <li>Games are counted in blocks of five pairs, and across the blocks it is calculated whether the lead is larger than what chance alone would explain.</li>
-        <li>If the lead is clear early, the proof may stop. It is then repeated to the end with a fresh set of starting conditions.</li>
+        <li>The number of games is fixed beforehand, and every recipe is trained twice from a different random start. A single lucky training run does not count.</li>
       </ol>
-      <p>Sumsi beat its predecessor Tessa, the AI of the publicly available release, 304 games to 96 (76 percent) over 200 fixed pairs. On the project's Elo ladder it stood at about 1885 when it became champion, Tessa at about 1672; our fixed rule-based reference player, where all the learning started, defines the 1000.</p>
+      <p>Today's Sumsi is a good example of a narrow case. Against its closest rival, a sister network trained on slightly different games, it won 433 of 800 games (54 percent), by 2 points per game on average. That sounds like little, but it is 2.7 times the statistical uncertainty.</p>
+      <p>On the project's Elo ladder Sumsi stands at about 2130, give or take 100. The first Sumsi of 18 December stood at about 1885, its predecessor Tessa, the AI of the publicly available release, at about 1672. Our fixed rule-based reference player, where all the learning started, defines the 1000.</p>
     </div>
     <figure>
-      <svg viewBox="0 0 520 240" role="img" aria-label="Bar: Sumsi's win rate against the predecessor, with the range chance explains">
-        <text x="20" y="24" font-size="12" fill="var(--muted)">Win rate against the predecessor (400 games, 200 fixed pairs)</text>
-        <g>
-          <rect x="40" y="60" width="440" height="22" fill="var(--card)" stroke="var(--line)"/>
-          <rect x="40" y="60" width="334" height="22" fill="var(--result)"/>
-          <text x="380" y="76" font-size="12" font-weight="600" fill="var(--fg)">76.0 %</text>
-          <path d="M260 50 V92" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 3"/>
-          <text x="260" y="108" text-anchor="middle" font-size="11" fill="var(--muted)">50 % = equally strong</text>
-          <rect x="238" y="60" width="44" height="22" fill="none" stroke="var(--search)" stroke-width="1.5"/>
-          <text x="260" y="128" text-anchor="middle" font-size="11" fill="var(--search)">range that chance still explains at 400 games (45 to 55 %)</text>
-        </g>
-        <g font-size="11" fill="var(--muted)">
-          <text x="40" y="52">0 %</text><text x="464" y="52">100 %</text>
-        </g>
+      <svg viewBox="0 0 520 240" role="img" aria-label="Bar: Sumsi won 54.1 percent of 800 games, just outside the range chance explains">
+        <text x="20" y="24" font-size="12" fill="var(--muted)">Win rate against the closest rival (800 games, 400 fixed pairs)</text>
+        <rect x="40" y="60" width="440" height="22" fill="var(--card)" stroke="var(--line)"/>
+        <rect x="40" y="60" width="238" height="22" fill="var(--result)"/>
+        <text x="288" y="76" font-size="12" font-weight="600" fill="var(--fg)">54.1 %</text>
+        <path d="M260 50 V92" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="260" y="108" text-anchor="middle" font-size="11" fill="var(--muted)">50 % = equally strong</text>
+        <rect x="244.6" y="56" width="30.8" height="30" fill="none" stroke="var(--search)" stroke-width="1.5"/>
+        <text x="260" y="128" text-anchor="middle" font-size="11" fill="var(--search)">range that chance still explains at 800 games (46.5 to 53.5 %)</text>
+        <g font-size="11" fill="var(--muted)"><text x="40" y="52">0 %</text><text x="450" y="52">100 %</text></g>
         <g transform="translate(40,160)">
-          <text x="0" y="0" font-size="12" fill="var(--muted)">Counted in blocks (5 pairs = 10 games each), 40 blocks:</text>
-          <g fill="var(--result)">
-            <rect x="0" y="12" width="8" height="26" opacity=".35"/><rect x="11" y="12" width="8" height="26" opacity=".35"/><rect x="22" y="12" width="8" height="26" opacity=".35"/>
-            <rect x="33" y="12" width="8" height="26" opacity=".6"/><rect x="44" y="12" width="8" height="26" opacity=".6"/><rect x="55" y="12" width="8" height="26" opacity=".6"/><rect x="66" y="12" width="8" height="26" opacity=".6"/><rect x="77" y="12" width="8" height="26" opacity=".6"/><rect x="88" y="12" width="8" height="26" opacity=".6"/><rect x="99" y="12" width="8" height="26" opacity=".6"/><rect x="110" y="12" width="8" height="26" opacity=".6"/>
-            <rect x="121" y="12" width="8" height="26" opacity=".85"/><rect x="132" y="12" width="8" height="26" opacity=".85"/><rect x="143" y="12" width="8" height="26" opacity=".85"/><rect x="154" y="12" width="8" height="26" opacity=".85"/><rect x="165" y="12" width="8" height="26" opacity=".85"/><rect x="176" y="12" width="8" height="26" opacity=".85"/><rect x="187" y="12" width="8" height="26" opacity=".85"/><rect x="198" y="12" width="8" height="26" opacity=".85"/><rect x="209" y="12" width="8" height="26" opacity=".85"/><rect x="220" y="12" width="8" height="26" opacity=".85"/><rect x="231" y="12" width="8" height="26" opacity=".85"/><rect x="242" y="12" width="8" height="26" opacity=".85"/>
-            <rect x="253" y="12" width="8" height="26"/><rect x="264" y="12" width="8" height="26"/><rect x="275" y="12" width="8" height="26"/><rect x="286" y="12" width="8" height="26"/><rect x="297" y="12" width="8" height="26"/><rect x="308" y="12" width="8" height="26"/><rect x="319" y="12" width="8" height="26"/><rect x="330" y="12" width="8" height="26"/><rect x="341" y="12" width="8" height="26"/><rect x="352" y="12" width="8" height="26"/><rect x="363" y="12" width="8" height="26"/><rect x="374" y="12" width="8" height="26"/><rect x="385" y="12" width="8" height="26"/><rect x="396" y="12" width="8" height="26"/><rect x="407" y="12" width="8" height="26"/><rect x="418" y="12" width="8" height="26"/><rect x="429" y="12" width="8" height="26"/>
-          </g>
-          <text x="0" y="58" font-size="11" fill="var(--muted)">Each block counts as one observation; darker = Sumsi won the block more clearly (schema, not the real order).</text>
+          <text x="0" y="0" font-size="12" fill="var(--muted)">Counted in blocks (5 pairs = 10 games each), 80 blocks:</text>
+          <g fill="var(--result)"><rect x="0.0" y="12" width="4" height="26" opacity="0.25"/><rect x="5.5" y="12" width="4" height="26" opacity="0.25"/><rect x="11.0" y="12" width="4" height="26" opacity="0.25"/><rect x="16.5" y="12" width="4" height="26" opacity="0.25"/><rect x="22.0" y="12" width="4" height="26" opacity="0.25"/><rect x="27.5" y="12" width="4" height="26" opacity="0.25"/><rect x="33.0" y="12" width="4" height="26" opacity="0.25"/><rect x="38.5" y="12" width="4" height="26" opacity="0.25"/><rect x="44.0" y="12" width="4" height="26" opacity="0.25"/><rect x="49.5" y="12" width="4" height="26" opacity="0.25"/><rect x="55.0" y="12" width="4" height="26" opacity="0.25"/><rect x="60.5" y="12" width="4" height="26" opacity="0.25"/><rect x="66.0" y="12" width="4" height="26" opacity="0.25"/><rect x="71.5" y="12" width="4" height="26" opacity="0.25"/><rect x="77.0" y="12" width="4" height="26" opacity="0.25"/><rect x="82.5" y="12" width="4" height="26" opacity="0.25"/><rect x="88.0" y="12" width="4" height="26" opacity="0.25"/><rect x="93.5" y="12" width="4" height="26" opacity="0.25"/><rect x="99.0" y="12" width="4" height="26" opacity="0.25"/><rect x="104.5" y="12" width="4" height="26" opacity="0.25"/><rect x="110.0" y="12" width="4" height="26" opacity="0.25"/><rect x="115.5" y="12" width="4" height="26" opacity="0.25"/><rect x="121.0" y="12" width="4" height="26" opacity="0.25"/><rect x="126.5" y="12" width="4" height="26" opacity="0.25"/><rect x="132.0" y="12" width="4" height="26" opacity="0.25"/><rect x="137.5" y="12" width="4" height="26" opacity="0.25"/><rect x="143.0" y="12" width="4" height="26" opacity="0.25"/><rect x="148.5" y="12" width="4" height="26" opacity="0.25"/><rect x="154.0" y="12" width="4" height="26" opacity="0.25"/><rect x="159.5" y="12" width="4" height="26" opacity="0.25"/><rect x="165.0" y="12" width="4" height="26" opacity="0.55"/><rect x="170.5" y="12" width="4" height="26" opacity="0.55"/><rect x="176.0" y="12" width="4" height="26" opacity="0.55"/><rect x="181.5" y="12" width="4" height="26" opacity="0.55"/><rect x="187.0" y="12" width="4" height="26" opacity="0.55"/><rect x="192.5" y="12" width="4" height="26" opacity="0.55"/><rect x="198.0" y="12" width="4" height="26" opacity="0.55"/><rect x="203.5" y="12" width="4" height="26" opacity="0.55"/><rect x="209.0" y="12" width="4" height="26" opacity="0.55"/><rect x="214.5" y="12" width="4" height="26" opacity="0.55"/><rect x="220.0" y="12" width="4" height="26" opacity="0.55"/><rect x="225.5" y="12" width="4" height="26" opacity="0.55"/><rect x="231.0" y="12" width="4" height="26" opacity="0.55"/><rect x="236.5" y="12" width="4" height="26" opacity="0.55"/><rect x="242.0" y="12" width="4" height="26" opacity="0.55"/><rect x="247.5" y="12" width="4" height="26" opacity="0.55"/><rect x="253.0" y="12" width="4" height="26" opacity="0.55"/><rect x="258.5" y="12" width="4" height="26" opacity="0.55"/><rect x="264.0" y="12" width="4" height="26" opacity="0.55"/><rect x="269.5" y="12" width="4" height="26" opacity="0.55"/><rect x="275.0" y="12" width="4" height="26" opacity="0.55"/><rect x="280.5" y="12" width="4" height="26" opacity="0.55"/><rect x="286.0" y="12" width="4" height="26" opacity="1"/><rect x="291.5" y="12" width="4" height="26" opacity="1"/><rect x="297.0" y="12" width="4" height="26" opacity="1"/><rect x="302.5" y="12" width="4" height="26" opacity="1"/><rect x="308.0" y="12" width="4" height="26" opacity="1"/><rect x="313.5" y="12" width="4" height="26" opacity="1"/><rect x="319.0" y="12" width="4" height="26" opacity="1"/><rect x="324.5" y="12" width="4" height="26" opacity="1"/><rect x="330.0" y="12" width="4" height="26" opacity="1"/><rect x="335.5" y="12" width="4" height="26" opacity="1"/><rect x="341.0" y="12" width="4" height="26" opacity="1"/><rect x="346.5" y="12" width="4" height="26" opacity="1"/><rect x="352.0" y="12" width="4" height="26" opacity="1"/><rect x="357.5" y="12" width="4" height="26" opacity="1"/><rect x="363.0" y="12" width="4" height="26" opacity="1"/><rect x="368.5" y="12" width="4" height="26" opacity="1"/><rect x="374.0" y="12" width="4" height="26" opacity="1"/><rect x="379.5" y="12" width="4" height="26" opacity="1"/><rect x="385.0" y="12" width="4" height="26" opacity="1"/><rect x="390.5" y="12" width="4" height="26" opacity="1"/><rect x="396.0" y="12" width="4" height="26" opacity="1"/><rect x="401.5" y="12" width="4" height="26" opacity="1"/><rect x="407.0" y="12" width="4" height="26" opacity="1"/><rect x="412.5" y="12" width="4" height="26" opacity="1"/><rect x="418.0" y="12" width="4" height="26" opacity="1"/><rect x="423.5" y="12" width="4" height="26" opacity="1"/><rect x="429.0" y="12" width="4" height="26" opacity="1"/><rect x="434.5" y="12" width="4" height="26" opacity="1"/></g>
+          <text x="0" y="58" font-size="11" fill="var(--muted)">Each block counts as one observation; darker = better for Sumsi (schema, not real results).</text>
         </g>
       </svg>
-      <figcaption>The 76.0 percent (304 of 400) and the block count (200 pairs / 5) are the measured values of the promotion duel; the shading of the blocks is schematic.</figcaption>
+      <figcaption>The 54.1 percent (433 of 800) and the block count (400 pairs / 5) are measured; the shading of the blocks is schematic.</figcaption>
     </figure>
   </div>
 </section>
@@ -382,15 +415,15 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
   <h2>Sumsi in numbers</h2>
   <div class="facts">
     <div class="fact"><b>451</b><span>possible move slots the network scores in every position</span></div>
-    <div class="fact"><b>400+</b><span>attempts per move in which the search asks the network</span></div>
+    <div class="fact"><b>565</b><span>attempts for an ordinary move in which the search asks the network</span></div>
     <div class="fact"><b>36</b><span>cells that look at each other inside the network</span></div>
-    <div class="fact"><b>1885</b><span>Elo on the project ladder; the fixed reference player stands at 1000</span></div>
-    <div class="fact"><b>76 %</b><span>win rate against the previous champion in the promotion duel</span></div>
+    <div class="fact"><b>≈ 2130</b><span>Elo on the project ladder; the fixed reference player stands at 1000</span></div>
+    <div class="fact"><b>2.5 million</b><span>numbers inside the network, set during training</span></div>
   </div>
 </section>
 
 <footer>
-  <p>As of 18 December 2026 (promotion of Sumsi). The duel and Elo numbers come from the project's measurement records (evaluations/PREREG_entity_g4_experiment_plan.md par.11c) and are frozen at that date; the live picture is docs/dashboard.html. The 451 moves are the action space in engine/src/features.rs and config.py. All drawings are schemas: structure and sizes are real, the example values in the drawings are made up and marked as such.</p>
+  <p>As of 27 December 2026 (promotion of g4-b20). The duel and Elo numbers come from the project's measurement records (evaluations/PREREG_entity_g4_experiment_plan.md par.12r and 12s, evaluations/elo_history.csv) and are frozen at that date; the live picture is docs/dashboard.html. They were played with an extra scoring formula in the search that Sumsi no longer uses: on a sister network the search did slightly better without it (422 of 800 games). Check matches with the final setting are still running. The evaluation curve is engine/py/parametric_margin.py, the 24 line forecasts are engine/py/line_parts.py. All drawings are schemas: structure and sizes are real, the example values in the drawings are made up and marked as such.</p>
 </footer>
 </div>
 
