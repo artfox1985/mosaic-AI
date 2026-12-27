@@ -22,6 +22,8 @@ Groesse und Text zeigen und fragen.
       tragen dieselbe Nummer. Dann dem Abschnitt Version und Datum geben (englisch).
 - [ ] **Wheel:** das installierte `mosaic_rust` ist der Stand des Baums (Version UND SHA-256 des Wheels). Das Paket
       nimmt das INSTALLIERTE Modul, nicht den Quelltext.
+- [ ] **Eigene Engine je Netz:** `models/play_engines.json` nennt Champion UND Tessa (`play_engine.py`); ohne Eintrag bricht
+      der Bau ab. `python -m unittest tools.tests.test_play_engine` prueft, dass sie alle Aufrufe des Servers kennen.
 - [ ] **Anker:** `/mosaic-anchor-invariance` ist seit der letzten Engine-Aenderung gruen.
 - [ ] **Champion:** `models/champion.txt`, dazu Netz und `models/<name>.spec.json` (GUI-Form). Offene Punkte aus
       `docs/promotion_checklist.md` klaeren, vor allem 5b (Anzeige) und 5d (Paritaets-Fixture).
