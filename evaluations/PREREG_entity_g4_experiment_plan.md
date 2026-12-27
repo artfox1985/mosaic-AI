@@ -1785,7 +1785,7 @@ g4-Zellen ist damit g4-b19.** Aufteilung (Koordination, keine der umgestellten Z
 | Zellen | Linien-Teile | Grund |
 | --- | --- | --- |
 | g4-b04, g4-b05, g4-b09 (Kaltstart) | JA, alle drei | sie werden nur untereinander verglichen; Zieldateien fuer das g4-Fenster liegen (`data/line_parts_g4_52k`), fuer das Fenster von b09 fehlen sie |
-| g4-b10 bis g4-b13 (Lambda) | JA, Bezug g4-b19 statt g4-b01 | g4-b19 ist trainiert, kein zusaetzliches Training (`PREREG_entity_g4_lambda_sweep.md` par.5) |
+| g4-b10 bis g4-b13 (Lambda) | JA, Bezug g4-b19 statt g4-b01 | g4-b19 ist trainiert, kein zusaetzliches Training (`PREREG_entity_g4_lambda_sweep.md` par.5); gelaufen 2026-12-27, kein Punkt traegt, dort par.8 |
 | Such-Arenen Plan S4 | auf dem Netz g4-b19 | staerkeres Netz, gleicher Preis |
 | g4-b08 gegen g4-b01 | nein | Seed 1 ist trainiert, Seed 2 laeuft, Bezug ohne Teile |
 | g4-b18 gegen g4-b08 | nein | der Bezug traegt keine; mit Teilen waeren zwei Dinge zugleich anders |

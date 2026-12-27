@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: vier Punkte bestaetigt 2026-12-23 (par.2), Bezug seit 2026-12-25 g4-b19 mit Linien-Teilen (par.5), nichts gelaufen; Knopf gebaut. Offline in g2 wollten fruehe Runden weniger Ausgang als R5, in der Arena war kein gleichmaessiger Punkt unterscheidbar (par.1). -->
-<!-- OFFEN: Trainings und Arenen der Zellen g4-b10 bis g4-b13 auf der zweiten Maschine fahren und auswerten (par.7) -->
+<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: keiner der vier Punkte von 0,3 unterscheidbar (z hoechstens 1,2 im Betrag, je 80 Bloecke, par.8), 0,3 bleibt; spaet mehr Ausgang zeigt nach oben (Haupteffekt +0,81, z +1,5), ohne Nachweis. Offen ist nur ein Zusatzpunkt mit 0,7 in Runde 4 und 5. -->
+<!-- OFFEN: Zusatzpunkt 0,7 in Runde 4 und 5, Nutzer-Entscheid offen (par.8) -->
 
 # Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
 
@@ -87,3 +87,33 @@ Rezeptklassen `b10` bis `b13` in `models/entity_g4_train_late.recipe.json` (Fens
 Arenen wie alle Netz-gegen-Netz-Arenen dieser Generation: beide Seiten Suchform S ohne ST, volle Huelle, @400, 200 Paare je Seed, Block 5. Leseregel par.3 mit
 Bezug g4-b19 (par.5). Die Blockstufen lesen lambda aus derselben Rezeptklasse
 (`tools/probes/round_block_probe.py`, `prepare_margin_side_mix`), eine Zelle aendert also nicht nur den Rumpf.
+
+## par.8 ERGEBNIS (2026-12-27): kein Punkt traegt, 0,3 bleibt
+
+Artefakte `evaluations/artifacts/g4_b1{0,1,2,3}_t155` bis `t162_*`, von der zweiten Maschine gelesen, SHA-256 aller 40 Dateien gleich der Quelle. Je Zelle 400
+Paare = 800 Partien = 80 Bloecke; Margin in Punkten je Partie, Zelle minus g4-b19, SE ueber Bloecke.
+
+| Zelle (R1/R2, R3, R4/R5) | Siege | Seed 1 (z) | Seed 2 (z) | gepoolt | SE | z |
+| --- | --- | --- | --- | --- | --- | --- |
+| g4-b10 (0,15 / 0,3 / 0,3) | 386:414 | +0,49 (+0,5) | -2,07 (-2,6) | -0,79 | 0,66 | -1,20 |
+| g4-b11 (0,3 / 0,3 / 0,5) | 408:392 | +1,11 (+1,5) | -0,21 (-0,2) | +0,45 | 0,58 | +0,78 |
+| g4-b12 (0,15 / 0,3 / 0,5) | 409:391 | +0,77 (+0,9) | +0,00 (0,0) | +0,38 | 0,61 | +0,63 |
+| g4-b13 (0,15 ueberall) | 392:408 | +0,14 (+0,2) | -1,55 (-1,8) | -0,71 | 0,61 | -1,17 |
+
+**Verdikt nach par.3: kein Unterschied nachgewiesen, 0,3 bleibt.** Haupteffekte (Bericht, 2x2 mit dem Bezug als 0): spaet 0,5 statt 0,3 +0,81 (SE 0,53,
+z +1,5); frueh 0,15 statt 0,3 -0,43 (SE 0,53, z -0,8). Alles, was weniger Ausgang gibt, liegt der Richtung nach unten, spaet mehr nach oben.
+
+**Trainingswerte** (`epoch_history`, Epoche 4, eigener Val-Split, Seed 1 / Seed 2): `policy_val_loss` in allen fuenf Zellen 1,0953 bis 1,0959 / 1,0958 bis
+1,0962, Brier gegen den Ausgang 0,1771 bis 0,1772 / 0,1767 bis 0,1768. Offline ist lambda in diesem Bereich also nicht zu sehen. Der in par.3
+genannte Brier je Runde ist NICHT ausgewertet.
+
+**Sechs Kennzahlen** (Zelle minus Bezug): die Niveaus der Seiten liegen in jeder Arena dicht beieinander: volle Spalten 1,26 bis 1,34 gegen 1,25 bis
+1,35, Spalten >= 4 2,36 bis 2,43 gegen 2,33 bis 2,44, volle Reihen 0,18 bis 0,24 gegen 0,19 bis 0,24, lange Reihen vollendet 2,96 bis 3,05 gegen 2,95 bis 3,03; eigene
+Punkte 68,9 bis 71,6 gegen 68,5 bis 71,8. Strafleiste +0,20 / -0,13 / -0,24 / +0,33 (b10 bis b13, |z| hoechstens 1,2). Wertungsplatten zusammen +0,14 / -0,10 /
+-0,29 / -0,60 (nur b13 mit z -2,3). Einzelne Kriterien ueber |z| 2 (b10 Mehrfarbige +0,63, b12 Eckplatten -0,56 und Spezialfelder +0,54, b13
+Mehrfarbige -0,75) sind bei 32 Vergleichen ohne Korrektur Hinweise, kein Befund.
+
+**Laufzeit** (zweite Maschine, 10 Threads): 3.314 bis 3.428 s je Arena, t162 2.159 s (Grund der kuerzeren Zeit nicht geprueft); Trainingsketten 4.848 bis 7.948 s.
+
+**Offene Frage, Nutzer 2026-12-27:** *"es scheint so als machen wir noch einen run mit 0.7 in den späteren runden"*. Dafuer spricht die Richtung des spaeten
+Haupteffekts und der groessere Kontrast; dagegen, dass 0,7 in g2 offline in jeder Runde schlechter war (`PREREG_entity_g2_lambda_sweep.md` par.3).
