@@ -253,7 +253,7 @@ unterscheidet weiter die SHA-256, nicht die Version.
 - **Wann:** zusammen mit dem naechsten Wheel-Bau, nie mitten in einer Messreihe: die Version steht im Dateinamen des
   Wheels, laufende Anleitungen und Vergleiche haengen daran. Bis dahin steht der faellige Bump unter "Unreleased".
 - **Eingefrorene Artefakte** behalten Wheel und Version ihres Einfriertags.
-- **Release-Name:** `Mosaic-AI_v<X.Y>-alpha<Generation>` baut `tools/build_release.py` aus `engine/pyproject.toml`;
+- **Release-Name:** `Mosaic-AI_v<X.Y>-alpha-g<Generation>` baut `tools/build_release.py` aus `engine/pyproject.toml`;
   vor dem Release prueft man "Unreleased" gegen die Tabelle und gibt dem Abschnitt Version und Datum.
 
 ## Push scheitert am pre-push-Hook: examples/ und benches/ (wiederkehrend)
@@ -593,6 +593,7 @@ bleiben in dieser Datei. Dass ein genannter Skill auch existiert, prueft
 | Bevor ein Kandidat amtierender Champion wird (kanonische Liste: `docs/promotion_checklist.md`) | `/mosaic-champion-promotion` |
 | Generationswechsel, VOR dem Self-Play der naechsten Generation | `/mosaic-generation-turnover` |
 | Lagebericht je Generation zum Ziel Elo 2000 | `/mosaic-generation-gap-report` |
+| Release bauen und veroeffentlichen (Windows-Paket) | `/mosaic-release` |
 | Sitzungswechsel (Kontext fast voll, Nachtprogramm laeuft weiter) | `/mosaic-handover` |
 
 Was die Skills nicht selbst tragen, aber hier gilt:

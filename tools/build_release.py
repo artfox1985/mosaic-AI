@@ -9,8 +9,10 @@ Ablauf:
   1. Alten dist/build-Output für "Mosaic-AI" entfernen.
   2. `pyinstaller mosaic_release.spec` ausführen.
   3. README_GAME.txt + docs/engine_manual.md ins Bundle kopieren.
-  4. dist/Mosaic-AI/ zu Mosaic-AI_v<paketversion>-alpha<generation>.zip packen
+  4. dist/Mosaic-AI/ zu Mosaic-AI_v<paketversion>-alpha-g<generation>.zip packen
      (Version aus engine/pyproject.toml, Generation aus models/champion.txt).
+
+Der ganze Ablauf samt Pruefungen vorher und nachher: Skill `/mosaic-release`.
 
 Aufruf (im Projekt-Root, mit aktivierter Python-Umgebung, in der
 `pip install pyinstaller` bereits lief):
@@ -84,7 +86,7 @@ def copy_docs() -> None:
 
 
 def release_name() -> str:
-    """Bundle-Name `Mosaic-AI_v<paketversion>-alpha<generation>` (Nutzer 2026-09-21).
+    """Bundle-Name `Mosaic-AI_v<paketversion>-alpha-g<generation>` (Nutzer 2026-09-21, "-g" 2026-12-27).
 
     Zwei Quellen, beide bereits im Baum gepflegt, keine dritte Stelle zum Nachziehen:
 
@@ -92,7 +94,9 @@ def release_name() -> str:
       steht (maturin liest sie von dort, NICHT aus Cargo.toml; der Unterschied hat am
       2026-09-20 einen Versionssprung stillschweigend verschluckt). Auf zwei Stellen
       gekuerzt: 1.0.0 -> "1.0".
-    * die GENERATIONSNUMMER aus `models/champion.txt`: `v31-b01_brierbest` -> 31. Damit
+    * die GENERATIONSNUMMER aus `models/champion.txt`: `g4-b20s2_leafeu` -> "-g4".
+      Die alte Linie bleibt lesbar (`v35-b16_brierbest` -> "35"); "alpha4" saehe aelter
+      aus als das ausgelieferte "alpha35". Damit
       folgt der Name dem Champion von selbst, statt bei jeder Promotion von Hand
       nachgezogen zu werden -- genau die Fehlerklasse, an der die PyInstaller-Spec drei
       Generationen lang vorbeigelaufen ist (`evaluations/PREREG_code_cleanup_closeout.md`
@@ -102,12 +106,12 @@ def release_name() -> str:
     Generation DIESELBE Datei sein. Ein Neubau ueberschreibt darum in place.
     """
     champion = (PROJECT_ROOT / "models" / "champion.txt").read_text(encoding="utf-8").strip()
-    m = re.match(r"^v(\d+)-", champion)
+    m = re.match(r"^(v|g)(\d+)-", champion)
     if not m:
         raise SystemExit(
             f"ABBRUCH: aus champion.txt ({champion!r}) laesst sich keine Generationsnummer "
-            f"lesen; erwartet ist die Form 'v<zahl>-...'.")
-    generation = m.group(1)
+            f"lesen; erwartet ist die Form 'g<zahl>-...' oder 'v<zahl>-...'.")
+    generation = m.group(2) if m.group(1) == "v" else f"-g{m.group(2)}"
 
     pyproject = (PROJECT_ROOT / "engine" / "pyproject.toml").read_text(encoding="utf-8")
     v = re.search(r'^version\s*=\s*"([0-9.]+)"', pyproject, re.MULTILINE)
@@ -148,6 +152,7 @@ def main() -> None:
                          help="PyInstaller-Lauf überspringen (nur README-Kopie + Zip erneuern).")
     args = parser.parse_args()
 
+    print(f"Release: {release_name()}")  # bricht VOR dem Bau ab, wenn der Name nicht herleitbar ist
     if not args.skip_build:
         run_pyinstaller()
     elif not DIST_DIR.exists():

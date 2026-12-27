@@ -42,6 +42,12 @@ The full rules are in "engine_manual.md" in this folder (open it with a text
 editor or any Markdown viewer). It is written for players and describes every
 rule; if you hit a technical passage, you can safely skip it.
 
+TUTORIAL VIDEO
+--------------
+On the first start the game asks whether you want to watch the tutorial video
+(in German; it covers the interface and the rules). You can open it at any
+time with the "🎬 Erklärvideo" button in the top bar.
+
 AI STRENGTH
 -----------
 Switch on "Gegen den Computer spielen" (play against the computer) in the new
