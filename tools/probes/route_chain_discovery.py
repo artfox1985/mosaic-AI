@@ -17,8 +17,10 @@ import os
 import random
 import sys
 import time
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # corpus_io, unabhaengig vom Startordner
 
 import position_probe_common as pc  # noqa: E402
 import route_discovery as rd  # noqa: E402
