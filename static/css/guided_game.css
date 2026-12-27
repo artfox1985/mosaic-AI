@@ -19,9 +19,9 @@
 #guide-bar .gb-options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
 #guide-bar .gb-option{border:2px solid var(--border);border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.45}
 #guide-bar .gb-option strong{display:block;font-size:13px}
-#guide-bar .gb-option.r1{border-color:#F59E0B}
-#guide-bar .gb-option.r2{border-color:#94A3B8}
-#guide-bar .gb-option.r3{border-color:#B45309}
+#guide-bar .gb-option.r1{border-color:#D97706}
+#guide-bar .gb-option.r2{border-color:#64748B}
+#guide-bar .gb-option.r3{border-color:#92400E}
 #guide-bar.nudge .gb-inner{animation:guide-nudge .4s ease}
 @keyframes guide-nudge{0%,100%{transform:none}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 #guide-back{position:fixed;left:16px;bottom:16px;z-index:125}
@@ -31,6 +31,17 @@
 #guide-ring::after{content:'👆';position:absolute;left:50%;top:100%;font-size:22px;transform:translateX(-50%)}
 #guide-ring.soft{border-style:dashed}
 #guide-ring.soft::after{content:none}
+/* Runde 3 und 4: die drei Zuege in Gold, Silber und Bronze mit Nummer. Unter den Dialogen (100). */
+#guide-marks{position:fixed;inset:0;z-index:90;pointer-events:none}
+.gm-box{position:absolute;border:3px solid;border-radius:9px}
+.gm-nos{position:absolute;z-index:1;left:-8px;top:-13px;display:flex;gap:2px}
+/* Reihen liegen dicht uebereinander: Nummern links daneben statt darueber. */
+.gm-box.row .gm-nos{left:-3px;top:50%;transform:translate(-100%,-50%)}
+.gm-no{display:inline-block;padding:1px 6px;border-radius:9px;color:#fff;font-size:12px;font-weight:700;line-height:1.35;
+  box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.gm-box.r1{border-color:#D97706}.gm-no.r1{background:#D97706}
+.gm-box.r2{border-color:#64748B}.gm-no.r2{background:#64748B}
+.gm-box.r3{border-color:#92400E}.gm-no.r3{background:#92400E}
 @keyframes guide-pulse{50%{box-shadow:0 0 0 9px rgba(245,158,11,.12)}}
 
 /* Die drei Zuege stehen in der Leiste; der Tipp-Knopf und seine Liste waeren doppelt. */

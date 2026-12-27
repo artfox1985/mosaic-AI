@@ -1,5 +1,6 @@
 // Tutorial-Spiel: fuehrt einen Neuling durch eine echte Partie (Server-Teil: guided_game.py).
-// Runde 1 und 2: ein Schritt nach dem anderen, alles andere ist gesperrt. Runde 3 und 4: drei Zuege zur Wahl.
+// Runde 1 und 2: ein Schritt nach dem anderen, alles andere ist gesperrt. Runde 3 und 4: drei Zuege zur Wahl, nur
+// sie sind anklickbar; beim Fliesenlegen dort alle erlaubten Felder.
 // Runde 5: freies Spiel. Nicht zu verwechseln mit tutorial.js, dem Erklaervideo.
 //
 // Die Fuehrung greift nicht in app.js ein: ein Takt liest den Spielzustand (S und die offenen Fenster), sucht das
@@ -11,7 +12,9 @@ const GUIDE = {
   request: 0,
   seen: new Set(),      // schon gezeigte Erklaerungen
   lessons: [],          // Regeln zum aktuellen Schritt
-  target: null, html: '', scrolledTo: '',
+  targets: [],          // Elemente, die gerade angeklickt werden duerfen
+  picked: null,         // Runde 3 und 4: zuletzt angeklickter der drei Zuege
+  html: '', scrolledTo: '',
 };
 const GUIDE_TICK_MS = 120;
 const GUIDE_HUMAN = 0;
@@ -90,8 +93,8 @@ const GUIDE_INTROS = [
   {key: 'round2', when: () => S.round === 2 && S.phase === 'drafting', title: 'Runde 2: noch einmal zusammen',
    text: () => 'Die Fabriken sind wieder voll. Angefangene Reihen und Bonusplättchen hast du behalten.'},
   {key: 'round3', when: () => S.round === 3 && S.phase === 'drafting', title: 'Runde 3: jetzt wählst du',
-   text: () => `Ab jetzt zeige ich dir die drei besten Züge. Such dir einen aus, oder mach etwas ganz anderes: Du darfst
-     überall klicken.`},
+   text: () => `Ab jetzt zeige ich dir die drei besten Züge. Sie tragen die Nummern #1, #2 und #3. Such dir einen
+     davon aus.`},
   {key: 'tiling3', when: () => S.round === 3 && S.phase === 'tiling', title: 'Fliesen legen: du entscheidest',
    text: () => `Alle erlaubten Felder leuchten blau. Mein Vorschlag ist gestrichelt umrandet, du darfst ein anderes Feld
      nehmen.`},
@@ -129,10 +132,7 @@ async function fetchGuideStep() {
   if (request !== GUIDE.request) return;      // die Stellung ist inzwischen eine andere
   GUIDE.answer = d.ok ? d : {mode: 'none'};
   GUIDE.lessons = (d.lessons || []).filter(l => !GUIDE.seen.has('lesson-' + l.key));
-  if (d.mode === 'choice') {
-    hintCandidates = d.candidates;
-    renderHintHighlights();
-  }
+  GUIDE.picked = null;
 }
 
 // -- WELCHES ELEMENT IST ALS NAECHSTES DRAN? -----------------------------------
@@ -141,8 +141,25 @@ async function fetchGuideStep() {
 const guideBoard = sel => document.querySelector(`#board${GUIDE_HUMAN} ${sel}`);
 const guideColor = c => `<span class="tile sm ${normColor(c)}" style="display:inline-block;vertical-align:-3px"></span> ${c}`;
 
+// Farbe ueber normColor vergleichen: "türkis" traegt im Zustand einen Umlaut, die Klassen nicht.
+function guideStoneSource(m) {
+  // Mond: der gemeinsame Kasten oben zuerst, sonst die Fliesen auf den Fabriken (beides derselbe Zug).
+  const area = m.source === 'SMALL_FACTORY_MOON' ? '#factories-panel'
+    : `#factories-list-area .fcard[data-fid="${m.factory_id === null ? 'GF' : m.factory_id}"]`;
+  return [...document.querySelectorAll(`${area} [data-src="${m.source}"]`)]
+    .find(e => normColor(e.dataset.color) === normColor(m.color));
+}
+
+const guideStoneRow = m => guideBoard(m.row < 0 ? '.floor' : `.prow[data-ri="${m.row}"]`);
+
+const guideStoneSelected = m => sel && sel.source === m.source && sel.factory_id === m.factory_id
+  && normColor(sel.color) === normColor(m.color);
+
 function guideStoneTarget(m) {
   if (moonModal) {
+    if (m.moon_order.length !== moonModal.items.length + moonModal.ordered.length) {
+      return [document.getElementById('moon-overlay'), 'Staple die übrigen Fliesen, wie du magst.'];
+    }
     const next = m.moon_order[moonModal.ordered.length];
     const fits = moonModal.ordered.every((o, i) => normColor(o.color) === normColor(m.moon_order[i]));
     if (!fits) return [document.getElementById('moon-reset-btn'), 'Setz die Reihenfolge zurück.'];
@@ -153,19 +170,12 @@ function guideStoneTarget(m) {
     return [document.getElementById('moon-tiles').children[index],
             `Die übrigen Fliesen kommen auf den Mond. Klick auf ${guideColor(next)}, das kommt ${place}.`];
   }
-  if (sel && sel.source === m.source && sel.factory_id === m.factory_id && normColor(sel.color) === normColor(m.color)) {
-    return m.row < 0
-      ? [guideBoard('.floor-usable'), 'Leg sie zu den zerbrochenen Fliesen. Das ist hier der kleinste Schaden.']
-      : [guideBoard(`.prow[data-ri="${m.row}"]`), `Leg sie in Reihe ${m.row + 1}.`];
+  if (guideStoneSelected(m)) {
+    return [guideStoneRow(m), m.row < 0
+      ? 'Leg sie zu den zerbrochenen Fliesen. Das ist hier der kleinste Schaden.' : `Leg sie in Reihe ${m.row + 1}.`];
   }
   const where = m.source === 'SMALL_FACTORY_MOON' ? 'vom Mond' : `aus ${factoryCityName(m.factory_id)}`;
-  // Mond: der gemeinsame Kasten oben zuerst, sonst die Fliesen auf den Fabriken (beides derselbe Zug).
-  const area = m.source === 'SMALL_FACTORY_MOON' ? '#factories-panel'
-    : `#factories-list-area .fcard[data-fid="${m.factory_id === null ? 'GF' : m.factory_id}"]`;
-  // Farbe ueber normColor vergleichen: "türkis" traegt im Zustand einen Umlaut, die Klassen nicht.
-  const group = [...document.querySelectorAll(`${area} [data-src="${m.source}"]`)]
-    .find(e => normColor(e.dataset.color) === normColor(m.color));
-  return [group, `Nimm ${guideColor(m.color)} ${where}.`];
+  return [guideStoneSource(m), `Nimm ${guideColor(m.color)} ${where}.`];
 }
 
 function guidePlateTarget(m) {
@@ -176,7 +186,8 @@ function guidePlateTarget(m) {
       return [guideBoard(`.dslot[data-row="${m.slot_row}"][data-col="${m.slot_col}"]`),
               'Leg die Platte auf dieses Feld deiner Kuppel.'];
     }
-    const turn = (m.rotation - (pend.rotation || 0) + 360) % 360;
+    // Ohne empfohlene Drehung passt jede.
+    const turn = m.rotation === undefined ? 0 : (m.rotation - (pend.rotation || 0) + 360) % 360;
     const buttons = document.querySelectorAll('#place-toolbar button');
     if (turn === 270) return [buttons[0], 'Dreh die Platte nach links.'];
     if (turn) return [buttons[1], `Dreh die Platte nach rechts${turn === 180 ? ', zweimal' : ''}.`];
@@ -268,6 +279,62 @@ function reopenStackDialog(m) {
   if (S.stack_draw_stopped) stackStopAndChoose();
 }
 
+// -- RUNDE 3 UND 4: DREI ZUEGE ZUR WAHL ----------------------------------------
+// Ist einer schon angefangen (Fenster offen oder Platte in der Hand), zaehlen nur noch die Zuege, die dazu passen.
+function startedOptions(options) {
+  if (moonModal) return options.filter(o => o === GUIDE.picked);
+  const tile = pendingStackPlacement?.tile_id ?? domeModal?.tile_id;
+  return tile === undefined || tile === null ? []
+    : options.filter(o => o.move.type === 'dome_display' && o.move.tile_id === tile);
+}
+
+// Welche Elemente bekommen die Nummer des Zugs? Woher und wohin; nach dem Aufnehmen nur noch das passende Ziel.
+function optionMarks(m) {
+  if (m.type === 'stone') return !sel || guideStoneSelected(m) ? [guideStoneSource(m), guideStoneRow(m)] : [guideStoneSource(m)];
+  if (m.type === 'dome_display') {
+    return [document.querySelector(`.dgtile[data-tile-id="${m.tile_id}"]`),
+            guideBoard(`.dslot[data-row="${m.slot_row}"][data-col="${m.slot_col}"]`)];
+  }
+  return [guideTarget(m)[0]];
+}
+
+const GUIDE_MOON_WHY = `Vom Mondstapel kann man später nur die oberste Fliese nehmen. Was oben liegt, bekommt also vielleicht
+  schon der Gegner. Diese Reihenfolge hält der Lehrer für die beste.`;
+
+function choiceView(head, options) {
+  const started = startedOptions(options);
+  if (started.length) {
+    const steps = started.map(o => guideTarget(o.move));
+    const same = steps.every(([el]) => el === steps[0][0]);
+    // Zurueck zur Auswahl bleibt moeglich.
+    const back = ['#moon-overlay .cancel-btn', '#dome-overlay .cancel-btn', '#place-toolbar button:last-child']
+      .map(s => document.querySelector(s));
+    return {head, text: `${started.map(o => '#' + o.rank).join(', ')}: ${steps[0][1]}`, why: moonModal ? GUIDE_MOON_WHY : started[0].why.join(' '),
+            target: same ? steps[0][0] : null, targets: [...steps.map(s => s[0]), ...back], block: true,
+            marks: same ? [] : started.map((o, i) => [o.rank, [steps[i][0]]])};
+  }
+  const cards = options.map(o => `<div class="gb-option r${o.rank}">
+    <strong><span class="gm-no r${o.rank}">#${o.rank}</span> ${guideOptionTitle(o.move)}</strong>${o.why.slice(0, 2).join(' ')}</div>`);
+  const targets = options.flatMap(o => [guideTarget(o.move)[0], o.move.type === 'stone' ? guideStoneSource(o.move) : null])
+    .filter(Boolean);
+  return {head, text: sel ? 'Und jetzt in die markierte Reihe.' : 'Du bist dran. Such dir einen der drei besten Züge aus:',
+          why: `<div class="gb-options">${cards.join('')}</div>`, marks: options.map(o => [o.rank, optionMarks(o.move)]),
+          targets, block: targets.length > 0};
+}
+
+// Rahmen und Nummern. Zeigen mehrere Zuege auf dasselbe Feld, stehen dort alle Nummern, der Rahmen hat die Farbe des besten.
+function drawGuideMarks(marks) {
+  const ranks = new Map();
+  marks.forEach(([rank, elements]) => elements.filter(Boolean).forEach(el => ranks.set(el, [...(ranks.get(el) || []), rank])));
+  const html = [...ranks].map(([el, list]) => {
+    const r = el.getBoundingClientRect();
+    return `<div class="gm-box r${list[0]}${el.matches('.prow') ? ' row' : ''}" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px">
+      <div class="gm-nos">${list.map(n => `<span class="gm-no r${n}">#${n}</span>`).join('')}</div></div>`;
+  }).join('');
+  const box = guideElement('guide-marks');
+  if (GUIDE.marksHtml !== html) { GUIDE.marksHtml = html; box.innerHTML = html; }
+}
+
 // -- LEISTE UND RING -----------------------------------------------------------
 function guideOptionTitle(m) {
   if (m.type === 'stone') {
@@ -285,9 +352,10 @@ function guideOptionTitle(m) {
 // Was gerade in der Leiste steht: {head, text, why, rules, side, target, soft, block}
 function guideView() {
   const head = `Tutorial · Runde ${S.round} von 5`;
+  const guided = S.round <= 2 || (S.round <= 4 && S.phase === 'drafting');   // nur Vorgegebenes ist anklickbar
   const intro = currentIntro();
   if (intro) {
-    return {head, text: intro.title, why: intro.text(), block: S.round <= 2,
+    return {head, text: intro.title, why: intro.text(), block: guided,
             side: `<button class="confirm" onclick="closeIntro('${intro.key}')">Weiter</button>`};
   }
   if (S.phase === 'end') {
@@ -303,7 +371,6 @@ function guideView() {
             side: '<button class="confirm" onclick="stopGuide()">Fertig</button>'};
   }
   const a = GUIDE.answer;
-  const guided = S.round <= 2;
   if (!a) return {head, text: 'Einen Moment, ich schaue mir die Lage an …', why: '', block: guided};
   if (a.mode === 'wait') return {head, text: `${_escapeHtml(S.players[AI_PLAYER].name)} ist dran.`, why: 'Schau zu, was sich ändert.', block: guided};
   if (a.mode === 'none') return {head, text: 'Hier fällt mir gerade kein Rat ein.', why: 'Mach einfach den Zug, der dir gefällt.'};
@@ -312,14 +379,10 @@ function guideView() {
             why: S.phase === 'tiling' ? 'Du kennst das schon. Denk auch an deine Bonusplättchen.'
               : 'Fülle Reihen, für die in deiner Kuppel noch ein Feld frei ist.'};
   }
-  if (a.mode === 'choice') {
-    const options = a.options.map(o => `<div class="gb-option r${o.rank}">
-      <strong>${o.rank}. ${guideOptionTitle(o.move)}</strong>${o.why.slice(0, 2).join(' ')}</div>`).join('');
-    return {head, text: 'Du bist dran. Das sind die drei besten Züge:', why: `<div class="gb-options">${options}</div>`};
-  }
+  if (a.mode === 'choice') return choiceView(head, a.options);
   reopenStackDialog(a.move);
   const [target, text] = guideTarget(a.move);
-  const suggest = a.mode === 'suggest';
+  const suggest = !guided;
   return {head, text: suggest ? `Mein Vorschlag: ${text}` : text, why: a.why.join(' '), rules: GUIDE.lessons,
           target, soft: suggest, block: !suggest};
 }
@@ -353,7 +416,7 @@ function drawGuideRing(target, soft, barTop) {
 function drawGuide() {
   document.getElementById('guide-back')?.remove();
   const v = guideView();
-  GUIDE.target = v.target || null;
+  GUIDE.targets = v.targets || [v.target];
   GUIDE.block = !!v.block;
   const rules = (v.rules || []).map(l => `<div class="gb-rule"><strong>${l.title}:</strong> ${l.text}</div>`).join('');
   const quit = S.phase === 'final' ? ''
@@ -368,7 +431,8 @@ function drawGuide() {
     bar.setAttribute('aria-live', 'polite');
   }
   document.body.style.paddingBottom = bar.offsetHeight + 16 + 'px';
-  drawGuideRing(GUIDE.target, v.soft, bar.getBoundingClientRect().top);
+  drawGuideMarks(v.marks || []);
+  drawGuideRing(v.target, v.soft, bar.getBoundingClientRect().top);
 }
 
 function guideTick() {
@@ -382,20 +446,23 @@ function guideTick() {
   }
   document.getElementById('guide-bar')?.remove();
   document.getElementById('guide-ring')?.remove();
+  document.getElementById('guide-marks')?.remove();
   document.body.style.paddingBottom = '';
-  GUIDE.html = '';
+  GUIDE.html = GUIDE.marksHtml = '';
   GUIDE.block = false;
   if (GUIDE.on && GUIDE.paused) {
     guideElement('guide-back', '<button class="btn pri" onclick="pauseGuide(false)">🎓 Anleitung wieder einschalten</button>');
   } else document.getElementById('guide-back')?.remove();
 }
 
-// -- SPERRE IN RUNDE 1 UND 2 ---------------------------------------------------
+// -- SPERRE IN RUNDE 1 BIS 4 ---------------------------------------------------
 // Vor allen anderen Klick-Behandlungen. Klicks aus dem Programm (isTrusted false) gehoeren zum Ablauf von app.js.
 window.addEventListener('click', e => {
-  if (!GUIDE.on || GUIDE.paused || !GUIDE.block || !e.isTrusted) return;
+  if (!GUIDE.on || GUIDE.paused || !GUIDE.block) return;
+  if (!moonModal) GUIDE.picked = GUIDE.answer?.options?.find(o => guideTarget(o.move)[0]?.contains(e.target)) || GUIDE.picked;
+  if (!e.isTrusted) return;
   if (!(e.target instanceof Element) || !e.target.closest(GUIDE_GAME_AREAS)) return;
-  if (GUIDE.target && GUIDE.target.contains(e.target)) return;
+  if (GUIDE.targets.some(el => el && el.contains(e.target))) return;
   e.stopImmediatePropagation();
   e.preventDefault();
   nudgeGuide();
@@ -409,7 +476,8 @@ function nudgeGuide() {
   bar.classList.add('nudge');
   const head = bar.querySelector('.gb-head');
   head.textContent = currentIntro() ? '🎓 Klick zuerst auf „Weiter“.'
-    : GUIDE.target ? '🎓 Fast! Klick auf das Feld mit dem orangen Ring. Ab Runde 3 entscheidest du selbst.'
+    : document.getElementById('guide-ring') ? '🎓 Fast! Klick auf das Feld mit dem orangen Ring.'
+      : GUIDE.answer?.mode === 'choice' ? `🎓 Nimm ${sel ? 'die markierte Reihe' : 'die Fliesen oder die Platte'} mit #1, #2 oder #3.`
       : '🎓 Einen Moment noch, gleich geht es weiter.';
 }
 
