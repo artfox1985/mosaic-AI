@@ -272,6 +272,18 @@ async function startNewGame() {
 
   const d = await api('/new_game', body);
   if(!d.ok){showError(d.error);return;}
+  adoptNewGame(d);
+  const dt = await api('/scoring_tiles');
+  if(dt.ok) {
+    allScoringTiles = dt.tiles;
+    selectedScoringIds = new Set(S.scoring_tile_ids || [0,1,2]);
+    renderScoringGrid();
+    document.getElementById('scoring-overlay').style.display='flex';
+  }
+}
+
+// Antwort von /new_game uebernehmen und zeichnen (auch vom Tutorial-Spiel genutzt, guided_game.js).
+function adoptNewGame(d) {
   S=d.state; sel=null; domeModal=null; tilingPi=null; tilingRow=null;
   clearTilingPending();
   _autoPassStuck = 0;
@@ -292,13 +304,6 @@ async function startNewGame() {
     console.log(`🎲 Spiel gestartet | Seed: ${d.seed} | Log: ${d.log_file}`);
   }
   render();
-  const dt = await api('/scoring_tiles');
-  if(dt.ok) {
-    allScoringTiles = dt.tiles;
-    selectedScoringIds = new Set(S.scoring_tile_ids || [0,1,2]);
-    renderScoringGrid();
-    document.getElementById('scoring-overlay').style.display='flex';
-  }
 }
 
 async function newGame() {

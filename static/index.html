@@ -6,6 +6,7 @@
   <title>Mosaic-AI</title>
   
   <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/guided_game.css">
 </head>
 <body>
 <!-- <div id="sync-debugger" style="position:fixed; top:10px; right:10px; background:rgba(0,0,0,0.85); color:#0f0; padding:10px; border:1px solid #0f0; border-radius:6px; font-family:monospace; z-index:10000; font-size:12px; pointer-events:none; box-shadow: 0 0 10px #0f0;">
@@ -214,7 +215,13 @@
   <div class="modal" style="max-width:420px;max-height:96vh;overflow-y:auto">
     <h3>🧩 Neues Spiel</h3>
 
-    <div class="sep" style="margin:8px 0 12px"></div>
+    <!-- Tutorial-Spiel: static/js/guided_game.js -->
+    <button type="button" id="ng-guided" onclick="startGuidedGame()">
+      <strong>🎓 Tutorial-Spiel starten</strong>
+      <span>Neu hier? Lerne die Regeln beim Spielen, Schritt für Schritt.</span>
+    </button>
+
+    <div class="sep" style="margin:12px 0"></div>
 
     <!-- Spieler -->
     <div style="margin-bottom:8px">
@@ -365,6 +372,7 @@
 <script src="/static/js/difficulty.js"></script>
 <script src="/static/js/app.js"></script>
 <script src="/static/js/tutorial.js"></script>
+<script src="/static/js/guided_game.js"></script>
 
 </body>
 </html>

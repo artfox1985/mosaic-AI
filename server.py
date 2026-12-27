@@ -224,6 +224,7 @@ from spec_env import SPEC_TO_ENV as _SPEC_TO_ENV, apply_spec_env as _apply_spec_
 import champion_gui_spec as _cgs
 import difficulty_levels as _levels
 import teacher_player as _teacher_player
+import guided_game as _guided
 
 
 def _resolve_champion_spec(name: str):
@@ -935,7 +936,7 @@ def new_game():
     global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path, _level_opponent
     global _teacher_level, _teacher_history, _teacher_cache
     global _profile_p0, _profile_p1, _game_rated, _hints_used_this_game
-    data = _json_body()
+    data = _guided.prepare_request(_json_body())  # Tutorial-Spiel: feste Vorgaben, sonst unveraendert
     names_raw  = data.get('names', ['Spieler 1', 'Spieler 2'])
     seed       = data.get('seed', None)
     ai_enabled = data.get('ai_enabled', False)
@@ -1030,6 +1031,14 @@ def new_game():
                              f"models/frozen_champions/{requested_model}/model.onnx) "
                              f"- spiele gegen Heuristik.")
 
+    new_guide = None
+    if _guided.is_requested(data):
+        try:
+            new_rust.select_scoring(list(_guided.SCORING))
+            new_guide = _guided.Guide(_mr, new_rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+        except Exception as e:
+            return jsonify(err(f"Das Tutorial-Spiel kann nicht starten: {e}"))
+
     # Spielerprofile (Nutzer-Feature 2026-08-02): ungueltige/leere IDs werden
     # stillschweigend als Gast (None, ungewertet) behandelt -- kein Hard-Error,
     # das Spiel soll auch ohne Profil-Auswahl ganz normal starten.
@@ -1059,6 +1068,7 @@ def new_game():
         "level_name":   level.name if level else None,
         "level_spec":   new_level_opponent.spec if new_level_opponent else None,
         "teacher_level":      teacher_level,
+        "guided":             new_guide is not None,
         "teacher_model":         _CHAMPION_MODEL if teacher_level else None,
         "teacher_search_factor": _teacher_player.SEARCH_FACTOR if teacher_level else None,
         # 2026-09-10: Spec-Pfad und die wirksamen Knoepfe in den Kopf -- bis heute war aus
@@ -1113,8 +1123,9 @@ def new_game():
     # zaehlt bewusst NICHT: es zeigt Bewertungen/Analyse, aber liefert keine
     # Zugempfehlung im normalen Spielfluss und ist nur ueber die separate
     # Debug-Seite erreichbar, nicht Teil der Partie-UI.
-    if teacher_level == 3 and ai_enabled:
+    if (teacher_level == 3 and ai_enabled) or new_guide is not None:
         _hints_used_this_game = True
+    _guided_session.switch(new_guide)
 
     response = ok()
     response['ai_enabled']  = ai_enabled
@@ -2272,11 +2283,12 @@ def teacher_config_set():
 
 
 @app.route('/api/ai/hint', methods=['GET'])
-def ai_hint():
+def ai_hint(select=None):
     """Lehrer-Tipp (Stufe 1/2/3): Top-3-Kandidaten (Nutzer-Feedback, vorher
     Top-5) der Analyse des AKTUELLEN (menschlichen) Zustands -- nur gültig,
     wenn der Mensch am Zug UND in der Drafting-Phase ist. Lehrer ist immer
-    der Meister mit doppelter Suche (`_teacher_compute_analysis`)."""
+    der Meister mit doppelter Suche (`_teacher_compute_analysis`). `select` waehlt
+    im Tutorial-Spiel aus der Rangliste (`guided_game.distinct_moves`)."""
     global _hints_used_this_game
     if (e := _require_game()) is not None:
         return e
@@ -2298,7 +2310,7 @@ def ai_hint():
         return jsonify(err("Analyse derzeit nicht verfügbar."))
 
     ranked = sorted(moves, key=lambda m: -(m.get("mcts_q") or 0.0))
-    top_n = ranked[:TEACHER_HINT_TOP_N]
+    top_n = select(ranked) if select else ranked[:TEACHER_HINT_TOP_N]
     top_win_pct = top_n[0].get("mcts_win_pct") or 0.0
     candidates = []
     for i, mv in enumerate(top_n):
@@ -2343,6 +2355,14 @@ def ai_hint():
 def teacher_summary():
     """Endbilanz des Coach-Modus (Stufe 3) der laufenden/letzten Partie."""
     return jsonify({"ok": True, **_teacher_player.summary(_teacher_history)})
+
+
+_guided_session = _guided.GuidedGame()
+_guided.register(
+    app, _guided_session, current_game=lambda: _rust,
+    log_name=lambda: _game_log_path.name if _game_log_path else None,
+    tiling_done=lambda: (_rust.round_number(), _guided.HUMAN) in _tiling_ended,
+    hint=lambda: ai_hint(_guided.distinct_moves).get_json())
 
 
 if __name__ == '__main__':

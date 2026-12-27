@@ -31,9 +31,11 @@ function openTutorial() {
 
 function askForTutorial() {
   const overlay = tutorialOverlay(`<h3>👋 Willkommen bei Mosaic-AI</h3>
-    <p style="font-size:13px;line-height:1.5;margin:8px 0 14px">Möchtest du dir zuerst das Erklärvideo ansehen?
-      Es zeigt die Oberfläche und die Spielregeln. Du findest es später jederzeit oben in der Kopfleiste.</p>
-    <button class="confirm" onclick="openTutorial()">Video ansehen</button>
+    <p style="font-size:13px;line-height:1.5;margin:8px 0 14px">Neu hier? Im Tutorial-Spiel lernst du die Regeln direkt
+      beim Spielen, Schritt für Schritt. Das Erklärvideo zeigt dir die Oberfläche und die Regeln zum Ansehen.
+      Beides findest du später jederzeit wieder.</p>
+    <button class="confirm" onclick="closeTutorial();startGuidedGame()">🎓 Tutorial-Spiel starten</button>
+    <button class="cancel-btn" onclick="openTutorial()">🎬 Video ansehen</button>
     <button class="cancel-btn" onclick="closeTutorial()">Nein, gleich spielen</button>`, '380px');
   overlay.querySelector('.confirm').focus();
 }

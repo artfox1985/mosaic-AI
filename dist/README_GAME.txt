@@ -42,9 +42,17 @@ The full rules are in "engine_manual.md" in this folder (open it with a text
 editor or any Markdown viewer). It is written for players and describes every
 rule; if you hit a technical passage, you can safely skip it.
 
+TUTORIAL GAME
+-------------
+New to the game? Choose "🎓 Tutorial-Spiel starten" on the first start or at
+the top of the new game dialog. You play a real game against the easiest
+level: rounds 1 and 2 guide you click by click, rounds 3 and 4 suggest the
+three best moves, round 5 is yours. You can switch the guidance off and on at
+any time. The tutorial game is never rated.
+
 TUTORIAL VIDEO
 --------------
-On the first start the game asks whether you want to watch the tutorial video
+On the first start the game also offers the tutorial video
 (in German; it covers the interface and the rules). You can open it at any
 time with the "🎬 Erklärvideo" button in the top bar.
 
