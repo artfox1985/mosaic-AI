@@ -47,6 +47,7 @@ from flask import Flask, request, jsonify, send_from_directory
 import threading
 from config import MODELS_DIR
 import player_profiles as _pp
+import tutorial_video
 
 # Frozen-Modus (PyInstaller onedir, Task #96): static/-Daten liegen neben der
 # EXE (sys._MEIPASS), nicht relativ zu __file__ -- Bestandsverhalten (Dev)
@@ -64,6 +65,7 @@ except ImportError:
 
 STATIC_DIR = APP_DIR / 'static'
 app = Flask(__name__, static_folder=str(STATIC_DIR))
+tutorial_video.register(app, APP_DIR)
 try:
     from flask_cors import CORS
     # Code-Review 2026-09-26 Befund 21: `CORS(app)` ohne Argumente liess JEDE
