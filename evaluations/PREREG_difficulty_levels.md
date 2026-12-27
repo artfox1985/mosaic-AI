@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), gegen sich selbst mit voller Suche aber 104 : 296, -182 Elo (par.21); **mit 25 Simulationen 305 : 95, +203 Elo, liegt in der Luecke zwischen Stufe 4 und 5 (par.20)**; offen Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); Nutzer-Entscheid offen: g4 mit 25 Simulationen als eigene Stufe (par.20); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; **Champion g4-b20 gegen Tessa, beide ohne Suche: 347 : 53, +326 Elo, rund 1467 (par.15)**; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), gegen sich selbst mit voller Suche aber 104 : 296, -182 Elo (par.21); **mit 25 Simulationen 305 : 95, +203 Elo, liegt in der Luecke zwischen Stufe 4 und 5 (par.20)**. Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: Nutzer-Entscheid offen: g4 mit 25 Simulationen als eigene Stufe (par.20); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1172,6 +1172,25 @@ Zuschnitt geht an den Nutzer.
 
 Kette: `tools/chains/level_nosearch_arena.ps1 -Edge heuristic` und `-Edge champion -Net -Model -Spec`.
 
+**ERGEBNIS t151 (2026-12-27):** Champion g4-b20s2 (eingefrorenes Paket) gegen Tessa, beide ohne Suche. 400 Partien, 40 Bloecke zu 5 Paaren, Einheit
+Punkte je Partie.
+
+| Groesse | g4-b20s2 ohne Suche | Tessa ohne Suche |
+| --- | --- | --- |
+| Siege | 347 (86,8 %) | 53 |
+| Eigene Punkte | 72,3 | 50,9 |
+| Margin | **+21,42** (SE 0,89, z +24,0) | |
+| Volle Reihen; lange Reihen vollendet / begonnen | 0,29; 3,19 / 4,18 | 0,04; 3,10 / 4,46 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,30 / 2,63 / 3,52 | 0,88 / 2,21 / 3,14 |
+| Strafleiste (Punkte) | 9,2 | 8,2 |
+
+Punkte je Wertungsplatte (g4-b20 minus Tessa, gepaart): Vertikale +4,4, Mehrfarbige +3,8, Spezialfelder +2,4, Horizontale +1,1, Eckplatten +1,0,
+Aeussere +0,9, Diagonale +0,3 und Farbenreiche +0,0 (bei beiden enthaelt das KI 0).
+
+**Elo-Abstand +326** [279; 382] (95 Prozent, 5.000 Block-Ziehungen), ueber die Kette mit par.16 rund 1467 gegen den Fixpunkt 1000 (Summe, keine direkte
+Kante). **Nach der Leseregel** verschieden und unter 95 Prozent Siegen, als Stufe zulaessig. Artefakte `level_nosearch_t151_*`; Laufzeit 164 s,
+14 Threads, GEBREMST durch das Training g4-b05.
+
 ## par.16 ERGEBNIS t150: Tessa ohne Suche gegen die Heuristik (2026-12-26): verschieden, Schritt klein genug fuer Nachbarstufen
 
 400 Partien, 40 Bloecke zu 5 Seeds, jede Seite beginnt 200-mal. Einheit Punkte je Partie, Margin Tessa minus Heuristik.
@@ -1224,7 +1243,7 @@ von der Heuristik zu Tessa. Vorlaeufig, t151 zaehlt. Artefakte `level_nosearch_t
 | --- | --- | --- |
 | 1 | Heuristik `hv1_anchor_seg2` @150 | 1000 (Fixpunkt) |
 | 2 | Tessa `v35-b16` ohne Suche | 1141 [1109; 1175] |
-| 3 | g4-Champion ohne Suche | rund 1449, vorlaeufig aus dem Vorablauf mit g4-b19 (par.17); t151 zaehlt |
+| 3 | g4-Champion ohne Suche | rund 1467 (t151, par.15; der Vorablauf mit g4-b19 gab 1449) |
 | 4 | Tessa `v35-b16` mit Suche @400 | 1672 [1615; 1734] |
 | 5 | g4-Champion mit Suche @400 | rund 2100 bis 2200, je nach Netz und Huelle |
 
