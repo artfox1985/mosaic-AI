@@ -67,18 +67,18 @@ Level 5 is not rated for player profiles yet.
 TEACHER MODE
 ------------
 When you start a game in "Gegen den Computer spielen" (play against the computer) mode, you
-can additionally pick a teacher level:
-- Off:              no help (default).
-- Candidates:       a "💡 Tipp" button in the top bar highlights the best
-                    moves on the board on request, without revealing numbers.
-- + Evaluations:    the same highlighting, plus an estimated win probability
-                    per candidate.
-- + Coach feedback: after each of your moves, a short note shows how it
-                    compared to the best move; at the end of the game you get
-                    a summary (average deviation, hit rate, biggest misses).
+can additionally pick help under "Hilfe beim Spielen" (help while playing):
+- "Keine Hilfe" (no help): the default.
+- "Gute Züge zeigen" (show good moves): a "💡 Tipp" button in the top bar
+  highlights the best moves on the board on request, without numbers.
+- "Gute Züge mit Gewinnchance zeigen": the same highlighting, plus an
+  estimated win probability per move.
+- "Tipps und Rückmeldung nach jedem Zug": additionally, a short note after each
+  of your moves shows how it compared to the best move; at the end of the game
+  you get a summary (average deviation, hit rate, biggest misses).
 Teacher mode runs the same AI analysis as the opponent AI and therefore needs
 a moment to think as well (typically 1-3 seconds per hint or piece of
-feedback). If the AI is set to "Easy" (heuristic, no neural network), the
+feedback). On level 1 ("Einsteiger", no neural network), the
 teacher falls back to a coarser heuristic estimate — a note in the hint
 window will tell you so.
 

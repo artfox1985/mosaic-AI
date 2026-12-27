@@ -297,29 +297,17 @@
 
       <div class="sep" style="margin:10px 0"></div>
 
-      <div class="lbl" style="margin-bottom:6px">🎓 Lehrer-Modus</div>
-      <div style="display:flex;gap:8px">
-        <div style="flex:1">
-          <div style="font-size:10px;color:var(--text2);margin-bottom:4px">Stufe</div>
-          <select id="ng-teacher-level"
-            style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:5px;
-                   background:var(--bg2,#fff);color:var(--text);font-family:inherit;font-size:11px;box-sizing:border-box">
-            <option value="0" selected>Aus</option>
-            <option value="1">Kandidaten (ohne Zahlen)</option>
-            <option value="2">+ Bewertungen (Win%)</option>
-            <option value="3">+ Coach-Feedback</option>
-          </select>
-        </div>
-        <div style="flex:1">
-          <div style="font-size:10px;color:var(--text2);margin-bottom:4px">Lehrer-Sims</div>
-          <input id="ng-teacher-sims" type="number" value="800" min="20" max="5000"
-            style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:5px;
-                   background:var(--bg2,#fff);color:var(--text);font-family:inherit;font-size:11px;box-sizing:border-box">
-        </div>
-      </div>
-      <div style="font-size:10px;color:var(--text2);margin-top:4px">
-        Kandidaten/Bewertungen: „💡 Tipp"-Button in der Kopfleiste. Coach: Feedback nach jedem eigenen Zug + Endbilanz.
-      </div>
+      <!-- Erklaerung je Auswahl: static/js/difficulty.js, TEACHER_HELP -->
+      <label class="lbl" for="ng-teacher-level" style="display:block;margin-bottom:6px">🎓 Hilfe beim Spielen</label>
+      <select id="ng-teacher-level" onchange="showTeacherHelp()"
+        style="width:100%;padding:7px 8px;border:1px solid var(--border);border-radius:5px;
+               background:var(--bg2,#fff);color:var(--text);font-family:inherit;font-size:12px;box-sizing:border-box">
+        <option value="0" selected>Keine Hilfe</option>
+        <option value="1">Gute Züge zeigen</option>
+        <option value="2">Gute Züge mit Gewinnchance zeigen</option>
+        <option value="3">Tipps und Rückmeldung nach jedem Zug</option>
+      </select>
+      <div id="ng-teacher-help"></div>
     </div>
 
     <div class="sep" style="margin:0 0 12px"></div>

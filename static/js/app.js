@@ -77,7 +77,6 @@ let AI_THINKING = false;
 
 // Lehrer-Modus (Task #97): 0=aus, 1=Kandidaten, 2=+Bewertungen, 3=+Coach-Feedback.
 let TEACHER_LEVEL   = 0;
-let TEACHER_SIMS    = 800;
 let hintCandidates  = null;   // zuletzt vom Server geholte Top-Kandidaten (fürs Brett-Marker)
 
 function setAIThinking(on) {
@@ -165,6 +164,7 @@ function _ratingBadgeHTML(pi) {
 function openNewGameModal() {
   document.getElementById('newgame-overlay').style.display = 'flex';
   loadDifficultyLevels();
+  showTeacherHelp();
   ngLoadProfiles();
 }
 
@@ -236,7 +236,6 @@ async function startNewGame() {
   const seedRaw    = document.getElementById('ng-seed').value.trim();
   const seed       = seedRaw === '' ? null : parseInt(seedRaw);
   const teacherLevel = aiEnabled ? parseInt(document.getElementById('ng-teacher-level').value) || 0 : 0;
-  const teacherSims  = parseInt(document.getElementById('ng-teacher-sims').value) || 800;
   const debugBtnOn   = document.getElementById('ng-debug-toggle').checked;
   const debugBtn     = document.getElementById('ki-debugger-btn');
   if (debugBtn) debugBtn.style.display = debugBtnOn ? '' : 'none';
@@ -249,7 +248,6 @@ async function startNewGame() {
   AI_ENABLED = aiEnabled;
   AI_PLAYER  = 1;
   TEACHER_LEVEL = teacherLevel;
-  TEACHER_SIMS  = teacherSims;
   hintCandidates = null;
 
   // Startspieler aus Radio-Button lesen
@@ -268,7 +266,6 @@ async function startNewGame() {
     level:        DIFFICULTY.selected,
     first_player: firstPlayer,
     teacher_level: teacherLevel,
-    teacher_sims:  teacherSims,
     profile_p0:   profileP0,
     profile_p1:   profileP1,
   };
@@ -292,7 +289,6 @@ async function startNewGame() {
   // von Anfang an ungewertet, kein Warten auf einen Tipp-Klick noetig.
   RATING_INFO = {p0: d.profile_p0 || null, p1: d.profile_p1 || null, ai: d.ai_rating || null, unrated: !!d.hints_used};
   if (d.teacher_level !== undefined) TEACHER_LEVEL = d.teacher_level;
-  if (d.teacher_sims !== undefined) TEACHER_SIMS = d.teacher_sims;
   if (d.seed !== undefined) {
     window._gameSeed    = d.seed;
     window._gameLogFile = d.log_file;

@@ -383,7 +383,7 @@ MAX_REQUEST_SIMS = 5000
 
 def _capped_sims(value, name: str) -> int:
     """`value` als ganze Zahl, gedeckelt auf 1..MAX_REQUEST_SIMS. Gedeckelt
-    statt abgewiesen: die GUI schickt die Lehrer-Sims bei JEDEM Spielstart mit,
+    statt abgewiesen: ein Client darf die Lehrer-Sims bei JEDEM Spielstart mitschicken,
     auch wenn der Lehrer aus ist -- ein Tippfehler dort soll keine Partie
     verhindern. Nur eine Nicht-Zahl ist ein Fehler (ValueError; vorher ein
     unbehandelter 500er aus `int()`)."""

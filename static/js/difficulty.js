@@ -55,3 +55,17 @@ function _difficultyWins(selected) {
   return `<div class="lv-dots" aria-hidden="true">${dots}</div>`
     + `<span>Gewinnt etwa ${selected.wins_of_ten} von 10 Partien gegen „${_escapeHtml(below.name)}“.</span>`;
 }
+
+// Hilfe beim Spielen (Lehrer-Modus): ein Satz je Auswahl. Wie lange der Lehrer rechnet, legt der Server fest.
+const TEACHER_HELP = {
+  0: 'Du spielst ohne Tipps.',
+  1: 'Der Knopf „💡 Tipp“ oben markiert gute Züge auf dem Brett.',
+  2: 'Der Knopf „💡 Tipp“ oben markiert gute Züge und zeigt, wie gut deine Chancen damit stehen.',
+  3: 'Zusätzlich erfährst du nach jedem deiner Züge, wie gut er war, und am Ende gibt es eine Bilanz.',
+};
+
+function showTeacherHelp() {
+  const level = Number(document.getElementById('ng-teacher-level').value);
+  document.getElementById('ng-teacher-help').textContent = TEACHER_HELP[level]
+    + (level === 0 ? '' : level === 3 ? ' Die Partie zählt nicht fürs Profil.' : ' Mit Tipp zählt die Partie nicht fürs Profil.');
+}

@@ -1589,3 +1589,4 @@ body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);pad
 .lv-dots{display:flex;gap:5px;margin-bottom:5px}
 .lv-dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--border2)}
 .lv-dots i.won{background:var(--blau);border-color:var(--blau)}
+#ng-teacher-help{font-size:11px;color:var(--text2);margin-top:5px;min-height:30px}
