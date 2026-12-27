@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), nahe am vollen g4; Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); t154 (g4 mit 25 Simulationen, par.20) und t163 (100 gegen volle Suche, par.21) auswerten; Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: wieder aufgenommen 2026-12-26 (Nutzer) mit Gegnern OHNE Suche (par.15): **Tessa ohne Suche schlaegt die Heuristik 277 : 123, Elo rund 1141 [1109; 1173], als Stufe verwendbar (par.16)**; Vorablauf g4-b19 gegen Tessa, beide ohne Suche: 342 : 58, +308 Elo (par.17), grosser Schritt; g4-b19 mit 100 Simulationen gegen Tessa mit Suche 354 : 46, +354 Elo (par.19), nahe am vollen g4; **mit 25 Simulationen 305 : 95, +203 Elo, liegt in der Luecke zwischen Stufe 4 und 5 (par.20)**; offen Tessa ohne Suche gegen den g4-Champion ohne Suche (t151, nach der Champion-Wahl). Der alte Zuschnitt (vier Stufen ueber Sims und hv3, par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: t151 nach der Champion-Wahl fahren (par.15); t163 (100 gegen volle Suche, par.21) auswerten; Nutzer-Entscheid offen: g4 mit 25 Simulationen als eigene Stufe (par.20); Stufen nach par.18 in die GUI bauen, dazu Spiel ohne Suche (par.15, par.18) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1272,6 +1272,26 @@ Nutzer 2026-12-27: *"Ja, 25 testen"*. **Frage:** liegt g4 mit einem Sechzehntel 
   Gegner Tessa @400 unveraendert. 200 Paare, Block 5, Tag t154, Arena-Seed 20266701.
 - **Leseregel (Setzung):** Mitte der Luecke = Elo-Abstand zu Tessa zwischen +100 und +300. Darunter ist die Stufe zu nah an Tessa, darueber zu nah am vollen g4.
   Der Zuschnitt bleibt Nutzer-Entscheid; vorlaeufig wie par.19, bis der Champion feststeht.
+
+**ERGEBNIS t154 (2026-12-27):** 400 Partien, 40 Bloecke zu 5 Paaren, Einheit Punkte je Partie.
+
+| Groesse | g4-b19s1 mit 25 Simulationen | Tessa mit Suche @400 |
+| --- | --- | --- |
+| Siege | 305 (76,3 %) | 95 |
+| Eigene Punkte | 74,0 | 59,5 |
+| Margin | **+14,49** (SE 0,78, z +18,5) | |
+| Volle Reihen; lange Reihen vollendet / begonnen | 0,25; 3,19 / 4,11 | 0,09; 3,17 / 4,41 |
+| Volle Spalten / Spalten >= 4 / >= 3 | 1,45 / 2,46 / 3,48 | 0,96 / 2,40 / 3,32 |
+| Strafleiste (Punkte) | 9,3 | 6,0 |
+
+Punkte je Wertungsplatte (g4-b19 minus Tessa, gepaart): Vertikale +4,4, Eckplatten +1,9, Mehrfarbige +1,9, Spezialfelder +1,0, Horizontale +0,6,
+Aeussere +0,5, Diagonale +0,2 und Farbenreiche +0,1 (bei beiden enthaelt das KI 0).
+
+**Elo-Abstand +203** [162; 249] (95 Prozent, 5.000 Block-Ziehungen), mit Tessa bei 1672 also rund 1875 (Summe, Unsicherheit der Tessa-Zahl nicht
+eingerechnet). **Nach der Leseregel in der Mitte der Luecke** (+100 bis +300), auch das ganze KI liegt darin. Damit ist g4 mit 25 Simulationen als Stufe
+zwischen Tessa mit Suche und g4 mit voller Suche brauchbar; ob sie kommt, entscheidet der Nutzer. Vorlaeufig: gemessen an g4-b19, nicht am Champion g4-b20.
+Neben 100 Simulationen (+354, par.19) sind das andere Startstellungen; der Unterschied der beiden Zahlen ist kein gepaarter Vergleich. Artefakte
+`level_nosearch_t154_*`; Laufzeit 4.448 s, 14 Threads, GEBREMST durch das Training g4-b05.
 
 ## par.21 Kante t163: g4-b19 mit 100 Simulationen gegen sich selbst mit voller Suche (2026-12-27, registriert VOR dem Lauf)
 
