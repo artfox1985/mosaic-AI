@@ -193,3 +193,7 @@ scratchpad/
 # Mess-venv mit dem 714er-Champion-Wheel (Abnahme des 714er-Arms v24-b03 nach dem 744er-Wheel-Install, 2026-09-05)
 venv_measure714/
 venv_measure744/
+
+# Klartext-Sicherung der Spielerprofile (die Hauptdatei ist per git-crypt verschluesselt);
+# auch .tmp<pid>- und .corrupt-Reste daneben (player_profiles.py)
+player_profiles.json.*
