@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, g4 mit 25 Simulationen rund 1875 (par.20, gemessen an g4-b19), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: Kante der Stufe 5 am Champion g4-b20 mit 25 Simulationen, bis dahin Partien ungewertet (par.22) -->
+<!-- OFFEN: Kante t169 der Stufe 5 am Champion g4-b20 mit 25 Simulationen, bis dahin Partien ungewertet (par.22, par.23) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1390,3 +1390,13 @@ Spieler (Drafting und Tiling).
 aus 22 Partien gegen den Arena-Worker, 0 Abweichungen. Eine Partie je Stufe zeigt gleiche Bauform, keine Spielstaerke. Bei Stufe 1 laufen beide Seiten
 auf dem heutigen Wheel; dass die Heuristik dort dem eingefrorenen Anker gleicht, prueft die Anker-Invarianz, nicht dieser Lauf. Laufzeiten GEBREMST
 (Training und Arena daneben).
+
+## par.23 Kante t169: Champion g4-b20 mit 25 Simulationen gegen Tessa mit Suche (2026-12-27, registriert VOR dem Lauf)
+
+Nutzer 2026-12-27: *"Ja, messen"* (Stufe 5 am Champion, damit ihre Partien gewertet werden koennen).
+
+- Aufbau wie t154 (par.20): alle Budgets durch 16, Gegner Tessa `v35-b16` @400 auf der heutigen Engine, 200 Paare, Block 5. Netz und Spec aus
+  `models/frozen_champions/g4-b20s2/` (ohne Huelle, ohne ST, wie Stufe 5 spielt). Tag t169, Arena-Seed 20261513, Leiter-Knoten `g4-b20s2-env00` @25.
+- **Leseregel (Setzung, wie par.20):** Elo-Abstand zu Tessa zwischen +100 und +300: die Stufe bleibt, ihre Elo-Zahl wird der Leiterwert und ihre
+  Partien werden gewertet. Ausserhalb: Wert und Wertung ebenso, der Zuschnitt geht aber als Frage an den Nutzer.
+- Der Vergleich mit t154 ist nicht gepaart (anderes Netz, andere Startstellungen).
