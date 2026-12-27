@@ -84,11 +84,6 @@ for _name in ('model.onnx', 'spec.json'):
     if not os.path.exists(os.path.join(PROJECT_ROOT, _tessa)):
         raise SystemExit(f'ABBRUCH: {_tessa} fehlt -- den Stufen mit Tessa fehlte ihr Gegner.')
     datas.append((os.path.join(PROJECT_ROOT, _tessa), os.path.dirname(_tessa)))
-# Erklaervideo (tutorial_video.py): nicht in git, darum laut abbrechen statt ohne Knopf ausliefern.
-_video = os.path.join(PROJECT_ROOT, 'dist', 'mosaic_ai_tutorial_theresa.mp4')
-if not os.path.exists(_video):
-    raise SystemExit(f'ABBRUCH: {_video} fehlt -- das Bundle waere ohne Erklaervideo.')
-datas.append((_video, 'video'))
 # Elo-Historie mitliefern: ohne sie hat estimate_ai_anchor keine Arena-Kanten
 # und JEDES KI-Spiel waere ungewertet (Rauchtest-Befund 2026-08-15).
 datas.append((os.path.join(PROJECT_ROOT, 'evaluations', 'elo_history.csv'), 'evaluations'))
