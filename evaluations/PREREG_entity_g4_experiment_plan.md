@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist Champion-Vorschlag (par.12r)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; Vorschlag fuer den Champion ist Huelle 0 (Nutzer 2026-12-26, par.12p)**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Huelle 0 gegen 0,5 am Champion-Netz pruefen, falls es nicht g4-b19 ist (par.12p); Kaltstart g4-b04 und g4-b05 (par.12k); Champion g4 bestimmen, danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0), Leiter-Elo 2094 [2024; 2174] (par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer, par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
+<!-- OFFEN: Pruefspiele der Promotion t151 und t164 bis t168 auswerten, Paritaets-Fixture neu erzeugen (par.12s); Kaltstart g4-b04 und g4-b05 (par.12t); danach Lagebericht (Nutzer-Entscheid offen); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2252,3 +2252,34 @@ Rechenzeit der Erzeugung, das Fenster ohne ST enthaelt mehr Partien. g4-b20 gege
 
 **VORSCHLAG, kein Entscheid:** g4-b20 als Champion-Netz von g4. Dann faellig: Huelle 0 gegen 0,5 an diesem Netz (par.12p), t151 ohne Suche
 (`PREREG_difficulty_levels.md` par.15) und die Kanten der Promotion. Artefakte `g4_b20_t13{8,9}_*`; Laufzeit 4.083 s und 4.378 s, 14 Threads, GEBREMST durch das Training.
+
+### 12s. Promotion g4-b20s2 OHNE Huelle (Nutzer-Entscheid 2026-12-27, VOR den Laeufen dieses Absatzes)
+
+Nutzer: *"dann mach b20 ohne huelle als neuen champ"*. Champion ist damit Netz `g4-b20s2_leafeu` mit Spec Form S ohne ST und
+`envelope_search_c` 0 (`models/frozen_champions/g4-b20s2/spec.json`, gleich `evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json`);
+die GUI-Form mit ST ist `models/g4-b20s2_leafeu.spec.json`. `models/g4-b20s2.spec.json` bleibt die Spec der Abnahme-Arena t139 (volle
+Huelle) und ist NICHT die Champion-Spec. Seed 2, weil t139 vor t138 lag; direkt gegeneinander haben die Seeds nicht gespielt.
+Champion-1 ist g3-b31s1, Champion-2 Tessa v35-b16. Vorgaengerin im Server war g4-b01s1 (kein eingefrorenes Artefakt).
+
+| Tag | Lauf | Umfang | Seeds |
+|---|---|---|---|
+| t151 | ohne Suche gegen Tessa ohne Suche (`PREREG_difficulty_levels.md` par.15) | 200 Paare | 20261498 |
+| t164 | Gating-Kante gegen g3-b31s1 (dessen Artefakt-Spec) | 200 Paare fest, Block 5 | 20261510 |
+| t165 | Anker hv1_anchor_seg2 | 50 Partien, je Seed beide Beginner | 20265101 bis 20265125 |
+| t166 | eingefrorene Tessa v35-b16 (Champion-2) | 400 Partien, je Seed beide Beginner | 20267501 bis 20267700 |
+| t167, t168 | Huelle 0 gegen 0,5 an g4-b20s1 und g4-b20s2 (Zelle s6) | je 200 Paare, Block 5 | 20261511, 20261512 |
+
+**Lesart, vorab:** t164 bis t166 sind Leiter-Kanten, kein Tor; der Entscheid ist gefallen. t166 ist zugleich die erste Messung ganz
+ohne Huelle gegen die eingefrorene Tessa. t167/t168 prueft die Uebertragung des Befunds von g4-b19 (par.12p) auf g4-b20: gepoolt
+z <= -2 (0,5 besser) geht als Vorlage zurueck an den Nutzer, sonst bleibt die Spec. Kette: `tools/chains/entity_g4_promotion.ps1`.
+
+### 12t. Kaltstart g4-b04 (2 Schichten) und g4-b05 (4 Schichten), VOR dem Training
+
+Nutzer 2026-12-27: *"starte parallel das training fuer das groessere netz"*. **Abweichung von par.12b/12i:** beide Zellen laufen auf dem
+Korpus von g4-b20 (ohne ST, `data/.cache_g4_nost.h5`) mit dessen Linien-Teilen statt auf dem 52k-Fenster, weil g4-b20 der Champion ist
+und die Zellen dort anschliessen sollen. Sonst wie par.12i Punkt 4: 8 Epochen, `lr_t_max` 8, Lernrate unveraendert 5e-5 (SETZUNG, fuer
+einen Kaltstart ungemessen; steigt der Verlust-Rueckgang in Epoche 8 noch deutlich, ist das Ergebnis als untertrainiert zu lesen).
+Reihenfolge b05s1, b04s1, b05s2, b04s2. Massgeblich ist g4-b05 gegen g4-b04 (t142 / t143, Seeds 20261494 / 20261495), beide kalt.
+Ein Vergleich gegen den warm gestarteten Champion vermengt Tiefe mit Warmstart und braucht eine eigene Registrierung.
+Paritaet des nativen Pfads mit 4 Schichten vorab geprueft an einem Kunstnetz (Gewichte von g4-b20s2, Schichten 3 und 4 aus 1 und 2
+mal 0,9 / 1,1): nativer Pfad meldet 4 Bloecke, groesste Abweichung 0,00014 (policy), bestanden. Die Kette prueft das echte Netz erneut.

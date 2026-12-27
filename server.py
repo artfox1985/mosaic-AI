@@ -2111,6 +2111,9 @@ _DISPLAY_CAL_BY_MODEL: dict[str, tuple[float, float]] = {
     # (Grundmenge data/window_entity_g3_val.txt, Einheit Zustand); Beleg: evaluations/artifacts/platt_g3-b18s2_dump_r1_5.json.
     # Je Runde A/B: R1 -0,009/1,06, R2 0,055/1,02, R3 0,017/1,12, R4 -0,036/1,34, R5 0,275/1,51 (eine Kurve gilt fuer alle).
     "g3-b18s2_leafeu": (0.0357, 1.2225),
+    # g4-b20s2, gleiche Messung, n=191.271 (Grundmenge data/window_entity_g4_val.txt, Einheit Zustand);
+    # Beleg: evaluations/artifacts/platt_g4-b20s2_dump_r1_5.json.
+    "g4-b20s2_leafeu": (-0.0205, 1.2546),
 }
 # Fit je Runde (gleiche Messung, Spalte value_eu, Zeilen der Runde; n: R1 30.968, R2 42.845, R3 43.747, R4 42.413,
 # R5 33.423). Hat ein Modell hier einen Eintrag, gilt die Kurve der Runde der Stellung; sonst der gepoolte Fit oben.
@@ -2118,6 +2121,8 @@ _DISPLAY_CAL_BY_MODEL: dict[str, tuple[float, float]] = {
 _DISPLAY_CAL_BY_MODEL_ROUND: dict[str, dict[int, tuple[float, float]]] = {
     "g3-b18s2_leafeu": {1: (-0.0089, 1.0595), 2: (0.0553, 1.0164), 3: (0.0165, 1.1209),
                         4: (-0.0363, 1.3420), 5: (0.2745, 1.5110)},
+    "g4-b20s2_leafeu": {1: (0.0139, 1.0669), 2: (-0.0071, 1.0411), 3: (-0.0787, 1.2321),
+                        4: (-0.0310, 1.4099), 5: (0.0123, 1.3833)},
 }
 
 

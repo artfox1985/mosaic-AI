@@ -7,10 +7,11 @@
 # Zellen b10 bis b13: lambda-Sweep gegen g4-b19 (PREREG_entity_g4_lambda_sweep.md par.7), Seeds gegreppt frei 2026-12-27.
 # Zelle s4 (par.12k Nr. 3, Huellen-Abbau): beide Seiten Netz g4-b19sN, Seite A mit envelope_search_c 0,5 statt 1,0.
 # Zelle s5 (par.12m, Folgetest): Netz g4-b19sN, Seite A ohne Huelle (0), Seite B mit halber (0,5).
+# Zelle s6 (par.12s): wie s5, Netz g4-b20sN.
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "s4", "s5")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "s4", "s5", "s6")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -43,6 +44,9 @@ $cells = @{
            NameA = "g4-b19s{0}-env05"; ModelA = "models/alphazero_g4-b19s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }
     s5 = @{ Ref = "g4-b19s{0}-env05"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t144"; 2 = "t145" }; Seeds = @{ 1 = 20261496; 2 = 20261497 }
            NameA = "g4-b19s{0}-env00"; ModelA = "models/alphazero_g4-b19s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
+           SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }
+    s6 = @{ Ref = "g4-b20s{0}-env05"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t167"; 2 = "t168" }; Seeds = @{ 1 = 20261511; 2 = 20261512 }
+           NameA = "g4-b20s{0}-env00"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }
 }
 $c = $cells[$Cell]
