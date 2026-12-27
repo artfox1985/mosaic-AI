@@ -2273,6 +2273,12 @@ Champion-1 ist g3-b31s1, Champion-2 Tessa v35-b16. Vorgaengerin im Server war g4
 ohne Huelle gegen die eingefrorene Tessa. t167/t168 prueft die Uebertragung des Befunds von g4-b19 (par.12p) auf g4-b20: gepoolt
 z <= -2 (0,5 besser) geht als Vorlage zurueck an den Nutzer, sonst bleibt die Spec. Kette: `tools/chains/entity_g4_promotion.ps1`.
 
+**Diagnostiken (2026-12-27):** Anzeige-Fit 5b, gepoolt A -0,0205 / B 1,2546 (n 191.271 Zustaende, Val-Liste `data/window_entity_g4_val.txt`,
+Spalte value_eu), steht in `server.py`; Artefakt `platt_g4-b20s2_dump_r1_5.json`. sigma/Prior 5c: Median **3,13** (n 269 Zustaende,
+400 Sims, Champion-Spec; je Runde 3,47 / 2,22 / 3,43 / 3,24 / 3,15; 458,6 s, 1 Thread, GEBREMST), g3-b18s2 lag bei 3,72. Ueber 3
+bleibt die c_visit/c_scale-Familie laut Checkliste offen; in g4 ist `c_scale` gestrichen (par.12i Nr. 3), der Punkt gehoert in den
+Lagebericht als Kandidat fuer g5.
+
 ### 12t. Kaltstart g4-b04 (2 Schichten) und g4-b05 (4 Schichten), VOR dem Training
 
 Nutzer 2026-12-27: *"starte parallel das training fuer das groessere netz"*. **Abweichung von par.12b/12i:** beide Zellen laufen auf dem
