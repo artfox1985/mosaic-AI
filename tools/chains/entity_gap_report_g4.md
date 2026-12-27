@@ -105,7 +105,33 @@ noch Punkte liegen.
    (t164: 2,97 und 3,46). 81 / 87 % der Strafleisten-Steine aus Zuegen fallen in der Mond-Phase an, 55 / 64 % in den letzten
    zwei eigenen Zuegen der Runde (t164 / t168, R2 bis R5). Eine Runde mit Strafe ab 8 Punkten hat er auf 28 / 33 % der
    Bretter; dort liegt seine Margin um 7,1 / 10,9 Punkte tiefer (15,26 gegen 22,37; -4,52 gegen +6,35). Gegen Tessa zahlt er
-   in R5 mehr (+0,79, z 2,9). Beschreibend, Selektion nicht ausgeschlossen; wie viel davon vermeidbar ist, ist ungemessen.
+   in R5 mehr (+0,79, z 2,9). Beschreibend, Selektion nicht ausgeschlossen.
+   **Nachtrag 2026-12-28, Zerlegung und Zwangsanteil** (Sonde `tools/probes/arena_forced_floor_share.py`, Artefakt
+   `evaluations/artifacts/arena_forced_floor_share_g4_champion.json`; Champion in t164 / t168, 394 / 396 vollstaendig
+   nachgespielte Bretter von je 400, Einheit Punkte je Brett; Laufzeit 529 s mit 4 Prozessen, GEBREMST neben Training und Arena):
+   - Die 12,3 Strafpunkte sind 5,2 / 4,9 Startspielerstein (2 Punkte je Runde, einer von beiden muss ihn nehmen) und
+     7,0 / 7,4 Leiste. Von der Leiste kommen 5,71 / 6,23 aus Steinzuegen (SE 0,21), der Rest 1,3 / 1,2 faellt ausserhalb
+     der Steinzuege an (Ursache nicht geprueft, vermutlich geraeumte Reihen).
+   - **Am Zug erzwungen** (kein erlaubter Steinzug kostet weniger): 2,10 / 2,64 Punkte, also 36 / 43 % der Kosten aus
+     Steinzuegen; davon 0,48 / 0,59 in Stellungen, in denen noch eine Platte oder ein Chip erlaubt war. 94 bis 97 % dieser
+     Zuege sind unter den letzten zwei eigenen Steinzuegen der Runde, alle im Mondbereich.
+   - **Am Zug vermeidbar, Obergrenze bei einem Halbzug Vorausschau:** 3,52 / 3,54 Punkte (SE 0,13). Fast alles davon
+     (3,37 / 3,41) sind Zuege, zu denen ein straffreier Steinzug erlaubt war: 2,50 / 2,24 als Ueberlauf eines Reihenzugs
+     (der die Reihe voll macht), 0,87 / 1,17 direkt auf die Leiste.
+   - **Der erzwungene Teil trennt die Staerken, der gewaehlte nicht.** Erzwungen samt Ausweichzug: Champion 2,10 / 2,64,
+     Champion-1 4,39, dieselbe Suche mit Huelle 0,5 3,59. Gewaehlt bei straffreier Alternative: 3,37 / 3,41 gegen 3,33 und
+     3,66. Lesart (HERLEITUNG): der gewaehlte Teil ist eher ein Tausch (ein Strafpunkt fuer eine volle Reihe) als ein
+     Fehler; ein gemeinsamer blinder Fleck aller vier Seiten ist damit nicht ausgeschlossen (alle spielen im selben
+     Weltmodell). Ob ein gewaehlter Strafzug schlechter war als der beste straffreie, misst die Sonde nicht.
+   - Startspielerstein: 2,60 / 2,42 Nahmen je Brett, davon 2,03 / 1,82 mit einem erlaubten Steinzug ohne ihn und ohne
+     Mehrkosten auf der Leiste. In R5, wo er nur kostet: 0,52 Nahmen, 0,35 / 0,31 davon so vermeidbar.
+   - **Grenze:** ein Halbzug Vorausschau. "Vermeidbar" heisst nur, dass es am Zug eine billigere Nahme gab, nicht, dass
+     sie besser war.
+   - **Chips in R5 (im Code nachgesehen):** der Vorrat ist in R5 leer (16 nach dem Aufbau von R1, `engine/src/state.rs`
+     Z.1020; 0 am Ende von drei nachgespielten Partien). Die Suche mischt die verdeckten Fabrik-Chips nur untereinander
+     (`engine/src/net_mcts/determinize.rs` Z.134-157) und kennt in R5 damit, WELCHE Chips noch liegen, nicht wo. Sie zieht
+     EINE Lage je Zugsuche und mittelt nicht ueber die hoechstens 24; mehrere Welten haben bei gleicher Rechenzeit verloren
+     (Ast W, -3,69).
 3. **Bezahlte Stapelzuege.** 2,86 / 3,17 Punkte je Brett (t164 / t168); Champion-1 zahlte 5,81, dieselbe Suche mit Huelle
    0,5 4,09. Claude kam mit 1,9 je Partie aus (ebd. Z.1866). Je bezahltem Zug in R2 und R3 liegt die Endmarge um 1,3 bis 2,1
    tiefer (Zusammenhang, ebd. Z.1933-1934).
@@ -193,7 +219,10 @@ Abgleich gegen den Bestand ueber den Index, die drei Lese-Agenten und Greps; "ni
 5. N4 als Sonde, N6 als Sonde.
 6. Rumpftiefe (wartet auf t142 / t143), lambda 0,7 spaet, N2.
 
-**Luecke im Ideenvorrat:** fuer die Strafen am Rundenende gibt es keinen Hebel mit Beleg.
+**Luecke im Ideenvorrat:** fuer die Strafen am Rundenende gibt es keinen Hebel mit Beleg. Nach der Zwangsanteil-Sonde
+(Abschnitt 2.3 Nr. 2) liegt die Obergrenze des am Zug Vermeidbaren bei 3,5 Punkten je Brett, und dieser Teil ist bei
+schwaecheren Seiten gleich gross; der Teil, der die Staerken trennt, entsteht vor dem Zug. Naechster Schritt waere der
+Wertvergleich "gewaehlter Strafzug gegen besten straffreien Zug" (Suchwerte oder Zwillings-Ausspielung), nicht ein Bau.
 
 ## 4. Prognose (HERLEITUNG, keine Messung)
 
