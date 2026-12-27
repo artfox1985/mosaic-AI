@@ -1419,3 +1419,23 @@ Horizontale +0,6, Diagonale +0,1 und Farbenreiche 0,0 (bei beiden enthaelt das K
 Leseregel** (+100 bis +300, auch das ganze KI) bleibt die Stufe, mit 1927 als Zahl und gewerteten Partien. Die Knoten der uebrigen Stufen aendern sich
 durch die neue Kante nicht. Seitenzuordnung, Bilanz und Plattenwaechter 400/400. Artefakte `level_nosearch_t169_*`; Laufzeit 3.869 s, 14 Threads,
 GEBREMST durch das Training g4-b04.
+
+## par.24 Jedes mitgelieferte Netz behaelt seine eigene Engine (Nutzer 2026-12-27)
+
+Anlass: der Rueckbau der Huelle (`PREREG_entity_g4_experiment_plan.md` par.12u) haette Tessa in Stufe 4 anders spielen lassen als an ihrer Elo-Zahl gemessen.
+Nutzer: *"dann machst halt ein eigenes wheel für schwer."*, dann *"das wäre sowieso die saubere variante. für alle modelle die wir mit exportieren im
+externen build"*.
+
+- **Bau:** `models/play_engines.json` nennt je Netz das Wheel mit Pruefsummen, `play_engine.py` laedt dessen Engine-Datei neben der installierten in denselben
+  Prozess. Die ganze Partie laeuft in der Engine des Gegners; Tipps und Tutorial-Spiel rechnen in der des Champions, eine aus dem Log fortgesetzte
+  Partie in der ihres Gegners. Fehlt die Datei oder passt sie nicht, startet die Stufe nicht (kein stiller Ersatz).
+- **Welche Engine:** fuer Tessa und g4-b20 das Wheel 2.0.0 des Pakets `models/frozen_champions/g4-b20s2/`. An ihm sind die Zahlen der Stufen entstanden
+  ("heutige Engine", par.16, par.18, par.23); das Wheel 1.1.0 in Tessas eigenem Paket ist es NICHT.
+- **Stufe 1** (Heuristik) hat kein Netz und bleibt auf der lebenden Engine; ueber sie wacht die Anker-Pruefung.
+- **Release:** `dist/mosaic_release.spec` nimmt Tabelle und Engine-Dateien mit und bricht ohne Eintrag ab. Ein neuer Champion braucht seinen Eintrag
+  (`docs/promotion_checklist.md` Schritt 1).
+- **Grenze:** Korrekturen an der lebenden Engine erreichen die Stufen 2 bis 6 erst mit einem neuen Eintrag. Aendern sich die Spielregeln, muessen die
+  Eintraege im selben Zug neu gesetzt und die Stufen neu gemessen werden.
+- **Geprueft 2026-12-27/28:** je eine ganze Partie der Stufen 2 bis 6 im Server (eigene Engine) gegen denselben Aufbau ohne Server (installierte Engine), Zustand nach
+  jedem Schritt gleich (`tools/probes/level_server_fidelity.py`). Fortsetzen aus dem Log und Tipps an einer Partie der Stufe 4 geprueft. Das
+  Release-Paket selbst ist damit noch nicht gebaut worden.

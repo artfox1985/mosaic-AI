@@ -24,6 +24,8 @@ Gedaechtnis:
    `v24-b07_brierbest.spec.json`), der Server kehrte still zurueck, der Browser-Champion
    spielte zwei Tage ohne Huelle. Nach dem Neustart die Konsolenzeile "Champion-Spec ..."
    lesen.
+   **Dazu der Eintrag in `models/play_engines.json`** (Nutzer 2026-12-27): das neue Netz mit dem Wheel seines eingefrorenen
+   Pakets (Schritt 7) und beiden Pruefsummen. Ohne Eintrag spielt es in der GUI mit der lebenden Engine, und der Release-Bau bricht ab.
 2. Elo-Kante **Gating** (gegen Champion-1) -- inkl. Replikations-Zeile,
    falls Fruehstopp unter 150 Paaren. Seit 2026-09-12 traegt die Zeile ihre
    Seed-Bloecke und den Frueh-Stopp: `elo_tracker.py add ...

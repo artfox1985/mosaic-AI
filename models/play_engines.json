@@ -1,0 +1,19 @@
+{
+  "note": "Engine je mitgeliefertem Netz, gelesen von play_engine.py. Bei einem neuen Champion kommt sein Eintrag dazu (docs/promotion_checklist.md Schritt 1).",
+  "engines": {
+    "v35-b16": {
+      "wheel": "frozen_champions/g4-b20s2/mosaic_rust-2.0.0-cp314-cp314-win_amd64.whl",
+      "wheel_sha256": "87eb02096b339c030b2bf7318473d5d8f0c7d1bfe7cc38ee705b96d7f2399911",
+      "binary_sha256": "4e989543bcb7664603d94a21084665ddb14702986956272e5454687450efb90c",
+      "version": "2.0.0",
+      "why": "An dieser Engine sind die Stufen mit Tessa gemessen (Leiter 1141 und 1672, PREREG_difficulty_levels.md par.16 und par.18), nicht am Wheel 1.1.0 ihres Pakets."
+    },
+    "g4-b20s2_leafeu": {
+      "wheel": "frozen_champions/g4-b20s2/mosaic_rust-2.0.0-cp314-cp314-win_amd64.whl",
+      "wheel_sha256": "87eb02096b339c030b2bf7318473d5d8f0c7d1bfe7cc38ee705b96d7f2399911",
+      "binary_sha256": "4e989543bcb7664603d94a21084665ddb14702986956272e5454687450efb90c",
+      "version": "2.0.0",
+      "why": "Wheel des eingefrorenen Champions."
+    }
+  }
+}

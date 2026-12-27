@@ -1,0 +1,76 @@
+# -*- coding: utf-8 -*-
+"""Jedes mitgelieferte Netz spielt mit der Engine, an der seine Staerke gemessen wurde.
+
+Nutzer-Anweisung 2026-12-27 (`PREREG_difficulty_levels.md` par.24): die Netze der Schwierigkeitsstufen behalten ihr eigenes Wheel. Die
+lebende Engine darf sich weiterentwickeln (Anlass: Rueckbau der Huelle, mit der Tessa spielt), ohne dass eine Stufe
+anders spielt als ihre Elo-Zahl sagt.
+
+`models/play_engines.json` nennt je Netz das Wheel. Dessen Engine-Datei wird NEBEN der installierten in denselben Prozess
+geladen (das Release-Paket hat kein Python fuer einen zweiten Prozess); die ganze Partie laeuft dann in ihr, es wird also
+kein Zug uebersetzt. Ein Netz ohne Eintrag spielt mit der lebenden Engine. Ein Eintrag, dessen Datei fehlt oder nicht
+passt, ist ein Fehler und kein stiller Ersatz.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import threading
+import zipfile
+from pathlib import Path
+
+TABLE = "play_engines.json"
+BINARY = "mosaic_rust.cp314-win_amd64.pyd"
+_loaded: dict[str, object] = {}
+_lock = threading.Lock()
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def engine_file(model: str, models_dir: Path) -> Path | None:
+    """Geprueft vorhandene Engine-Datei des Netzes; fehlt sie, wird sie aus dem Wheel entpackt. None: kein Eintrag."""
+    table_path = models_dir / TABLE
+    table = json.loads(table_path.read_text(encoding="utf-8"))["engines"] if table_path.exists() else {}
+    entry = table.get(model)
+    if entry is None:
+        return None
+    path = models_dir / "play_engines" / entry["binary_sha256"][:12] / BINARY
+    if not path.exists():
+        wheel = models_dir / entry["wheel"]
+        if not wheel.exists():
+            raise ValueError(f"Die Engine zu '{model}' fehlt ({entry['wheel']}).")
+        with zipfile.ZipFile(wheel) as z:
+            data = z.read(f"mosaic_rust/{BINARY}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(f".part{os.getpid()}")  # erst fertig geschrieben sichtbar: zwei Prozesse gleichzeitig
+        part.write_bytes(data)
+        os.replace(part, path)
+    if _sha256(path.read_bytes()) != entry["binary_sha256"]:
+        raise ValueError(f"Die Engine-Datei zu '{model}' passt nicht zur Pruefsumme ({path.name}).")
+    return path
+
+
+def engine_for(model: str | None, models_dir: Path, live):
+    """Engine-Modul, in dem `model` spielt. Ohne Netz (Heuristik) oder ohne Eintrag: die lebende Engine `live`."""
+    if model is None:
+        return live
+    with _lock:
+        key = f"{models_dir}|{model}"
+        if key not in _loaded:
+            path = engine_file(model, models_dir)
+            _loaded[key] = live if path is None else _load(path)
+        return _loaded[key]
+
+
+def _load(path: Path):
+    if str(path) not in _loaded:
+        # Der Modulname ist fest: Python sucht darunter die Startfunktion der Datei. `sys.modules` bleibt unberuehrt.
+        loader = importlib.machinery.ExtensionFileLoader("mosaic_rust", str(path))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_file_location("mosaic_rust", str(path), loader=loader))
+        loader.exec_module(module)
+        _loaded[str(path)] = module
+    return _loaded[str(path)]

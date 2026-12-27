@@ -25,6 +25,8 @@
 # sie beschreiben den LAUF einer Generation und "werden mit der Generation
 # versioniert"; ohne diese Zeile blieben sie still ungetrackt (2026-09-27).
 !/models/*.recipe.json
+# Welche Engine-Datei zu welchem mitgelieferten Netz gehoert (play_engine.py); die Dateien selbst bleiben draussen.
+!/models/play_engines.json
 
 # --- Eingefrorene Artefakte (Nutzer-Entscheid 2026-08-26) --------------------
 # Ein eingefrorener Champion oder Lehrer ist kein Modell, sondern ein

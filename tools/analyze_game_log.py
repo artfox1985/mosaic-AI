@@ -434,6 +434,9 @@ class Replayer:
     verfuegbar -- diese Replay-von-vorn-Strategie ist der Ersatz dafuer).
     """
 
+    # Engine zum Log-Kopf. `server.py` setzt hier die des Gegners ein (`play_engine.py`).
+    engine_for_header = staticmethod(lambda header: mosaic_rust)
+
     def __init__(self, header: dict, log_name: str, model_path: str, sims: int, c_puct: float,
                  do_oracle: bool, dump_path: str | None = None):
         # --dump-states: Datei bleibt fuer die Dauer des Replays offen
@@ -483,7 +486,7 @@ class Replayer:
         self.sun_used = {1: False, 2: False, 3: False, 4: False, "GF": False}
 
     def _fresh_game(self):
-        g = mosaic_rust.PyGame((self.players[0], self.players[1]), self.first_player, self.seed)
+        g = self.engine_for_header(self.header).PyGame((self.players[0], self.players[1]), self.first_player, self.seed)
         for method, args, kwargs in self.action_log:
             getattr(g, method)(*args, **kwargs)
         return g

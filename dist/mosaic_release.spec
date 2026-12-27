@@ -84,6 +84,19 @@ for _name in ('model.onnx', 'spec.json'):
     if not os.path.exists(os.path.join(PROJECT_ROOT, _tessa)):
         raise SystemExit(f'ABBRUCH: {_tessa} fehlt -- den Stufen mit Tessa fehlte ihr Gegner.')
     datas.append((os.path.join(PROJECT_ROOT, _tessa), os.path.dirname(_tessa)))
+# Jedes mitgelieferte Netz spielt mit SEINER Engine (play_engine.py, Nutzer 2026-12-27). Beide muessen einen Eintrag haben.
+import sys
+from pathlib import Path
+sys.path.insert(0, PROJECT_ROOT)
+import play_engine
+_models = Path(PROJECT_ROOT, 'models')
+_engines = {_name: play_engine.engine_file(_name, _models) for _name in (_champion, 'v35-b16')}
+for _name, _file in _engines.items():
+    if _file is None:
+        raise SystemExit(f'ABBRUCH: {_name} fehlt in models/play_engines.json -- das Netz spielte mit einer fremden Engine.')
+datas.append((str(_models / play_engine.TABLE), 'models'))
+for _file in sorted(set(_engines.values())):
+    datas.append((str(_file), os.path.relpath(_file.parent, PROJECT_ROOT)))
 # Erklaervideo (tutorial_video.py): nicht in git, darum laut abbrechen statt ohne Knopf ausliefern.
 _video = os.path.join(PROJECT_ROOT, 'dist', 'mosaic_ai_tutorial_theresa.mp4')
 if not os.path.exists(_video):

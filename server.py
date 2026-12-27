@@ -224,6 +224,7 @@ from spec_env import SPEC_TO_ENV as _SPEC_TO_ENV, apply_spec_env as _apply_spec_
 import champion_gui_spec as _cgs
 import difficulty_levels as _levels
 import teacher_player as _teacher_player
+import play_engine as _play_engine
 import guided_game as _guided
 
 
@@ -822,7 +823,7 @@ def _teacher_compute_analysis() -> dict | None:
     if _rust is None:
         return None
     try:
-        return _teacher_player.analyse(_mr, _rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+        return _teacher_player.analyse(_champion_engine(), _rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
     except Exception as e:
         print(f"WARNUNG Lehrer: Analyse fehlgeschlagen ({e})")
         return None
@@ -920,8 +921,18 @@ def debug_page():
     return send_from_directory(STATIC_DIR, 'debug.html')
 
 
+def _level_engine(level):
+    """Engine, in der eine Partie laeuft: die des Gegners (`play_engine.py`), ohne Stufe die lebende."""
+    return _mr if level is None else _play_engine.engine_for(_levels.model_name(level, _CHAMPION_MODEL), MODELS_DIR, _mr)
+
+
+def _champion_engine():
+    """Engine des Champions fuer Tipps und Tutorial-Spiel, unabhaengig vom Gegner der Partie."""
+    return _play_engine.engine_for(_CHAMPION_MODEL, MODELS_DIR, _mr)
+
+
 def _make_level_opponent(game, level):
-    return _levels.LevelOpponent(_mr, game, level, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+    return _levels.LevelOpponent(_level_engine(level), game, level, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
 
 
 @app.route('/api/levels', methods=['GET'])
@@ -1000,7 +1011,7 @@ def new_game():
     if seed_req is None:
         seed_req = _random.randint(0, 999999)
     try:
-        new_rust = _mr.PyGame((names[0], names[1]), first_player=first_player, seed=seed_req)
+        new_rust = _level_engine(level).PyGame((names[0], names[1]), first_player=first_player, seed=seed_req)
     except Exception as e:
         return jsonify(err(f"Partie konnte nicht angelegt werden: {e}"))
     seed = new_rust.seed()
@@ -1035,7 +1046,7 @@ def new_game():
     if _guided.is_requested(data):
         try:
             new_rust.select_scoring(list(_guided.SCORING))
-            new_guide = _guided.Guide(_mr, new_rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+            new_guide = _guided.Guide(_champion_engine(), new_rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
         except Exception as e:
             return jsonify(err(f"Das Tutorial-Spiel kann nicht starten: {e}"))
 
@@ -1208,6 +1219,9 @@ def debug_replay_log():
         _sys.path.insert(0, tools_dir)
     try:
         import analyze_game_log as _agl
+        # Die Partie geht in der Engine weiter, in der sie gespielt wurde.
+        _agl.Replayer.engine_for_header = staticmethod(lambda header: _level_engine(
+            None if header.get('level') is None else _levels.get_level(header['level'])))
         rep, lines, li, divergence = _agl.run(
             log_path, Path("models/dummy.onnx"), 1, 1.0, False, limit
         )
