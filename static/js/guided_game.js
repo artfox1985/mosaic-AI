@@ -363,6 +363,7 @@ function drawGuide() {
   const bar = guideElement('guide-bar');
   if (GUIDE.html !== html) {
     GUIDE.html = html;
+    bar.classList.remove('nudge');            // sonst wackelt nach einem Fehlklick jeder neue Text
     bar.innerHTML = html;
     bar.setAttribute('aria-live', 'polite');
   }
