@@ -75,11 +75,9 @@ can additionally pick help under "Hilfe beim Spielen" (help while playing):
 - "Tipps und Rückmeldung nach jedem Zug": additionally, a short note after each
   of your moves shows how it compared to the best move; at the end of the game
   you get a summary (average deviation, hit rate, biggest misses).
-Teacher mode runs the same AI analysis as the opponent AI and therefore needs
-a moment to think as well (typically 1-3 seconds per hint or piece of
-feedback). On level 1 ("Einsteiger", no neural network), the
-teacher falls back to a coarser heuristic estimate — a note in the hint
-window will tell you so.
+The teacher is always "Meister", the strongest player, and thinks twice as long
+as it does in a game, no matter which level you play against. A hint or a piece
+of feedback therefore takes a moment (typically 1-3 seconds).
 
 Note: using AI hints marks the game as unrated (it no longer counts toward
 your Elo rating).

@@ -153,8 +153,6 @@ except Exception as _e:
 # ── Lehrer-Modus (Task #97) ──────────────────────────────────────────────────
 # 0=aus, 1=Kandidaten (ohne Zahlen), 2=+Bewertungen (Win%), 3=+Coach-Feedback.
 _teacher_level      = 0
-_teacher_sims       = 800   # Sims für /api/ai/hint
-_teacher_coach_sims = 400   # Sims für Coach-Feedback OHNE Cache-Treffer (schneller als ein voller Hint)
 _teacher_history    = []    # Liste der teacher_feedback-Einträge dieser Partie (für /api/teacher/summary)
 _teacher_cache = {"key": None, "analysis": None}  # (log_len, current_player) -> zuletzt berechnete Analyse
 
@@ -225,6 +223,7 @@ _CHAMPION_MODEL = _load_champion_model()
 from spec_env import SPEC_TO_ENV as _SPEC_TO_ENV, apply_spec_env as _apply_spec_env
 import champion_gui_spec as _cgs
 import difficulty_levels as _levels
+import teacher_player as _teacher_player
 
 
 def _resolve_champion_spec(name: str):
@@ -374,8 +373,7 @@ def _resolve_model_path(model: str | None) -> Path | None:
 
 # Befund 22 (Code-Review 2026-09-26): Obergrenze fuer Such-Simulationen aus
 # dem Anfrage-Rumpf. 5000 ist die Grenze, die das Formular der GUI selbst
-# setzt (`static/index.html` `ng-sims` und `ng-teacher-sims`: min 1 bzw. 20,
-# max 5000) -- keine GUI-Anfrage wird dadurch abgewiesen. Darueber hinaus
+# frueher setzte (`ng-sims`: min 1, max 5000) -- keine GUI-Anfrage wird dadurch abgewiesen. Darueber hinaus
 # haelt eine einzige Suche den Prozess beliebig lange fest (py.rs gibt die GIL
 # waehrend der Suche nicht frei, laut Pruefbericht [HERLEITUNG]).
 MAX_REQUEST_SIMS = 5000
@@ -383,9 +381,7 @@ MAX_REQUEST_SIMS = 5000
 
 def _capped_sims(value, name: str) -> int:
     """`value` als ganze Zahl, gedeckelt auf 1..MAX_REQUEST_SIMS. Gedeckelt
-    statt abgewiesen: ein Client darf die Lehrer-Sims bei JEDEM Spielstart mitschicken,
-    auch wenn der Lehrer aus ist -- ein Tippfehler dort soll keine Partie
-    verhindern. Nur eine Nicht-Zahl ist ein Fehler (ValueError; vorher ein
+    statt abgewiesen. Nur eine Nicht-Zahl ist ein Fehler (ValueError; vorher ein
     unbehandelter 500er aus `int()`)."""
     try:
         n = int(value)
@@ -819,40 +815,32 @@ def _teacher_action_params(typ: str, desc: str) -> dict | None:
     return None
 
 
-def _teacher_compute_analysis(sims: int) -> dict | None:
-    """Analyse der AKTUELLEN Stellung aus Sicht des current_player (Mensch
-    ODER KI, `ai_debug_net_json` ist bereits Ego-perspektivisch) -- identische
-    Semantik wie /api/ai/debug, nur mit eigener Sim-Zahl für den Lehrer-Modus.
-    Nutzt das GELADENE Netz (= der KI-Gegner dieser Partie). Ist keines
-    geladen (Heuristik-Gegner), fällt es pragmatisch auf die Heuristik-Analyse
-    zurück (`ai_debug_json`) -- ein Lehrer-Hinweis ist auch mit gröberer
-    Heuristik-Schätzung besser als gar keiner; der Aufrufer markiert diesen
-    Fall über `_ai_model is None` im Response (`note`-Feld)."""
+def _teacher_compute_analysis() -> dict | None:
+    """Analyse der AKTUELLEN Stellung aus Sicht des current_player. Lehrer ist immer der Meister mit
+    doppelter Suche, unabhaengig vom Gegner dieser Partie (`teacher_player.py`)."""
     if _rust is None:
         return None
     try:
-        if _ai_model is not None:
-            return _calibrate_display_win_prob(
-                _json.loads(_rust.ai_debug_net_json(sims, _ai_c_puct)))
-        return _json.loads(_rust.ai_debug_json(sims))
-    except Exception:
+        return _teacher_player.analyse(_mr, _rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+    except Exception as e:
+        print(f"WARNUNG Lehrer: Analyse fehlgeschlagen ({e})")
         return None
 
 
-def _teacher_cached_or_fresh_analysis(sims: int) -> dict | None:
+def _teacher_cached_or_fresh_analysis() -> dict | None:
     """Cache-Schlüssel = (log_len, current_player) -- log_len steigt bei JEDER
     zustandsändernden Aktion (siehe _rust_flush_log/Replay-Validierung in
     tools/analyze_game_log.py), ist also ein zuverlässiger "Zustands-Zähler"
     ohne eigene Zusatz-Buchhaltung. Ein vorheriger /api/ai/hint-Abruf
     DERSELBEN Stellung wird hier wiederverwendet (eliminiert die Coach-
-    Latenz beim nachfolgenden Zug); sonst wird frisch mit `sims` gerechnet."""
+    Latenz beim nachfolgenden Zug); sonst wird frisch gerechnet."""
     global _teacher_cache
     if _rust is None:
         return None
     key = (_rust.log_len(), _rust.current_player())
     if _teacher_cache.get("key") == key and _teacher_cache.get("analysis") is not None:
         return _teacher_cache["analysis"]
-    analysis = _teacher_compute_analysis(sims)
+    analysis = _teacher_compute_analysis()
     if analysis is not None:
         _teacher_cache = {"key": key, "analysis": analysis}
     return analysis
@@ -869,7 +857,7 @@ def _teacher_pre_move_snapshot() -> dict | None:
             return None
         if _rust.phase() != "drafting" or _rust.current_player() == _ai_player:
             return None
-        return _teacher_cached_or_fresh_analysis(_teacher_coach_sims)
+        return _teacher_cached_or_fresh_analysis()
     except Exception:
         return None
 
@@ -931,7 +919,7 @@ def get_levels():
 @_with_ai_lock
 def new_game():
     global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path, _level_opponent
-    global _teacher_level, _teacher_sims, _teacher_coach_sims, _teacher_history, _teacher_cache
+    global _teacher_level, _teacher_history, _teacher_cache
     global _profile_p0, _profile_p1, _game_rated, _hints_used_this_game
     data = _json_body()
     names_raw  = data.get('names', ['Spieler 1', 'Spieler 2'])
@@ -961,8 +949,6 @@ def new_game():
         fp_raw = data.get('first_player', None)
         first_player_req = None if fp_raw is None else int(fp_raw)
         ai_player_req = int(ai_side) if ai_enabled else None
-        teacher_sims       = _capped_sims(data.get('teacher_sims', 800) or 800, "teacher_sims")
-        teacher_coach_sims = _capped_sims(data.get('teacher_coach_sims', 400) or 400, "teacher_coach_sims")
         # Stufe (GUI) oder freie Wahl ueber `model` und `sims` (nur API); eine genannte Stufe geht vor.
         level, ai_sims_req = None, None
         if ai_enabled and (data.get('level') is not None or model_raw is None):
@@ -1059,8 +1045,8 @@ def new_game():
         "level_name":   level.name if level else None,
         "level_spec":   new_level_opponent.spec if new_level_opponent else None,
         "teacher_level":      teacher_level,
-        "teacher_sims":       teacher_sims if teacher_level else None,
-        "teacher_coach_sims": teacher_coach_sims if teacher_level == 3 else None,
+        "teacher_model":         _CHAMPION_MODEL if teacher_level else None,
+        "teacher_search_factor": _teacher_player.SEARCH_FACTOR if teacher_level else None,
         # 2026-09-10: Spec-Pfad und die wirksamen Knoepfe in den Kopf -- bis heute war aus
         # keinem Log ablesbar, ob der Champion mit seiner Spec spielte (Vorfall: zwei Tage
         # ohne, STATUS 2026-09-10). Werte aus os.environ, so wie die Engine sie liest.
@@ -1096,9 +1082,6 @@ def new_game():
     _hints_used_this_game = False
     _tiling_ended.clear()
     _teacher_level      = teacher_level
-    # Befund 22: gedeckelt oben (MAX_REQUEST_SIMS, Begruendung dort).
-    _teacher_sims       = teacher_sims
-    _teacher_coach_sims = teacher_coach_sims
     _teacher_history    = []
     _teacher_cache      = {"key": None, "analysis": None}
 
@@ -1129,8 +1112,6 @@ def new_game():
     response['log_file']    = _game_log_path.name
     response['seed']        = seed
     response['teacher_level']      = _teacher_level
-    response['teacher_sims']       = _teacher_sims
-    response['teacher_coach_sims'] = _teacher_coach_sims
 
     # Spielerprofile: aufgeloeste Profil-Daten (fuer sofortige Rating-Anzeige
     # im Frontend ohne Extra-Request) + KI-Elo-Anker (falls gegen KI gespielt
@@ -1172,7 +1153,7 @@ def debug_replay_log():
     Beweisstueck ist.
     """
     global _rust, _rust_logged, _ai_sims, _ai_player, _ai_model, _ai_debug_history, _game_log_path, _level_opponent
-    global _teacher_level, _teacher_sims, _teacher_coach_sims, _teacher_history, _teacher_cache
+    global _teacher_level, _teacher_history, _teacher_cache
     global _profile_p0, _profile_p1, _game_rated, _hints_used_this_game
 
     if _mr is None:
@@ -1263,7 +1244,7 @@ def debug_replay_log():
     _ai_debug_history = []
     _ai_player, _ai_sims, _ai_model = ai_player_raw, new_ai_sims, new_ai_model
     _level_opponent = new_level_opponent
-    _teacher_level, _teacher_sims, _teacher_coach_sims = 0, 800, 400
+    _teacher_level = 0
     _teacher_history, _teacher_cache = [], {"key": None, "analysis": None}
     _profile_p0 = _profile_p1 = None
     # Nachgestellte Stellung: nie werten, und Hilfen gelten als benutzt.
@@ -2256,24 +2237,14 @@ def teacher_config():
     return jsonify({
         "ok": True,
         "level": _teacher_level,
-        "sims": _teacher_sims,
-        "coach_sims": _teacher_coach_sims,
     })
 
 
 @app.route('/api/teacher/config', methods=['POST'])
 def teacher_config_set():
-    """Setzt Lehrer-Stufe/Sims während des Spiels (analog /api/ai/config)."""
-    global _teacher_level, _teacher_sims, _teacher_coach_sims, _teacher_cache
+    """Setzt die Lehrer-Stufe während des Spiels (analog /api/ai/config)."""
+    global _teacher_level, _teacher_cache
     d = _json_body()
-    # Befund 22 (Code-Review 2026-09-26): Sims gedeckelt wie in /api/new_game
-    # (eine Nicht-Zahl war vorher ein unbehandelter 500er) -- und alles erst
-    # pruefen, dann setzen, damit ein Fehler nichts halb uebernimmt.
-    try:
-        new_sims = _capped_sims(d['sims'], "sims") if 'sims' in d else None
-        new_coach_sims = _capped_sims(d['coach_sims'], "coach_sims") if 'coach_sims' in d else None
-    except ValueError as e:
-        return jsonify(err(str(e)))
     if 'level' in d:
         try:
             lvl = int(d['level'])
@@ -2282,23 +2253,16 @@ def teacher_config_set():
         if lvl not in (0, 1, 2, 3):
             return jsonify(err("teacher_level muss 0-3 sein."))
         _teacher_level = lvl
-    if new_sims is not None:
-        _teacher_sims = new_sims
-    if new_coach_sims is not None:
-        _teacher_coach_sims = new_coach_sims
     _teacher_cache = {"key": None, "analysis": None}  # Stufenwechsel -> alte Analyse verwerfen
-    return jsonify({"ok": True, "level": _teacher_level, "sims": _teacher_sims, "coach_sims": _teacher_coach_sims})
+    return jsonify({"ok": True, "level": _teacher_level})
 
 
 @app.route('/api/ai/hint', methods=['GET'])
 def ai_hint():
     """Lehrer-Tipp (Stufe 1/2/3): Top-3-Kandidaten (Nutzer-Feedback, vorher
     Top-5) der Analyse des AKTUELLEN (menschlichen) Zustands -- nur gültig,
-    wenn der Mensch am Zug UND in der Drafting-Phase ist. Nutzt das geladene
-    Netz des KI-Gegners (`ai_debug_net_json`); ist keines geladen (Heuristik-
-    Gegner), fällt die Analyse pragmatisch auf die Heuristik zurück (`note`-
-    Feld im Response weist darauf hin) -- siehe `_teacher_compute_analysis`-
-    Doku."""
+    wenn der Mensch am Zug UND in der Drafting-Phase ist. Lehrer ist immer
+    der Meister mit doppelter Suche (`_teacher_compute_analysis`)."""
     global _hints_used_this_game
     if (e := _require_game()) is not None:
         return e
@@ -2314,7 +2278,7 @@ def ai_hint():
     # (Feld hints_used, siehe player_profiles.py::apply_result) -- das Spiel
     # zaehlt trotzdem ganz normal (Design-Vorgabe #4: werten, nur vermerken).
     _hints_used_this_game = True
-    analysis = _teacher_cached_or_fresh_analysis(_teacher_sims)
+    analysis = _teacher_cached_or_fresh_analysis()
     moves = analysis.get("moves") if isinstance(analysis, dict) else None
     if not moves:
         return jsonify(err("Analyse derzeit nicht verfügbar."))
@@ -2358,11 +2322,7 @@ def ai_hint():
             cand["delta_win_pp"] = round(top_win_pct - wp, 1) if wp is not None else None
         candidates.append(cand)
 
-    note = None
-    if _ai_model is None:
-        note = ("Lehrer-Analyse basiert auf der Heuristik-KI (kein Netz-Gegner geladen) -- "
-                "Gewinnschätzungen sind gröber als mit einem geladenen Netz.")
-    return jsonify({"ok": True, "level": _teacher_level, "candidates": candidates, "note": note})
+    return jsonify({"ok": True, "level": _teacher_level, "candidates": candidates})
 
 
 @app.route('/api/teacher/summary', methods=['GET'])

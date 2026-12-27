@@ -68,7 +68,7 @@ class ServerEdgeCases(unittest.TestCase):
             r = self.post("/api/new_game", body)
             self.assertFalse(r["ok"], body)
             self.assertEqual(self.snapshot(), before, body)
-        r = self.post("/api/new_game", raw='{"teacher_sims": Infinity}')
+        r = self.post("/api/new_game", raw='{"ai_enabled": true, "model": "heuristic", "sims": Infinity}')
         self.assertFalse(r["ok"])
         self.assertEqual(self.snapshot(), before)
 
