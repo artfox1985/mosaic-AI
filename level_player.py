@@ -49,11 +49,14 @@ class LevelPlayer:
 
     # ── Startsetzung ────────────────────────────────────────────────────────
     def place_start_tile(self, game, player: int) -> dict:
-        p = json.loads(self._worker.start_placement(game.state_json_exact(), player, game.seed(), self.sims))
+        p = self._start_placement(game, player)
         game.apply_start_tile(player, p["tile_id"], p["row"], p["col"], p["rot"])
         return {"type": "dome", "tile_id": p["tile_id"], "slot_row": p["row"], "slot_col": p["col"],
                 "rotation": p["rot"], "is_start": True,
                 "description": f"Startkachel #{p['tile_id']} → ({p['row']},{p['col']}) {p['rot']}°"}
+
+    def _start_placement(self, game, player: int) -> dict:
+        return json.loads(self._worker.start_placement(game.state_json_exact(), player, game.seed(), self.sims))
 
     # ── Drafting ohne Suche ─────────────────────────────────────────────────
     def decide(self, game) -> tuple[list[dict], dict]:
@@ -82,33 +85,38 @@ class LevelPlayer:
         if not before.get("pending_stack_draw"):  # mitten im Stapelzug laesst die Engine das Tor nicht umschalten
             game.set_stack_stop_node(game.current_player(), True)
         parts, _ = self.decide(game)
-        move = dict(parts[0])
-        kind = move["type"]
-        rotation = next((p["rotation"] for p in parts if p["type"] == "dome_rotation"), 0)
-        if kind == "stone":
-            move["moon_order"] = _moon_order(move["moon_order"], [p["color"] for p in parts if p["type"] == "moon_top"])
-            game.apply_stone(move["source"], move["color"], move["row"], move["factory_id"], move["moon_order"])
-        elif kind == "dome_display":
-            move["rotation"] = rotation
-            game.apply_dome(move["tile_id"], move["slot_row"], move["slot_col"], rotation)
-        elif kind == "dome_stack_peek":
-            game.apply_dome_stack_peek()
-        elif kind == "dome_stack_stop":
-            game.apply_dome_stack_stop()
-        elif kind == "dome_stack":
-            move["rotation"] = rotation
-            first = next((p["draw_index"] for p in parts if p["type"] == "return_first"), None)
-            if first is not None:
-                move["return_order"] = _return_order(before, move["chosen_id"], first)
-            game.apply_dome_stack_choose(move["chosen_id"], move["slot_row"], move["slot_col"], rotation,
-                                         move["return_order"])
-        elif kind == "bonus_chip":
-            game.apply_bonus_chip(move["factory_id"])
-        elif kind == "pass":
-            game.apply_pass()
-        else:
-            raise RuntimeError(f"Unbekannter Zug ohne Suche: {move}")
-        return move
+        return play_parts(game, before, parts)
+
+
+def play_parts(game, before: dict, parts: list[dict]) -> dict:
+    """Fuehrt die Teilentscheide als EINEN Zug der Partie aus; `before` ist die Stellung davor."""
+    move = dict(parts[0])
+    kind = move["type"]
+    rotation = next((p["rotation"] for p in parts if p["type"] == "dome_rotation"), 0)
+    if kind == "stone":
+        move["moon_order"] = _moon_order(move["moon_order"], [p["color"] for p in parts if p["type"] == "moon_top"])
+        game.apply_stone(move["source"], move["color"], move["row"], move["factory_id"], move["moon_order"])
+    elif kind == "dome_display":
+        move["rotation"] = rotation
+        game.apply_dome(move["tile_id"], move["slot_row"], move["slot_col"], rotation)
+    elif kind == "dome_stack_peek":
+        game.apply_dome_stack_peek()
+    elif kind == "dome_stack_stop":
+        game.apply_dome_stack_stop()
+    elif kind == "dome_stack":
+        move["rotation"] = rotation
+        first = next((p["draw_index"] for p in parts if p["type"] == "return_first"), None)
+        if first is not None:
+            move["return_order"] = _return_order(before, move["chosen_id"], first)
+        game.apply_dome_stack_choose(move["chosen_id"], move["slot_row"], move["slot_col"], rotation,
+                                     move["return_order"])
+    elif kind == "bonus_chip":
+        game.apply_bonus_chip(move["factory_id"])
+    elif kind == "pass":
+        game.apply_pass()
+    else:
+        raise RuntimeError(f"Unbekannter Zug ohne Suche: {move}")
+    return move
 
 
 def _moon_order(rest: list[str], top_down: list[str]) -> list[str]:

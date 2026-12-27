@@ -13,6 +13,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE_DIR))
 
 import difficulty_levels as dl  # noqa: E402
+from anchor_player import ANCHOR  # noqa: E402
 import play_engine as pe  # noqa: E402
 
 MODELS = BASE_DIR / "models"
@@ -55,6 +56,17 @@ class FileTest(unittest.TestCase):
 
 
 class TableTest(unittest.TestCase):
+    def test_anchor_has_an_entry_with_the_spec_of_its_package(self):
+        entry = json.loads((MODELS / pe.TABLE).read_text(encoding="utf-8"))["heuristics"][ANCHOR]
+        package = MODELS / "frozen_heuristics" / ANCHOR
+        if package.exists():
+            self.assertEqual(entry["spec"], json.loads((package / "spec.json").read_text(encoding="utf-8")))
+            self.assertEqual(entry["wheel_sha256"], hashlib.sha256((MODELS / entry["wheel"]).read_bytes()).hexdigest())
+
+    def test_unknown_heuristic_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+            pe.heuristic_engine("hv9", Path(d))
+
     def test_shipped_nets_have_an_entry(self):
         self.assertIn(dl.TESSA, TABLE)
         if CHAMPION_FILE.exists():

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import champion_gui_spec as cgs
+from anchor_player import ANCHOR, AnchorPlayer
 from level_player import LevelPlayer, temp_spec_file
 from spec_env import SPEC_TO_ENV
 
@@ -33,7 +34,7 @@ class DifficultyLevel:
     name: str             # Anzeige im Dialog
     text: str             # ein Satz, was der Gegner tut
     opponent: str         # Anzeigename des Gegners am Brett
-    model: str | None     # Netz (None = Heuristik)
+    model: str | None     # Netz (None = eingefrorener Anker, anchor_player.py)
     sims: int             # Suchmenge in der Zaehlung der Leiter ("@400"), 0 = ohne Suche
     elo: int              # Staerke auf der Leiter (par.18, par.23)
     ladder: tuple[str, int] | None  # Knoten der Leiter mit DIREKTER Kante, sonst None (Partie ungewertet)
@@ -41,7 +42,7 @@ class DifficultyLevel:
 
 LEVELS = (
     DifficultyLevel(1, "Einsteiger", "Spielt nach einfachen Regeln und denkt nur kurz nach.",
-                    "Computer", None, 150, 1000, ("Heuristik_hv1_anchor_seg2", 150)),
+                    "Computer", None, 150, 1000, (f"Heuristik_{ANCHOR}", 150)),
     DifficultyLevel(2, "Leicht", "Tessa spielt aus dem Bauch, ohne vorauszudenken.",
                     "Tessa", TESSA, 0, 1141, ("v35-b16-nosearch", 0)),
     DifficultyLevel(3, "Mittel", "Sumsi spielt aus dem Bauch, ohne vorauszudenken.",
@@ -147,6 +148,7 @@ class LevelOpponent:
         self._player = None
         model_path = level_net_path(level, models_dir, champion_path)
         if model_path is None:
+            self._player = AnchorPlayer(engine_module, models_dir, level.sims, game.seed())
             return
         self.spec = level_spec(level, models_dir, champion)
         game.load_net(str(model_path))
@@ -160,17 +162,14 @@ class LevelOpponent:
         return base if self.spec is None else cgs.arena_sims(state, self.spec, base)
 
     def place_start_tile(self, game, player: int) -> dict:
-        if self._player is None:
-            return json.loads(game.ai_start_tile_json(player))
         return self._player.place_start_tile(game, player)
 
     def step(self, game, c_puct: float) -> dict:
         """Ein KI-Schritt, Rueckgabe wie `ai_step_net_json`."""
-        if self._player is None:
-            return json.loads(game.ai_step_json(self.level.sims, True))
-        if self.level.sims == 0 and game.phase() == "drafting":
-            move = self._player.step(game)
-            return {"applied": True, "action": {"type": move["type"], "move": move}, "done": False}
+        drafting = game.phase() == "drafting"
+        if self.model is None or (self.level.sims == 0 and drafting):
+            move = self._player.step(game) if drafting else self._player.tiling_step(game)
+            return {"applied": True, "action": {"type": move["type"], "move": move}, "done": game.is_over()}
         return json.loads(game.ai_step_net_json(self.step_sims(json.loads(game.state_json())), c_puct, True))
 
     def rating_anchor(self, estimate) -> tuple[float, bool, str]:

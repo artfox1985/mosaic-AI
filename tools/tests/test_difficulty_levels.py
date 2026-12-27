@@ -1,6 +1,7 @@
 """Waechter fuer die Schwierigkeitsstufen (`difficulty_levels.py`, PREREG_difficulty_levels.md par.22): Tabelle,
 Spec je Stufe, und dass jede Stufe im Server mit ihrem Netz, ihrer Spec und ihrer Suchmenge startet und zieht."""
 import dataclasses
+import json
 import os
 import sys
 import tempfile
@@ -158,6 +159,29 @@ class ServerLevelTest(unittest.TestCase):
             r = self.post("/api/ai/move")
             self.assertTrue(r["ok"], (level.name, r))
             self.assertGreater(server._rust.log_len(), before)
+
+    def test_game_against_the_anchor_can_be_resumed_from_its_log(self):
+        """Stufe 1 fuehrt ihre Zuege selbst aus (anchor_player.py): das Log muss sie genau genug nennen."""
+        if not self.start(1)["ok"]:
+            self.skipTest("Wheel des Ankers fehlt")
+        # Das Nachspielen kennt den Schritt "hoert auf zu ziehen" der Menschenseite nicht; hier geht es um den Anker.
+        server._rust.set_stack_stop_node(0, False)
+        while not server._rust.both_start_placed():
+            if server._rust_state()["valid_moves"][0]["player"] == 1:
+                self.assertTrue(self.post("/api/ai/start_tile")["ok"])
+            else:
+                server._rust.ai_start_tile_json(0)
+        while server._rust.round_number() < 3:
+            if server._rust.current_player() == 1:
+                r = self.post("/api/ai/move")
+                self.assertTrue(r["ok"], r)
+            else:
+                server._rust.ai_step_json(20, False)
+        server._flush_game_log()
+        played = json.loads(server._rust.state_json_exact())["players"]
+        r = self.post("/api/debug/replay_log", {"log": Path(server._game_log_path).name})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(json.loads(server._rust.state_json_exact())["players"], played)
 
 
 if __name__ == "__main__":

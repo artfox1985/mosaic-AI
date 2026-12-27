@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
 <!-- OFFEN: keine -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
@@ -1431,7 +1431,7 @@ externen build"*.
   Partie in der ihres Gegners. Fehlt die Datei oder passt sie nicht, startet die Stufe nicht (kein stiller Ersatz).
 - **Welche Engine:** fuer Tessa und g4-b20 das Wheel 2.0.0 des Pakets `models/frozen_champions/g4-b20s2/`. An ihm sind die Zahlen der Stufen entstanden
   ("heutige Engine", par.16, par.18, par.23); das Wheel 1.1.0 in Tessas eigenem Paket ist es NICHT.
-- **Stufe 1** (Heuristik) hat kein Netz und bleibt auf der lebenden Engine; ueber sie wacht die Anker-Pruefung.
+- **Stufe 1** (Heuristik) blieb hier noch auf der lebenden Engine. UEBERHOLT durch par.25: sie spielt mit dem eingefrorenen Anker.
 - **Release:** `dist/mosaic_release.spec` nimmt Tabelle und Engine-Dateien mit und bricht ohne Eintrag ab. Ein neuer Champion braucht seinen Eintrag
   (`docs/promotion_checklist.md` Schritt 1).
 - **Grenze:** Korrekturen an der lebenden Engine erreichen die Stufen 2 bis 6 erst mit einem neuen Eintrag. Aendern sich die Spielregeln, muessen die
@@ -1439,3 +1439,21 @@ externen build"*.
 - **Geprueft 2026-12-27/28:** je eine ganze Partie der Stufen 2 bis 6 im Server (eigene Engine) gegen denselben Aufbau ohne Server (installierte Engine), Zustand nach
   jedem Schritt gleich (`tools/probes/level_server_fidelity.py`). Fortsetzen aus dem Log und Tipps an einer Partie der Stufe 4 geprueft. Das
   Release-Paket selbst ist damit noch nicht gebaut worden.
+
+## par.25 Stufe 1 spielt mit dem eingefrorenen Anker (Nutzer 2026-12-28)
+
+Anlass: Stufe 1 trug die Zahl des Ankers (1000), spielte aber die lebende Heuristik. Die spielt seit Weg A (2026-12-19) anders als der Anker.
+Nutzer: *"wenn du es sauber machen willst nimmst -> hv1_anchor_seg2"*, dann *"Ja, umbauen"*.
+
+- **Bau:** `anchor_player.py`. Das Wheel des Ankers ist zu alt, um eine Partie zu fuehren (ihm fehlen Aufrufe des Servers). Darum laeuft die Partie in
+  der lebenden Engine mit den heutigen Regeln, und der Anker nennt zu jeder Stellung seinen Zug: Startplatte, Drafting (150 Simulationen, `c_puct` 0,3)
+  und Legen. Wheel, Pruefsummen und Spec stehen in `models/play_engines.json`, Abschnitt `heuristics`; `dist/mosaic_release.spec` nimmt die Engine-Datei mit.
+- **Stapelzug:** der Anker entscheidet nur, DASS er zieht. Zahl der Ziehungen, Platte, Feld und Drehung rechnet die lebende Engine, wie im Messaufbau
+  (`RefereeGame.drafting_apply_external`, Voreinstellung fuer beide Seiten).
+- **Geprueft 2026-12-28** (`tools/probes/anchor_player_fidelity.py`): 12 Partien des Messaufbaus (Anker im eigenen Prozess gegen die lebende Heuristik),
+  Grundmenge alle Zuege des Ankers, Einheit Zuege: 932, davon 38 Stapelzuege. Die Stellung danach war jedes Mal gleich. Beim Rundenwechsel sind die Auslage
+  und zwei daraus berechnete Spielerfelder ausgenommen, weil die Kopie aus einem anderen Zufallsstrom nachfuellt. Dazu eine Partie bis Runde 3 ueber den
+  Server, aus dem Log wiederhergestellt: Spielerstaende gleich (`test_difficulty_levels.py`).
+- **Unterschied zur Messung:** der Such-Seed je Zug. In der GUI zaehlt er die Entscheide des Ankers, im Referee alle Schritte der Partie.
+- **Grenze:** aendern sich die Spielregeln, kann der Anker einen Zug nennen, den die lebende Engine ablehnt. Dann meldet die Stufe einen Fehler, es
+  gibt keinen stillen Ersatz. Das Release-Paket ist auch damit noch nicht gebaut worden.

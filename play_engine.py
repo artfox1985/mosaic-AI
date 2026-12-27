@@ -31,11 +31,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def engine_file(model: str, models_dir: Path) -> Path | None:
+def _entry(section: str, name: str, models_dir: Path) -> dict | None:
+    path = models_dir / TABLE
+    return json.loads(path.read_text(encoding="utf-8")).get(section, {}).get(name) if path.exists() else None
+
+
+def engine_file(model: str, models_dir: Path, section: str = "engines") -> Path | None:
     """Geprueft vorhandene Engine-Datei des Netzes; fehlt sie, wird sie aus dem Wheel entpackt. None: kein Eintrag."""
-    table_path = models_dir / TABLE
-    table = json.loads(table_path.read_text(encoding="utf-8"))["engines"] if table_path.exists() else {}
-    entry = table.get(model)
+    entry = _entry(section, model, models_dir)
     if entry is None:
         return None
     path = models_dir / "play_engines" / entry["binary_sha256"][:12] / BINARY
@@ -64,6 +67,16 @@ def engine_for(model: str | None, models_dir: Path, live):
             path = engine_file(model, models_dir)
             _loaded[key] = live if path is None else _load(path)
         return _loaded[key]
+
+
+def heuristic_engine(name: str, models_dir: Path):
+    """(Engine-Modul, Spec) einer eingefrorenen Heuristik. Sie liefert nur Zuege; eine Partie laeuft NICHT in ihr, weil
+    ihre Engine aelter ist als der Server (anchor_player.py)."""
+    with _lock:
+        path = engine_file(name, models_dir, "heuristics")
+        if path is None:
+            raise ValueError(f"Die Heuristik '{name}' fehlt in {TABLE}.")
+        return _load(path), _entry("heuristics", name, models_dir)["spec"]
 
 
 def _load(path: Path):

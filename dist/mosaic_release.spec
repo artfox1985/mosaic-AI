@@ -94,6 +94,11 @@ _engines = {_name: play_engine.engine_file(_name, _models) for _name in (_champi
 for _name, _file in _engines.items():
     if _file is None:
         raise SystemExit(f'ABBRUCH: {_name} fehlt in models/play_engines.json -- das Netz spielte mit einer fremden Engine.')
+# Stufe 1 fragt den eingefrorenen Anker (anchor_player.py); seine Spec steht in der Tabelle.
+import anchor_player
+_engines[anchor_player.ANCHOR] = play_engine.engine_file(anchor_player.ANCHOR, _models, 'heuristics')
+if _engines[anchor_player.ANCHOR] is None:
+    raise SystemExit(f'ABBRUCH: {anchor_player.ANCHOR} fehlt in models/play_engines.json -- Stufe 1 haette keinen Gegner.')
 datas.append((str(_models / play_engine.TABLE), 'models'))
 for _file in sorted(set(_engines.values())):
     datas.append((str(_file), os.path.relpath(_file.parent, PROJECT_ROOT)))

@@ -1,5 +1,5 @@
 {
-  "note": "Engine je mitgeliefertem Netz, gelesen von play_engine.py. Bei einem neuen Champion kommt sein Eintrag dazu (docs/promotion_checklist.md Schritt 1).",
+  "note": "Engine je mitgeliefertem Netz, gelesen von play_engine.py. Bei einem neuen Champion kommt sein Eintrag dazu (docs/promotion_checklist.md Schritt 1). \"heuristics\": Gegner ohne Netz, samt Spec ihres Pakets.",
   "engines": {
     "v35-b16": {
       "wheel": "frozen_champions/g4-b20s2/mosaic_rust-2.0.0-cp314-cp314-win_amd64.whl",
@@ -14,6 +14,36 @@
       "binary_sha256": "4e989543bcb7664603d94a21084665ddb14702986956272e5454687450efb90c",
       "version": "2.0.0",
       "why": "Wheel des eingefrorenen Champions."
+    }
+  },
+  "heuristics": {
+    "hv1_anchor_seg2": {
+      "wheel": "frozen_heuristics/hv1_anchor_seg2/mosaic_rust-0.1.0-cp314-cp314-win_amd64.whl",
+      "wheel_sha256": "75b91cace6385ca1130c2f167045ff471e6899657af6de7207c1ef38aa076025",
+      "binary_sha256": "2b9113019d9daad596810b75329ea95c72228494f93d0372212593fc42cb229a",
+      "version": "0.1.0",
+      "spec": {
+        "implicit_minimax_alpha": 0.0,
+        "long_row_init_shaping_w": 0.0,
+        "score_utility_c": 0.0,
+        "score_utility_b": 20.0,
+        "envelope_search_c": 0.0,
+        "envelope_tiling_w": 0.0,
+        "envelope_profile": [
+          1.0,
+          0.92,
+          0.67,
+          0.33,
+          0.0
+        ],
+        "envelope_tiling_value_w": 0.0,
+        "envelope_projection_mode": 0,
+        "envelope_flush_w": 0.0,
+        "envelope_hull_form": 1,
+        "special_row6_w": 0.0,
+        "heuristik_variante": "hv1"
+      },
+      "why": "Elo-Anker (Leiter 1000), Gegner der Stufe 1 (anchor_player.py). Er liefert nur seine Zuege, die Partie laeuft in der lebenden Engine."
     }
   }
 }
