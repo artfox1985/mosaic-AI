@@ -2275,9 +2275,12 @@ z <= -2 (0,5 besser) geht als Vorlage zurueck an den Nutzer, sonst bleibt die Sp
 
 **Diagnostiken (2026-12-27):** Anzeige-Fit 5b, gepoolt A -0,0205 / B 1,2546 (n 191.271 Zustaende, Val-Liste `data/window_entity_g4_val.txt`,
 Spalte value_eu), steht in `server.py`; Artefakt `platt_g4-b20s2_dump_r1_5.json`. sigma/Prior 5c: Median **3,13** (n 269 Zustaende,
-400 Sims, Champion-Spec; je Runde 3,47 / 2,22 / 3,43 / 3,24 / 3,15; 458,6 s, 1 Thread, GEBREMST), g3-b18s2 lag bei 3,72. Ueber 3
-bleibt die c_visit/c_scale-Familie laut Checkliste offen; in g4 ist `c_scale` gestrichen (par.12i Nr. 3), der Punkt gehoert in den
-Lagebericht als Kandidat fuer g5.
+400 Sims, Champion-Spec; je Runde 3,47 / 2,22 / 3,43 / 3,24 / 3,15; 458,6 s, 1 Thread, GEBREMST), g3-b18s2 lag bei 3,72. Das liegt
+ueber der Schwelle 3 der Checkliste. **KEIN Kandidat fuer g5** (berichtigt 2026-12-27 nach Einwand des Nutzers; hier stand das
+Gegenteil): beide Gegenproben mit weniger Suchgewicht brachten nichts. `c_scale` 0,3 kostete beide Seiten zusammen zehn Punkte je
+Partie (`engine/src/net_mcts/gumbel.rs`, Kommentar "GEGENPROBE"), 0,36 holte den Spaltenbau nicht zurueck
+(`PREREG_gumbel_c_scale_arm.md` par.5). Beide sind an 2D-Netzen gemessen, an der Entity-Linie nicht. Der Wert ist eine
+Beschreibung, kein Mangel: bei der Entity-Linie lag er beide Male ueber 3.
 
 ### 12t. Kaltstart g4-b04 (2 Schichten) und g4-b05 (4 Schichten), VOR dem Training
 
