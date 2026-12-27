@@ -62,7 +62,6 @@ game dialog and pick one of six levels with the slider:
 
 The bars show the playing strength (Elo) of each level. The ten dots show how
 many out of ten games a level is expected to win against the one below it.
-Level 5 is not rated for player profiles yet.
 
 TEACHER MODE
 ------------

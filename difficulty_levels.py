@@ -35,7 +35,7 @@ class DifficultyLevel:
     opponent: str         # Anzeigename des Gegners am Brett
     model: str | None     # Netz (None = Heuristik)
     sims: int             # Suchmenge in der Zaehlung der Leiter ("@400"), 0 = ohne Suche
-    elo: int              # Staerke auf der Leiter (par.18, par.20)
+    elo: int              # Staerke auf der Leiter (par.18, par.23)
     ladder: tuple[str, int] | None  # Knoten der Leiter mit DIREKTER Kante, sonst None (Partie ungewertet)
 
 
@@ -48,9 +48,9 @@ LEVELS = (
                     "Sumsi", CHAMPION, 0, 1467, ("g4-b20s2-nosearch", 0)),
     DifficultyLevel(4, "Schwer", "Tessa denkt bei jedem Zug gründlich voraus.",
                     "Tessa", TESSA, FULL_SIMS, 1672, ("v35-b16", 400)),
-    # Gemessen am Vorgaenger g4-b19 (par.20), am Champion selbst gibt es keine Kante: Schaetzwert, ungewertet.
+    # Alle Suchbudgets durch 16, ohne ST: so ist die Kante gemessen (par.23).
     DifficultyLevel(5, "Experte", "Sumsi denkt ein wenig voraus.",
-                    "Sumsi", CHAMPION, 25, 1875, None),
+                    "Sumsi", CHAMPION, 25, 1927, ("g4-b20s2-env00", 25)),
     DifficultyLevel(6, "Meister", "Sumsi denkt gründlich voraus. Der stärkste Gegner.",
                     "Sumsi", CHAMPION, FULL_SIMS, 2211, ("g4-b20s2-env00", 400)),
 )
@@ -110,7 +110,7 @@ def isolate_from_environment(spec: dict, champion_spec: dict) -> dict:
 
 
 def scale_search(spec: dict, sims: int) -> dict:
-    """Alle Suchbudgets im Verhaeltnis `sims`/400, abgerundet (par.19, par.20)."""
+    """Alle Suchbudgets im Verhaeltnis `sims`/400, abgerundet (par.19, par.23)."""
     out = {k: v for k, v in spec.items() if k not in TILING_LEAF_FIELDS}
     if "node_kind_net_sims" in out:
         out["node_kind_net_sims"] = {k: max(1, v * sims // FULL_SIMS) for k, v in out["node_kind_net_sims"].items()}

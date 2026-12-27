@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: Stufe 5 in der GUI auf den Leiterwert von t169 setzen und werten (par.23) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt im Server Zug fuer Zug denselben Gegner wie ausserhalb (par.22). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1350,7 +1350,7 @@ Artefakte `level_nosearch_t163_*`; Laufzeit 2.435 s, 14 Threads, GEBREMST durch 
 | 2 | Leicht | Tessa `v35-b16` ohne Suche | 1141 | ja |
 | 3 | Mittel | Champion g4-b20s2 ohne Suche | 1467 | ja |
 | 4 | Schwer | Tessa mit Suche @400 | 1672 | ja |
-| 5 | Experte | Champion mit 25 Simulationen (alle Budgets durch 16) | rund 1875 | **nein** |
+| 5 | Experte | Champion mit 25 Simulationen (alle Budgets durch 16) | 1927 (par.23) | ja |
 | 6 | Meister | Champion mit voller Suche @400 | 2211 | ja |
 
 Damit ist der offene Entscheid aus par.20 gefallen. Die Namen sind ein Vorschlag, den der Nutzer in der Fuenfer-Fassung gesehen hat; "Experte" kam dazu.
@@ -1358,12 +1358,12 @@ Damit ist der offene Entscheid aus par.20 gefallen. Die Namen sind ein Vorschlag
 - **Eine Tabelle:** `difficulty_levels.LEVELS`; Server, Regler und Grafik (`/api/levels`, `static/js/difficulty.js`) lesen nur sie. Die freien Felder
   fuer Netz und Simulationen sind aus dem Dialog entfernt; `model`/`sims` bleiben Parameter von `/api/new_game`. Die alten Presets sind zurueckgebaut.
 - **Grafik:** ein Balken je Stufe, Hoehe nach Elo, dazu zehn Punkte "gewinnt etwa n von 10 Partien gegen die Stufe darunter". n ist aus dem
-  Elo-Abstand GERECHNET (7, 9, 8, 8, 9), nicht je Nachbarpaar gemessen: 3 gegen 4 und 5 gegen 6 haben nicht direkt gespielt.
+  Elo-Abstand GERECHNET (7, 9, 8, 8, 8), nicht je Nachbarpaar gemessen: 3 gegen 4 und 5 gegen 6 haben nicht direkt gespielt.
 - **Ohne Suche** spielt `level_player.py` ueber `FrozenWorkerEngine`, den Einstieg der Arena. `PyGame.ai_step_net_json` ist kein Ersatz: Suchmenge 0
   findet keinen Zug, Suchmenge 1 trifft den Arena-Zug nur in 183 von 2.500 (Tessa) und 129 von 1.847 (Champion) Drafting-Entscheiden.
-- **Stufe 5 ohne ST** (Tiling-Aufzaehlung im Suchblatt), weil par.20 so gemessen hat; Stufe 6 spielt die GUI-Spec des Champions MIT ST
+- **Stufe 5 ohne ST** (Tiling-Aufzaehlung im Suchblatt), weil par.20 und par.23 so gemessen haben; Stufe 6 spielt die GUI-Spec des Champions MIT ST
   (Nutzer 2026-12-24), die 2211 stammen von der Form ohne ST.
-- **Wertung:** nur mit direkter Leiter-Kante. Stufe 5 hat am Champion keine. Wechselt der Champion, gelten die Kanten der Stufen 3 und 6 nicht mehr, die
+- **Wertung:** nur mit direkter Leiter-Kante. Alle sechs Stufen haben eine, Stufe 5 seit t169 (par.23). Wechselt der Champion, gelten die Kanten der Stufen 3, 5 und 6 nicht mehr, die
   Partien werden ungewertet, bis `MEASURED_CHAMPION` und die Zahlen neu gemessen sind.
 
 **Zwei Fallen, beide beim Pruefen gefunden und behoben:**

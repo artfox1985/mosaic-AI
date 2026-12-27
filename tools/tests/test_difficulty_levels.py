@@ -1,5 +1,6 @@
 """Waechter fuer die Schwierigkeitsstufen (`difficulty_levels.py`, PREREG_difficulty_levels.md par.22): Tabelle,
 Spec je Stufe, und dass jede Stufe im Server mit ihrem Netz, ihrer Spec und ihrer Suchmenge startet und zieht."""
+import dataclasses
 import os
 import sys
 import tempfile
@@ -40,7 +41,7 @@ class TableTest(unittest.TestCase):
     def test_payload_names_wins_against_level_below(self):
         rows = dl.levels_payload()["levels"]
         self.assertIsNone(rows[0]["wins_of_ten"])
-        self.assertEqual([r["wins_of_ten"] for r in rows[1:]], [7, 9, 8, 8, 9])
+        self.assertEqual([r["wins_of_ten"] for r in rows[1:]], [7, 9, 8, 8, 8])
 
     def test_tessa_net_comes_from_the_frozen_package(self):
         # models/alphazero_v35-b16.onnx heisst gleich und ist ein ANDERES Netz (Fund 2026-12-27).
@@ -68,7 +69,9 @@ class TableTest(unittest.TestCase):
         opponent.model = "g9-b01"  # neuer Champion: die alten Kanten gelten nicht mehr
         self.assertTrue(opponent.rating_anchor(found)[1])
         opponent.level, opponent.model = dl.get_level(5), CHAMPION
-        self.assertEqual(opponent.rating_anchor(found)[:2], (1875.0, True))
+        self.assertEqual(opponent.rating_anchor(found), (1234.0, False, "g4-b20s2-env00@25"))
+        opponent.level = dataclasses.replace(opponent.level, ladder=None)  # Stufe ohne Kante
+        self.assertEqual(opponent.rating_anchor(found)[:2], (1927.0, True))
 
 
 @unittest.skipUnless(HAVE_SPECS, "Specs nicht im Arbeitsbaum")
