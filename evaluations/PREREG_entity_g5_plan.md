@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
-<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf beiden Maschinen (par.5); Fensterliste und Trainingsrezept bauen (par.5); Auswahl der Altpartien und Vorab-Messungen, Nutzer-Entscheid offen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
+<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Fensterliste und Trainingsrezept bauen (par.5); Auswahl der Altpartien und Val-Satz, Nutzer-Entscheid offen (par.7) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
@@ -96,7 +96,7 @@ rund 1 bis 1,2 h.
 | Stapelwahl in zwei Schritten (`PREREG_entity_input_sight_gaps.md` par.7c) | aendert Aktionen und Records, der warme Start aus g4 waere ohne Umbau nicht mehr moeglich (HERLEITUNG) |
 | Suchbudget je Entscheid selbst verteilen (`PREREG_adaptive_sims.md`) | nicht gebaut; die Vierfach-Klasse nutzt den gemessenen Teil der Idee |
 
-## par.7 Vorab-Punkte aus dem Generationswechsel (Bestandsaufnahme 2026-12-28, nichts davon gelaufen)
+## par.7 Vorab-Punkte aus dem Generationswechsel (Bestandsaufnahme 2026-12-28)
 
 | Punkt | Stand |
 | --- | --- |
@@ -104,9 +104,9 @@ rund 1 bis 1,2 h.
 | Einfrieren | g4-b20s2 eingefroren; g4-b20s1 nicht, wie g3-b31 beim Wechsel auf g4 |
 | Welche Altpartien | OFFEN: vom g3-Netz liegen 1.440 Dateien (14.400 Partien) der Klasse policy, gebraucht 1.200; vom g2-Netz ist die Aufteilung der 4.000 auf policy, Ausflug und Wuerfel nicht festgelegt |
 | Val-Satz | OFFEN: Vorschlag wie g4, 50 Dateien je Erzeuger-Seed, dazu der g4-Val-Satz als fester Vergleich |
-| Sims-Vorschau am Erzeuger | nicht registriert: Suche gegen Netz beim Wert, Abweichung vom Prior, N gegen 2N. An g3-b31 gelaufen (g4-Plan par.11d Nr. 7), an g4-b20 nicht |
-| Rueckblick, was g4 von der Suche aufgenommen hat | nicht registriert; braucht keine neuen Partien, Bezug g3-b31 gegen g4-b20 auf dem g4-Val-Satz |
-| Probe-Chunks | offen (par.5 Nr. 3) |
+| Sims-Vorschau am Erzeuger | GELAUFEN 2026-12-28 (par.8): die Simulationszahl bleibt |
+| Rueckblick, was g4 von der Suche aufgenommen hat | GELAUFEN 2026-12-28 (par.8): 14,3 und 12,2 Prozent |
+| Probe-Chunks | Hauptmaschine bestanden (par.8), zweite Maschine offen |
 | Trainingsrezept | nicht gebaut; Vorlage Klasse b20 in `models/entity_g4_train_late.recipe.json`, neu sind Fenster, Cache, Val-Pool, `val_frac`, Linien-Teile und Startnetze, fuer g5-b02 `entity_layers` 4 |
 | Netz-Audit | nach Fenster und Cache; `tools/probes/input_block_ablation.py` (Wirkungs-Inventur) ist mit Commit `b7c16ac9` entfernt und muesste aus der Historie zurueck |
 | Vielfalt-Waechter | nach der Korpus-Abnahme; Vergleichsbasis `corpus_diversity_watch_baseline.json` liegt |
@@ -139,3 +139,44 @@ vor dem Start an den Nutzer. Entfallen: kleinere Suchstufe und Wert-Schwarm (g5 
 Rueckbau des Ausflugs, Commit `2141e054`), nicht auf `7b27e43b...`. Belege der Gleichheit: `removal_excursion_selfplay_bitcheck_s1-{policy,dice,early4}.json`
 (4.102, 2.010 und 2.027 Records, 0 ungleich), `removal_excursion_champion_bytecheck.json` (20 Partien gleich), Anker-Drift GRUEN
 (`frozen_verify_hv1_engine2.json`). Der Vergleich lief auf einem Bau desselben Quellstands; ob es dieselbe Wheel-Datei war, steht nicht in den Artefakten.
+
+### ERGEBNIS (2026-12-28): Probe bestanden, die Suche lehrt noch, die Simulationszahl bleibt
+
+1. **Probe-Chunks bestanden.** 150 von 150 Partien vollstaendig, 10 Threads: policy 4,43, dice 4,43, early4 13,05 s je Partie. Ausgefuehrte Simulationen je
+   Entscheid (`search_sims`, Mittel) early4 gegen policy: Runde 1 1.576 / 397, Runde 2 1.555 / 386 (das 3,97- und 4,03-Fache), Runde 3 388 / 389, Runde 4 414 / 416,
+   Runde 5 400 / 400. Partien mit Abweichzug: 49, 49 und 48 von je 50. HERLEITUNG fuer die Erzeugung auf dieser Maschine: `s1-policy` plus `s1-dice`
+   (20.000 Partien) rund 25 h, alle 50.000 Partien rund 85 h.
+2. **Suche gegen Netz** (`g5_preview_divergence.json`, Netz g4-b20s1, je 50 Partien):
+
+   | Klasse | n Zuege | U-Brier Netz minus Suche [95 %] | Zug ungleich Favorit | KL (nats) |
+   | --- | --- | --- | --- | --- |
+   | policy | 7.122 | +0,0021 [0,0002; 0,0041] | 0,419 | 0,715 |
+   | dice | 7.036 | +0,0062 [0,0050; 0,0076] | 0,416 | 0,738 |
+   | early4 | 7.042 | +0,0026 [0,0004; 0,0047] | 0,452 | 0,915 |
+
+   Der Wert liegt in allen drei Klassen ueber 0, bei policy und early4 knapp (Intervall ueber 5 Dateien je Klasse). Runde 5 der Klasse policy zeigt
+   keinen Vorsprung (-0,0022 [-0,0118; 0,0071]). early4 weicht in Runde 1 und 2 staerker vom Netz ab: KL 1,21 und 1,17 gegen 0,71 und 0,77 bei policy. Gegen
+   g3-b31s1 (0,457 Zuege, KL 0,81 in policy) liegt g4-b20s1 naeher an seiner Suche; andere Partien und Suchform, kein gepaarter Vergleich.
+3. **N gegen 2N** (`g5_preview_n_vs_2n.json`, n 400 Stellungen in R1 bis R4, 343 Partien): 71 verschiedene Zuege (0,178) gegen 39 im Rauschboden (0,098),
+   Differenz 0,080, gepaarte SE 0,022 (Partie als Block), z 3,6. Je Runde 0,15 / 0,20 / 0,16 / 0,20 gegen 0,11 / 0,12 / 0,08 / 0,08. Kontrolle Runde 5: 0 von
+   100. Nach der Regel: die Verdopplung aendert Zuege systematisch; ueber besseres Spiel oder mehr Lehrstoff sagt das nichts.
+4. **Rueckblick** (`g5_lookback_*.json`), KL(Suche || Prior) g3-b31 -> g4-b20:
+
+   | Runde | Seed 1 (n 37.032) | Aufnahme | Seed 2 (n 44.219) | Aufnahme |
+   | --- | --- | --- | --- | --- |
+   | R1 | 0,779 -> 0,598 | 23,2 % | 0,790 -> 0,645 | 18,4 % |
+   | R2 | 0,893 -> 0,752 | 15,9 % | 0,844 -> 0,727 | 13,8 % |
+   | R3 | 0,878 -> 0,753 | 14,2 % | 0,848 -> 0,750 | 11,6 % |
+   | R4 | 0,843 -> 0,762 | 9,6 % | 0,834 -> 0,752 | 9,9 % |
+   | R5 | 0,729 -> 0,698 | 4,2 % | 0,742 -> 0,713 | 3,8 % |
+   | gepoolt | 0,832 -> 0,713 | **14,3 %** | 0,817 -> 0,717 | **12,2 %** |
+
+   Zug der Suche ungleich Favorit gepoolt 0,467 -> 0,422 und 0,463 -> 0,429. g4 nahm mehr auf als g3 (9,4 und 9,5 Prozent, g4-Plan par.11d Nr. 8), in Runde 5
+   wieder kaum etwas. Es bleiben rund 0,71 nats je Entscheid; ihr Rauschanteil ist fuer g4-b20 in Erzeugungsform nicht gemessen.
+
+**Folge nach der Regel oben:** Wert ueber 0, Zugabweichung (0,42 bis 0,45) klar ueber dem Rauschboden (0,098): **die Simulationszahl der Erzeugung bleibt.**
+
+**Lauf:** Probe 1.100 s, Suche gegen Netz 123 s, Zugvergleich 571 s, alles auf der Engine pyd `dd38c538...`. Der Rueckblick brach in der Kette ab, weil im
+Arbeitsbaum gerade Python-Module umgebaut wurden; er lief danach aus einem Export des Commits `e7cb1763`, 469 s, Engine vor und nach jedem Netz gleich.
+**Vor der Erzeugung:** `tools/chains/entity_g5_generation_remote.md` nennt noch das Wheel `7b27e43b...`; beide Maschinen brauchen dasselbe Wheel, das zum
+heutigen `self_play.py` passt.
