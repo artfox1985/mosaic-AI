@@ -6,8 +6,8 @@ Loeser-Fix "Weg A"; ob er den Champion auf dem heutigen Wheel schlaegt, ist offe
 **Groesster Posten:** die Runden 2 und 3. g3-b18s2 holt dort gegen Tessa +0,22 und -0,10 Punkte je Partie (n 400
 Partien, |z| unter 1), obwohl beide Runden zusammen 27 % der Margin-Varianz tragen. R1, R4, R5 und die Endwertung
 liefern zusammen +13,1.
-**Hebel dafuer:** Arm S (`two_pass_symmetric` 1) an g3-b30. Im Spiel belegt nur am g2-Netz (+5,33, z 9,4, Gewinn in
-R3 bis R5), an keinem g3-Netz gemessen, aber fuer die Haelfte der g4-Erzeugung schon gesetzt.
+**Hebel dafuer:** Arm S (`two_pass_symmetric` 1) an g3-b30. Im Spiel belegt am g2-Netz (+5,33, z 9,4) und seit
+2026-12-20 am g3-b30 (+5,66, z 8,9, Gewinn in R4 und R5); gilt nach Nutzer-Entscheid fuer ALLE g4-Partien und die Arena-Specs.
 
 Ablauf `/mosaic-generation-gap-report`. Reine Lese- und Auswertearbeit, kein Messlauf, kein Build. Nichts hiervon ist
 registriert; verbindlich wird ein Plan erst ueber `/mosaic-prereg` in `PREREG_entity_g4_experiment_plan.md`. Die erste
@@ -142,7 +142,7 @@ erhoben. `strafleiste_gesamt` sind ueberwiegend Slot-Strafpunkte, keine Steine (
 | ST auch in Runde 5 (H2) | im Spiel belegt, klein | +0,52 (z 2,93) | Netz-Tiling (Agent) |
 | Punktekoepfe `points` / `opp_points` | im Spiel belegt | ohne sie -1,83 (z -3,02) | aux_heads par.7.8 |
 | Weg A (Loeser-Vorschau ohne veraltete Reihen-Sperre) | im Spiel belegt an Tessa | +5,81 (z 5,0) | Netz-Tiling Z.3103-3111 |
-| Arm S | im Spiel belegt nur an g2-b87 | +5,33 (z 9,4) | g3-Plan par.12b |
+| Arm S | im Spiel belegt an g2-b87 und g3-b30 | +5,33 (z 9,4); am g3-b30 +5,66 (80 Bloecke gepoolt, SE 0,63, z 8,9), Kostenfaktor 1,02 | g3-Plan par.12b; `PREREG_entity_net_tiling.md` par.4i-h-12 |
 | Merkmalsformel 2 (g3-b31 gegen g3-b30) | im Spiel gemessen 2026-12-20: -0,44 Punkte je Partie (80 Bloecke gepoolt, SE 0,51, z -0,86), kein Nachweis; fuer g4 als Korrektheits-Entscheid FEST (Nutzer) | | `PREREG_entity_net_tiling.md` par.4i-h-13 |
 | c_scale nach Diagnostik 5c (Median 3,72 ueber Schwelle 3) | ungemessen | Werkzeug nennt 0,269 | g4-Prereg par.11c (Agent) |
 | T6 Rumpftiefe 4 statt 2 | ungemessen, Knopf vorhanden | | g4-Prereg par.3 und par.8 (Agent) |
@@ -188,7 +188,7 @@ und die Arena-Specs unter `evaluations/artifacts/g3_b18_tessa_specs/` und `g3_b3
 
 | Hebel | Gemessen | Stand im Betrieb |
 |---|---|---|
-| Arm S, Mittelung der zwei Paesse | +5,33 (z 9,36) an g2-b87, 2026-12-14 (g3-Plan par.12b) | Arena am g3-b30 eingetaktet 2026-12-20 (t108/t109, `PREREG_entity_net_tiling.md` par.4i-h-12, wartet auf g3-b31); bis dahin in KEINER g3-Arena-Spec und nicht beim Champion; das Feld steht nur in den g2-Specs des Arm-Vergleichs, zwei Kosten-Specs und dem Proberezept der g4-Erzeugung. Die Prereg uebergab das Verdikt dem Nutzer (Z.975), danach wurde nur die Erzeugung besprochen (g4-Prereg par.4a) |
+| Arm S, Mittelung der zwei Paesse | +5,33 (z 9,36) an g2-b87, 2026-12-14 (g3-Plan par.12b) | EINGESCHALTET 2026-12-20: Arena am g3-b30 (t108/t109, `PREREG_entity_net_tiling.md` par.4i-h-12) +5,66 je Partie, z 8,9; Nutzer "S ueberall", `models/g3-b30sN_st.spec.json` tragen das Feld, alle g4-Partien und Arena-Specs mit S. Bis dahin in KEINER g3-Arena-Spec; beim Champion g3-b18s2 weiter nicht; das Feld steht nur in den g2-Specs des Arm-Vergleichs, zwei Kosten-Specs und dem Proberezept der g4-Erzeugung. Die Prereg uebergab das Verdikt dem Nutzer (Z.975), danach wurde nur die Erzeugung besprochen (g4-Prereg par.4a) |
 | Einpass in der ERZEUGUNG | Einpass verliert -1,28 gegen zwei Paesse (z -2,84, Plan S par.12) | die g3-Erzeugung lief mit Einpass (g4-Prereg par.4a), fuer g4 ist die Haelfte weiter Einpass vorgesehen (Kostengrund) |
 | ST auch in Runde 5 (H2) | +0,52 (z 2,93), Kostenfaktor 1,00 (Agent) | fehlte in der Arena-Spec `p2_g3-b30s2.spec.json` von t105; seit 2026-12-20 Standard der ST-Specs (Nutzer; `models/g3-b30sN_st.spec.json` tragen das Feld) |
 | Ein Pass mit 1,8-fachen Sims (E+) | +1,59 (z 2,52) bei gleicher Rechenzeit | nicht eingeschaltet; von S ueberholt |
@@ -221,7 +221,7 @@ zweier Seed-Netze (0 bis +1,5 bei doppelter Inferenz), adaptive Sims als Staerke
 (unter der Sichtbarkeit).
 
 **Rangliste nach erwartetem Nutzen je Kosten (steht auf Herleitungen):**
-1. Arm S an g3-b30 (+1 bis +4, kein Bau, 2 Arenen, und die Erzeugung haengt daran).
+1. Arm S an g3-b30 (erwartet +1 bis +4; gemessen 2026-12-20 +5,66, z 8,9; fuer g4 fest).
 2. Merkmalsformel 2 (g3-b31 gemessen: kein Nachweis, z -0,86; fuer g4 fest als Korrektheits-Entscheid).
 3. T6 Rumpftiefe (Nutzen offen, Nutzer-Schwerpunkt; Vorarbeit natives Lesen von mehr als 2 Schichten).
 4. c_scale (Diagnostik ueber der Schwelle, kein Bau).
@@ -287,21 +287,22 @@ Zielrauschen (das Mittel zweier Suchen nimmt 9,0 Prozent aus der Luecke Suche ge
 - Kosten (HERLEITUNG): Rumpf einer 52.000er-Zelle 2.800 bis 3.450 s je Seed ohne Nebenlast (measured_runtimes
   Z.657-658, Agent), die Kette rund das Dreifache; 16 Trainings also grob 35 bis 45 GPU-Stunden, mit 4 Schichten mehr.
 
-**Plan S4, Suche am Erzeuger g3-b30 mit ST: 4 Faktoren als 2^(4-1), Aufloesung IV, 8 Zellen mit je 2 Seeds.**
+**Plan S4, Suche am Erzeuger g3-b30 mit ST und S: 3 Faktoren vollstaendig, 8 Zellen mit je 2 Seeds** (bis 2026-12-20
+vier Faktoren als 2^(4-1); der Pass-Modus ist entschieden, siehe unten).
 
 | Faktor | Stufen | Stand |
 |---|---|---|
-| Pass-Modus | Z (zwei Paesse roh) / S | Spec-Feld vorhanden |
+| ~~Pass-Modus~~ | kein Faktor mehr: S ist fest | Arena S am g3-b30 +5,66, z 8,9; Nutzer "S ueberall" (g4-Prereg par.4c NACHTRAG) |
 | c_scale (Gewicht der Suchwerte gegen den Prior in der Gumbel-Wurzel) | 1,0 / Wert des Kalibrierwerkzeugs (0,269) | KORREKTUR 2026-12-20: KEIN Spec-Feld, nur `MOSAIC_GUMBEL_C_SCALE`, prozessglobal (`engine/src/net_mcts/gumbel.rs:57-75`); je Seite erst nach Umzug in `SearchConfig`, sonst nur armweise gegen einen gemeinsamen Gegner. Vorgeschichte an der 2D-Linie negativ: 0,3 senkte die Punkte beider Seiten um 13 Prozent (ebd. Z.35-46), 0,5 holte die Spalten nicht zurueck (`PREREG_gumbel_c_scale_arm.md`, Index). Im Plan nur, weil Diagnostik 5c mit 3,72 ueber der Schwelle 3 liegt |
 | Sims je Knotenart | heutiges Profil (Hauptentscheid 565) / Sparform (Hauptentscheid 400, N4) | Spec-Feld vorhanden |
 | Ast W, mehrere Welten bei knappen Zuegen | aus / `world_check` 2 | gebaut, nie gelaufen; Spec `models/g3-b15sN.spec.json` muss auf die Erzeuger-Spec umziehen, Zusammenspiel mit ST UNGEPRUEFT |
 
 - Fest dazu: ST auch in Runde 5 (H2, +0,52, Kostenfaktor 1,00; seit 2026-12-20 Standard der ST-Specs).
-- Der Faktor Pass-Modus entfaellt als Faktor, wenn die Arena S am g3-b30 (t108/t109, eingetaktet) vorher entscheidet;
-  S waere dann fest oder verworfen, und der Plan haette drei Faktoren vollstaendig.
-- Kosten: 16 Arenen zu rund 3.590 s (t105), mit S das 1,3- bis 1,45-fache: rund 18 bis 20 Stunden, auf zwei Maschinen
+- Der Faktor Pass-Modus ist entfallen: die Arena S am g3-b30 hat entschieden, S ist in jeder Zelle fest, der Plan hat
+  drei Faktoren vollstaendig.
+- Kosten: 16 Arenen zu rund 3.590 s (t105), mit S nach dem Kostentor am g3-b30 Faktor 1,02: rund 16 Stunden (HERLEITUNG), auf zwei Maschinen
   die Haelfte.
-- **Reihenfolge:** die Zelle "S an, sonst Grundform" zuerst und VOR der Erzeugung (Abschnitt 3.2).
+- **Reihenfolge:** die Zelle "S an, sonst Grundform" ist mit t108/t109 gelaufen.
 
 Ueberzaehlig, naechste Generation: T3, Exploration im Tiling (F4), Punkte-Utility, adaptive Sims. T5 (weicheres
 Policy-Ziel) faellt mit dem Thema Zielrauschen (Lesart des Koordinators).
@@ -320,7 +321,7 @@ Policy-Ziel) faellt mit dem Thema Zielrauschen (Lesart des Koordinators).
 
 - Chip-Abschliessbarkeits-Merkmal mit veralteter Reihen-Sperre: vor dem ersten g4-Training, moeglichst vor der
   Erzeugung (g4-Prereg par.11d Nr. 3).
-- Pass-Modus der Labels, Partienzahl und Seeds je Teil des S-Splits (par.11d Nr. 4).
+- Partienzahl und Seeds je Art; der S-Split ist ueberholt, S gilt fuer alle Partien (g4-Prereg par.11d Nr. 4).
 - c_scale-Familie nach 5c 3,72 (g4-Prereg Zeile 2).
 - Die Bruecken-Kante steht als Knoten `v35-b16_wega` im Register (Zeile 123); ob die Kanten t104 / t105
   hineingehoeren, ist nicht entschieden (sie liegen vor der Fix-Grenze).

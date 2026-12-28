@@ -2564,6 +2564,8 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   "Mit Loeser ohne ST" gegen "ohne Loeser mit ST (plus V)" ist nie in EINER Messung gegenuebergestellt (die Zahlen
   oben stammen von verschiedenen Netzen und Lastbedingungen und sind nicht vergleichbar). Eine exklusive Messung in
   Self-Play-Form, s je Partie, gleiche Seeds, entscheidet, ob Laufzeit noch ein Grund ist oder nur das Prinzip.
+  **Verweis (2026-12-21):** die Messung in Erzeugungsform (vier Arme E, ST, S, ST+S, s je Partie und Thread-s) ist in
+  `PREREG_entity_generation_cost.md` par.2 vorregistriert; sie beantwortet F6 teilweise (ST-Preis gegen S-Preis, ohne Loeser-Arm).
 - **F7 Information oder Warmstart-Erbe?** g3-b14 und g3-b20 sind per `slice` aus Netzen entstanden, die mit den 92
   Werten gross wurden (par.4i-f, par.4i-h-3). Eine Lernkurve der Luecke ueber Trainingsmenge und Lernrate fehlt; der
   Lauf "von Anfang an" (par.4i-g Ablauf Nr. 1) ist registriert, nicht gelaufen. Billig: Offline-Abstand g3-b20 zu
