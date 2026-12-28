@@ -24622,3 +24622,7 @@ Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite,
   par.3). Der Start braucht ein eigenes Nutzer-Wort; Nutzer 2026-12-28: *"nein g5 werden wir nicht so schnell starten"*.
 - **Engine fuer g5:** Wheel SHA-256 `7b27e43b...` (Commit `60c8c718`), Drift und Konservierung des Ankers GRUEN (`PREREG_entity_early_round_depth.md` par.6).
 - **Laufzeiten** der Generation: `docs/measured_runtimes.md`.
+- **Sicherung zum Wechsel:** restic-Tagesstand `9a916abc` (2026-12-28 18:14, Marke `daily`, 21.448 Dateien); `tools/verify_backup.ps1` Stufen 1 bis 3 gruen
+  (Struktur, Abdeckung, 12 von 12 Dateien der Stichprobe gleich). Die Tiefenpruefung (`-Deep`) ist nicht gefahren.
+- **Aufraeumlisten** `evaluations/artifacts/g5_turnover_delete_*.txt` (nicht im Repo), 10.107 Dateien, davon 10.098 groessengleich im Snapshot; die uebrigen 9
+  sind Caches und Engine-Binaerdateien, die das Backup absichtlich auslaesst. Vorgelegt, nicht geloescht.
