@@ -30,10 +30,9 @@ use super::*;
 /// `move_number`: fortlaufender 1-basierter Halbzug-Zaehler DIESER Partie
 /// (beide Spieler zusammen gezaehlt, siehe `play_net_self_play_game`s
 /// `move_number`-Deklaration) -- einziger Zweck ist die τ-Annealing-
-/// Schwellenpruefung (`net_mcts::tau_argmax_from_move`) unten. Beim ZWEITEN
-/// Aufrufer (`mean_rollout_diff`, `deterministic=true`) wird `0` als
-/// bedeutungsloser Platzhalter uebergeben -- der `deterministic`-Zweig hat
-/// dort ohnehin Vorrang, der τ-Zweig ist unerreichbar.
+/// Schwellenpruefung (`net_mcts::tau_argmax_from_move`) unten. Bei
+/// `deterministic=true` wird der Wert nicht gelesen (dieser Zweig hat Vorrang,
+/// der τ-Zweig ist dann unerreichbar).
 ///
 /// Duenner Wrapper um [`net_drafting_policy_with_fallback_flag`] (#16), der
 /// die Rueckfall-Meldung verwirft -- fuer die Aufrufer, die kein Record

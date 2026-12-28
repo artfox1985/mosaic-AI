@@ -365,18 +365,12 @@ pub(super) fn build_untried_actions_dice(
 /// Erzeugt einen Knoten: Netz-Forward → Child-Priors (untried) + Blattwert
 /// (per `ACTIVE_LEAF`: DFS-Solver oder Netz-Value).
 ///
-/// Task #88 (Hybrid-Suche, kausaler Kopf-Test): `net_value` erlaubt ein
-/// ZWEITES Netz für Blattwerte (Value+Points), waehrend `net_policy` weiter
-/// die Priors (Policy-Logits) UND die Moon-Order (`moon`, policy-artig)
-/// liefert -- siehe Modul-weite Erklaerung bei `net_search_drafting_action_
-/// hybrid`. `net_value = None` (alle bisherigen Aufrufstellen) heisst
-/// "gleiches Netz fuer beides" -- intern per `std::ptr::eq`-Kurzschluss
-/// GENAU der alte Einzel-Netz-Codepfad (ein `eval`/`eval_pair`-Aufruf liefert
-/// Policy UND Value zusammen), damit dieser Fall BYTE-IDENTISCH zum
-/// Vor-Task-#88-Verhalten bleibt (Paritätstest siehe Testmodul unten:
-/// `hybrid_search_with_equal_nets_matches_plain_search`). Nur wenn
-/// `net_value` auf ein ANDERES Netz zeigt, greift der separate Hybrid-Pfad
-/// (ein Batch=1-Policy-Pass + ein eigener Value-Pass/-Paar).
+/// `net_value` erlaubt ein ZWEITES Netz für Blattwerte (Value+Points), waehrend
+/// `net_policy` weiter die Priors (Policy-Logits) UND die Moon-Order (`moon`,
+/// policy-artig) liefert. `net_value = None` heisst "gleiches Netz fuer beides"
+/// (per `std::ptr::eq`-Kurzschluss EIN `eval`/`eval_pair`-Aufruf). Seit dem
+/// Rueckbau der Hybrid-Arena (2026-12-28) setzt kein Sucheinstieg mehr ein
+/// zweites Netz.
 pub(super) fn make_node<R: Rng + ?Sized>(
     net_policy: &Net,
     net_value: Option<&Net>,
@@ -820,35 +814,10 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
             // repraesentiert ist). Standardmaessig AUS (siehe Konstante unten) --
             // erst nach einer Val-R²-Verbesserung im Trainingsziel-Pfad
             // (self_play.rs::play_net_self_play_game) aktivieren.
-            // Variante B (PREREG_round_transition_search_sampling.md par.9,
-            // Knopf `MOSAIC_ROUND_TRANSITION_LEAF`): GLEICHER Wirkort wie der
-            // Bestandsschalter darunter, aber anderer Inhalt -- Tiling beider
-            // Seiten im Blatt, GENAU EINE Neubefuellung (par.10: echter Beutel
-            // mit dem Turm daneben) mit stellungsgebundenem Seed (par.4.2), dann
-            // EIN Netzaufruf auf dem Zustand NACH dem Uebergang. Bei Knopf 0
-            // gibt `round_transition_leaf_value` in der ersten Zeile `None`
-            // zurueck: kein Loeser, kein Netzaufruf, kein Zaehler, kein RNG --
-            // der Bestandspfad bleibt bitidentisch.
-            //
-            // Reihenfolge: Variante B ZUERST. Beide Schalter zugleich waere ein
-            // konfundierter Arm (par.4.3 zur Mehr-Faktoren-Disziplin); der
-            // Bestandsschalter ist ohnehin eine Kompilierzeit-Konstante mit
-            // Default `false`.
-            //
-            // Ersetzt einer der beiden Uebergangs-Zweige den Wert, gilt
-            // er fuer BEIDE Akkumulatoren (dort wird nicht gemischt -- die
-            // Bewerter rufen `net_leaf_eval_with` mit dem prozessweiten Blend;
-            // Variante B ist im v35-Rezept aus, `ROUND_TRANSITION_SAMPLING` eine
-            // Konstante `false`).
-            if let Some(v) =
-                round_transition_leaf_value(net_policy, net_value, &state, terminal, search_config)
-            {
-                // Rundenuebergangs-Blatt (Variante B, im Linien-Rezept aus): sein
-                // Wert gilt auch als P(Sieg) (benannte Naeherung, enthaelt die
-                // Korrekturen des Bewerters). Margin-Momente: kein Netz-Blatt
-                // mit den Ausgaengen an diesem Knoten, also kein Beitrag.
-                (v, v, v, None)
-            } else if terminal && ROUND_TRANSITION_SAMPLING {
+            // Ersetzt der Uebergangs-Zweig den Wert, gilt er fuer BEIDE
+            // Akkumulatoren (dort wird nicht gemischt -- der Bewerter ruft
+            // `net_leaf_eval_with` mit dem prozessweiten Blend).
+            if terminal && ROUND_TRANSITION_SAMPLING {
                 let v = match crate::round_transition::resolve_to_pre_chance(&state) {
                     Some(pre) => crate::round_transition::sample_round_transition_value(
                         &pre,

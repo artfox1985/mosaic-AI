@@ -1,36 +1,6 @@
-//! Tiling-Blatt-Enumeration und Rundenuebergangs-Blatt (aus net_mcts.rs ausgelagert, reine Verschiebung).
+//! Tiling-Blatt-Enumeration (aus net_mcts.rs ausgelagert, reine Verschiebung).
 
 use super::*;
-
-// ── Variante B am Suchblatt: Kontext, Zaehler, Blattwert ─────────────────────
-
-/// Setzt den Pro-Suche-Kontext der Variante B (par.4.2): Betrachter =
-/// Wurzelspieler, Salz = GENAU EINE Zahl aus dem Suchstrom.
-///
-/// Bei ausgeschaltetem Knopf gibt sie `*cfg` unveraendert zurueck und zieht
-/// KEINE Zufallszahl -- das ist die halbe Bitidentitaets-Zusage (die andere
-/// Haelfte ist der unbetretene Zweig in [`make_node`]). Bei eingeschaltetem
-/// Knopf verschiebt sich der Hauptstrom um genau EINEN Zug, dieselbe Bauform
-/// wie bei [`moon_order_post_search`].
-///
-/// Warum das Salz NICHT je Blatt gezogen wird: sonst haengt die Fuellung daran,
-/// wie viele Blaetter die Suche vorher besucht hat -- Pfadabhaengigkeit, und in
-/// einem gepaarten A/B ziehen die Arme verschiedene Stichproben (par.4.2, die
-/// Tabelle "Mit stellungsgebundenem Seed").
-pub(super) fn with_round_transition_leaf_context<R: Rng + ?Sized>(
-    cfg: &SearchConfig,
-    root_player: usize,
-    rng: &mut R,
-) -> SearchConfig {
-    if cfg.round_transition_leaf != ROUND_TRANSITION_LEAF_ON {
-        return *cfg;
-    }
-    let salt: u64 = rng.random();
-    SearchConfig {
-        round_transition_leaf_ctx: Some(RoundTransitionLeafCtx { viewer: root_player, salt }),
-        ..*cfg
-    }
-}
 
 // ── ST: die Drafting-Suche legt das EIGENE Tiling im Blatt (par.4i-d) ────────
 //
@@ -237,7 +207,7 @@ pub(super) fn note_tiling_leaf_arrival(cfg: &SearchConfig, leaf: &Node) {
 
 /// ST-Blatt (siehe Abschnittskopf): ersetzt die Werte des eben gebauten
 /// Grenzknotens `node` durch die des besten eigenen Abschlusses. Ohne Kontext,
-/// ausserhalb Runde 1-4 oder Phase Tiling, bei Variante B oder Hybrid-Paar
+/// ausserhalb Runde 1-4 oder Phase Tiling oder bei Hybrid-Paar
 /// geschieht NICHTS (Bestand, bitgleich). `need_other_pass`: wie beim Knoten
 /// selbst (E1), damit Abschluss und Bestand gleich viele Paesse sehen.
 #[allow(clippy::too_many_arguments)]
@@ -258,7 +228,6 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
         || ctx.owner >= 2
         || ACTIVE_LEAF != LeafEval::Net
         || ROUND_TRANSITION_SAMPLING
-        || search_config.round_transition_leaf == ROUND_TRANSITION_LEAF_ON
         || net_value.is_some_and(|v| !std::ptr::eq(v, net_policy))
     {
         return;
@@ -463,67 +432,4 @@ fn apply_tiling_leaf_round5<R: Rng + ?Sized>(
     };
     note_tiling_leaf(owner, round, |r| r.completions += 1);
     copy_leaf_values(node, &best);
-}
-
-// DIAGNOSE-ZAEHLER der Variante B (par.5 Schritt 1: "wie oft ein pseudo-
-// terminales Blatt ueberhaupt erreicht wird -- ist der Anteil klein, ist auch
-// der Effekt klein"). Drei Zahlen, thread-lokal, Muster `MOON_ORDER_DIAG`:
-//   0 `leaves`    -- Blaetter, die der NETZ-Blattpfad bewertet hat
-//   1 `pseudo`    -- davon pseudo-terminal (Phase nicht mehr Drafting)
-//   2 `applied`   -- davon mit wirklich ausgefuehrtem Rundenuebergang
-// Der Anteil aus par.5 ist `pseudo / leaves`, die Wirksamkeit `applied / pseudo`
-// (die Differenz sind Runde-5-Blaetter und Abbrueche des Loesers).
-//
-// Kosten bei ausgeschaltetem Knopf: KEINE. Alle drei Zaehlungen liegen hinter
-// dem Knopf-Vergleich in `round_transition_leaf_value`, der Zweig bleibt bei
-// `round_transition_leaf == 0` unbetreten.
-thread_local! {
-    pub(super) static RT_LEAF_DIAG: std::cell::Cell<(u64, u64, u64)> = const { std::cell::Cell::new((0, 0, 0)) };
-}
-
-/// Liest die Zaehler aus und setzt sie zurueck: `(leaves, pseudo, applied)`.
-/// Zuruecksetzen gehoert dazu, damit die Zahlen einer Partie gehoeren und nicht
-/// dem Thread seit Prozessstart (`take_moon_order_diag`-Begruendung).
-pub fn take_round_transition_leaf_diag() -> (u64, u64, u64) {
-    RT_LEAF_DIAG.with(|c| c.replace((0, 0, 0)))
-}
-
-/// Blattwert der Variante B, oder `None` = Bestandspfad.
-///
-/// `None` kommt in vier Faellen: Knopf aus (erste Zeile, kein Zaehler, kein
-/// Netzaufruf, bitidentisch), Blatt nicht pseudo-terminal, kein Pro-Suche-
-/// Kontext, oder der Uebergang ist nicht ausfuehrbar (Runde 5, Phase nicht
-/// Tiling, Loeser-Abbruch -- siehe `round_transition::round_transition_leaf_state`).
-///
-/// Der Netzaufruf ist DERSELBE wie im Bestandspfad des heutigen
-/// `ROUND_TRANSITION_SAMPLING`-Zweigs ([`net_leaf_eval`] auf dem Value-Netz,
-/// falls hybrid) -- EIN Aufruf, kein Mittel (par.9: "EINE gezogene
-/// Neubefuellung und EIN Netzaufruf").
-pub(super) fn round_transition_leaf_value(
-    net_policy: &Net,
-    net_value: Option<&Net>,
-    state: &GameState,
-    terminal: bool,
-    search_config: &SearchConfig,
-) -> Option<[f64; 2]> {
-    if search_config.round_transition_leaf != ROUND_TRANSITION_LEAF_ON {
-        return None;
-    }
-    RT_LEAF_DIAG.with(|c| {
-        let (l, p, a) = c.get();
-        c.set((l + 1, p + u64::from(terminal), a));
-    });
-    if !terminal {
-        return None;
-    }
-    let ctx = search_config.round_transition_leaf_ctx?;
-    let next =
-        crate::round_transition::round_transition_leaf_state(state, ctx.viewer, ctx.salt)?;
-    RT_LEAF_DIAG.with(|c| {
-        let (l, p, a) = c.get();
-        c.set((l, p, a + 1));
-    });
-    // E1: der Einpass-Knopf DIESER Seite, nicht der Env-Default -- dieses
-    // Blatt gehoert zur Suche und muss konsumieren wie jedes andere.
-    Some(net_leaf_eval_with(net_value.unwrap_or(net_policy), &next, search_config.single_pass_other_val))
 }

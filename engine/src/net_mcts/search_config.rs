@@ -2,6 +2,7 @@
 
 use super::*;
 use super::removed_envelope_fields::{check_removed_envelope_fields, is_removed_envelope_field};
+use super::removed_round_transition_leaf::{check_removed_round_transition_leaf, REMOVED_ROUND_TRANSITION_LEAF_FIELD};
 
 // ── PREREG_implicit_minimax_backup.md par.1: Implicit-Minimax-Backup-Knopf
 // (Baier/Winands). PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot):
@@ -19,22 +20,6 @@ use super::removed_envelope_fields::{check_removed_envelope_fields, is_removed_e
 pub struct TilingLeafCtx {
     /// Wurzelspieler der Suche = Besitzer des aufgezaehlten Tilings.
     pub owner: usize,
-}
-
-/// Pro-Suche-Kontext der Variante B (`PREREG_round_transition_search_
-/// sampling.md` par.4.2/par.8): der BETRACHTER, aus dessen Sicht der
-/// Kuppelstapel am Rundenende-Blatt gemischt wird (Wurzelspieler der Suche),
-/// und das SALZ, mit dem der stellungsgebundene Seed verknuepft wird.
-///
-/// Beides wird EINMAL je Suche an der Wurzel gesetzt und nicht je Blatt --
-/// genau das ist die Zusage von par.4.2: die Fuellung haengt an der Stellung,
-/// nicht daran, wie viele Blaetter die Suche vorher gesehen hat.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RoundTransitionLeafCtx {
-    /// Wurzelspieler der Suche (`viewer` fuer `determinize_dome_pool`).
-    pub viewer: usize,
-    /// EINE Zahl aus dem abgeleiteten Such-Strom der Partie.
-    pub salt: u64,
 }
 
 /// Konfiguration EINER Suchseite (Welle 1 der Agenten-Kapselung). Buendelt
@@ -141,26 +126,6 @@ pub struct SearchConfig {
     /// Spec-Feld je Seite (`tau_tiebreak_q`, OPTIONAL; fehlt es, gilt der
     /// Env-Default `MOSAIC_TAU_TIEBREAK_Q`, ungesetzt [`TAU_TIEBREAK_Q_DEFAULT`]).
     pub tau_tiebreak_q: u8,
-    /// Variante B des Rundenuebergangs (`PREREG_round_transition_search_
-    /// sampling.md` par.9): `0` = aus, Bestand und bitidentisch;
-    /// [`ROUND_TRANSITION_LEAF_ON`] = am pseudo-terminalen Blatt der Runden 1-4
-    /// wird VOR der Netzbewertung das Tiling beider Seiten exakt aufgeloest und
-    /// GENAU EINE Fabrik-Neubefuellung gezogen -- bewertet wird dann der Zustand
-    /// NACH dem Uebergang.
-    ///
-    /// Spec-Feld je Seite (`round_transition_leaf`, OPTIONAL mit Default
-    /// [`ROUND_TRANSITION_LEAF_DEFAULT`], damit jede eingefrorene Spec weiter
-    /// laedt UND weiter dasselbe tut), Env-Default
-    /// `MOSAIC_ROUND_TRANSITION_LEAF`.
-    pub round_transition_leaf: u32,
-    /// Pro-Suche-Kontext der Variante B, NICHT aus Spec oder Umgebung --
-    /// gesetzt von [`with_round_transition_leaf_context`] an der Wurzel jeder
-    /// Suche, gleiche Bauform wie [`SearchConfig::score_utility_root_margin`]
-    /// (ein aus der Wurzel abgeleiteter Wert, der in der Kopie mitlaeuft).
-    /// `None` heisst "kein Kontext" -- dann bleibt das Blatt beim Bestand, auch
-    /// wenn der Knopf an ist (kein stiller Halbzustand: die drei Suchtreiber
-    /// setzen ihn, siehe dortige Aufrufe).
-    pub round_transition_leaf_ctx: Option<RoundTransitionLeafCtx>,
     /// Netz-Stichentscheid im TILING dieser Seite
     /// (`PREREG_round_transition_search_sampling.md` par.16.10, Nutzer
     /// 2026-09-17: "tiling stichentscheid als knopf bauen und im A/B messen"):
@@ -209,7 +174,7 @@ pub struct SearchConfig {
     /// Folgeschritte sind je Spieler affin um 0,5 bzw. nullsummen-additiv, die
     /// Summe 1 bleibt also erhalten (Klammerungen ausgenommen). Ohne zweiten
     /// Pass (Einpass-Blatt, Z-d unterhalb der Tiefe) wirkungslos. Schliesst sich
-    /// mit `single_pass_other_val` 1 und `round_transition_leaf` 1 aus
+    /// mit `single_pass_other_val` 1 aus
     /// (Spec-Leser). Nur Spec-Feld, kein Env-Knopf.
     pub two_pass_symmetric: bool,
     /// par.12b Stufe 2, Arm Z-d: Spec-Feld je Seite (`two_pass_max_depth`,
@@ -230,7 +195,7 @@ pub struct SearchConfig {
     /// Runde 5 an den Expectiminimax-Loeser (`round5::choose_action`); `false`
     /// = das Netz sucht in Runde 5 wie in Runde 1-4 (Gumbel, Netz-Blattwert).
     ///
-    /// Gelesen an den fuenf Netz-Sucheinstiegen ueber
+    /// Gelesen an den Netz-Sucheinstiegen ueber
     /// [`r5_solver_takes_over`]. NICHT betroffen: die Heuristik-Bahn
     /// (`mcts.rs`, Elo-Anker), der eingefrorene `round5_anchor.rs`, das
     /// Tiling in Runde 5 und die TD-Bootstrap-Labels 4->5
@@ -403,7 +368,7 @@ pub struct SearchConfig {
     /// des Wurzelspielers der Suche ([`TilingLeafCtx`]); das des Gegners wird
     /// nicht aufgefaechert und zaehlt nur ueber den Netzwert. Leere Aufzaehlung
     /// oder Budgetbruch: Bestandswert (gezaehlt). Runde 5 bleibt Bestand. Aus,
-    /// wenn die Variante B (`round_transition_leaf`) an ist oder ein
+    /// wenn ein
     /// Hybrid-Netzpaar sucht. Spec-Feld je Seite (`tiling_leaf_enumeration`,
     /// OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_leaf_enumeration: bool,
@@ -414,7 +379,7 @@ pub struct SearchConfig {
     /// 1 gueltig. Spec-Feld je Seite (OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_leaf_round5: bool,
     /// Pro-Suche-Kontext von ST, NICHT aus Spec oder Umgebung (gleiche Bauform
-    /// wie [`SearchConfig::round_transition_leaf_ctx`]). `None` heisst kein
+    /// wie [`SearchConfig::score_utility_root_margin`]). `None` heisst kein
     /// Kontext: das Blatt bleibt beim Bestand, auch wenn
     /// `tiling_leaf_enumeration` an ist.
     pub tiling_leaf_ctx: Option<TilingLeafCtx>,
@@ -460,8 +425,7 @@ pub struct SearchConfig {
     /// (`self_play::value_select_win_prob`: argmax ueber Kandidaten derselben
     /// Runde, eine streng monotone Abbildung aendert ihn nicht) und die
     /// `SearchConfig`-freien Leser von [`net_leaf_eval`] (Labels,
-    /// Rueckgabe-Reihenfolge). Mit `round_transition_leaf` 1 lehnt der
-    /// Spec-Leser das Feld ab (dieser Blattpfad ist nicht skaliert).
+    /// Rueckgabe-Reihenfolge).
     ///
     /// Wirkstelle genauer (`node_from_net_outputs`): skaliert wird der Wert
     /// NACH [`blended_leaf_win_prob`], mit `points_utility_w` ungleich 0 also
@@ -621,10 +585,6 @@ impl SearchConfig {
             return_order_mode: read_return_order_mode_env(),
             start_by_search: read_start_by_search_env(),
             tau_tiebreak_q: read_tau_tiebreak_q_env(),
-            round_transition_leaf: read_round_transition_leaf_env(),
-            // Kein Env-Knopf und kein Spec-Feld: der Kontext entsteht erst an
-            // der Wurzel einer Suche (`with_round_transition_leaf_context`).
-            round_transition_leaf_ctx: None,
             net_tiling_tiebreak: read_net_tiling_tiebreak_env(),
             single_pass_other_val: single_pass_other_val_env(),
             two_pass_symmetric: false,
@@ -714,7 +674,6 @@ impl SearchConfig {
             "start_by_search",
             // PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der tau-Zugwahl.
             "tau_tiebreak_q",
-            "round_transition_leaf",
             "net_tiling_tiebreak",
             "single_pass_other_val",
             // PREREG_entity_g3_experiment_plan.md par.12b Stufe 2: zweiter Pass symmetrisch / nur bis Tiefe d.
@@ -769,7 +728,10 @@ impl SearchConfig {
             "deviate_candidates",
         ];
         for key in obj.keys() {
-            if !KNOWN_FIELDS.contains(&key.as_str()) && !is_removed_envelope_field(key) {
+            if !KNOWN_FIELDS.contains(&key.as_str())
+                && !is_removed_envelope_field(key)
+                && key != REMOVED_ROUND_TRANSITION_LEAF_FIELD
+            {
                 return Err(format!(
                     "Spec-Datei {path}: unbekanntes Feld '{key}' (bekannt: {KNOWN_FIELDS:?})"
                 ));
@@ -778,6 +740,8 @@ impl SearchConfig {
         // Entfernte Huellen-Felder (PREREG_entity_g4_experiment_plan.md par.12u): angenommen,
         // solange die drei Gewichte 0 sind.
         check_removed_envelope_fields(path, obj)?;
+        // Entfernte Blatt-Variante B: angenommen, solange der Wert 0 ist.
+        check_removed_round_transition_leaf(path, obj)?;
         let get_required = |name: &str| -> Result<f64, String> {
             obj.get(name)
                 .ok_or_else(|| format!("Spec-Datei {path}: Feld '{name}' fehlt"))?
@@ -949,24 +913,6 @@ impl SearchConfig {
                     ));
                 }
                 x as u8
-            }
-        };
-        // Variante B (`PREREG_round_transition_search_sampling.md` par.9):
-        // OPTIONAL mit Default 0, damit jede eingefrorene Spec weiter laedt UND
-        // weiter bitgenau dasselbe beschreibt, was sie schon immer beschrieben
-        // hat (gleiche Begruendung wie bei den Feldern darueber).
-        let round_transition_leaf = match obj.get("round_transition_leaf") {
-            None => ROUND_TRANSITION_LEAF_DEFAULT,
-            Some(v) => {
-                let x = v.as_f64().ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'round_transition_leaf' ist keine Zahl")
-                })?;
-                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'round_transition_leaf' muss 0 oder 1 sein, ist {x}"
-                    ));
-                }
-                x as u32
             }
         };
         // Netz-Stichentscheid im Tiling (par.16.10): OPTIONAL, aber mit dem
@@ -1361,19 +1307,6 @@ impl SearchConfig {
         // par.7c (Kalibrierungs-Arena): OPTIONAL; fehlt es oder sind alle fuenf
         // Faktoren genau 1,0, Bestand (`None`, frueher Ausstieg im Blattpfad).
         let leaf_value_round_scale = parse_leaf_value_round_scale(path, obj.get("leaf_value_round_scale"))?;
-        if leaf_value_round_scale.is_some() && round_transition_leaf == ROUND_TRANSITION_LEAF_ON {
-            return Err(format!(
-                "Spec-Datei {path}: 'leaf_value_round_scale' und 'round_transition_leaf' 1 schliessen sich aus \
-                 (das Rundenuebergangs-Blatt ist nicht skaliert)"
-            ));
-        }
-        if (two_pass_symmetric || two_pass_max_depth.is_some()) && round_transition_leaf == ROUND_TRANSITION_LEAF_ON {
-            return Err(format!(
-                "Spec-Datei {path}: 'two_pass_symmetric'/'two_pass_max_depth' und 'round_transition_leaf' 1 \
-                 schliessen sich aus (das Rundenuebergangs-Blatt ruft den Netzwert ueber `net_leaf_eval_with` \
-                 ohne Mittelung und ohne Tiefe)"
-            ));
-        }
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -1436,8 +1369,6 @@ impl SearchConfig {
             return_order_mode,
             start_by_search,
             tau_tiebreak_q,
-            round_transition_leaf,
-            round_transition_leaf_ctx: None,
             net_tiling_tiebreak,
             single_pass_other_val,
             two_pass_symmetric,

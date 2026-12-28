@@ -968,12 +968,19 @@ OPTIONAL_PARSER_FIELD_RE = re.compile(r'parse_\w+\(\s*\w+\s*,\s*obj\.get\(\s*"([
 REMOVED_FIELDS_PATH = REPO_ROOT / "engine" / "src" / "net_mcts" / "removed_envelope_fields.rs"
 REMOVED_FIELDS_RE = re.compile(r"const REMOVED_ENVELOPE_\w+: \[&str; \d+\] =\s*\[(?P<body>.*?)\];", re.DOTALL)
 
+REMOVED_LEAF_FIELD_PATH = REPO_ROOT / "engine" / "src" / "net_mcts" / "removed_round_transition_leaf.rs"
+REMOVED_LEAF_FIELD_RE = re.compile(r'const REMOVED_ROUND_TRANSITION_LEAF_FIELD: &str = "([^"]+)";')
+
 
 def _spec_removed_fields() -> set[str]:
-    if not REMOVED_FIELDS_PATH.is_file():
-        return set()
-    text = REMOVED_FIELDS_PATH.read_text(encoding="utf-8", errors="replace")
-    return {f for body in REMOVED_FIELDS_RE.findall(text) for f in re.findall(r'"([^"]+)"', body)}
+    fields: set[str] = set()
+    if REMOVED_FIELDS_PATH.is_file():
+        text = REMOVED_FIELDS_PATH.read_text(encoding="utf-8", errors="replace")
+        fields |= {f for body in REMOVED_FIELDS_RE.findall(text) for f in re.findall(r'"([^"]+)"', body)}
+    if REMOVED_LEAF_FIELD_PATH.is_file():
+        text = REMOVED_LEAF_FIELD_PATH.read_text(encoding="utf-8", errors="replace")
+        fields |= set(REMOVED_LEAF_FIELD_RE.findall(text))
+    return fields
 
 
 def _spec_known_fields() -> set[str] | None:

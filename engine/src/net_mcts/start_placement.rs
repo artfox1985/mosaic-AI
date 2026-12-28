@@ -278,14 +278,6 @@ pub fn search_start_placement<R: Rng + ?Sized>(
     if DETERMINIZE_ROOT_HIDDEN_INFO {
         determinize_hidden_information_for(&mut root_state, pi, rng);
     }
-    // Variante B (par.9): der Pro-Suche-Kontext gehoert AUCH hierher -- unter
-    // einer Startsetzung laeuft die Suche als gewoehnliche Drafting-Suche weiter
-    // (`descend_and_backprop`) und kann das Rundenende von Runde 1 erreichen.
-    // Betrachter ist `pi`, nicht `current_player` (dieselbe Begruendung wie bei
-    // `determinize_hidden_information_for` darueber). Bei Knopf 0 Identitaet
-    // ohne RNG-Verbrauch.
-    let leaf_config = with_round_transition_leaf_context(search_config, pi, rng);
-    let search_config = &leaf_config;
     // par.4i-d ST: Besitzer = der setzende Spieler; bei Knopf aus Identitaet.
     let tiling_leaf_config = with_tiling_leaf_context(search_config, pi, root_state.round_number);
     let search_config = &tiling_leaf_config;

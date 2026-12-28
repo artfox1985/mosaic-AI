@@ -1223,7 +1223,7 @@ pub fn round5_best_outcome(state: &GameState, pi: usize) -> Option<(TilingOutcom
 /// (`PREREG_round_transition_search_sampling.md` par.16.10, Nutzer: "tiling
 /// stichentscheid als knopf bauen und im A/B messen"): Umgebungsvariable
 /// `MOSAIC_NET_TILING_TIEBREAK`, Spec-Feld `net_tiling_tiebreak` je Seite,
-/// Muster `round_transition_leaf`. Der Default ist der BESTAND, also `1` --
+/// Der Default ist der BESTAND, also `1` --
 /// die Umstellung ist damit bitidentisch, und alles bisher Gemessene bleibt
 /// gueltig. Der Wert wird NICHT hier aus der Umgebung gelesen, sondern als
 /// Parameter durchgereicht (siehe
@@ -1235,7 +1235,7 @@ pub fn round5_best_outcome(state: &GameState, pi: usize) -> Option<(TilingOutcom
 pub const NET_TILING_TIEBREAK_DEFAULT: u32 = 1;
 /// Der ausgeschaltete Wert des Knopfs: der Stichentscheid entfaellt, es
 /// entscheiden die exakten Punkte. Benannte Konstante statt einer nackten
-/// `0`, gleiche Disziplin wie `ROUND_TRANSITION_LEAF_ON` in `net_mcts.rs`.
+/// `0`.
 pub const NET_TILING_TIEBREAK_OFF: u32 = 0;
 
 /// Wendet der Knopf den Stichentscheid auf diese Runde an? EINE Stelle, damit

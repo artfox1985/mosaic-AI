@@ -41,7 +41,6 @@ pub(super) struct LabelSamplingConfig<'n> {
 /// Baum gegrept (Stand 2026-09-26: `RETURN_ORDER_SEED_DISTINGUISHER`,
 /// `RETURN_ORDER_NODE_SEED_DISTINGUISHER`, `DEVIATE_SEED_DISTINGUISHER`,
 /// `EXCURSION_SEED_DISTINGUISHER`, `net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER`,
-/// `round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER`,
 /// `tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER` sowie die kurzen XOR-Werte
 /// `0x5EED`/`0xBEEF` in `round_transition.rs` und `0xDEB0_6DEB_06DE_B06D` in
 /// `py.rs`). Bewacht von `all_seed_distinguishers_are_pairwise_distinct`.

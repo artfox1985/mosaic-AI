@@ -22,7 +22,7 @@ fn drafting_state(seed: u64) -> GameState {
 // ── #13 ─────────────────────────────────────────────────────────────────
 
 /// Zentraler Eindeutigkeitstest: ALLE Seed-Distinguisher im Baum (Grep nach
-/// `DISTINGUISHER` in `engine/src`, Stand 2026-12-20: 14 benannte Konstanten)
+/// `DISTINGUISHER` in `engine/src`, Stand 2026-12-20: 13 benannte Konstanten)
 /// plus die drei handgesetzten
 /// Literale (`0x5EED`/`0xBEEF` in `round_transition.rs`, `0xDEB0_6DEB_06DE_B06D`
 /// in `py.rs`) sind paarweise verschieden. Ersetzt die fuenf Einzeltests mit je
@@ -40,10 +40,6 @@ fn all_seed_distinguishers_are_pairwise_distinct() {
         ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
         ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
         ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        (
-            "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",
-            crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER,
-        ),
         ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
         ("round_transition 0x5EED", 0x5EED),
         ("round_transition 0xBEEF", 0xBEEF),

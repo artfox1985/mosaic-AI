@@ -227,7 +227,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Klasse = Lauf, z.B. ein Seed). Das `env` muss VOR jedem Import stehen, der
 # `config` importiert (MOSAIC_DATA_DIR beim Import, config.py:28), und vor
 # `import mosaic_rust` in `run_paired_gating`. Nur als Skript: andere Werkzeuge
-# importieren dieses Modul (hybrid_paired_arena.py) und bringen ihre eigene
+# importieren dieses Modul und bringen ihre eigene
 # Umgebung mit.
 from recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noqa: E402
                            apply_to_parser, check_engine_config, manifest_block,

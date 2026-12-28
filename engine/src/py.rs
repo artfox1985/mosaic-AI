@@ -1210,7 +1210,7 @@ impl PyGame {
     /// (Selection/Expansion/Eval/Backprop je Simulation, analog zur Heuristik).
     /// Task #95: `collect_trace=true` -- anders als die Massen-Aufrufstellen
     /// (Self-Play/Arena laufen NIE über `net_search_with_tree`, sondern über
-    /// `net_search_drafting_action`/`net_root_child_stats*`, siehe dortige
+    /// `net_search_drafting_action`/`net_root_child_stats_and_policy`, siehe dortige
     /// Kommentare) ist dies ein EINZELNER Zug pro menschlichem Klick im
     /// Server (Mensch-vs-KI) -- der zusätzliche Root-Value-Forward-Pass fällt
     /// hier nicht ins Gewicht, macht die Debug-Historie (`/api/ai/debug_history`,

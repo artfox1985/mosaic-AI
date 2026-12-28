@@ -57,6 +57,7 @@ mod node;
 mod node_sims_diag;
 mod prior_player;
 mod removed_envelope_fields;
+mod removed_round_transition_leaf;
 mod reuse;
 mod root_report;
 mod round_estimates;
@@ -594,9 +595,8 @@ fn build_gumbel_tree_inner<R: Rng + ?Sized>(
 }
 
 /// Rumpf von [`build_gumbel_tree_inner`] mit optionalem Betrachter der
-/// Wurzel-Determinisierung ([`determinize_root_for`]). Der Betrachter gilt
-/// auch fuer den Kuppelstapel am Rundenende-Blatt der Variante B -- beide
-/// modellieren dieselbe Informationsmenge, die des Suchenden.
+/// Wurzel-Determinisierung ([`determinize_root_for`]), also die
+/// Informationsmenge des Suchenden.
 ///
 /// `retained_root` (`PREREG_tree_reuse.md` par.2, ENTWURF): `None` ist der
 /// Bestand, Zeile fuer Zeile. `Some(nodes)` ist ein wiederverwendeter Teilbaum
@@ -658,10 +658,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         determinize_root_for(&mut root_state, viewer, rng);
     }
     let root_player = root_state.current_player;
-    // Variante B: Pro-Suche-Kontext (Betrachter + Salz) VOR dem ersten Knoten --
-    // bei ausgeschaltetem Knopf eine Identitaet ohne RNG-Verbrauch.
-    let leaf_config = with_round_transition_leaf_context(search_config, viewer.unwrap_or(root_player), rng);
-    let search_config = &leaf_config;
     // par.4i-d ST: Besitzer = Wurzelspieler (nicht `viewer`); bei Knopf aus Identitaet.
     let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
     let search_config = &tiling_leaf_config;
@@ -1146,9 +1142,6 @@ fn build_net_tree_for<R: Rng + ?Sized>(
         determinize_root_for(&mut root_state, viewer, rng);
     }
     let root_player = root_state.current_player;
-    // Variante B: siehe `build_gumbel_tree_inner_for` (Identitaet bei Knopf 0).
-    let leaf_config = with_round_transition_leaf_context(search_config, viewer.unwrap_or(root_player), rng);
-    let search_config = &leaf_config;
     // par.4i-d ST: Besitzer = Wurzelspieler (nicht `viewer`); bei Knopf aus Identitaet.
     let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
     let search_config = &tiling_leaf_config;
@@ -1462,58 +1455,6 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
     let best = best?;
     let chosen = nodes[best].action.clone();
     *retained = Some(RetainedTree { nodes });
-    chosen
-}
-
-/// Task #88 (Hybrid-Suche, kausaler Kopf-Test): wie [`net_search_drafting_action`],
-/// aber Priors/Moon-Order kommen von `net_policy`, Blattwert (Value+Points)
-/// von `net_value` -- zwei UNTERSCHIEDLICHE Netze, um zu isolieren, ob die
-/// Arena-Stärke eines Kandidaten aus dem Policy- oder dem Value-Kopf kommt
-/// (siehe `make_node`-Kommentar für die Verdrahtung). `net_policy`/`net_value`
-/// DÜRFEN dieselbe Referenz sein -- dann ist das Ergebnis BYTE-IDENTISCH zu
-/// `net_search_drafting_action(net_policy, ...)` (Paritätstest siehe
-/// Testmodul: `hybrid_search_with_equal_nets_matches_plain_search`). Nur für
-/// die diagnostische Arena gedacht (`self_play::run_net_vs_net_arena_hybrid`),
-/// KEIN Self-Play-/Trainingspfad.
-pub fn net_search_drafting_action_hybrid<R: Rng + ?Sized>(
-    net_policy: &Net,
-    net_value: &Net,
-    state: &GameState,
-    sims: u32,
-    c_puct: f64,
-    add_root_noise: bool,
-    rng: &mut R,
-    search_config: &SearchConfig,
-) -> Option<Action> {
-    if state.phase != Phase::Drafting {
-        return None;
-    }
-    if r5_solver_takes_over(state, search_config) {
-        return r5_solver_action(state, search_config);
-    }
-    let k = num_determinizations();
-    if k <= 1 {
-        let nodes = build_net_tree(
-            net_policy, Some(net_value), state, sims, c_puct, add_root_noise, rng, None, None, search_config,
-        );
-        let best = select_final_root_child(&nodes)?;
-        return nodes[best].action.clone();
-    }
-    let forest = build_determinized_forest(
-        net_policy,
-        Some(net_value),
-        state,
-        sims,
-        c_puct,
-        add_root_noise,
-        k,
-        rng,
-        search_config,
-    );
-    let chosen = average_completed_q_policy(&forest)
-        .into_iter()
-        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-        .map(|(a, _)| a);
     chosen
 }
 

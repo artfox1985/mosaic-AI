@@ -36,7 +36,6 @@
   "tools/generate_prereg_index.py": 7187,
   "tools/generate_tools_index.py": 10682,
   "tools/gumbel_scale_calibration.py": 9407,
-  "tools/hybrid_paired_arena.py": 12486,
   "tools/paired_arena_arm_worker.py": 8439,
   "tools/paired_arena_env_ab.py": 15138,
   "tools/paired_gating.py": 34329,

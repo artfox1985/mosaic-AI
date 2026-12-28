@@ -14,7 +14,7 @@ dritte zu erzeugen -- und ALLE DREI lagen zwoelf Felder hinter `KNOWN_FIELDS`.
 Fuenf davon sind echte Suchknoepfe mit eigenem Env-Namen:
 
     special_unlock_w, special_unlock_beta, moon_order_search_scale,
-    round_transition_leaf, net_tiling_tiebreak
+    round_transition_leaf (seit 2026-12-28 aus der Engine entfernt), net_tiling_tiebreak
 
 **Was das wert war, praezise:** keine registrierte Zahl haengt daran. Die neun
 A/B-Specs im Baum, die diese Felder tragen (`models/tiebreak_*.spec.json`,
@@ -66,9 +66,6 @@ SPEC_TO_ENV = {
     # PREREG_asymmetric_selfplay.md par.5e1: OPTIONAL, Default 0 (Bestand).
     # Wirkt nur im tau-Zweig der Self-Play-Zugwahl, nie in Arena/GUI.
     "tau_tiebreak_q": "MOSAIC_TAU_TIEBREAK_Q",
-    # PREREG_round_transition_search_sampling.md par.9: OPTIONAL, Default 0.
-    # NACHGETRAGEN 2026-09-21.
-    "round_transition_leaf": "MOSAIC_ROUND_TRANSITION_LEAF",
     # PREREG_round_transition_search_sampling.md par.16.10: OPTIONAL, Default
     # 1 (an = Bestand), also wieder umgekehrte Polung. NACHGETRAGEN 2026-09-21.
     "net_tiling_tiebreak": "MOSAIC_NET_TILING_TIEBREAK",
@@ -171,6 +168,21 @@ REMOVED_ENVELOPE_FIELDS = REMOVED_ENVELOPE_WEIGHTS + (
 )
 
 
+# Blatt-Variante B, zurueckgebaut 2026-12-28 (PREREG_round_transition_search_sampling.md par.17.9). Dieselbe Regel:
+# 0 ist wirkungslos, alles andere ein Fehler.
+REMOVED_ROUND_TRANSITION_LEAF_FIELD = "round_transition_leaf"
+REMOVED_FIELDS = REMOVED_ENVELOPE_FIELDS + (REMOVED_ROUND_TRANSITION_LEAF_FIELD,)
+
+
+def removed_round_transition_leaf_error(spec: dict) -> str | None:
+    """Fehlertext, wenn die Spec die zurueckgebaute Blatt-Variante B einschaltet, sonst None."""
+    value = spec.get(REMOVED_ROUND_TRANSITION_LEAF_FIELD, 0)
+    if value == 0:
+        return None
+    return (f"Spec schaltet die zurueckgebaute Blatt-Variante B ein ({REMOVED_ROUND_TRANSITION_LEAF_FIELD}={value}); "
+            "sie braucht ein aelteres Wheel (PREREG_round_transition_search_sampling.md par.17.9)")
+
+
 def removed_envelope_error(spec: dict) -> str | None:
     """Fehlertext, wenn die Spec die zurueckgebaute Huelle einschaltet, sonst None."""
     active = {k: spec[k] for k in REMOVED_ENVELOPE_WEIGHTS if k in spec and spec[k] != 0}
@@ -209,7 +221,7 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
     if not isinstance(spec, dict):
         spec = json.loads(open(spec, encoding="utf-8").read())
 
-    error = removed_envelope_error(spec)
+    error = removed_envelope_error(spec) or removed_round_transition_leaf_error(spec)
     if error:
         raise ValueError(error)
 
@@ -226,8 +238,10 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
 
     on_purpose = [f"{k} ({UNMAPPED_ON_PURPOSE[k]})" for k in sorted(spec) if k in UNMAPPED_ON_PURPOSE]
     on_purpose += [f"{k} (Huelle zurueckgebaut, Gewicht 0)" for k in sorted(spec) if k in REMOVED_ENVELOPE_FIELDS]
+    if REMOVED_ROUND_TRANSITION_LEAF_FIELD in spec:
+        on_purpose.append(f"{REMOVED_ROUND_TRANSITION_LEAF_FIELD} (Blatt-Variante B zurueckgebaut, 0)")
     unknown = sorted(k for k in spec
-                     if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_ENVELOPE_FIELDS)
+                     if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS)
     return {
         "gesetzt": applied,
         "ueberstimmt": overridden,

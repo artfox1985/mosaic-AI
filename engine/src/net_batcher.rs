@@ -25,10 +25,8 @@
 //! - **Sammel-Faden**: EIN dedizierter `std::thread`, haelt `Arc<Net>` fuer
 //!   seine gesamte Lebensdauer (muss `'static` sein, siehe
 //!   [`spawn_batcher`]), zieht bis zu `batch_max` Zeilen, ruft
-//!   **`Net::eval_batch`** -- damit laeuft der optionale ORT-CUDA-Kanal
-//!   (`net_ort.rs`, Backend-Rangfolge in `net.rs::eval_batch`) automatisch
-//!   mit, wenn er zusaetzlich eingeschaltet ist. Verteilt die Ergebnisse
-//!   zeilenweise an die jeweiligen Antwort-Kanaele zurueck.
+//!   **`Net::eval_batch`**. Verteilt die Ergebnisse zeilenweise an die
+//!   jeweiligen Antwort-Kanaele zurueck.
 //! - **Deadlock-Waechter**: die Fuell-Schleife wartet auf JEDES weitere
 //!   Element nur bis [`fill_timeout`] (Default 200µs, siehe dortige
 //!   Begruendung) -- kommt in dieser Zeit nichts mehr, wird der bisher
@@ -81,7 +79,7 @@
 //! dadurch nicht gefaehrdet: der Faden haelt einen `Arc<Net>`-Klon
 //! (`spawn_batcher`), die Adresse des `Net` kann also nicht frei und an ein
 //! anderes Modell vergeben werden, der Schluessel bleibt eindeutig (anders als
-//! in `net_ort.rs` vor Review #12). Wohl aber der Speicher: jeder `run_*`-
+//! im frueheren ORT-Kanal vor Review #12). Wohl aber der Speicher: jeder `run_*`-
 //! Einstieg laedt sein Netz NEU und registriert es (`ensure_batcher_for` in
 //! `self_play.rs::run_net_arena_match` und `run_net_self_play`), ein Prozess,
 //! der solche Einstiege mit eingeschalteter Verschraenkung wiederholt aufruft
@@ -198,15 +196,10 @@ fn collector_loop(
         }
 
         let feats_refs: Vec<&[f32]> = batch.iter().map(|r| r.feats.as_slice()).collect();
-        // Genau HIER laeuft (bei eingeschaltetem `MOSAIC_ORT_CUDA_ENABLED`
-        // und aktivem `ort_cuda_probe`-Feature) automatisch der ORT-CUDA-
-        // Kanal mit -- `net.rs::eval_batch_ex` prueft den Knopf selbst, dieser
-        // Aufruf hier weiss nichts davon und muss es auch nicht wissen.
         // `eval_batch_ex` statt `eval_batch` seit dem Ownership-Verbraucher
         // Teil 1: gleicher vorgebauter tract-Plan, gleiche Extraktion der
         // Kernausgaenge (per Name, K7), zusaetzlich `opp_points`/`ownership` (siehe
-        // `BatchRow`-Doku). Der GPU-Pfad bleibt erhalten, weil
-        // `eval_batch_ex` denselben ORT-Haken bekommen hat.
+        // `BatchRow`-Doku).
         let result = net.eval_batch_ex(&feats_refs);
 
         let batch_len = batch.len();
@@ -378,7 +371,7 @@ mod tests {
         // Eigene Testfunktion statt der echten `interleave_enabled()` --
         // sonst wuerde der Prozess-weite `OnceLock`-Cache diesen Test mit
         // allen ANDEREN, evtl. spaeter laufenden Tests im selben Binary
-        // kontaminieren (gleiches Vorsichts-Muster wie `net_ort.rs`-Tests).
+        // kontaminieren (Prozess-Cache-Falle).
         static CELL: OnceLock<bool> = OnceLock::new();
         assert!(!*CELL.get_or_init(|| match std::env::var("MOSAIC_TEST_INTERLEAVE_ENABLED_UNSET_XYZ") {
             Ok(v) => v != "0" && !v.trim().is_empty(),

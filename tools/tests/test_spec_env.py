@@ -29,8 +29,9 @@ _ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 
 from spec_env import (  # noqa: E402
-    REMOVED_ENVELOPE_FIELDS,
     REMOVED_ENVELOPE_WEIGHTS,
+    REMOVED_FIELDS,
+    REMOVED_ROUND_TRANSITION_LEAF_FIELD,
     SPEC_TO_ENV,
     UNMAPPED_ON_PURPOSE,
     apply_spec_env,
@@ -154,7 +155,7 @@ class TheNineAbSpecsInTheTreeAreFullyMapped(unittest.TestCase):
             if not isinstance(spec, dict):
                 continue
             undecided = [k for k in spec
-                         if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_ENVELOPE_FIELDS]
+                         if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS]
             if undecided:
                 affected[p.name] = undecided
         self.assertEqual(affected, {})

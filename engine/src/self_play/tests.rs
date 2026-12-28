@@ -1,4 +1,5 @@
 use super::*;
+use crate::mcts::search_drafting_action;
 
 /// Zaehlt alle Vorkommen von `color` im GESAMTEN Spielzustand: Beutel,
 /// Turm, alle Fabriken (Sun+Mond), Spielerreihen, Strafleiste, verlegte
@@ -511,31 +512,6 @@ fn step_limit_aborts_deterministically_and_marks_incomplete() {
         assert_eq!(out["completed"], json!(false));
         assert_eq!(out["abort_reason"], json!("hang_alarm"));
     }
-}
-
-/// Code-Review 2026-10-02 Befund 20: die Stufe-3-Arena markiert einen
-/// Abbruch jetzt wie die anderen Arenen (`completed: false` plus
-/// `abort_reason`), statt den Zwischenstand still zu werten. Schrittlimit 0
-/// bzw. Alarm 0 s greifen im ersten Durchlauf, also ohne Netzsuche; das
-/// Netz wird nur geladen, weil die Signatur es verlangt.
-#[test]
-fn stage3_arena_marks_aborted_games_incomplete() {
-    let net = Net::load_auto(load_test_net_for_gating().as_str()).expect("Champion laedt");
-    let play = |max_steps: u32, alarm: u64| {
-        let mut rng = StdRng::seed_from_u64(5);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        play_stage3_vs_stage1_game(
-            &net, 4, 4, 4, SELF_PLAY_C, 2, 1, 1, 2, 0, 0, ids,
-            ["Stufe3".to_string(), "Stufe1".to_string()], 0, 5, max_steps, alarm, &mut rng,
-        )
-    };
-    let cut = play(0, STAGE3_HANG_ALARM_SECS);
-    assert_eq!(cut["completed"], json!(false));
-    assert_eq!(cut["abort_reason"], json!("step_limit"));
-    let hung = play(MAX_GAME_STEPS, 0);
-    assert_eq!(hung["completed"], json!(false));
-    assert_eq!(hung["abort_reason"], json!("hang_alarm"));
-    assert!(STAGE3_HANG_ALARM_SECS > 3_600, "Alarm grosszuegiger als das alte Abbruchlimit");
 }
 
 /// Code-Review 2026-10-02 Befund 22d: Self-Play-Records einer

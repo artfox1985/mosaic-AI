@@ -27,7 +27,7 @@ pub enum LeafEval {
     Net,
 }
 
-/// Aktiv genutzte Blattbewertung fuer Self-Play/Arena/Stufe 3 (siehe
+/// Aktiv genutzte Blattbewertung fuer Self-Play/Arena (siehe
 /// Modul-Kommentar oben). Stufe 1 (`Dfs`) bleibt als Pfad im Code, wird aber
 /// bewusst nicht mehr default-mäßig verwendet -- eine Zeile hier zurück auf
 /// `Dfs` reaktiviert sie bei Bedarf wieder, ohne Funktionssignaturen
@@ -144,7 +144,7 @@ static WARNED_NO_OPP_HEAD: std::sync::OnceLock<()> = std::sync::OnceLock::new();
 /// Prozessweiter Zaehler fehlgeschlagener Netz-Auswertungen. GRUNDMENGE: ein
 /// fehlgeschlagener AUFRUF (nicht die Zeilen eines Batches) -- ein
 /// `eval_batch_ex` ueber n Zeilen, das als Ganzes scheitert, zaehlt 1.
-/// Leser: [`net_eval_failures`], Export `mosaic_rust.net_eval_failures()` und
+/// Leser: [`net_eval_failures`] und
 /// Feld `net_eval_failures` in `engine_config_json` (lib.rs).
 pub(super) static NET_EVAL_FAILURES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -163,7 +163,7 @@ pub(crate) fn note_net_eval_failure() {
         eprintln!(
             "⚠️  Netz-Auswertung fehlgeschlagen -- die Suche arbeitet mit einem LEEREN \
              Ergebnis weiter (Blattwert 0,5, Priors gleichverteilt). Zaehler: \
-             net_eval_failures (engine_config_json / mosaic_rust.net_eval_failures())."
+             net_eval_failures (engine_config_json)."
         );
     });
 }
@@ -174,7 +174,7 @@ pub fn net_eval_failures() -> u64 {
 }
 
 /// Setzt den A1-Zaehler zurueck -- vor einem zu messenden Lauf aufrufen
-/// (Muster [`reset_score_utility_stats`]).
+/// (nur Tests).
 pub fn reset_net_eval_failures() {
     NET_EVAL_FAILURES.store(0, std::sync::atomic::Ordering::Relaxed);
 }
@@ -394,50 +394,11 @@ pub(crate) fn read_tau_tiebreak_q_env() -> u8 {
     }
 }
 
-// ── Variante B: Rundenuebergang im Suchblatt (MOSAIC_ROUND_TRANSITION_LEAF) ──
-//
-// `PREREG_round_transition_search_sampling.md` par.9 (fuer v29 eingetaktet),
-// Bauvorgaben par.4.2 und par.10. Der Knopf sitzt am pseudo-terminalen Blatt
-// (siehe `make_node`); die Bausteine selbst stehen in `round_transition.rs`.
-
-/// Default: `0` = Bestand, bitidentisch. Der Zweig wird nicht betreten, es wird
-/// KEINE Zufallszahl gezogen und kein Loeser aufgerufen.
-pub const ROUND_TRANSITION_LEAF_DEFAULT: u32 = 0;
-/// Der EINE eingeschaltete Wert (par.9: Tiling im Blatt, EINE Neubefuellung,
-/// EIN Netzaufruf). Bewusst eine benannte Konstante statt einer nackten `1`,
-/// damit die Variante A (N Stichproben, par.7) spaeter eine eigene Nummer
-/// bekommen kann, ohne diesen Vergleich umzuschreiben.
-pub const ROUND_TRANSITION_LEAF_ON: u32 = 1;
-
-/// `MOSAIC_ROUND_TRANSITION_LEAF` (par.9). Ungueltig -> Default plus einmalige
-/// Warnung, gleiche Disziplin wie die Nachbarn.
-pub(crate) fn read_round_transition_leaf_env() -> u32 {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let Ok(raw) = std::env::var("MOSAIC_ROUND_TRANSITION_LEAF") else {
-        return ROUND_TRANSITION_LEAF_DEFAULT;
-    };
-    if raw.trim().is_empty() {
-        return ROUND_TRANSITION_LEAF_DEFAULT;
-    }
-    match raw.trim().parse::<u32>() {
-        Ok(v) if v <= ROUND_TRANSITION_LEAF_ON => v,
-        _ => {
-            WARNED.get_or_init(|| {
-                eprintln!(
-                    "⚠️  MOSAIC_ROUND_TRANSITION_LEAF={raw:?} ungueltig (0 oder 1) -- \
-                     {ROUND_TRANSITION_LEAF_DEFAULT} gilt."
-                );
-            });
-            ROUND_TRANSITION_LEAF_DEFAULT
-        }
-    }
-}
-
 /// `MOSAIC_NET_TILING_TIEBREAK` (`PREREG_round_transition_search_sampling.md`
 /// par.16.10). Ungueltig -> Default plus einmalige Warnung, gleiche Disziplin
-/// wie [`read_round_transition_leaf_env`] darueber.
+/// wie die Nachbarn.
 ///
-/// ACHTUNG, umgekehrte Polung gegenueber `round_transition_leaf`: der BESTAND
+/// ACHTUNG, umgekehrte Polung gegenueber den meisten Knoepfen: der BESTAND
 /// dieses Knopfs ist der EINGESCHALTETE Zustand
 /// ([`crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT`] = 1, bis 2026-09-17
 /// die harte Konstante `NET_TILING_TIEBREAK_ENABLED = true`). `0` ist die

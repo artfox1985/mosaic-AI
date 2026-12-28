@@ -126,10 +126,3 @@ pub fn score_utility_stats() -> (u64, u64, u64) {
         SCORE_UTILITY_UNIT_CLAMPED.load(std::sync::atomic::Ordering::Relaxed),
     )
 }
-
-/// Setzt die drei K1-Zaehler zurueck.
-pub fn reset_score_utility_stats() {
-    SCORE_UTILITY_LEAVES.store(0, std::sync::atomic::Ordering::Relaxed);
-    SCORE_UTILITY_MARGIN_CLAMPED.store(0, std::sync::atomic::Ordering::Relaxed);
-    SCORE_UTILITY_UNIT_CLAMPED.store(0, std::sync::atomic::Ordering::Relaxed);
-}

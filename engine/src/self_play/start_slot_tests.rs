@@ -1,5 +1,6 @@
 // ── Erzwungener Startslot (PREREG_start_dome_choice.md par.4) ────────────────
 use super::*;
+use crate::features::action_to_id;
 
 /// Frischer Partiezustand mit gefuelltem Kuppel-Display und leerem
 /// 3x3-Raster -- dieselbe Bauform wie die uebrigen Tests der Datei.

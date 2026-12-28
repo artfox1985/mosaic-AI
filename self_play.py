@@ -95,22 +95,6 @@ from corpus_io import dump_records, load_records
 from selfplay_knobs import (SelfPlayKnobs, _resolve_model_path,  # noqa: F401 (Re-Export)
                             resolve_cli_knobs, resolve_knobs, start_banner)
 
-# GPU-Inferenzpfad (PREREG_gpu_inference_path.md §19, Nutzer-Auftrag 2026-08-13):
-# das mit `--features ort_cuda_probe` gebaute Wheel bringt den ORT-CUDA-
-# Kanal mit, der zur Laufzeit CUDA-12-DLLs braucht (cudart64_12, cublas64_12,
-# cudnn64_9 u.a. -- siehe net_ort.rs-Modulkommentar). `torch` bringt genau
-# diese DLLs in `torch/lib` schon mit (PREREG §11, dieselbe Datei-Liste),
-# darum hier best-effort VOR dem `mosaic_rust`-Import bekanntmachen. Wirkt
-# nur unter Windows (`add_dll_directory` existiert dort); No-Op, wenn `torch`
-# fehlt oder die API nicht existiert (z.B. Linux) -- ein fehlender Zusatzpfad
-# darf den Import nicht verhindern, `mosaic_rust` faellt in diesem Fall auf
-# tract (CPU) zurueck, wie ohne diesen Knopf auch.
-try:
-    import torch as _torch_for_dll_path
-    os.add_dll_directory(os.path.join(os.path.dirname(_torch_for_dll_path.__file__), "lib"))
-except Exception:
-    pass
-
 try:
     import mosaic_rust as _mr
 except ImportError as e:  # pragma: no cover
@@ -446,8 +430,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             _cleanup_progress_files(progress_path, heartbeat_path)
             steps = json.loads(raw)
             # run_net_self_play hängt ans JSON einen reinen Diagnose-Record an
-            # (perspective_divergence_diagnostics, gleiches Muster wie
-            # stage3_diagnostics in arena.py) -- der ist KEIN Spielschritt: er hat
+            # (perspective_divergence_diagnostics) -- der ist
+            # KEIN Spielschritt: er hat
             # kein "state"-Feld (MosaicDataset würde beim Training mit KeyError
             # crashen) und würde von _group_by_game als eigenes Pseudo-Spiel
             # gezählt (verfälscht `done` und das per_file-Chunking). Hier

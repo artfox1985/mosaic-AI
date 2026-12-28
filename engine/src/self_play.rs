@@ -24,16 +24,15 @@ use rayon::prelude::*;
 use serde_json::{json, Map, Value};
 
 use crate::dome::SpaceType;
-use crate::features::action_to_id;
 use crate::game::{
     apply_start_placement, determine_winner, drafting_actions, execute_draw_from_stack, Game,
     TilingMove,
 };
-use crate::mcts::{dynamic_sims, player_total, root_child_stats_with_variant, search_drafting_action};
+use crate::mcts::{dynamic_sims, root_child_stats_with_variant};
 use crate::net::Net;
 use crate::net_mcts::{
-    net_effective_sims, net_root_child_stats, net_search_drafting_action,
-    net_search_drafting_action_hybrid, SearchConfig,
+    net_effective_sims, net_search_drafting_action,
+    SearchConfig,
 };
 use crate::moves::{Action, DrawFromStackMove, Move, PlaceAction, TakeAction, TakeSource};
 use crate::round_end::{
@@ -54,7 +53,6 @@ mod action_dict;
 mod arena;
 mod state_fixup;
 mod deviate;
-mod diagnostics;
 mod dome_dice;
 mod drafting_agents;
 mod excursion;
@@ -70,7 +68,6 @@ mod played_action;
 mod return_order;
 mod round_transition;
 mod stack_draw;
-mod stage3;
 mod start_placement;
 mod start_placement_step;
 mod tau_tiebreak;
@@ -86,7 +83,6 @@ pub(crate) use action_dict::*;
 pub use arena::*;
 pub(crate) use state_fixup::*;
 pub(crate) use deviate::*;
-pub use diagnostics::*;
 pub(crate) use dome_dice::*;
 pub(crate) use drafting_agents::*;
 pub(crate) use excursion::*;
@@ -102,7 +98,6 @@ pub(crate) use played_action::*;
 pub(crate) use return_order::*;
 pub(crate) use round_transition::*;
 pub(crate) use stack_draw::*;
-pub use stage3::*;
 pub(crate) use start_placement::*;
 pub(crate) use start_placement_step::*;
 pub(crate) use tau_tiebreak::*;
@@ -942,9 +937,8 @@ pub fn run_net_self_play(
             "records": records,
         }));
     }
-    // Audit-Objekt anhaengen -- gleiches Muster wie `stage3_diagnostics`
-    // weiter unten (arena.py/self_play.py lesen es separat aus, kein
-    // Einfluss auf die Trainingsdaten-Auswertung).
+    // Audit-Objekt anhaengen (arena.py/self_play.py lesen es separat aus,
+    // kein Einfluss auf die Trainingsdaten-Auswertung).
     flat.push(json!({
         "perspective_divergence_diagnostics": true,
         "by_round": crate::net_mcts::perspective_divergence_snapshot(),
@@ -967,20 +961,6 @@ pub fn run_net_self_play(
     crate::net_batcher::release_batcher_for(&net);
     Ok(serde_json::to_string(&Value::Array(flat)).unwrap_or_else(|_| "[]".to_string()))
 }
-
-// ── Alpha-Beta-Minimax als guenstige Rollout-Fortsetzungspolitik ────────────
-// Hintergrund (siehe evaluations/stage2_investigation.md, Stufe-3-Kalibrierung):
-// Profiling zeigte 1,8 Mio. Blattauswertungen fuer nur 2 Spiele -- Feature-
-// Extraktion, Netz-Forward-Pass und DFS-Solver je etwa gleich teuer (~31-35%),
-// keiner davon dominant. Der PUCT-Sims-Ansatz braucht so viele Auswertungen,
-// weil er fuer VERRAUSCHTE Blattwerte gebaut ist (viele Simulationen, um
-// Rauschen wegzumitteln) -- unser DFS-Blatt ist aber EXAKT. Referenz
-// (domwil.co.uk/posts/azul-ai): ein echtes Azul-KI-Projekt nutzt gar keine
-// MCTS, sondern Alpha-Beta-Minimax mit Zugsortierung + einer guenstigen
-// statischen "Score, wenn die Runde JETZT endet"-Bewertung (identisch zu
-// unserem `player_total`/DFS-Solver) -- 42-54x weniger besuchte Knoten als
-// reines Minimax. Hier als guenstigere Fortsetzungspolitik NUR fuer Stufe-3-
-// Rollouts prototypisiert (NICHT fuer Stufe 1 selbst, das bleibt PUCT).
 
 #[cfg(test)]
 pub(crate) mod tests;

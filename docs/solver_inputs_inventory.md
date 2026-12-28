@@ -63,8 +63,7 @@ Geprueft durch Grep nach `tiling_solver`, `solve_`, `project_max_tiling` in den 
 Die Variante aendert NUR die Eingabe. Diese Stellen sind Entscheidungslogik und gehoeren nicht zum
 Knopf; sie stehen hier, damit "ohne Loeser" nicht missverstanden wird. "g3-Spec aktiv" heisst: bei den
 Werten von `models/g3-b01s1.spec.json` (geprueft: `tiling_value_select` 1, `r5_net_solver` 0,
-`envelope_tiling_w` 0.0, `envelope_tiling_value_w` 0.0, kein Feld `round_est_c`, kein Feld
-`round_transition_leaf`).
+`envelope_tiling_w` 0.0, `envelope_tiling_value_w` 0.0, kein Feld `round_est_c`).
 
 | Stelle | Funktion | Loeser-Aufruf | g3-Spec aktiv |
 |---|---|---|---|
@@ -73,7 +72,6 @@ Werten von `models/g3-b01s1.spec.json` (geprueft: `tiling_value_select` 1, `r5_n
 | `self_play.rs:8384/8399`, `referee.rs:208/735` | Aufrufer der Tiling-Wahl in Self-Play und Arena | ja, wie oben | ja |
 | `round5.rs:444/448/2021/2024` | Runde 5: exakter Loeser mit Endwertung (`solve_round_final_score_endaware`) | ja | `r5_net_solver` 0, also **Runde 5 ohne Netz-Loeser**; ob dann `round5.rs` spielt, **ungeprueft**. Gehoert zum Auftrag SR5, nicht zu diesem |
 | `net_mcts.rs:3522` `round_estimate_points` (K4) | Rundenschaetzer am Blattwert | `solve_round_final_score` | nein: `round_est_c` fehlt in der Spec, Default 0, Zweig "wird gar nicht betreten" (`knob_registry.rs`, Eintrag `MOSAIC_ROUND_EST_C`; Code-Zweig nicht selbst gelesen, ungeprueft) |
-| `round_transition.rs:152/821` (Variante B, `MOSAIC_ROUND_TRANSITION_LEAF`) | Tiling am pseudo-terminalen Blatt | `best_first_step_exact` | nein: Feld fehlt, Default 0 (Registry, ungeprueft am Code) |
 | `self_play.rs:1665` | Ziel des Mondreihenfolge-Kopfs: beste Reihenfolge nach `solve_round_final_score` | ja | Kopf aus (`moon_head` False im Manifest `manifest_train_g3-b01s1_p_*.json`, cli_args), Self-Play-Seite ungeprueft |
 | `mcts.rs:81`, `plate_builder.rs:666`, `plate_builder_v3.rs`, `column_build.rs:844` (heute `completability.rs`) | Heuristik-Pfade (Elo-Anker, Plattenbauer, Spaltenbauer) | ja | Heuristik, nicht Netz; `heuristik_variante` "hv1" steht in der Spec, was daran der Netz-Spielpfad nutzt, ist ungeprueft |
 | `serialize.rs:268` | Record-/UI-Feld `estimated_score` (`state_to_json`) | `solve_round_final_score` | ja, sobald ein Record oder die Oberflaeche geschrieben wird (Kosten je Schritt, ungeprueft ob im Self-Play-Hotpath). Die Variante laesst das Feld stehen, der Python-Encoder liest es nicht mehr |

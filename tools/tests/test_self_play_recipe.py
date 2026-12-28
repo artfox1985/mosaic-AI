@@ -129,7 +129,7 @@ class Ordering(unittest.TestCase):
 
     def test_recipe_env_is_applied_before_config_and_engine_imports(self):
         applied = self.text.index("_RECIPE_PRE = apply_recipe_env_from_argv(")
-        for marker in ("from config import", "import mosaic_rust as _mr", "import torch",
+        for marker in ("from config import", "import mosaic_rust as _mr",
                        "from selfplay_manifest import", "from corpus_io import"):
             self.assertLess(applied, self.text.index(marker),
                             f"Rezept-env muss VOR `{marker}` stehen (OnceLock/Import-Zeit-Lesen)")

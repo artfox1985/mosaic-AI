@@ -2040,3 +2040,5 @@ richtig gelesen wird).
 
 Nutzer-Entscheid 2026-09-12 ("lass das mal weg, damit haben wir uns lang genug beschaeftigt"): der Vorbehalt "bis ein groesseres Netz die Kennlinie verschiebt" entfaellt; Suchgeschwindigkeit ueber GPU-Pfad oder asynchrone Suche ist kein Hebel des Projekts mehr, in keinem Programm nach v29. Der Code-Verbleib bleibt wie in den Abschlussabschnitten beschrieben.
 
+
+Der ORT-CUDA-Pfad (`net_ort.rs`, Feature `ort_cuda_probe`) ist aus der Engine zurueckgebaut 2026-12-28.

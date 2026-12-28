@@ -356,8 +356,7 @@ pub fn reset_all() {
 //                         werden kann (Task #80/#81s `timed_net_eval`-Wrapper
 //                         deckt zwar die meisten Stellen in `net_mcts.rs`/
 //                         `self_play.rs` ab, aber nicht alle -- z.B. `lib.rs`,
-//                         `py.rs`, `self_play.rs::negamax_value`s
-//                         `eval`-Aufruf).
+//                         `py.rs`).
 //   - `Round5Alphabeta` : `round5::choose_action_with_analysis`, GANZER
 //                         Funktionskörper (einziger sinnvoller
 //                         Haupteinstiegspunkt, alle Aufrufer -- `mcts.rs`,

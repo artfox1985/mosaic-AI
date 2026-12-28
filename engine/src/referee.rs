@@ -325,9 +325,9 @@ impl FrozenWorkerEngine {
 
     /// Tiling-Schritt -- mit dem EINMAL geladenen Netz.
     ///
-    /// PERFORMANCE, und die Zahl ist gemessen: die freie Funktion
-    /// `lib.rs::tiling_choice_state_json` laedt das ~9 MB ONNX bei JEDEM
-    /// Aufruf neu und braucht dadurch **2.023 ms** je Entscheidung. Ueber die
+    /// PERFORMANCE, und die Zahl ist gemessen: die
+    /// fruehere freie Funktion `tiling_choice_state_json` lud das ~9 MB ONNX bei JEDEM
+    /// Aufruf neu und brauchte dadurch **2.023 ms** je Entscheidung. Ueber die
     /// rund 24 Tiling-Schritte einer Partie sind das 48 Sekunden -- der
     /// Loewenanteil der 50 s, die eine Referee-Partie zunaechst kostete.
     ///

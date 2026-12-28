@@ -203,9 +203,8 @@ pub(crate) fn special_unlock_shift_state(state: &GameState, w: f64, beta: f64) -
 // mitloggen: `|v_mover + v_other - 1|` pro Runde, unconditional (kein
 // Feature-Flag, immer aktiv, im Gegensatz zu `profiling.rs`s
 // `clone_profiling`-gated Tooling) -- Nutzer-Auftrag, im Self-Play als
-// zusätzliche Ausgabewerte sichtbar bleiben. Gleiches Muster wie
-// `self_play.rs`s `STAGE3_DECISIONS`-Zähler (Mutex statt Atomics, da hier
-// auch Summen/Mittelwerte gebraucht werden, nicht nur Zählungen).
+// zusätzliche Ausgabewerte sichtbar bleiben. Mutex statt Atomics, da hier
+// auch Summen/Mittelwerte gebraucht werden, nicht nur Zählungen.
 static PERSPECTIVE_DIVERGENCE_STATS: std::sync::OnceLock<std::sync::Mutex<[(u64, f64); 6]>> =
     std::sync::OnceLock::new();
 
@@ -231,8 +230,7 @@ pub(crate) fn perspective_divergence_reset() {
 }
 
 /// JSON `{"round_1": {"n": .., "mean_abs_divergence": ..}, ...}` -- ans
-/// Self-Play-Ergebnis angehängt, analog `self_play.rs`s
-/// `stage3_diagnostics`-Objekt.
+/// Self-Play-Ergebnis angehängt.
 pub(crate) fn perspective_divergence_snapshot() -> Value {
     let g = perspective_divergence_stats().lock().unwrap();
     let mut out = serde_json::Map::new();

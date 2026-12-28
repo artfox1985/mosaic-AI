@@ -298,39 +298,7 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
     }))
 }
 
-/// Wurzelkind-Statistik `(Action, Besuche, Q)` – für Self-Play-Policy-Targets.
-pub fn net_root_child_stats<R: Rng + ?Sized>(
-    net: &Net,
-    state: &GameState,
-    sims: u32,
-    c_puct: f64,
-    add_root_noise: bool,
-    rng: &mut R,
-    search_config: &SearchConfig,
-) -> Vec<(Action, u32, f64)> {
-    if state.phase != Phase::Drafting {
-        return Vec::new();
-    }
-    // Runde 5: siehe net_search_drafting_action. Einzelner Eintrag mit
-    // Gewicht 1.0 (statt leer) macht `net_drafting_policy`s Zufalls-
-    // Fallback (bei leerer Stats-Liste) nicht faelschlich fuer die
-    // Aktionswahl zustaendig.
-    if r5_solver_takes_over(state, search_config) {
-        return r5_solver_action(state, search_config)
-            .into_iter()
-            .map(|a| (a, 1, 1.0))
-            .collect();
-    }
-    // Bewusst NICHT auf NUM_DETERMINIZATIONS umgestellt -- diese Funktion
-    // dient nur der günstigen Stufe-3-Rollout-Kandidaten-Vorauswahl
-    // (`self_play::alphabeta_choose_action`s Shortlisting), nicht einer der
-    // drei in Task #65 benannten Haupt-Sucheinstiege (Arena/Self-Play-Ziel/
-    // Debug-UI) -- bleibt unverändert Einzelwelt.
-    let nodes = build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
-    root_child_stats_from_nodes(&nodes)
-}
-
-/// Wie [`net_root_child_stats`], liefert ZUSÄTZLICH Gumbels completed-Q-
+/// Wurzelkind-Statistik `(Action, Besuche, Q)` plus Gumbels completed-Q-
 /// Policy-Ziel (`improved_policy` an der Wurzel, §4 des Gumbel-Plans) für
 /// die Self-Play-Aufzeichnung – EIN Baum-Aufbau statt zwei getrennte
 /// (`build_net_tree` ist die teure Suche, hier nicht doppelt bezahlt).

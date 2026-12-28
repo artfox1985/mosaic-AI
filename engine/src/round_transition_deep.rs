@@ -54,7 +54,7 @@
 //!
 //! **Information-Set-Determinisierung für den Kuppelstapel**: kein neuer
 //! Mechanismus -- Wiederverwendung des bereits vorhandenen, geprüften
-//! Musters aus `self_play.rs::mean_rollout_diff` ("Determinisierung Weg
+//! Musters aus `self_play/diagnostics.rs` ("Determinisierung Weg
 //! 1"): `dome_tile_pool` wird EINMAL pro simulierter Runde neu gemischt
 //! (beim Eintritt in `simulate_one_round`, vor der ersten Drafting-
 //! Entscheidung). `bag`/`bonus_chip_pool` werden NICHT hier zusätzlich

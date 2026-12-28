@@ -79,6 +79,7 @@ pub(super) fn start_record_state_json(state: &GameState, pi: usize) -> Value {
 /// SUCHEN statt sie per Handregel zu legen. `None` (Default, Knopf 0, und
 /// jede Heuristik-Seite) = bitidentischer Bestand -- kein Netzaufruf, keine
 /// Zufallszahl, derselbe Record wie zuvor.
+#[cfg(test)]
 pub(super) fn start_placement_step<R: Rng + ?Sized>(
     game: &mut Game,
     rng: &mut R,

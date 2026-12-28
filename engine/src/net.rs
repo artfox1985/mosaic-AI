@@ -29,74 +29,6 @@ use tract_onnx::prelude::*;
 use tract_onnx::tract_hir::infer::Factoid;
 use tract_onnx::tract_hir::internal::DimLike;
 
-/// Bindeglied zu `net_ort.rs` (Weg B) fuer `eval_batch` -- ZWEI Varianten je
-/// nach `ort_cuda_probe`-Feature, damit `net.rs` UNBEDINGT `try_eval_batch`
-/// aufrufen kann, ohne selbst zu wissen, ob `ort` ueberhaupt im
-/// Abhaengigkeitsbaum ist (`ort` bleibt optional, siehe `Cargo.toml`). Bei
-/// aktivem Feature: Knopf pruefen, ORT-CUDA versuchen, bei Fehler EINMAL
-/// warnen und `None` liefern (Aufrufer faellt weiter auf tract
-/// zurueck). Bei fehlendem Feature: `net_ort` existiert nicht einmal als
-/// Modul (siehe `lib.rs`), diese Funktion ist dann ein reiner
-/// Kompilierzeit-No-Op (wird zu einem `None`-Literal weginlined).
-#[cfg(feature = "ort_cuda_probe")]
-mod ort_cuda_hook {
-    use super::Net;
-
-    pub(super) fn try_eval_batch(
-        net: &Net,
-        feats: &[&[f32]],
-    ) -> Option<Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>> {
-        if !crate::net_ort::ort_cuda_enabled() {
-            return None;
-        }
-        match crate::net_ort::eval_batch_via_ort_cuda(net, feats) {
-            Ok(rows) => Some(rows),
-            Err(e) => {
-                crate::net_ort::warn_ort_cuda_fallback_once(&e);
-                None
-            }
-        }
-    }
-
-    /// Ownership-Verbraucher Teil 1: Pendant fuer den 6-Tupel-Vertrag
-    /// (`opp_points` + `ownership`), siehe `Net::eval_batch_ex`.
-    #[allow(clippy::type_complexity)]
-    pub(super) fn try_eval_batch_ex(
-        net: &Net,
-        feats: &[&[f32]],
-    ) -> Option<Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>> {
-        if !crate::net_ort::ort_cuda_enabled() {
-            return None;
-        }
-        match crate::net_ort::eval_batch_ex_via_ort_cuda(net, feats) {
-            Ok(rows) => Some(rows),
-            Err(e) => {
-                crate::net_ort::warn_ort_cuda_fallback_once(&e);
-                None
-            }
-        }
-    }
-}
-#[cfg(not(feature = "ort_cuda_probe"))]
-mod ort_cuda_hook {
-    use super::Net;
-
-    pub(super) fn try_eval_batch(
-        _net: &Net,
-        _feats: &[&[f32]],
-    ) -> Option<Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>> {
-        None
-    }
-
-    #[allow(clippy::type_complexity)]
-    pub(super) fn try_eval_batch_ex(
-        _net: &Net,
-        _feats: &[&[f32]],
-    ) -> Option<Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>> {
-        None
-    }
-}
-
 // tract 0.23: `into_runnable()` liefert `Arc<TypedRunnableModel>` statt `SimplePlan`
 // (Umstieg 2026-11-22, PREREG_entity_attention_architecture.md par.7b).
 type Model = std::sync::Arc<TypedRunnableModel>;
@@ -306,27 +238,21 @@ pub struct Net {
     /// Eingangsfassung (g2-b13, `input_rescale.rs`), beim Laden aus den
     /// ONNX-Metadaten gelesen (`mosaic.input_rescale`). Fehlt die Kennung:
     /// `Legacy`; unbekannter Wert: Ladefehler. Die Umrechnung selbst steht im
-    /// Graphen (Weg B); tract/ORT skalieren nichts, die Merkmalsbauer liefern
+    /// Graphen (Weg B); tract skaliert nichts, die Merkmalsbauer liefern
     /// roh. Der native Pfad liest dieselbe Kennung (`entity_infer.rs`).
     input_scaling: crate::input_rescale::InputScaling,
     /// Merkmalsformel (`feature_formula.rs`), beim Laden aus den ONNX-Metadaten
     /// gelesen (`mosaic.feature_formula`). Fehlt die Kennung: Formel 1 (Bestand);
     /// unbekannter Wert: Ladefehler. `features::features_for_net` reicht sie an den
-    /// Direktpfad; sie haengt am Netz, nicht an der Inferenzart (tract, ORT, nativ).
+    /// Direktpfad; sie haengt am Netz, nicht an der Inferenzart (tract, nativ).
     feature_formula: crate::feature_formula::FeatureFormula,
-    /// Dateipfad, unter dem dieses Netz geladen wurde (Weg B, `net_ort.rs`
-    /// braucht ihn, um AUSSERHALB von tract eine eigene ORT-CUDA-Session auf
-    /// derselben `.onnx`-Datei aufzubauen -- tract selbst haelt den Pfad
-    /// nirgends vor, nur den geparsten Graphen). Rein additiv: kein
-    /// bestehender Aufrufer liest dieses Feld.
-    // Nur der ort_cuda_probe-Pfad liest dieses Feld -- ohne das Feature ist
-    // es bewusst tot statt hinter cfg versteckt (Struktur-Layout stabil).
-    #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
+    /// Dateipfad, unter dem dieses Netz geladen wurde (tract selbst haelt ihn
+    /// nicht vor). Gelesen von der Aufruf-Statistik beim `Drop`.
     onnx_path: String,
     /// Eigene Entity-Inferenz (`entity_infer.rs`), nur bei
     /// `MOSAIC_ENTITY_NATIVE=1` UND einem Entity-ONNX (Einzelnetz, Akteur/Kritiker
     /// oder Zwei-Tuerme, `build_entity_native`) gesetzt. `Some` ersetzt
-    /// in allen `eval*`-Methoden den tract-Lauf (ORT-CUDA behaelt Vorrang).
+    /// in allen `eval*`-Methoden den tract-Lauf.
     native: Option<crate::entity_infer::EntityNet>,
     /// Aufrufzaehler dieses Netzes (Diagnose, nur bei
     /// `MOSAIC_PROFILE_SELFPLAY=1`; `profiling.rs` `NetCallStats`).
@@ -358,7 +284,7 @@ const ENTITY_NATIVE_SELFCHECK_TOL: f32 = 1e-3;
 ///
 /// `value` ist `[value]`, bei einem Netz mit dem Margin-Zusatzausgang `value_p`
 /// (seit 2026-12-02) `[value, value_p]` -- in ALLEN `eval*`-Vertraegen, tract,
-/// nativ und ORT gleich (`CoreOutputs::value_p`). Suchwert-Leser nehmen
+/// und nativ gleich (`CoreOutputs::value_p`). Suchwert-Leser nehmen
 /// `value[0]`, P(Sieg) liest [`value_p_of`].
 pub(crate) type ExRow = (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>);
 
@@ -383,27 +309,6 @@ impl Net {
         self.core.moon.is_some()
     }
 
-    /// K7: die beim Laden bestimmten Kernausgangs-Indizes. `pub(crate)` und
-    /// nur fuer `net_ort.rs`, aus demselben Grund wie `opp_head_index` unten.
-    #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
-    pub(crate) fn core_outputs(&self) -> CoreOutputs {
-        self.core
-    }
-
-    /// ONNX-Ausgabeindex des `opp_points`- bzw. `ownership`-Kopfes (`None` =
-    /// kein solcher Output). `pub(crate)` und NUR fuer `net_ort.rs`: der
-    /// ORT-Kanal liest dieselben Ausgaenge aus einem EIGENEN Graphen und
-    /// braucht dafuer dieselbe (namensbasiert beim Laden bestimmte)
-    /// Index-Auskunft wie der tract-Pfad -- sonst haetten die beiden Backends
-    /// unterschiedliche Annahmen, genau der AUDIT-F1-Fehler von 2026-08-05.
-    #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
-    pub(crate) fn opp_head_index(&self) -> Option<usize> {
-        self.opp_head_index
-    }
-    #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
-    pub(crate) fn own_head_index(&self) -> Option<usize> {
-        self.own_head_index
-    }
     /// Deklariertes Input-Layout dieses geladenen Netzes (Task #11 Phase 2,
     /// M3.5: Engine-Verdrahtung) -- Aufrufer nutzen dies, um pro Netz die
     /// passende Feature-Erzeugung zu waehlen (`features::features_for_net`),
@@ -416,7 +321,7 @@ impl Net {
     /// Gesamtlaenge des `&[f32]`-Merkmalspuffers je Position, den
     /// `eval`/`eval_pair`/`eval_batch` erwarten (= `layout().flat_len()`,
     /// hier nur oeffentlich gemacht -- Aufrufer ausserhalb von `net.rs`
-    /// (`net_ort.rs`-/`net_batcher.rs`-Tests) brauchen diese Groesse, ohne
+    /// (`lib.rs`, `net_batcher.rs`-Tests) brauchen diese Groesse, ohne
     /// `InputLayout::flat_len` selbst oeffentlich machen zu muessen). Rein
     /// additiv, keine bestehende Aufrufstelle betroffen.
     pub fn input_size(&self) -> usize {
@@ -438,14 +343,6 @@ impl Net {
     /// Merkmalsformel dieses Netzes (siehe Feld `feature_formula`).
     pub fn feature_formula(&self) -> crate::feature_formula::FeatureFormula {
         self.feature_formula
-    }
-
-    /// Dateipfad, unter dem dieses Netz geladen wurde (siehe `onnx_path`-
-    /// Feld-Doku). `pub(crate)` -- nur `net_ort.rs` braucht das ausserhalb
-    /// dieser Datei, kein Grund, es weiter als das nach aussen zu tragen.
-    #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
-    pub(crate) fn onnx_path(&self) -> &str {
-        &self.onnx_path
     }
 
     /// Lädt ein ONNX-Netz; `input_size` muss zur Feature-Länge passen
@@ -500,8 +397,8 @@ impl Net {
     /// auf Batch=1 (für `model`) bzw. Batch=2 (für `model_pair`) gemäß
     /// `layout`, dann `into_optimized().into_runnable()` -- exakt dieselbe
     /// Operationsfolge, die `load` vor Task #11 direkt (unfaktoriert) ausführte.
-    /// `path` NEU (Weg B): nur fuer das `onnx_path`-Feld durchgereicht, sonst
-    /// unveraendert -- tract selbst braucht den Pfad hier nicht mehr, `base`
+    /// `path`: nur fuer das `onnx_path`-Feld und den nativen Bau durchgereicht,
+    /// tract selbst braucht den Pfad hier nicht mehr, `base`
     /// ist schon der geparste Graph.
     fn build_from_layout(base: RawModel, layout: InputLayout, path: &str) -> TractResult<Net> {
         // Task #28: NUR am rohen, noch nicht optimierten Graph zuverlaessig
@@ -582,7 +479,7 @@ impl Net {
         native_rows_for(nat, self.layout, feats)
     }
 
-    /// Nur der tract-Zweig von [`Net::eval_batch_ex`] (ohne ORT, ohne nativen
+    /// Nur der tract-Zweig von [`Net::eval_batch_ex`] (ohne nativen
     /// Pfad, ohne Profil) -- fuer Paritaets- und Benchmark-Werkzeuge.
     pub(crate) fn eval_batch_ex_tract(&self, feats: &[&[f32]]) -> TractResult<Vec<ExRow>> {
         eval_batch_ex_tract_with(&self.model_batch, self.layout, self.core, self.opp_head_index,
@@ -655,7 +552,7 @@ impl Net {
         // Methodenkoerper statt an den Aufrufstellen instrumentiert, damit
         // JEDER `Net::eval*`-Aufruf erfasst ist, auch solche ausserhalb des
         // Task-#80/#81-`timed_net_eval`-Wrappers (z.B. `lib.rs`, `py.rs`,
-        // `self_play.rs::negamax_value`).
+        // `net_mcts`).
         self.stats.timed(
             1,
             || {
@@ -731,20 +628,6 @@ impl Net {
         &self,
         feats: &[&[f32]],
     ) -> TractResult<Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>> {
-        // Rangfolge der zwei Backends (festgelegt in `net_ort.rs`-
-        // Modulkommentar; Weg A / Torch-IPC ist 2026-08-15 entfernt, gemessen
-        // verworfen -- PREREG_gpu_inference_path.md §9: 0,30x/0,55x):
-        //   1) Weg B: ORT-CUDA (`net_ort.rs`) -- ZUERST geprueft.
-        //   2) tract (Bestandsverhalten) -- IMMER als letzter Fallback.
-        // Bei (1) aus (Default) wird `net_ort` ueberhaupt nicht betreten --
-        // der Code unten laeuft dann BYTE-IDENTISCH wie vor Weg B.
-        // `ort_cuda_hook::try_eval_batch` ist bei fehlendem
-        // `ort_cuda_probe`-Feature ein Kompilierzeit-No-Op (siehe dortige
-        // Definition unten) -- `ort` bleibt eine optionale Abhaengigkeit,
-        // ein Bau ohne das Feature zieht sie nicht herein.
-        if let Some(rows) = ort_cuda_hook::try_eval_batch(self, feats) {
-            return Ok(rows);
-        }
         // Task #32: siehe `eval`-Kommentar oben.
         self.stats.timed(
             feats.len(),
@@ -877,22 +760,11 @@ impl Net {
     /// auf) -- `split_batch_n_or_empty_rows` deckt genau diesen Fall ab,
     /// damit `opp_rows[i]`/`own_rows[i]` fuer JEDES `i in 0..n` definiert
     /// bleibt.
-    ///
-    /// ORT-CUDA (Weg B): seit dem Ownership-Verbraucher Teil 1 laeuft der
-    /// ORT-Kanal AUCH ueber diese Methode (`ort_cuda_hook::try_eval_batch_ex`)
-    /// -- noetig, weil der Sammel-Faden (`net_batcher.rs::collector_loop`)
-    /// jetzt hier statt bei `eval_batch` einhaengt und seinen GPU-Pfad sonst
-    /// verloeren wuerde. Bei ausgeschaltetem Knopf (Default) ODER einem Bau
-    /// ohne `--features ort_cuda_probe` (jeder heutige Wheel-Bau) ist der
-    /// Aufruf ein No-Op und der tract-Zweig unten laeuft unveraendert.
     #[allow(clippy::type_complexity)]
     pub fn eval_batch_ex(
         &self,
         feats: &[&[f32]],
     ) -> TractResult<Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>> {
-        if let Some(rows) = ort_cuda_hook::try_eval_batch_ex(self, feats) {
-            return Ok(rows);
-        }
         // Task #32: siehe `eval`-Kommentar oben.
         self.stats.timed(
             feats.len(),
@@ -1548,9 +1420,6 @@ fn split_batch2(flat: Vec<f32>) -> (Vec<f32>, Vec<f32>) {
 /// Puffer (Standard-ONNX-Ausgabelayout, Batch als fuehrende Achse), `n`
 /// muss `flat.len()` gerade teilen (garantiert: jede der vier Kopf-
 /// Ausgaben hat fuer alle `n` Zeilen dieselbe Breite).
-// `pub(crate)`: Weg B (`net_ort.rs`) braucht denselben Zeilen-Split fuer
-// ORT-Ausgaben wie der tract-Pfad hier -- keine zweite Implementierung, die
-// gegen diese hier je auseinanderlaufen koennte.
 pub(crate) fn split_batch_n(flat: Vec<f32>, n: usize) -> Vec<Vec<f32>> {
     if n == 0 {
         return Vec::new();
@@ -1580,8 +1449,6 @@ pub(crate) fn split_batch_n_or_empty_rows(flat: Vec<f32>, n: usize) -> Vec<Vec<f
 /// major mit Batch als führender Achse (Standard-ONNX-Layout). Reine
 /// Arithmetik ohne tract-Aufruf, daher direkt testbar (`tests::split_planes_flat_*`)
 /// -- von `Net::build_inputs` für den eigentlichen Tensor-Bau genutzt.
-// `pub(crate)`: Weg B (`net_ort.rs::build_ort_inputs`) braucht denselben
-// Puffer-Split fuer `InputLayout::PlanesPlusFlat` wie `build_inputs` hier.
 // Nur noch von den Tests aufgerufen (Z. 1174/1182), und das mit Absicht:
 // diese Fassung ist die REFERENZ, gegen die `split_planes_flat_batch_src`
 // geprueft wird -- sie haelt den Befund vom 2026-08-25 fest (die

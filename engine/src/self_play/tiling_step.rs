@@ -6,6 +6,7 @@ use super::*;
 /// `net`: siehe `resolve_tiling_step` -- `None` fuer alle Heuristik-Pfade
 /// (byte-identisch zum Vor-Task-#20-Verhalten), `Some(&Net)` nur fuer die
 /// echten Netz-Spielpfade (`play_net_self_play_game`).
+#[cfg(test)]
 pub(super) fn tiling_step<R: Rng + ?Sized>(
     game: &mut Game,
     net: Option<&Net>,

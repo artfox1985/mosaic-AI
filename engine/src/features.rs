@@ -2258,6 +2258,7 @@ pub fn features_for_net_other_view(net: &crate::net::Net, flipped: &GameState) -
 /// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"
 /// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0),
 /// ebenso die Chip-Einzelwahl (Flag 880 und Indizes 881-901 bleiben 0).
+#[cfg(test)]
 pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
     features_for_layout_with_chip_stage(layout, state, None)
 }
@@ -2276,6 +2277,7 @@ pub(crate) fn features_for_layout_formula(
 /// (bekannte Breite + 36), haengt er GANZ HINTEN, mit `stage` (gefuehrte Suche,
 /// pro Teilschritt) bzw. nur mit der Hand (`None`). Jede andere Breite: Bestand,
 /// Wert fuer Wert gleich, die Stufe wird nicht gelesen.
+#[cfg(test)]
 pub(crate) fn features_for_layout_with_chip_stage(
     layout: crate::net::InputLayout,
     state: &GameState,

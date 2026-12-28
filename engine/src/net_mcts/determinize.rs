@@ -229,9 +229,8 @@ pub const NUM_DETERMINIZATIONS: usize = 1;
 /// Default-Quelle stehen, siehe deren GETESTET-Absatz: `k=1` ist der
 /// arena-belegte Standard). Einmalig gelesen (OnceLock, #30-Muster wie
 /// `floor_shaping_weight`). ALLE Aufrufstellen, die frueher direkt die
-/// Konstante lasen (die drei Sucheinstiege `net_search_drafting_action`/
-/// `net_root_child_stats_and_policy`/`net_search_with_tree`, PLUS die
-/// Hybrid-Variante `net_search_drafting_action_hybrid` und das Debug-JSON-
+/// Konstante lasen (die Sucheinstiege `net_search_drafting_action`/
+/// `net_root_child_stats_and_policy`/`net_search_with_tree` und das Debug-JSON-
 /// Feld `net_search_with_tree_from_forest`), lesen jetzt diesen Getter --
 /// die `<= 1`-Kurzschluesse an jeder dieser Stellen bleiben ERHALTEN, damit
 /// `k=1` weiterhin byte-identisch zum Alt-Verhalten ist (unveraendert
@@ -290,7 +289,7 @@ pub(super) fn build_determinized_forest<R: Rng + ?Sized>(
 }
 
 /// Rohe `(Action, Besuche, Q)`-Statistik der Wurzelkinder EINES Baums --
-/// extrahiert aus `net_root_child_stats`/`net_root_child_stats_and_policy`s
+/// extrahiert aus `net_root_child_stats_and_policy`s
 /// altem `NUM_DETERMINIZATIONS<=1`-Pfad, zusätzlich von
 /// `aggregate_root_child_stats` (Mehrwelten-Summierung) je Welt genutzt.
 pub(super) fn root_child_stats_from_nodes(nodes: &[Node]) -> Vec<(Action, u32, f64)> {

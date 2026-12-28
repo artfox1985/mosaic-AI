@@ -35,12 +35,6 @@ pub mod moves;
 pub mod net;
 pub mod net_batcher;
 pub mod net_mcts;
-// Weg B (PREREG_gpu_inference_path.md §11, `net.rs::eval_batch`-Rangfolge):
-// nur compiliert, wenn `ort` als optionale Abhaengigkeit ueber dieses
-// Feature aktiv ist (siehe `Cargo.toml`) -- ein Bau ohne das Feature (jeder
-// heutige Wheel-Bau) sieht dieses Modul ueberhaupt nicht.
-#[cfg(feature = "ort_cuda_probe")]
-pub mod net_ort;
 pub mod pending_stage;
 pub mod profiling;
 pub mod color_supply;
@@ -78,12 +72,6 @@ pub mod validation;
 #[pyfunction]
 fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
-}
-
-/// Trivialer Round-Trip-Test: prüft, dass Python ↔ Rust Argumente/Rückgaben durchreicht.
-#[pyfunction]
-fn ping(x: i64) -> i64 {
-    x + 1
 }
 
 /// Self-Play-Datengeneration (MCTS-Modus) komplett in Rust.
@@ -237,75 +225,6 @@ fn arena_match(
     })
 }
 
-/// Geschwister-Ranking-Diagnose (siehe `self_play::sibling_ranking_diagnostic`
-/// fuer die volle Begruendung): Kendall-Tau zwischen trainiertem Netz-Value
-/// und exaktem DFS-Solver ueber Geschwister-Nachfolgezustaende, aggregiert
-/// nach Runde 1/2. Gibt JSON `{"round_1": {...}, "round_2": {...}}` zurueck.
-#[pyfunction]
-#[pyo3(signature = (model_path, n_states_per_round=100, max_children=20, walk_sims=80, seed=None))]
-fn sibling_ranking_diagnostic(
-    py: Python<'_>,
-    model_path: String,
-    n_states_per_round: usize,
-    max_children: usize,
-    walk_sims: u32,
-    seed: Option<u64>,
-) -> PyResult<String> {
-    let seed = seed.unwrap_or_else(rand::random);
-    py.detach(move || {
-        crate::self_play::sibling_ranking_diagnostic(&model_path, n_states_per_round, max_children, walk_sims, seed)
-    })
-    .map_err(pyo3::exceptions::PyValueError::new_err)
-}
-
-/// Bindungs-Check fuer Fund 6 (siehe `self_play::draw_stack_peek_impact_
-/// diagnostic`): Peek-Haeufigkeit + Netz-Wertspanne ueber alle moeglichen
-/// Plattenidentitaeten, aggregiert nach Runde.
-#[pyfunction]
-#[pyo3(signature = (model_path, n_games=30, walk_sims=80, seed=None))]
-fn draw_stack_peek_impact_diagnostic(
-    py: Python<'_>,
-    model_path: String,
-    n_games: usize,
-    walk_sims: u32,
-    seed: Option<u64>,
-) -> PyResult<String> {
-    let seed = seed.unwrap_or_else(rand::random);
-    py.detach(move || crate::self_play::draw_stack_peek_impact_diagnostic(&model_path, n_games, walk_sims, seed))
-        .map_err(pyo3::exceptions::PyValueError::new_err)
-}
-
-/// Noise-Floor-Test für eine beliebige Runde (siehe
-/// `self_play::value_noise_floor_diagnostic`, `evaluations/value head
-/// tests.txt` Punkt 1): braucht KEIN Netz -- reine Heuristik-Rollout-
-/// Varianzzerlegung des Value-Ziels selbst. `target_round` wählt die Runde
-/// (Standard 1, auch 2/3 für die Runde-für-Runde-Einordnung sinnvoll).
-#[pyfunction]
-#[pyo3(signature = (n_states=300, k_rollouts=10, walk_sims=80, rollout_sims=60, target_round=1, seed=None))]
-#[allow(clippy::too_many_arguments)]
-fn value_noise_floor_diagnostic(
-    py: Python<'_>,
-    n_states: usize,
-    k_rollouts: usize,
-    walk_sims: u32,
-    rollout_sims: u32,
-    target_round: u32,
-    seed: Option<u64>,
-) -> PyResult<String> {
-    let seed = seed.unwrap_or_else(rand::random);
-    py.detach(move || {
-        crate::self_play::value_noise_floor_diagnostic(
-            n_states,
-            k_rollouts,
-            walk_sims,
-            rollout_sims,
-            target_round,
-            seed,
-        )
-    })
-    .map_err(pyo3::exceptions::PyValueError::new_err)
-}
-
 /// PREREG_agent_encapsulation.md par.3/par.4/par.6a (Welle 1, Pilot):
 /// loest den optionalen `spec`-Pfad (JSON-Datei, Schema
 /// `{"implicit_minimax_alpha": <Zahl>}`, `models/<name>.spec.json`) zu einer
@@ -414,44 +333,6 @@ fn net_vs_net_arena_match(
     .map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
-/// Task #88 (Hybrid-Suche, kausaler Kopf-Test): Arena-Match Hybrid-Netz
-/// (Priors/Moon-Order von `hybrid_policy`, Blattwert von `hybrid_value`) vs.
-/// Einzel-Netz `plain_model`. `hybrid_board` (0 oder 1) waehlt, auf welchem
-/// Brett die Hybrid-Suche steht -- fuer echten Brett-Tausch bei identischem
-/// `seed` zwei Aufrufe mit vertauschtem `hybrid_board` UND vertauschten
-/// sims/c_puct (Muster wie `tools/paired_gating.py`). `hybrid_policy`/
-/// `hybrid_value` DÜRFEN identisch sein (Kontrollzelle, dann byte-identisch
-/// zu `net_vs_net_arena_match`, siehe `self_play::run_net_vs_net_arena_hybrid`-
-/// Kommentar). Gibt dasselbe JSON-Array-Format wie `net_vs_net_arena_match`
-/// zurück (Aufrufer muss `hybrid_board` selbst mitfuehren, um `winner`
-/// richtig zuzuordnen). Reines Diagnose-Werkzeug, kein Produktionspfad.
-#[pyfunction]
-#[pyo3(signature = (hybrid_policy, hybrid_value, plain_model, hybrid_board=0, sims_hybrid=200, sims_plain=200, n_games=50, seed=None, num_threads=1, c_puct_hybrid=1.5, c_puct_plain=1.5))]
-#[allow(clippy::too_many_arguments)]
-fn net_vs_net_arena_match_hybrid(
-    py: Python<'_>,
-    hybrid_policy: String,
-    hybrid_value: String,
-    plain_model: String,
-    hybrid_board: usize,
-    sims_hybrid: u32,
-    sims_plain: u32,
-    n_games: usize,
-    seed: Option<u64>,
-    num_threads: usize,
-    c_puct_hybrid: f64,
-    c_puct_plain: f64,
-) -> PyResult<String> {
-    let seed = seed.unwrap_or_else(rand::random);
-    py.detach(move || {
-        crate::self_play::run_net_vs_net_arena_hybrid(
-            &hybrid_policy, &hybrid_value, &plain_model, hybrid_board, sims_hybrid, sims_plain, n_games,
-            seed, num_threads, c_puct_hybrid, c_puct_plain,
-        )
-    })
-    .map_err(pyo3::exceptions::PyValueError::new_err)
-}
-
 /// Netzgeführtes Self-Play (AlphaZero-Loop, Stufe 1: DFS-Blatt, saubere
 /// Visit-Targets). Gibt alle Step-Records als JSON-Array zurück (Format wie
 /// self_play_games). `num_threads=0` = alle Kerne. `progress_path`/
@@ -522,64 +403,12 @@ fn net_self_play_games(
     .map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
-/// Arena-Match Stufe 3 (Brett 0, Top-K-Kandidaten + gemittelte Rollouts über
-/// den Beutel-Zufall) vs. Stufe 1 (Brett 1, reine Netz-PUCT + DFS-Blatt),
-/// dasselbe Netz. Siehe `evaluations/stage2_investigation.md`: Stufe 3
-/// braucht keinen Value-Head, mittelt stattdessen explizit über künftige
-/// Runden statt sie zu schätzen.
-/// Defaults kalibriert aus gemessener Verzweigungsbreite/Zugzahl (siehe
-/// evaluations/stage2_investigation.md, Stufe-3-Kalibrierung): top_k=2,
-/// n_reps=3, horizon_rounds=2 (statt bis Spielende) haelt die Rollout-Kosten
-/// gerade fuer teure Runde-1/2-Entscheidungen in einem praktikablen Rahmen.
-/// `stage3_max_round=2`: Stufe 3 nur in Runde 1-2 einsetzen (dort zaehlt die
-/// Mehrrunden-Frage am meisten), danach auf reine Stufe 1 zurueckfallen --
-/// ein Besuchsanteil-/Q-Wert-basiertes "nur bei knappen Entscheidungen"-
-/// Kriterium wurde gemessen und verworfen (bei 20-43 Kandidaten je Runde zu
-/// verrauscht, siehe stage3_choose_action). `alphabeta_depth`/
-/// `alphabeta_node_budget`: die Rollout-Fortsetzung nutzt jetzt Alpha-Beta-
-/// Minimax mit Netz-Policy-Zugsortierung statt der vollen PUCT-Suche (Profiling
-/// zeigte 1,8 Mio. Blattauswertungen fuer 2 Spiele, DFS-Solver/Netz/Features
-/// je ~1/3 der Zeit -- Referenz domwil.co.uk/posts/azul-ai: Alpha-Beta mit
-/// Zugsortierung braucht 42-54x weniger Knoten als reines Minimax, weil
-/// unser DFS-Blatt EXAKT ist, nicht verrauscht wie ein Value-Netz).
-#[pyfunction]
-#[pyo3(signature = (model_path, n_games=50, sims1=200, stage3_shortlist_sims=100, stage3_rollout_sims=50, c_puct=1.5, top_k=2, n_reps=3, horizon_rounds=2, stage3_max_round=2, alphabeta_depth=2, alphabeta_node_budget=100, seed=None, num_threads=0))]
-#[allow(clippy::too_many_arguments)]
-fn stage3_vs_stage1_arena_match(
-    py: Python<'_>,
-    model_path: String,
-    n_games: usize,
-    sims1: u32,
-    stage3_shortlist_sims: u32,
-    stage3_rollout_sims: u32,
-    c_puct: f64,
-    top_k: usize,
-    n_reps: usize,
-    horizon_rounds: u32,
-    stage3_max_round: u32,
-    alphabeta_depth: u32,
-    alphabeta_node_budget: u32,
-    seed: Option<u64>,
-    num_threads: usize,
-) -> PyResult<String> {
-    let seed = seed.unwrap_or_else(rand::random);
-    py.detach(move || {
-        crate::self_play::run_stage3_vs_stage1_arena(
-            &model_path, n_games, sims1, stage3_shortlist_sims, stage3_rollout_sims, c_puct, top_k,
-            n_reps, horizon_rounds, stage3_max_round, alphabeta_depth, alphabeta_node_budget, seed, num_threads,
-        )
-    })
-    .map_err(pyo3::exceptions::PyValueError::new_err)
-}
-
 /// Diagnose (nur mit `--features clone_profiling` aussagekräftig, sonst
 /// immer 0): setzt die Zeit-/Zaehler-Statistik aus `profiling.rs` zurueck --
 /// vor einem zu profilierenden Testlauf aufrufen (siehe stage2_investigation.md).
 #[pyfunction]
 fn profiling_reset() {
     crate::profiling::reset_all();
-    crate::self_play::ALPHABETA_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
-    crate::self_play::ALPHABETA_NODE_VISITS.store(0, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Liest die aktuelle Zeit-/Zaehler-Statistik aus `profiling.rs`: wie viel
@@ -596,8 +425,6 @@ fn profiling_snapshot() -> String {
         "dfs_eval_count": crate::profiling::dfs_eval_count(),
         "dfs_eval_ns": crate::profiling::dfs_eval_ns(),
         "gamestate_clone_count": crate::profiling::gamestate_clone_count(),
-        "alphabeta_calls": crate::self_play::ALPHABETA_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-        "alphabeta_node_visits": crate::self_play::ALPHABETA_NODE_VISITS.load(std::sync::atomic::Ordering::Relaxed),
         // Task #80: Self-Play-Kostenprofil (Gumbel-Zugsuche vs. rtv- vs.
         // Bootstrap-Labels), siehe `play_net_self_play_game`.
         "gumbel_move_count": crate::profiling::gumbel_move_count(),
@@ -1101,12 +928,6 @@ fn engine_config_json() -> String {
         // des Zugvergleichs verlangt `true`; ein Wheel ohne den Schluessel
         // bricht dort vor dem ersten Spiel ab.
         "record_played_action": crate::self_play::record_played_action_enabled(),
-        // PREREG_round_transition_search_sampling.md par.9: Variante B des
-        // Rundenuebergangs (Tiling im Suchblatt, EINE Neubefuellung). Gehoert aus
-        // demselben Grund ins Manifest wie die Knoepfe darueber -- er aendert die
-        // BEWERTUNG jedes Rundenende-Blattes, ein Lauf mit und einer ohne waeren
-        // nachtraeglich nicht zu unterscheiden.
-        "round_transition_leaf": crate::net_mcts::SearchConfig::from_env().round_transition_leaf,
         // PREREG_round_transition_search_sampling.md par.16.10: Netz-
         // Stichentscheid im Tiling (1 = Bestand, 0 = exakte Punkte
         // entscheiden). Gehoert aus demselben Grund ins Manifest wie
@@ -1226,30 +1047,6 @@ fn get_aggression_params() -> (f64, f64) {
 #[pyfunction]
 fn score_utility_stats() -> (u64, u64, u64) {
     crate::net_mcts::score_utility_stats()
-}
-
-/// Setzt die K1-Zaehler zurueck (vor einem zu messenden Lauf).
-#[pyfunction]
-fn reset_score_utility_stats() {
-    crate::net_mcts::reset_score_utility_stats()
-}
-
-/// A1 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 1): Zahl der
-/// fehlgeschlagenen Netz-Auswertungen dieses Prozesses. GRUNDMENGE ist der
-/// AUFRUF (ein gescheitertes `eval_batch_ex` ueber n Zeilen zaehlt 1), EINHEIT
-/// sind Aufrufe. Jeder gezaehlte Fall bedeutet ein LEERES Netz-Ergebnis
-/// (Blattwert 0,5, Priors gleichverteilt) -- Arena und Self-Play fuehren den
-/// Wert als `net_eval_failures` im Artefakt und melden ihn laut, wenn er > 0
-/// ist. Prozessweit, Muster `score_utility_stats`.
-#[pyfunction]
-fn net_eval_failures() -> u64 {
-    crate::net_mcts::net_eval_failures()
-}
-
-/// Setzt den A1-Zaehler zurueck (vor einem zu messenden Lauf).
-#[pyfunction]
-fn reset_net_eval_failures() {
-    crate::net_mcts::reset_net_eval_failures()
 }
 
 /// Task #89 (Oracle-Metriken): Netz-Suche auf einem EXTERN gespeicherten
@@ -1781,31 +1578,6 @@ fn heuristic_arena_choice_state_json(
         &search_config, &state_json, sims, c_puct, seed,
     )?;
     Ok(json!({ "action": action, "value": Option::<f32>::None }).to_string())
-}
-
-/// Tiling-Schritt eines gefrorenen Agenten fuer einen extern gespeicherten
-/// Zustand. Rueckgabe im Schema, gegen das `RefereeGame::tiling_apply_external`
-/// prueft.
-///
-/// Die Variante kommt aus der Spec, das Tiling-Netz (falls die Variante eines
-/// braucht) aus dem Artefakt. Ohne diesen Einstieg kachelt eine gefrorene
-/// Heuristik im Referee-Pfad als `hv1` -- also als etwas anderes, als sie ist.
-#[pyfunction]
-#[pyo3(signature = (state_json, spec=None, model_path=None))]
-fn tiling_choice_state_json(
-    state_json: String,
-    spec: Option<String>,
-    model_path: Option<String>,
-) -> PyResult<String> {
-    let search_config = resolve_search_config(spec)?;
-    let net = match model_path {
-        Some(p) => Some(crate::net::Net::load_auto(&p).map_err(|e| {
-            pyo3::exceptions::PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}"))
-        })?),
-        None => None,
-    };
-    let step = crate::referee::choose_tiling_step_json(&search_config, &state_json, net.as_ref())?;
-    Ok(step.to_string())
 }
 
 /// Offline-Sonde S0-Vergleich (`tools/probes/tiling_choice_compare.py`): je
@@ -2971,123 +2743,6 @@ fn net_heads_states_json_batch(states_json: Vec<String>, model_path: String) -> 
     Ok(out)
 }
 
-/// Sichttor par.10 der `PREREG_round_transition_search_sampling.md` (Fahrplan
-/// Nr. 34): der einzige Python-Einstieg in den BLATT-Uebergang der Variante B.
-///
-/// Gemessen wird GENAU die gebaute Funktion
-/// [`crate::round_transition::round_transition_leaf_state`] (Knopf
-/// `MOSAIC_ROUND_TRANSITION_LEAF`, par.17.2), kein Nachbau: der Rueckgabewert
-/// traegt neben dem Zustand NACH dem Uebergang die Farbzusammensetzung VOR der
-/// Ziehung, erhoben mit [`crate::round_transition::resolve_to_pre_chance`]
-/// (rng-frei und deterministisch, derselbe Aufruf, den die gemessene Funktion
-/// als erstes selbst macht). `advance_after_tiling_json` direkt oberhalb taugt
-/// dafuer NICHT: ihm fehlen der Betrachter der Wurzel, die Mischregel
-/// `determinize_dome_pool` und der stellungsgebundene Seed.
-///
-/// ADDITIV und rein diagnostisch -- kein Spielpfad liest diese Funktion, sie
-/// setzt keinen Knopf, und sie URTEILT nicht: die Bilanz ("die Fuellung nimmt
-/// nur Steine aus Beutel, Turm und Rundenende-Abraum, und Beutel plus Turm
-/// fallen um genau die gezogenen Steine") rechnet
-/// `tools/probes/round_transition_leaf_sight_gate.py` aus den Farblisten.
-///
-/// Farblisten statt Zaehl-Arrays, weil das Tor eine Multimengen-Bilanz zieht
-/// und `bunt` (Wild) in `serialize::color_counts` gar nicht vorkommt.
-///
-/// `seed` treibt nur die `json_to_state`-Rekonstruktion der verdeckten
-/// REIHENFOLGEN (die Zusammensetzung von Beutel und Turm liegt im Record
-/// exakt fest, `bag_colors`/`tower_colors`); `salt` ist das Suchsalz aus
-/// par.17.2, `viewer` der Wurzelspieler.
-#[pyfunction]
-#[pyo3(signature = (state_json, viewer, salt, seed=None))]
-fn round_transition_leaf_fill_diag_json(
-    state_json: String,
-    viewer: usize,
-    salt: u64,
-    seed: Option<u64>,
-) -> PyResult<String> {
-    use crate::tile::TileColor;
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    fn color_names(tiles: &[TileColor]) -> Vec<&'static str> {
-        tiles.iter().map(|c| c.value()).collect()
-    }
-
-    /// Rundenende-Abraum: was beim Abschluss noch auf den Brettern liegt
-    /// (Musterreihen-Reste und Strafleiste) und laut par.10 als Quelle der
-    /// Fuellung zugelassen ist.
-    fn board_leftovers(state: &crate::state::GameState) -> Vec<TileColor> {
-        let mut out: Vec<TileColor> = Vec::new();
-        for p in &state.players {
-            for l in &p.pattern_lines {
-                out.extend(l.tiles.iter().copied());
-            }
-            out.extend(p.broken_tiles.iter().copied());
-        }
-        out
-    }
-
-    /// Alles, was in den Fabriken liegt (Sonne UND Mond, kleine UND grosse) --
-    /// dieselbe Grundmenge wie `drawn_tiles` im Rust-Test
-    /// `leaf_fill_takes_only_tiles_from_bag_and_tower`.
-    fn factory_tiles(state: &crate::state::GameState) -> Vec<TileColor> {
-        let mut out = state.large_factory.sun_tiles.clone();
-        out.extend(state.large_factory.moon_pool.iter().copied());
-        for f in &state.factories {
-            out.extend(f.sun_tiles.iter().copied());
-            for s in &f.moon_stacks {
-                out.extend(s.iter().copied());
-            }
-        }
-        out
-    }
-
-    let mut rng = StdRng::seed_from_u64(seed.unwrap_or(0));
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let leaf = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-    if viewer >= leaf.players.len() {
-        return Err(PyValueError::new_err(format!(
-            "viewer {viewer} ausserhalb (nur {} Spieler)",
-            leaf.players.len()
-        )));
-    }
-    let pre = crate::round_transition::resolve_to_pre_chance(&leaf)
-        .ok_or_else(|| PyValueError::new_err("Loeser kam nicht durch (kein pre-chance-Zustand)"))?;
-    let next = crate::round_transition::round_transition_leaf_state(&leaf, viewer, salt)
-        .ok_or_else(|| PyValueError::new_err("round_transition_leaf_state liefert None"))?;
-
-    Ok(json!({
-        "viewer": viewer,
-        "salt": salt,
-        "leaf": {
-            "round": leaf.round_number,
-            "phase": leaf.phase.as_str(),
-            "bag": color_names(&leaf.bag.tiles),
-            "tower": color_names(&leaf.tower.tiles),
-            "factory_tiles": color_names(&factory_tiles(&leaf)),
-        },
-        "pre_chance": {
-            "round": pre.state().round_number,
-            "phase": pre.state().phase.as_str(),
-            "bag": color_names(&pre.state().bag.tiles),
-            "tower": color_names(&pre.state().tower.tiles),
-            "board_leftovers": color_names(&board_leftovers(pre.state())),
-            "factory_tiles": color_names(&factory_tiles(pre.state())),
-        },
-        "next": {
-            "round": next.round_number,
-            "phase": next.phase.as_str(),
-            "bag": color_names(&next.bag.tiles),
-            "tower": color_names(&next.tower.tiles),
-            "board_leftovers": color_names(&board_leftovers(&next)),
-            "fill": color_names(&factory_tiles(&next)),
-        },
-    })
-    .to_string())
-}
-
 /// PREREG_r4_value_calibration.md, Vorbedingung -- der VORWÄRTS-Weg zur
 /// Runde-4-Ende-Ground-Truth, und seit 2026-09-21 der einzige.
 ///
@@ -3302,7 +2957,6 @@ fn bootstrap_horizon_stage0_probe_json(
 #[pymodule]
 fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
-    m.add_function(wrap_pyfunction!(ping, m)?)?;
     m.add_function(wrap_pyfunction!(self_play_games, m)?)?;
     m.add_function(wrap_pyfunction!(self_play_games_with_net_labels, m)?)?;
     m.add_function(wrap_pyfunction!(arena_match, m)?)?;
@@ -3323,13 +2977,8 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(reset_tiling_budget_stats, m)?)?;
     m.add_function(wrap_pyfunction!(onnx_eval, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_match, m)?)?;
-    m.add_function(wrap_pyfunction!(sibling_ranking_diagnostic, m)?)?;
-    m.add_function(wrap_pyfunction!(draw_stack_peek_impact_diagnostic, m)?)?;
-    m.add_function(wrap_pyfunction!(value_noise_floor_diagnostic, m)?)?;
     m.add_function(wrap_pyfunction!(net_vs_net_arena_match, m)?)?;
-    m.add_function(wrap_pyfunction!(net_vs_net_arena_match_hybrid, m)?)?;
     m.add_function(wrap_pyfunction!(net_self_play_games, m)?)?;
-    m.add_function(wrap_pyfunction!(stage3_vs_stage1_arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(profiling_reset, m)?)?;
     m.add_function(wrap_pyfunction!(profiling_snapshot, m)?)?;
     m.add_function(wrap_pyfunction!(engine_config_json, m)?)?;
@@ -3337,9 +2986,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(set_aggression_params, m)?)?;
     m.add_function(wrap_pyfunction!(get_aggression_params, m)?)?;
     m.add_function(wrap_pyfunction!(score_utility_stats, m)?)?;
-    m.add_function(wrap_pyfunction!(reset_score_utility_stats, m)?)?;
-    m.add_function(wrap_pyfunction!(net_eval_failures, m)?)?;
-    m.add_function(wrap_pyfunction!(reset_net_eval_failures, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_state_json_trace, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_states_json_batch, m)?)?;
@@ -3347,7 +2993,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tiling_candidates_json, m)?)?;
     m.add_function(wrap_pyfunction!(advance_after_tiling_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_heads_states_json_batch, m)?)?;
-    m.add_function(wrap_pyfunction!(round_transition_leaf_fill_diag_json, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_round5_and_resample_json, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_next_round_and_resample_json, m)?)?;
     m.add_function(wrap_pyfunction!(bootstrap_horizon_stage0_probe_json, m)?)?;
@@ -3369,7 +3014,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(net_search_root_report_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(net_leaf_children_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
-    m.add_function(wrap_pyfunction!(tiling_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_completion_states_json, m)?)?;
     m.add_function(wrap_pyfunction!(start_placement_choice_state_json, m)?)?;
     m.add_class::<crate::py::PyGame>()?;
@@ -3424,7 +3068,7 @@ mod contract_stamp_tests {
     /// ADDITIV wie der Schritt davor: beide Ebenen haengen am ENDE des
     /// Planes-Blocks, und `net::split_planes_flat_batch_src` kuerzt den
     /// Planes-Block auf die MODELL-Breite (`c*h*w` aus dem geladenen ONNX,
-    /// `net.rs::build_inputs`/`net_ort.rs::build_ort_inputs`), waehrend der
+    /// `net.rs::build_inputs`), waehrend der
     /// Flat-Block ab `features::NUM_PLANES_VALUES` gelesen wird. Ein
     /// 77-Kanal-Altmodell sieht dadurch Wert fuer Wert dieselben Eingaben
     /// wie vorher und spielt bitgleich weiter; das v22-Training benutzt 79.

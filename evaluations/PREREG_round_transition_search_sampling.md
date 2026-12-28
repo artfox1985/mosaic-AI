@@ -2446,3 +2446,5 @@ weniger ueberlaeuft. Gegenposten: Mehrfarbige Felder -0,38.
 **Folgen:** Fahrplan 36c DURCH; 18.11 (884 + Kaltstart) bleibt und ist jetzt gedeckt; b07 ist Kandidat 1 fuer
 die Champion-Kanten; die Encoder-Kosten sind erneut belegt (12,0-12,4 s je Partie gegen 11,5 auf dem 794-Wheel,
 +4 bis +8 Prozent, unter der Schwelle). Bestand `docs/measured_runtimes.md`.
+
+Blatt-Variante B (Knopf und Spec-Feld `round_transition_leaf`, par.17.9 negativ): aus der Engine zurueckgebaut 2026-12-28.
