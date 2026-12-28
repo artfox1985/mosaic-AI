@@ -100,6 +100,16 @@ class ArenaSimsTest(unittest.TestCase):
         self.assertEqual(cgs.arena_start_sims(self.SPEC, 400), 565)
         self.assertEqual(cgs.arena_start_sims({}, 400), 400)
 
+    def test_round_factor_and_round_sims(self):
+        deep = {**self.SPEC, "round_sims_factor": [4, 3, 1, 1]}
+        stone = {"valid_moves": [{"type": "stone"}]}
+        self.assertEqual([self.sims(spec=deep, rnd=r, **stone) for r in range(1, 6)], [2260, 1695, 565, 565, 402])
+        self.assertEqual(cgs.arena_start_sims(deep, 400), 2260)
+        self.assertEqual(self.sims(spec=deep, phase="tiling"), 400)
+        per_round = {"round_net_sims": [100, 200, 300, 500], "round_sims_factor": [2, 1, 1, 1]}
+        self.assertEqual([self.sims(spec=per_round, rnd=r, **stone) for r in range(1, 5)], [200, 200, 300, 500])
+        self.assertEqual(cgs.arena_start_sims(per_round, 400), 200)
+
 
 class PlattDumpTest(unittest.TestCase):
     def test_fit_recovers_calibrated_and_overconfident_curves(self):

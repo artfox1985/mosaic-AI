@@ -767,6 +767,7 @@ fn search_config_off() -> SearchConfig {
         // par.5b: Bestand = Sims der Partie auch in Runde 5.
         r5_net_sims: None,
         round_net_sims: None,
+        round_sims_factor: ROUND_SIMS_FACTOR_OFF,
         node_kind_net_sims: None,
         pcr_cheap_node_kinds: false,
         tiling_value_select: false,

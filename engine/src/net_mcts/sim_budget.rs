@@ -56,14 +56,17 @@ pub(crate) fn r5_adjusted_base_sims(state: &GameState, base_sims: u32, search_co
 /// Knotenart ([`node_kind_of`] ueber `drafting_actions(state)`, also dieselbe
 /// Liste, die die Suche an der Wurzel sieht). Es hat Vorrang vor
 /// `round_net_sims`; ungesetzt wird `drafting_actions` nicht aufgerufen.
+/// Auf das Ergebnis kommt der Faktor der Runde ([`scale_sims_for_round`], Bestand 1).
 pub(crate) fn round_adjusted_base_sims(state: &GameState, base_sims: u32, search_config: &SearchConfig) -> u32 {
     if state.phase == Phase::Drafting && (1..=4).contains(&state.round_number) {
-        if let Some(per_kind) = search_config.node_kind_net_sims {
-            return per_kind.get(node_kind_of(&drafting_actions(state)));
-        }
-        if let Some(per_round) = search_config.round_net_sims {
-            return per_round[(state.round_number - 1) as usize];
-        }
+        let base = if let Some(per_kind) = search_config.node_kind_net_sims {
+            per_kind.get(node_kind_of(&drafting_actions(state)))
+        } else if let Some(per_round) = search_config.round_net_sims {
+            per_round[(state.round_number - 1) as usize]
+        } else {
+            base_sims
+        };
+        return scale_sims_for_round(state.round_number as u32, base, search_config);
     }
     r5_adjusted_base_sims(state, base_sims, search_config)
 }
@@ -116,10 +119,11 @@ pub(crate) fn start_placement_base_sims(base_sims: u32, search_config: &SearchCo
     if plays_prior_only(1, search_config) {
         return 0; // ohne Suche: `search_start_placement` nimmt dann den hoechsten Prior
     }
-    if let Some(per_kind) = search_config.node_kind_net_sims {
-        return per_kind.main;
-    }
-    search_config.round_net_sims.map_or(base_sims, |per_round| per_round[0])
+    let base = match search_config.node_kind_net_sims {
+        Some(per_kind) => per_kind.main,
+        None => search_config.round_net_sims.map_or(base_sims, |per_round| per_round[0]),
+    };
+    scale_sims_for_round(1, base, search_config)
 }
 
 /// Groesste Sim-Zahl, die die Spec-Felder DIESER Seite ueber die Basis hinaus
@@ -129,7 +133,8 @@ pub(crate) fn start_placement_base_sims(base_sims: u32, search_config: &SearchCo
 pub(crate) fn max_spec_override_sims(search_config: &SearchConfig) -> u32 {
     let rounds = search_config.round_net_sims.map_or(0, |r| r.into_iter().max().unwrap_or(0));
     let kinds = search_config.node_kind_net_sims.map_or(0, |k| NodeKind::ALL.iter().map(|&n| k.get(n)).max().unwrap_or(0));
-    search_config.r5_net_sims.unwrap_or(0).max(rounds).max(kinds)
+    let early = rounds.max(kinds).saturating_mul(max_round_sims_factor(search_config));
+    search_config.r5_net_sims.unwrap_or(0).max(early)
 }
 
 /// Der Loeser-Zug DIESER SEITE, sobald [`r5_solver_takes_over`] greift

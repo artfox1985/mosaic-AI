@@ -541,6 +541,14 @@ impl PyGame {
         // Route immer hiess). Wer erst aufdecken will, ruft vorher
         // `apply_dome_stack_stop`. Bei Tor aus No-Op.
         if crate::game::can_stop_draw_stack(&self.game.state) {
+            // Erst auf einem Klon pruefen: eine abgelehnte Wahl darf das Ziehen nicht beenden.
+            let mut trial = Game { state: self.game.state.clone() };
+            map_err(trial.apply_drafting(&Action::StopDrawStack))?;
+            let order = return_order.clone().unwrap_or_else(|| {
+                trial.state.pending_stack_draw.iter().map(|t| t.tile_id).filter(|&id| id != chosen_id).collect()
+            });
+            let choice = DrawFromStackMove { chosen_id, slot_row, slot_col, rotation: 0, return_order: order };
+            map_err(trial.apply_drafting(&Action::ChooseDrawStackSlot(choice)))?;
             map_err(self.log_and_apply(&Action::StopDrawStack, json!({ "type": "dome_stack_stop" })))?;
         }
         let return_order = match return_order {
@@ -1400,6 +1408,13 @@ impl PyGame {
                 // 2D-Pfad bitgleich.
                 if crate::self_play::s0_applies(&self.search_config, Some(net), &self.game.state) {
                     crate::self_play::resolve_tiling_step_s0(&self.game.state, pi, net, &self.search_config, &envelope)
+                } else if crate::self_play::round5_enumeration_applies(&self.search_config, &self.game.state) {
+                    // SR5 (Spec-Feld, Runde 5): derselbe Schritt wie in der Arena.
+                    crate::self_play::resolve_tiling_step_round5_enumeration(
+                        &self.game.state, pi, Some(net), &envelope,
+                        self.search_config.heuristic_variant, sc.net_tiling_tiebreak,
+                    )
+                    .0
                 } else {
                 best_first_step_exact_or_valued_envelope(
                     &self.game.state, pi, Some(&evaluator), &envelope, Some(&margin_evaluator),
@@ -1613,6 +1628,25 @@ mod tests {
         }
         assert!(pg.apply_dome_stack_choose(drawn[0], sr, sc, 0, Some(vec![drawn[1]])).is_ok());
         assert!(pg.game.state.pending_stack_draw.is_empty());
+    }
+
+    /// Review 2026-12-28 Nr. 12: eine abgelehnte Wahl beendet das Ziehen nicht (Stopp-Tor an).
+    #[test]
+    fn rejected_stack_choice_does_not_stop_the_draw() {
+        let mut pg = game_after_start_tiles(11);
+        let pi = pg.game.state.current_player;
+        pg.game.state.players[pi].score = 0;
+        pg.game.state.stack_stop_node = [true; crate::state::NUM_PLAYERS];
+        assert!(pg.apply_dome_stack_peek().is_ok());
+        assert!(pg.apply_dome_stack_peek().is_ok());
+        assert!(crate::game::can_stop_draw_stack(&pg.game.state), "Voraussetzung: Tor offen");
+        let drawn: Vec<usize> = pg.game.state.pending_stack_draw.iter().map(|t| t.tile_id).collect();
+        let taken = pg.game.state.players[pi].dome_grid.occupied_slots()[0];
+        let before = snapshot(&pg);
+        assert!(pg.apply_dome_stack_choose(drawn[0], taken.0, taken.1, 0, Some(vec![drawn[1]])).is_err());
+        assert_eq!(snapshot(&pg), before);
+        let (sr, sc) = pg.game.state.players[pi].dome_grid.empty_slots()[0];
+        assert!(pg.apply_dome_stack_choose(drawn[0], sr, sc, 0, Some(vec![drawn[1]])).is_ok());
     }
 
     /// Befund 2: Index ausserhalb, falsche Phase, platzierbare/leere Reihe und

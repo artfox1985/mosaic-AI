@@ -359,6 +359,9 @@ pub struct SearchConfig {
     /// ganzen Zahlen 1..1000000). BEWUSST OHNE Env-Knopf, Begruendung wie bei
     /// `r5_net_sims`.
     pub round_net_sims: Option<[u32; 4]>,
+    /// Faktor auf die Basis-Sims in Runde 1-4 (`round_sims_factor.rs`; Spec-Feld `round_sims_factor`,
+    /// OPTIONAL, vier ganze Zahlen 1..64; fehlt es, ueberall 1 = Bestand). OHNE Env-Knopf.
+    pub round_sims_factor: [u32; 4],
     /// Sim-Zahl der NETZSUCHE DIESER SEITE je KNOTENART in Runde 1-4
     /// (`PREREG_entity_search_generations.md` par.4d, Arm R2). `None` =
     /// Bestand. `Some(s)` ersetzt im Drafting der Runden 1-4 die BASIS-Sims
@@ -706,6 +709,7 @@ impl SearchConfig {
             r5_net_sims: None,
             // KEIN Env-Knopf (par.4d): nur ueber das Spec-Feld, sonst Bestand.
             round_net_sims: None,
+            round_sims_factor: ROUND_SIMS_FACTOR_OFF,
             // KEIN Env-Knopf (par.4d Arm R2): nur ueber das Spec-Feld.
             node_kind_net_sims: None,
             // KEIN Env-Knopf (par.6b Nachtrag): nur ueber das Spec-Feld.
@@ -807,6 +811,8 @@ impl SearchConfig {
             "r5_net_sims",
             // PREREG_entity_search_generations.md par.4d: Netz-Sims je Runde 1-4.
             "round_net_sims",
+            // PREREG_entity_early_round_depth.md: Faktor auf die Sims je Runde 1-4.
+            "round_sims_factor",
             // PREREG_entity_search_generations.md par.4d Arm R2: Netz-Sims je Knotenart.
             "node_kind_net_sims",
             // PREREG_entity_search_generations.md par.6b Nachtrag: Knotenart-Sims im PCR-Billigzweig.
@@ -1318,6 +1324,7 @@ impl SearchConfig {
                 Some(out)
             }
         };
+        let round_sims_factor = parse_round_sims_factor(path, obj.get("round_sims_factor"))?;
         // par.4d Arm R2: OPTIONAL, fehlt es, `None` (Bestand). Objekt mit genau
         // den fuenf Knotenarten, je ganze Zahl mit den Grenzen von `sims`.
         let node_kind_net_sims: Option<NodeKindSims> = match obj.get("node_kind_net_sims") {
@@ -1615,6 +1622,7 @@ impl SearchConfig {
             r5_solver_node_budget,
             r5_net_sims,
             round_net_sims,
+            round_sims_factor,
             node_kind_net_sims,
             pcr_cheap_node_kinds,
             tiling_value_select,

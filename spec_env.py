@@ -150,6 +150,8 @@ UNMAPPED_ON_PURPOSE = {
     # PREREG_entity_search_generations.md par.4d (2026-12-01, Ast R): Netz-Sims je Runde 1-4,
     # je Seite, ohne Env-Knopf aus demselben Grund wie r5_net_sims.
     "round_net_sims": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
+    # PREREG_entity_early_round_depth.md (2026-12-27): Faktor auf die Sims je Runde 1-4, je Seite.
+    "round_sims_factor": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
     # PREREG_entity_search_generations.md par.4d Arm R2 (2026-12-01): Netz-Sims je Knotenart
     # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
     "node_kind_net_sims": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",

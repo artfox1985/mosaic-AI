@@ -19,6 +19,13 @@ pub(crate) fn s0_applies(cfg: &crate::net_mcts::SearchConfig, net: Option<&Net>,
     net.is_some() && cfg.tiling_value_select && (1..=4).contains(&state.round_number)
 }
 
+/// Gilt SR5 (`round5_tiling_enumeration`) fuer diesen Zustand? Dasselbe Tor wie im
+/// Arena-Pfad (`tiling_step.rs`): Feld gesetzt, ab Runde 5, kein Netz noetig. Der Schritt
+/// selbst ist [`resolve_tiling_step_round5_enumeration`].
+pub(crate) fn round5_enumeration_applies(cfg: &crate::net_mcts::SearchConfig, state: &GameState) -> bool {
+    cfg.round5_tiling_enumeration && state.round_number >= 5
+}
+
 /// S0-Schritt fuer `pi`. Nur aufrufen, wenn [`s0_applies`] gilt. Ohne
 /// Bestandsvergleich (`compare_stock` false): der Vergleich ist reine Diagnose
 /// der Arena und entscheidet nie.

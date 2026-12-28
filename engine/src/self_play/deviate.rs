@@ -329,6 +329,11 @@ pub(super) fn deviation_candidates_from<R: Rng + ?Sized>(
 /// `drafting_actions`) und UEBERSPRINGT den Kandidaten, statt die Partie zu
 /// reissen.
 ///
+/// Bewertet wird in EINER Welt aus Sicht von `player`: der Klon wird einmal determinisiert
+/// (`determinize_hidden_information_for`, derselbe Rumpf wie an der Suchwurzel), dann laufen alle Kandidaten darauf.
+/// Sonst saehe das Netz ein verdecktes Bonusplaettchen oder die oberste Stapelplatte, sobald ein Kandidat sie aufdeckt
+/// (Review 2026-12-28 Nr. 2). Gemischt wird NACH der Kandidatenziehung, die Kandidaten bleiben also dieselben.
+///
 /// `want` wird auf `>= 2` angehoben: `deviate_candidates` laesst kleinere
 /// Werte gar nicht erst durch, aber die Funktion soll auch bei direktem
 /// Aufruf nicht in die "ein Kandidat ist automatisch der beste"-Entartung
@@ -376,10 +381,12 @@ pub(super) fn deviation_best_action<R: Rng + ?Sized>(
         return None;
     }
     let candidates = deviation_candidates_from(pool, want.max(2), rng);
+    let mut world = state.clone();
+    crate::net_mcts::determinize_hidden_information_for(&mut world, player, rng);
     let mut best: Option<(f64, Action)> = None;
     for a in candidates {
         let mut probe = Game {
-            state: state.clone(),
+            state: world.clone(),
         };
         if apply_chosen_action(&mut probe, a.clone()).is_err() {
             continue;

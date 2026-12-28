@@ -198,6 +198,14 @@ pub(crate) fn choose_tiling_step_json(
         Some(n) if crate::self_play::s0_applies(search_config, net, &state) => {
             crate::self_play::resolve_tiling_step_s0(&state, pi, n, search_config, &envelope)
         }
+        // SR5: dasselbe Tor wie in der Arena, aus der Spec DIESER Seite.
+        _ if crate::self_play::round5_enumeration_applies(search_config, &state) => {
+            crate::self_play::resolve_tiling_step_round5_enumeration(
+                &state, pi, net, &envelope,
+                search_config.heuristic_variant, search_config.net_tiling_tiebreak,
+            )
+            .0
+        }
         _ => crate::self_play::resolve_tiling_step_with_variant(
             &state, pi, net, &envelope,
             search_config.heuristic_variant,
@@ -733,6 +741,13 @@ impl RefereeGame {
                             crate::self_play::resolve_tiling_step_s0(
                                 &self.game.state, pi, n, c, &crate::envelope::EnvelopeTilingParams::OFF,
                             )
+                        }
+                        (_, Some(c)) if crate::self_play::round5_enumeration_applies(c, &self.game.state) => {
+                            crate::self_play::resolve_tiling_step_round5_enumeration(
+                                &self.game.state, pi, net, &crate::envelope::EnvelopeTilingParams::OFF,
+                                c.heuristic_variant, tiebreak,
+                            )
+                            .0
                         }
                         _ => resolve_tiling_step_tiebreak(&self.game.state, pi, net, tiebreak),
                     };

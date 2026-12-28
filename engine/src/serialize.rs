@@ -1140,16 +1140,14 @@ fn serialize_chippable_tiling_rows(state: &GameState) -> Value {
 //
 // 3) Nicht exakt rekonstruierbare, aber für die Sucheinstiegs-KORREKTHEIT
 //    (Root-Legalität) unschädliche Näherungen -- jede einzeln geprüft:
-//    - `dome_tiles_placed_this_round`: nicht direkt serialisiert, nur der
-//      fertige `can_place_dome_tile()`-Bool (`"can_place_dome"`). Da die
-//      einzige Fallunterscheidung `< DOME_TILES_PER_ROUND` (2) ist, reproduziert
-//      0 (falls `can_place_dome=true`) bzw. `DOME_TILES_PER_ROUND` (falls
-//      `false`) die WURZEL-Legalität exakt. Erst bei einer tatsächlichen
-//      Zwischenzahl 1 UND einer weiteren simulierten Kuppel-Platzierung
-//      DERSELBEN Runde tiefer im Suchbaum kann das um höchstens 1 Platzierung
-//      zu großzügig sein -- geprüft (game.rs::validate_dome_move/
-//      generate_dome_moves lesen `dome_tiles_placed_this_round` ausschließlich
-//      über diesen einen Schwellenwert-Vergleich).
+//    - `dome_tiles_placed_this_round`: SEIT 2026-12-28 KEINE Luecke mehr. Nicht
+//      direkt serialisiert, aber gleich `player_tokens_used` (`"tokens_used"`):
+//      `use_player_token` wird nur an den zwei Stellen gerufen, die auch
+//      `register_dome_placement` rufen (`game.rs`), und beide Zaehler werden
+//      gemeinsam zurueckgesetzt (`board.rs::reset_dome_placements`). Vorher
+//      stand hier 0 fuer "darf noch legen": aus einer gelegten Platte wurde
+//      keine, und die Suche konnte im Baum eine Platte zu viel planen
+//      (Review 2026-12-28 Nr. 5).
 //    - `tiled_max_row`: SEIT 2026-09-13 KEINE Luecke mehr -- das Feld steht im
 //      Record (`serialize_player`) und wird in `player_from_json` gelesen,
 //      Default -1 nur noch fuer Alt-Records ohne das Feld.
@@ -1382,10 +1380,8 @@ pub(crate) fn player_from_json(v: &Value) -> Result<PlayerBoard, String> {
         None => Vec::new(),
     };
     let start_placed = get_bool(v, "start_placed")?;
-    let can_place_dome = get_bool(v, "can_place_dome")?;
-    // s.o. Kategorie 3: 0/DOME_TILES_PER_ROUND reproduziert die aktuelle
-    // Wurzel-Legalität exakt (einzige Fallunterscheidung ist der Schwellenwert).
-    let dome_tiles_placed_this_round = if can_place_dome { 0 } else { DOME_TILES_PER_ROUND };
+    // s.o. Kategorie 3: Platten und Marken zaehlen immer gemeinsam hoch, die Marken stehen im Record.
+    let dome_tiles_placed_this_round = player_tokens_used.min(DOME_TILES_PER_ROUND);
     // P.14 (`PREREG_stack_top_feature.md` par.15): seit 2026-09-13 schreibt
     // `serialize_player` das Feld, also wird es hier auch GELESEN. Fehlt es
     // (aeltere Records, Frontend-JSON), bleibt der bisherige Default -1 --
@@ -2902,6 +2898,21 @@ mod json_to_state_exact_tests {
                 Ok(Ok(())) => panic!("{what}: haette abgewiesen werden muessen"),
                 Err(_) => panic!("{what}: Panic statt Err"),
             }
+        }
+    }
+
+    /// Review 2026-12-28 Nr. 5: auch das grobe JSON gibt die Zahl der in dieser Runde gelegten Platten exakt zurueck.
+    #[test]
+    fn coarse_roundtrip_keeps_the_number_of_placed_dome_tiles() {
+        for placed in 0..=2u32 {
+            let mut rng = StdRng::seed_from_u64(78);
+            let mut state = crate::state::setup_new_game(names(), 0, &mut rng);
+            for _ in 0..placed {
+                state.players[1].register_dome_placement().unwrap();
+                state.players[1].use_player_token(1).unwrap();
+            }
+            let rebuilt = json_to_state(&state_to_json(&state, true), &mut rng).expect("Roundtrip");
+            assert_eq!(rebuilt.players[1].dome_tiles_placed_this_round, placed);
         }
     }
 

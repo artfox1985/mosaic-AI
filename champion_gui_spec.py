@@ -39,6 +39,7 @@ SIDE_FIELDS = (
     "r5_solver_node_budget",
     "r5_net_sims",
     "round_net_sims",
+    "round_sims_factor",
     "node_kind_net_sims",
     "pcr_cheap_node_kinds",
     "tiling_value_select",
@@ -135,22 +136,30 @@ def node_kind(st: dict) -> str:
 
 def arena_sims(st: dict, spec: dict, base_sims: int) -> int:
     """Sims dieses Netz-Entscheids wie in der Arena (`sim_budget.rs::round_adjusted_base_sims`):
-    Runde 1-4 nach Knotenart (`node_kind_net_sims`), Runde 5 `r5_net_sims`, sonst `base_sims`.
+    Runde 1-4 nach Knotenart (`node_kind_net_sims`) oder Runde (`round_net_sims`), mal `round_sims_factor`; Runde 5 `r5_net_sims`, sonst `base_sims`.
 
     Noetig, weil die Einstiege `ai_step_net_json`/`ai_debug_net_json` (py.rs) diese Spec-Felder
     NICHT einrechnen; dort spielte jeder Knoten mit dem uebergebenen Wert."""
     if st.get("phase") != "drafting":
         return base_sims
     if (st.get("round") or 1) <= 4:
-        return int((spec.get("node_kind_net_sims") or {}).get(node_kind(st), base_sims))
+        base = (spec.get("node_kind_net_sims") or {}).get(node_kind(st))
+        return _early_round_sims(spec, st.get("round") or 1, base, base_sims)
     if spec.get("r5_net_solver") == 0 and spec.get("r5_net_sims"):
         return int(spec["r5_net_sims"])
     return base_sims
 
 
+def _early_round_sims(spec: dict, rnd: int, kind_sims: int | None, base_sims: int) -> int:
+    """Runde 1-4: Knotenart vor `round_net_sims` vor Basis, mal `round_sims_factor`."""
+    if kind_sims is None:
+        kind_sims = (spec.get("round_net_sims") or [base_sims] * 4)[rnd - 1]
+    return int(kind_sims) * int((spec.get("round_sims_factor") or [1] * 4)[rnd - 1])
+
+
 def arena_start_sims(spec: dict, base_sims: int) -> int:
-    """Startsetzung wie `sim_budget.rs::start_placement_base_sims`: `main` der Spec, sonst Basis."""
-    return int((spec.get("node_kind_net_sims") or {}).get("main", base_sims))
+    """Startsetzung wie `sim_budget.rs::start_placement_base_sims`: `main` der Spec, sonst Basis, mal Faktor der Runde 1."""
+    return _early_round_sims(spec, 1, (spec.get("node_kind_net_sims") or {}).get("main"), base_sims)
 
 
 def apply_entity_runtime_env(spec: dict, environ=None) -> list[str]:

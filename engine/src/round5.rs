@@ -312,24 +312,16 @@ fn hidden_chip_factories(state: &GameState) -> Vec<usize> {
         .collect()
 }
 
-/// Die Manufaktur, deren Chip beim Uebergang `parent` → `child` NEU aufgedeckt
-/// wurde. `None`, wenn keine -- und ebenso bei mehr als einer: eine Drafting-
-/// Aktion raeumt genau eine Manufaktur leer, mehrere gleichzeitig waeren ein
-/// unerwarteter Zustand, und der wird lieber unbehandelt gelassen als still
-/// falsch modelliert.
-fn newly_revealed(parent: &GameState, child: &GameState) -> Option<usize> {
+/// Die Manufakturen, deren Chip beim Uebergang `parent` → `child` NEU aufgedeckt wurde. Meist hoechstens eine; Aktion C
+/// kann zwei zugleich leeren (Review 2026-12-28 Nr. 4: dieser Fall lief vorher mit den wahren Chips weiter).
+fn newly_revealed(parent: &GameState, child: &GameState) -> Vec<usize> {
     let n = parent.factories.len().min(child.factories.len());
-    let mut found: Option<usize> = None;
-    for i in 0..n {
-        let was_hidden = parent.factories[i].bonus_chip.is_some() && !parent.factories[i].bonus_chip_revealed;
-        if was_hidden && child.factories[i].bonus_chip_revealed {
-            if found.is_some() {
-                return None;
-            }
-            found = Some(i);
-        }
-    }
-    found
+    (0..n)
+        .filter(|&i| {
+            let p = &parent.factories[i];
+            p.bonus_chip.is_some() && !p.bonus_chip_revealed && child.factories[i].bonus_chip_revealed
+        })
+        .collect()
 }
 
 /// Nachfolge-Zustaende einer Aktion mit ihren Wahrscheinlichkeiten
@@ -357,41 +349,50 @@ fn action_outcomes(parent: &GameState, a: &Action, child: GameState, chance: boo
     if !chance {
         return vec![(1.0, child)];
     }
-    let f = match newly_revealed(parent, &child) {
-        Some(f) => f,
-        None => return vec![(1.0, child)],
-    };
-    let hidden = hidden_chip_factories(parent);
-    if hidden.len() <= 1 {
+    let revealed = newly_revealed(parent, &child);
+    let mut hidden = hidden_chip_factories(parent);
+    if revealed.is_empty() || hidden.len() <= 1 {
         return vec![(1.0, child)];
     }
 
-    // (Farben, Vielfachheit, ein Quell-Index mit diesen Farben)
-    let mut groups: Vec<(Vec<crate::tile::TileColor>, usize, usize)> = Vec::new();
-    for &i in &hidden {
-        let colors = match parent.factories[i].bonus_chip.as_ref() {
-            Some(c) => c.colors.clone(),
-            None => continue,
-        };
-        match groups.iter_mut().find(|(c, _, _)| *c == colors) {
-            Some((_, count, _)) => *count += 1,
-            None => groups.push((colors, 1, i)),
+    // Aufgedeckte Manufakturen der Reihe nach belegen; jede weitere zieht aus dem dann noch verdeckten Rest.
+    let mut worlds: Vec<(f64, GameState)> = vec![(1.0, parent.clone())];
+    for &f in &revealed {
+        let total = hidden.len() as f64;
+        let mut next: Vec<(f64, GameState)> = Vec::new();
+        for (weight, world) in &worlds {
+            // (Farben, Vielfachheit, ein Quell-Index mit diesen Farben)
+            let mut groups: Vec<(Vec<crate::tile::TileColor>, usize, usize)> = Vec::new();
+            for &i in &hidden {
+                let colors = match world.factories[i].bonus_chip.as_ref() {
+                    Some(c) => c.colors.clone(),
+                    None => continue,
+                };
+                match groups.iter_mut().find(|(c, _, _)| *c == colors) {
+                    Some((_, count, _)) => *count += 1,
+                    None => groups.push((colors, 1, i)),
+                }
+            }
+            for (_, count, src) in &groups {
+                let mut p = world.clone();
+                if *src != f {
+                    let at_f = p.factories[f].bonus_chip.take();
+                    let at_src = p.factories[*src].bonus_chip.take();
+                    p.factories[f].bonus_chip = at_src;
+                    p.factories[*src].bonus_chip = at_f;
+                }
+                next.push((weight * (*count as f64 / total), p));
+            }
         }
+        worlds = next;
+        hidden.retain(|&i| i != f);
     }
 
-    let total = hidden.len() as f64;
-    let mut out: Vec<(f64, GameState)> = Vec::with_capacity(groups.len());
-    for (_, count, src) in &groups {
-        let mut p = parent.clone();
-        if *src != f {
-            let at_f = p.factories[f].bonus_chip.take();
-            let at_src = p.factories[*src].bonus_chip.take();
-            p.factories[f].bonus_chip = at_src;
-            p.factories[*src].bonus_chip = at_f;
-        }
+    let mut out: Vec<(f64, GameState)> = Vec::with_capacity(worlds.len());
+    for (weight, p) in worlds {
         let mut g = Game { state: p };
         if g.apply_drafting(a).is_ok() {
-            out.push((*count as f64 / total, g.state));
+            out.push((weight, g.state));
         }
     }
 
@@ -1193,6 +1194,46 @@ mod tests {
             // 4 verdeckte Chips mit 4 verschiedenen Farben -> hoechstens 4 Zweige
             assert!(c.outcomes.len() <= 4, "mehr Zweige als verdeckte Chips");
         }
+    }
+
+    /// Review 2026-12-28 Nr. 4: leert Aktion C zwei Manufakturen zugleich, verzweigt der Zug ueber alle geordneten
+    /// Paare (4 * 3 bei vier verschiedenen Chips), und die wahre Belegung ist an den Ausgaengen nicht ablesbar.
+    #[test]
+    fn two_simultaneous_reveals_branch_over_all_ordered_pairs() {
+        use crate::tile::TileColor::*;
+        let mut s = round5_state_with_imminent_reveal(12);
+        for f in s.factories.iter_mut().take(2) {
+            f.sun_tiles.clear();
+            f.moon_stacks = vec![vec![Rot]];
+        }
+        let double_reveals = |st: &GameState| -> Vec<Vec<String>> {
+            ordered_children(st, true)
+                .into_iter()
+                .filter(|c| c.outcomes[0].1.factories[..2].iter().all(|f| f.bonus_chip_revealed))
+                .map(|c| {
+                    let mut seen: Vec<String> = c
+                        .outcomes
+                        .iter()
+                        .map(|(w, g)| {
+                            let chip = |i: usize| g.factories[i].bonus_chip.as_ref().map(|b| b.colors.clone());
+                            format!("{w:.6} {:?} {:?}", chip(0), chip(1))
+                        })
+                        .collect();
+                    seen.sort();
+                    seen
+                })
+                .collect()
+        };
+        let before = double_reveals(&s);
+        assert!(!before.is_empty(), "keine doppelte Aufdeckung erreicht, Test waere wertlos");
+        assert!(before.iter().all(|o| o.len() == 12), "erwartet 12 Ausgaenge je Zug");
+        let moved = s.factories[0].bonus_chip.take();
+        s.factories[0].bonus_chip = s.factories[3].bonus_chip.take();
+        s.factories[3].bonus_chip = moved;
+        let (mut a, mut b) = (before, double_reveals(&s));
+        a.sort();
+        b.sort();
+        assert_eq!(a, b, "die wahre Belegung darf die Ausgaenge nicht veraendern");
     }
 
     #[test]

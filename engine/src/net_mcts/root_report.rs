@@ -48,8 +48,9 @@ pub struct RootValueDebug {
     /// bereits auf Ego-Perspektive gedreht (positiv = Vorteil für den
     /// ziehenden Spieler). 0.0, wenn `FLOOR_SHAPING_WEIGHT=0` (Feature aus).
     pub floor_shift: f64,
-    /// `(blended_utility + floor_shift)`, geklammert auf [0,1] -- identisch
-    /// zum tatsächlichen `leaf_value[ego]` der Wurzel.
+    /// Der tatsächliche `leaf_value[ego]` der Wurzel, also der Wert, mit dem gesucht wird. Mit
+    /// `two_pass_symmetric` mittelt er zwei Netz-Pässe und weicht dann von `blended_utility + floor_shift`
+    /// (ein Pass) ab.
     pub final_value: f64,
 }
 
@@ -79,6 +80,7 @@ pub(super) fn compute_root_value_debug(
     net_value: Option<&Net>,
     state: &GameState,
     floor_shaping_w: f64,
+    root_leaf_value: [f64; 2],
 ) -> RootValueDebug {
     let net = net_value.unwrap_or(net_policy);
     let feats = crate::features::features_for_net(net, state);
@@ -110,7 +112,7 @@ pub(super) fn compute_root_value_debug(
     } else {
         floor_shaping_w * floor_shaping_delta_ego(state, state.current_player, opp_bias).tanh()
     };
-    let final_value = (blended_utility + floor_shift).clamp(0.0, 1.0);
+    let final_value = root_leaf_value[state.current_player];
     RootValueDebug {
         raw_value,
         points_forecast,

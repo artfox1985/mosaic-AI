@@ -59,6 +59,7 @@ mod prior_player;
 mod reuse;
 mod root_report;
 mod round_estimates;
+mod round_sims_factor;
 mod score_utility;
 mod search_config;
 mod sim_budget;
@@ -80,6 +81,7 @@ pub(crate) use prior_player::*;
 pub use reuse::*;
 pub use root_report::*;
 pub use round_estimates::*;
+pub(crate) use round_sims_factor::*;
 pub use score_utility::*;
 pub use search_config::*;
 pub(crate) use sim_budget::*;
@@ -679,7 +681,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
 
     if let Some(t) = trace.as_deref_mut() {
         t.determinize_active = DETERMINIZE_ROOT_HIDDEN_INFO;
-        t.root_value = Some(compute_root_value_debug(net_policy, net_value, &nodes[0].state, search_config.floor_shaping_w));
+        t.root_value = Some(compute_root_value_debug(net_policy, net_value, &nodes[0].state, search_config.floor_shaping_w, nodes[0].leaf_value));
     }
 
     // Tree Reuse (`PREREG_tree_reuse.md` par.2): die Wurzel wird FRISCH
