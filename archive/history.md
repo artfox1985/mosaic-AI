@@ -24637,3 +24637,5 @@ Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite,
   s2, die g5 nicht braucht, dazu `g1-b58-g3-*`) und 73 Caches und Nebendateien des g4-Trainings (8,4 GB). Alle Partien und 70 der 73 Caches groessengleich im
   Snapshot `9a916abc`; die drei `.h5` `.cache_g4_26k`, `.cache_g4_redraw`, `.cache_window_entity_g4_seed1` sind nicht gesichert, aber aus den Partien neu
   berechenbar. Wer eine g4-Zelle nachtrainiert, holt die Partien zuerst aus dem Snapshot. Die Sonde `foreign_position_baseline.py` findet Stufe F2 lokal nicht mehr.
+- **Verwaiste Cache-Bloecke geloescht (Nutzer 2026-12-28: *"verwaiste Cache-Blöcke auch löschen"*):** 7.267 von 15.901 `.filecache_*.h5` (2,9 GB), deren
+  Quelldatei nicht mehr in `data/` liegt, alle aus den Klassen der Liste 3; 8.634 bleiben. `.h5` ist nicht im Backup; neu berechenbar aus den gesicherten Partien.
