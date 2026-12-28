@@ -446,3 +446,12 @@ den `_plate_points`/`arena_columns_`-Artefakten. **Verdikt nach der Leseregel (g
 Erzeugung spielt Runde 5 ab v35 mit 400 R5-Sims** (Netz), Kosten +19,2 % je Partie gegen @100 (par.6g).
 Die Reihe ist damit vollstaendig: Netz statt Loeser an beiden Betriebspunkten, am Erzeugungspunkt 400
 gegen 100 (par.6f) und gegen 200 (hier) besser, 800 im Self-Play flach (par.6e).
+
+## Nachtrag 2026-12-28: Löser-Seite sah bei doppelter Aufdeckung die wahren Chips
+
+Seit dem Einbau der Zufallsknoten (`efeca361`, 2026-08-10) gab `round5.rs::newly_revealed` bei zwei gleichzeitig
+aufgedeckten Manufakturen nichts zurück; der Löser rechnete diesen Zug dann mit den wahren Chips weiter
+(Review 2026-12-28 Nr. 4, Korrektur in Commit `d9e80110`). Die Löser-Seite der Messungen oben
+hatte damit an solchen Stellen mehr Information als erlaubt. Das Verdikt "Netz spielt Runde 5 besser" wird dadurch
+nicht schwächer. Wie oft der Fall in den damaligen Arenen vorkam, ist nicht gezählt. Fundstelle mit Beispiel:
+`PREREG_r5_exact_endgame.md` par.3.
