@@ -35,10 +35,9 @@ fn s0_step_equals_arena_value_select_step() {
     let mut cfg = crate::net_mcts::SearchConfig::from_env();
     cfg.tiling_value_select = true;
     assert!(s0_applies(&cfg, Some(&net), &state), "Stellung liegt in Runde 2");
-    let env = crate::envelope::EnvelopeTilingParams::OFF;
-    let via_config = resolve_tiling_step_s0(&state, pi, &net, &cfg, &env);
+    let via_config = resolve_tiling_step_s0(&state, pi, &net, &cfg);
     let (via_arena, d) = resolve_tiling_step_value_select(
-        &state, pi, &net, &env, cfg.heuristic_variant, cfg.net_tiling_tiebreak, true,
+        &state, pi, &net, cfg.heuristic_variant, cfg.net_tiling_tiebreak, true,
     );
     assert!(d.completions >= 1, "die Aufzaehlung hat Abschluesse");
     assert_eq!(via_config, via_arena, "compare_stock aendert den Schritt nie");

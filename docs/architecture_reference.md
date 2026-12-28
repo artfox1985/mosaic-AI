@@ -21,10 +21,8 @@ gefehlt: die Kanalzahl war beim Uebertrag ueberholt (siehe unten).
   VOR dem Tiling (`ROUND_TRANSITION_SAMPLING = false`, net_mcts.rs:95). Kein
   Stein wird im Baum gelegt; das Tiling erreicht die Suche nur ueber das Netz
   (Eingaben: gebundene Reihen, annehmende Zellen, `solve_round_final_score`
-  je Spieler als Punkt-Schaetzer mit greedy Chips, features.rs:690) und ueber
-  die K3-P-Projektion fuer die Huelle. Ausnahme Runde 5 (exakter Loeser samt
-  Endwertung). Das ist der bekannte Schwachpunkt hinter K3-P (par.9 der
-  Einhuellenden-Prereg: H im Draft-Baum konstant) und Gegenstand von
+  je Spieler als Punkt-Schaetzer mit greedy Chips, features.rs:690). Ausnahme
+  Runde 5 (exakter Loeser samt Endwertung). Das ist Gegenstand von
   `PREREG_round_transition_search_sampling.md` (par.7: Aufspaltung in
   deterministisches Tiling im Blatt gegen Neubefuellungs-Sampling).
   **Mit Knopf ST gilt "kein Stein wird im Baum gelegt" NICHT mehr** (Spec-Feld
@@ -334,8 +332,8 @@ Kern-Felder (`states`, `policies`, `masks`, `values_wdl`, `wdl_outcome`,
   liefert bei Serialisierungsfehler `"{}"` (self_play.rs:4607/4666).
 - **Zwei verschiedene `w`, zwei verschiedene Messungen** (Klarstellung
   2026-08-27): das ROUTING-Gewicht der Huelle auf den Ownership-Marginalen im
-  Tiling-Loeser (Verbraucherseite) ist NICHT das Trainings-Loss-Gewicht
-  `OWNERSHIP_WEIGHT` / `--ownership-weight`.
+  Tiling-Loeser (Verbraucherseite, zurueckgebaut 2026-12-28) ist NICHT das
+  Trainings-Loss-Gewicht `OWNERSHIP_WEIGHT` / `--ownership-weight`.
 - **Das endgame-Ziel ist `root_q` in der R5-Drafting-Zone**
   (corpus_dataset.py:1000-1012), und `root_q` schreibt nur der
   `NetSelfPlayAgent` (self_play.rs:1324). Ein Heuristik-Korpus traegt es

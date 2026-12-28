@@ -403,12 +403,12 @@ fn eval_states_as_leaves<R: Rng + ?Sized>(
         } else {
             (0..n).map(|_| None).collect()
         };
-        for ((state, (logits, value, moon, points, opp_points, ownership)), other_pass) in
+        for ((state, (logits, value, moon, points, opp_points, _ownership)), other_pass) in
             chunk.into_iter().zip(outputs).zip(other_outputs)
         {
             let cand = node_from_net_outputs(
                 net_policy, None, state, node.parent, None, 0.0, node.player_who_acted, true,
-                logits, value, moon, points, opp_points, ownership, other_pass, rng, leaf_cfg,
+                logits, value, moon, points, opp_points, other_pass, rng, leaf_cfg,
             );
             visit(cand);
         }

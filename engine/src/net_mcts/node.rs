@@ -80,7 +80,7 @@ pub(super) struct Node {
     pub(super) own_value_sum: f64,
     /// Zweiter Wurzelwert (`PREREG_entity_g2_window.md` par.7,
     /// `PREREG_entity_search_generations.md` par.4j): P(Sieg) des Blatts JE
-    /// SPIELER ohne jede Zustands-Korrektur (Strafleiste, Huelle, K4, K6,
+    /// SPIELER ohne jede Zustands-Korrektur (Strafleiste, K4, K6,
     /// Plattenterme) und ohne Kalibrierung, Quelle [`leaf_win_prob`]. Nur
     /// Buchhaltung: beeinflusst keine Zugwahl und kein Policy-Ziel.
     pub(super) win_p_leaf: [f64; 2],
@@ -462,9 +462,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
     // Task #28: `_ex`-Varianten statt `eval`/`eval_pair` -- lesen zusaetzlich
     // den optionalen `opp_points`-Kopf (leer bei jedem Netz ohne den Kopf),
     // sonst BYTE-IDENTISCH (gleiche Extraktion von logits/value/moon/points).
-    // Ownership-Verbraucher Teil 1: `ownership` kommt IMMER aus dem
-    // Mover-Pass (deckt beide Spielerhaelften ab, siehe `net_leaf_eval`).
-    let (logits, value, moon, points, opp_points, ownership, other_pass) = if same_net {
+    let (logits, value, moon, points, opp_points, other_pass) = if same_net {
         // Unveraendert gegenueber vor Task #88 (Paritaets-Codepfad).
         let net = net_policy;
         let feats = crate::profiling::timed(crate::profiling::note_features_ns, || {
@@ -486,7 +484,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
             // Produktions-Stand) -- die eigentliche Ziel-Stelle der
             // Verschraenkung.
             let (
-                (logits, value, moon, points, opp_points, ownership),
+                (logits, value, moon, points, opp_points, _ownership),
                 (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
             ) = match try_batched_pair_ex(net, &feats, &other_feats, points_utility_w()) {
                 Some(pair) => pair,
@@ -500,17 +498,17 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
                     })
                 }),
             };
-            (logits, value, moon, points, opp_points, ownership, Some((o_value, o_points, o_opp_points)))
+            (logits, value, moon, points, opp_points, Some((o_value, o_points, o_opp_points)))
         } else {
             // Task #81: Batch=1.
-            let (logits, value, moon, points, opp_points, ownership) =
+            let (logits, value, moon, points, opp_points, _ownership) =
                 crate::profiling::timed_net_eval(1, || {
                     net.eval_ex(&feats).unwrap_or_else(|_| {
                         note_net_eval_failure(); // A1
                         (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())
                     })
                 });
-            (logits, value, moon, points, opp_points, ownership, None)
+            (logits, value, moon, points, opp_points, None)
         }
     } else {
         // Task #88 Hybrid-Pfad: Policy/Moon von `net_policy` (EIN Batch=1-
@@ -538,7 +536,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
             let feats_value = crate::features::features_for_net(net_value, &state);
             let other_feats_value = crate::features::features_for_net_other_view(net_value, &flipped);
             let (
-                (_v_logits, value, _v_moon, points, opp_points, ownership),
+                (_v_logits, value, _v_moon, points, opp_points, _ownership),
                 (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
             ) = crate::profiling::timed_net_eval(2, || {
                 net_value.eval_pair_ex(&feats_value, &other_feats_value).unwrap_or_else(|_| {
@@ -549,22 +547,22 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
                     )
                 })
             });
-            (logits, value, moon, points, opp_points, ownership, Some((o_value, o_points, o_opp_points)))
+            (logits, value, moon, points, opp_points, Some((o_value, o_points, o_opp_points)))
         } else {
             let feats_value = crate::features::features_for_net(net_value, &state);
-            let (_v_logits, value, _v_moon, points, opp_points, ownership) = crate::profiling::timed_net_eval(1, || {
+            let (_v_logits, value, _v_moon, points, opp_points, _ownership) = crate::profiling::timed_net_eval(1, || {
                 net_value.eval_ex(&feats_value).unwrap_or_else(|_| {
                     note_net_eval_failure(); // A1
                     (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())
                 })
             });
-            (logits, value, moon, points, opp_points, ownership, None)
+            (logits, value, moon, points, opp_points, None)
         }
     };
 
     let mut node = node_from_net_outputs(
         net_policy, net_value, state, parent, action, prior, player_who_acted, terminal,
-        logits, value, moon, points, opp_points, ownership, other_pass, rng, search_config,
+        logits, value, moon, points, opp_points, other_pass, rng, search_config,
     );
     // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
     apply_tiling_leaf_enumeration(&mut node, net_policy, net_value, need_other_pass, rng, search_config);
@@ -602,12 +600,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
     // `opp_points`-Output -- `other_pass`s 3. Tupel-Element ist das
     // Gegenstueck aus der geflippten Perspektive.
     opp_points: Vec<f32>,
-    // Ownership-Verbraucher Teil 1: rohe Kopf-LOGITS des Mover-Passes
-    // (`[0:36]` ich, `[36:72]` Gegner; 140 breit bei Konjunktions-Netzen,
-    // der Verbraucher liest nur die ersten 72). Leer bei jedem Netz ohne den
-    // Kopf. Bewusst KEIN Gegenstueck in `other_pass` -- die Karte deckt
-    // beide Spielerhaelften schon ab.
-    ownership: Vec<f32>,
     other_pass: Option<(Vec<f32>, Vec<f32>, Vec<f32>)>,
     rng: &mut R,
     search_config: &SearchConfig,
@@ -769,50 +761,16 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
                 today_value[1] = (today_value[1] - shift).clamp(0.0, 1.0);
             }
 
-            // K3 (e), PREREG_geometric_envelope.md par.8.2: Huellen-Potential
-            // `C_HULL * tanh(w_e(Runde) * (H(Brett 0) - H(Brett 1)))`, reine
-            // Zustandsfunktion, Nullsumme, gleiche Bauform wie Floor- und
-            // Langreihen-Term. Bei `C_HULL == 0` (Default) KOMPLETT
-            // uebersprungen: byte-identisch. In Runde 5 ist `w_e = 0`
-            // (Auflage par.4.1: der exakte Loeser bekommt nichts).
-            let env_c = search_config.envelope_search_c;
-            if env_c != 0.0 {
-                // Projektions-Modus (par.8.7/8.9): 0 Raster, 1 Musterreihen,
-                // 2 Erreichbarkeit, 3 Ownership-Kopf (`ownership` = rohe Logits
-                // des Mover-Passes, ego = `state.current_player`).
-                // Huellenform (par.8.15 Teil B): 1 = Dreieck (Bestand, bitidentisch),
-                // 2 = plus zweite Zelle der Zeile 6. Ein ungueltiger Wert kann hier
-                // nicht ankommen (Spec-Parser und Env-Getter pruefen), der Fallback
-                // ist das Dreieck. K5 (special_tile_yield par.9): `special_row6_w`,
-                // bei 0 wird der Zweig uebersprungen. Zell-Knoepfe par.12c
-                // (`dead_cell_w` K3-D, `out_wild_w` Jokerfeld-Regel): sind
-                // BEIDE 0, wird ihr Zweig in `search_shift_state` gar nicht
-                // betreten -- bitidentisch.
-                let hull_form = crate::envelope::HullForm::from_u8(search_config.envelope_hull_form)
-                    .unwrap_or(crate::envelope::HullForm::Triangle);
-                let shift = crate::envelope::search_shift_state(
-                    &state, env_c, &search_config.envelope_profile, &ownership,
-                    search_config.envelope_projection_mode,
-                    search_config.envelope_flush_w,
-                    search_config.special_row6_w,
-                    hull_form,
-                    search_config.dead_cell_w,
-                    search_config.out_wild_w,
-                );
-                today_value[0] = (today_value[0] + shift).clamp(0.0, 1.0);
-                today_value[1] = (today_value[1] - shift).clamp(0.0, 1.0);
-            }
-
             // K4 (PREREG_round_estimate_leaf_term.md par.3, Skala par.4
             // Variante (a), eingetaktet par.6a): Rundenschaetzer-Differenz
             // `C_est * tanh((E(0) - E(1)) / B_est(Runde))`, reine
             // Zustandsfunktion, Nullsumme, geklammert -- DIESELBE Stelle im
-            // Blatt-Pfad wie von par.3 verlangt, direkt hinter dem K3-Term.
+            // Blatt-Pfad wie von par.3 verlangt.
             // Bei `C_est == 0` (Default) wird der Block KOMPLETT
             // uebersprungen: kein Solveraufruf, keine Rundung, bitidentisch
-            // (gleiche Zusage wie bei `envelope_search_c == 0`). In Runde 5
+            // (gleiche Zusage wie beim Langreihen-Term). In Runde 5
             // ist der Term 0 (par.3: dort rechnet der exakte Loeser samt
-            // Endwertung, dieselbe Auflage wie beim K3-Profil).
+            // Endwertung).
             let round_est_c = search_config.round_est_c;
             if round_est_c != 0.0 {
                 let shift = round_estimate_shift_state(
@@ -827,10 +785,10 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
             // K6 (PREREG_special_tile_yield.md par.13/par.13.1): Spezial-
             // Freischaltungs-Fortschritt `w * (U(0) - U(1)) / 18`, reine
             // Zustandsfunktion, Nullsumme, geklammert -- DIESELBE Stelle im
-            // Blatt-Pfad wie K3 und K4, direkt hinter dem K4-Term. Bei
+            // Blatt-Pfad wie K4, direkt hinter dem K4-Term. Bei
             // `w == 0` (Default) wird der Block KOMPLETT uebersprungen: keine
             // Fortschrittsrechnung, keine Rundung, bitidentisch (gleiche
-            // Zusage wie bei `envelope_search_c == 0` und `round_est_c == 0`).
+            // Zusage wie bei `round_est_c == 0`).
             // Kein Loeser und kein Netzaufruf -- `unlock_progress_beta` liest
             // nur das Brett.
             let special_unlock_w = search_config.special_unlock_w;

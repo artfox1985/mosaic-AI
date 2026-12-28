@@ -962,6 +962,20 @@ OPTIONAL_FLAG_FIELD_RE = re.compile(r'spec_flag\(\s*"([^"]+)"')
 OPTIONAL_PARSER_FIELD_RE = re.compile(r'parse_\w+\(\s*\w+\s*,\s*obj\.get\(\s*"([^"]+)"\s*\)\s*\)')
 
 
+# Zurueckgebaute Huellen-Felder: der Spec-Leser nimmt sie bei Gewicht 0 an
+# (`net_mcts/removed_envelope_fields.rs`), sie sind also nicht "unbekannt". Specs mit Gewicht
+# ungleich 0 gehoeren zu aelteren Netzen und laufen auf deren Wheel; das meldet der Spec-Leser selbst.
+REMOVED_FIELDS_PATH = REPO_ROOT / "engine" / "src" / "net_mcts" / "removed_envelope_fields.rs"
+REMOVED_FIELDS_RE = re.compile(r"const REMOVED_ENVELOPE_\w+: \[&str; \d+\] =\s*\[(?P<body>.*?)\];", re.DOTALL)
+
+
+def _spec_removed_fields() -> set[str]:
+    if not REMOVED_FIELDS_PATH.is_file():
+        return set()
+    text = REMOVED_FIELDS_PATH.read_text(encoding="utf-8", errors="replace")
+    return {f for body in REMOVED_FIELDS_RE.findall(text) for f in re.findall(r'"([^"]+)"', body)}
+
+
 def _spec_known_fields() -> set[str] | None:
     """Feldnamen aus `SearchConfig::from_spec_file`, oder None wenn nicht parsebar."""
     if not NET_MCTS_PATH.is_file():
@@ -993,6 +1007,7 @@ def _spec_optional_fields() -> set[str]:
 def warn_live_specs_match_known_fields(staged_only: bool, staged_files: set[str]) -> None:
     known = _spec_known_fields()
     optional = _spec_optional_fields()
+    removed = _spec_removed_fields()
     if known is None:
         print(
             "[WARNUNG, Regel 8 -- Spec-Pflichtfelder] KNOWN_FIELDS in "
@@ -1020,7 +1035,7 @@ def warn_live_specs_match_known_fields(staged_only: bool, staged_files: set[str]
             )
             continue
         missing = sorted(known - set(spec) - optional)
-        unknown = sorted(set(spec) - known)
+        unknown = sorted(set(spec) - known - removed)
         if not missing and not unknown:
             continue
         message_lines = [

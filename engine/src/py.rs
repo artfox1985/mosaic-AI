@@ -22,7 +22,7 @@ use crate::round_end::generate_tiling_actions;
 use crate::scoring::{has_exclusion_conflict, sample_valid_scoring_ids, ALL_SCORING_TILES};
 use crate::serialize::{state_to_json, tiling_action_to_dict};
 use crate::tiling_solver::{
-    best_first_step_exact_or_valued, best_first_step_exact_or_valued_envelope, solve_round_final_score,
+    best_first_step_exact_or_valued, best_first_step_exact_or_valued_with_tiebreak, solve_round_final_score,
     TilingStep,
 };
 use crate::state::{GameState, Phase};
@@ -229,10 +229,6 @@ impl PyGame {
         let c = &self.search_config;
         json!({
             "heuristik_variante": c.heuristic_variant.name(),
-            "envelope_search_c": c.envelope_search_c,
-            "envelope_projection_mode": c.envelope_projection_mode,
-            "envelope_hull_form": c.envelope_hull_form,
-            "special_row6_w": c.special_row6_w,
             "start_by_search": c.start_by_search,
             // Stilmittel der Stufen (Schritt 1b). Sie stehen hier, BEVOR sie
             // verdrahtet sind (Schritt 1c), weil genau das der Zweck dieser
@@ -525,7 +521,7 @@ impl PyGame {
     ///
     /// Die GUI-Sitzung liest den Knopf aus der UMGEBUNG (kein Spec-Pfad hier),
     /// wie jeder andere Env-Knopf des Spielbetriebs -- gleiche Begründung wie
-    /// bei `ai_tiling_step` (K3 (d), siehe dortigen Kommentar).
+    /// bei `ai_tiling_step` (siehe dortigen Kommentar).
     #[pyo3(signature = (chosen_id, slot_row, slot_col, rotation=0, return_order=None))]
     fn apply_dome_stack_choose(
         &mut self,
@@ -1328,7 +1324,7 @@ impl PyGame {
         // `PREREG_dome_return_order.md` par.4: bei einem Stapelzug waehlt die
         // Aufloesung die Rueckgabe-Reihenfolge nach `MOSAIC_RETURN_ORDER_MODE`
         // -- Modus 0 (Default) ist byte-identisch zum Bestand. Knopf aus der
-        // Umgebung, kein Spec-Pfad (wie `ai_tiling_step`, K3 (d)).
+        // Umgebung, kein Spec-Pfad (wie `ai_tiling_step`).
         let return_order_mode = crate::net_mcts::SearchConfig::from_env().return_order_mode;
         let resolved = match crate::self_play::apply_chosen_action_with(
             &mut self.game,
@@ -1391,33 +1387,25 @@ impl PyGame {
             Some(net) => {
                 let evaluator =
                     |final_state: &GameState| crate::self_play::net_tiling_tiebreak_value(net, final_state, pi);
-                // K3 (d): GUI-Sitzung liest die Knoepfe aus der Umgebung (kein
+                // GUI-Sitzung liest den Knopf aus der Umgebung (kein
                 // Spec-Pfad hier), wie jeder andere Env-Knopf des Spielbetriebs.
                 let sc = crate::net_mcts::SearchConfig::from_env();
-                let envelope = crate::envelope::EnvelopeTilingParams {
-                    w_tile: sc.envelope_tiling_w,
-                    w_val: sc.envelope_tiling_value_w,
-                    profile: sc.envelope_profile,
-                };
-                let margin_evaluator = |final_state: &GameState| {
-                    crate::self_play::net_tiling_margin_value(net, final_state, pi)
-                };
                 // S0 (`tiling_value_select`, Spec-Feld OHNE Env-Knopf): nur wenn die
                 // Partie eine Spec geladen hat (`load_search_spec`). Ohne Spec ist
                 // das Feld aus (`from_env`), der Zweig also nie betreten und der
                 // 2D-Pfad bitgleich.
                 if crate::self_play::s0_applies(&self.search_config, Some(net), &self.game.state) {
-                    crate::self_play::resolve_tiling_step_s0(&self.game.state, pi, net, &self.search_config, &envelope)
+                    crate::self_play::resolve_tiling_step_s0(&self.game.state, pi, net, &self.search_config)
                 } else if crate::self_play::round5_enumeration_applies(&self.search_config, &self.game.state) {
                     // SR5 (Spec-Feld, Runde 5): derselbe Schritt wie in der Arena.
                     crate::self_play::resolve_tiling_step_round5_enumeration(
-                        &self.game.state, pi, Some(net), &envelope,
+                        &self.game.state, pi, Some(net),
                         self.search_config.heuristic_variant, sc.net_tiling_tiebreak,
                     )
                     .0
                 } else {
-                best_first_step_exact_or_valued_envelope(
-                    &self.game.state, pi, Some(&evaluator), &envelope, Some(&margin_evaluator),
+                best_first_step_exact_or_valued_with_tiebreak(
+                    &self.game.state, pi, Some(&evaluator),
                     // par.16.10: die GUI-Sitzung liest auch diesen Knopf aus
                     // der Umgebung (kein Spec-Pfad hier), Default 1 = Bestand.
                     sc.net_tiling_tiebreak,

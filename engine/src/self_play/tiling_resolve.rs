@@ -74,20 +74,6 @@ pub(super) fn tiling_env_actions(state: &GameState, pi: usize) -> Vec<Value> {
 /// Python-Bindungspfad, `PyGame` mit `self.net`) dieselbe Formel braucht --
 /// eine zweite, driftende Implementierung waere hier riskanter als eine
 /// Modulgrenze zu ueberschreiten.
-/// par.8.6: vorhergesagte ENDMARGE (Punkte, ego zu `pi`) am Endzustand eines
-/// Tiling-Kandidaten aus Punkte- und Gegnerpunkte-Kopf,
-/// `50 * atanh(p_own) - 50 * atanh(p_opp)` (`net_mcts::score_margin_points`,
-/// dieselbe Ruecktransformation wie K1). `None` bei einem Netz ohne einen
-/// der beiden Koepfe -- dann zaehlt der Term 0 (`adjusted_tiling_score_with_value`).
-/// Perspektive: `final_state.current_player == pi` strukturell (siehe
-/// `net_tiling_tiebreak_value`), die Koepfe sind also `pi`s eigene.
-pub(crate) fn net_tiling_margin_value(net: &Net, final_state: &GameState, pi: usize) -> Option<f64> {
-    debug_assert_eq!(final_state.current_player, pi);
-    let feats = crate::features::features_for_net(net, final_state);
-    let (_logits, _value, _moon, points, opp_points, _own) = net.eval_ex(&feats).ok()?;
-    crate::net_mcts::score_margin_points(&points, &opp_points).map(|(m, _)| m)
-}
-
 pub(crate) fn net_tiling_tiebreak_value(net: &Net, final_state: &GameState, pi: usize) -> f64 {
     debug_assert_eq!(
         final_state.current_player, pi,
@@ -176,7 +162,7 @@ fn warn_missing_points_head_once() {
 /// zentral in `best_first_step_exact_or_valued`, damit sie nicht an jeder
 /// Aufrufstelle erneut dupliziert wird.
 pub(crate) fn resolve_tiling_step(state: &GameState, pi: usize, net: Option<&Net>) -> TilingStep {
-    resolve_tiling_step_with(state, pi, net, &crate::envelope::EnvelopeTilingParams::OFF)
+    resolve_tiling_step_tiebreak(state, pi, net, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT)
 }
 
 /// Wie [`resolve_tiling_step`], mit ausdruecklichem Knopf `net_tiling_tiebreak`
@@ -189,27 +175,12 @@ pub(crate) fn resolve_tiling_step_tiebreak(
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
     resolve_tiling_step_with_variant(
-        state, pi, net, &crate::envelope::EnvelopeTilingParams::OFF,
+        state, pi, net,
         crate::mcts::HeuristicVariant::Hv1, net_tiling_tiebreak,
     )
 }
 
-/// Wie [`resolve_tiling_step`], zusaetzlich mit `W_TILE` und Profil der
-/// Seite (K3 (d), par.8.3). `envelope_tiling_w == 0.0` ist byte-identisch
-/// zum Bestand; die Heuristik-Pfade rufen den Wrapper oben.
-pub(crate) fn resolve_tiling_step_with(
-    state: &GameState,
-    pi: usize,
-    net: Option<&Net>,
-    envelope: &crate::envelope::EnvelopeTilingParams,
-) -> TilingStep {
-    resolve_tiling_step_with_variant(
-        state, pi, net, envelope, crate::mcts::HeuristicVariant::Hv1,
-        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
-    )
-}
-
-/// Wie [`resolve_tiling_step_with`], mit ausdruecklicher Heuristik-Variante.
+/// Wie [`resolve_tiling_step`], mit ausdruecklicher Heuristik-Variante.
 ///
 /// Seit dem Rueckbau von hv3 (Schritt 6b, 2026-12-20) gibt es nur noch `Hv1`; der
 /// Parameter bleibt als Schnittstelle, damit die Aufrufer unveraendert sind.
@@ -217,17 +188,14 @@ pub(crate) fn resolve_tiling_step_with_variant(
     state: &GameState,
     pi: usize,
     net: Option<&Net>,
-    envelope: &crate::envelope::EnvelopeTilingParams,
     _variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
     match net {
         Some(n) => {
             let evaluator = |final_state: &GameState| net_tiling_tiebreak_value(n, final_state, pi);
-            let margin_evaluator =
-                |final_state: &GameState| net_tiling_margin_value(n, final_state, pi);
-            best_first_step_exact_or_valued_envelope(
-                state, pi, Some(&evaluator), envelope, Some(&margin_evaluator),
+            best_first_step_exact_or_valued_with_tiebreak(
+                state, pi, Some(&evaluator),
                 net_tiling_tiebreak,
             )
         }
@@ -375,14 +343,13 @@ pub(crate) fn holds_usable_chips(chosen_player: &crate::board::PlayerBoard) -> b
 /// verlieren. Preis: die Aufzaehlung laeuft je Schritt erneut.
 ///
 /// Ersetzt fuer Runde 1-4 ALLE Zweige von
-/// `tiling_solver::best_first_step_exact_or_valued_envelope` (Spaltenbau- und
-/// Vorzugs-Routing, Plattengewicht, Huelle, Netz-Stichentscheid). Der Bestand
+/// `tiling_solver::best_first_step_exact_or_valued_with_tiebreak` (Spaltenbau- und
+/// Vorzugs-Routing, Plattengewicht, Netz-Stichentscheid). Der Bestand
 /// wird nur zum Zaehlen der Abweichung mitgerechnet (`deviates`).
 pub(crate) fn resolve_tiling_step_value_select(
     state: &GameState,
     pi: usize,
     net: &Net,
-    envelope: &crate::envelope::EnvelopeTilingParams,
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
     compare_stock: bool,
@@ -400,7 +367,7 @@ pub(crate) fn resolve_tiling_step_value_select(
     // Nutzer 2026-12-16: *"dann streich den notnagel gleich raus"*; gezaehlt:
     // 0 Einspruenge in 46.258 S0-Schritten), an seiner Stelle steht
     // [`s0_empty_set_step`].
-    let stock = || resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
+    let stock = || resolve_tiling_step_with_variant(state, pi, Some(net), variant, net_tiling_tiebreak);
     let evaluator = |s: &GameState| value_select_win_prob(net, s, pi);
     let Some((best, _value)) =
         crate::tiling_enumeration::select_completion_by_value(&enumeration.completions, &evaluator)

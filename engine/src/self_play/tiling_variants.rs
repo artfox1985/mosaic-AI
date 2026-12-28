@@ -144,12 +144,11 @@ pub(crate) fn resolve_tiling_step_round5_enumeration(
     state: &GameState,
     pi: usize,
     net: Option<&Net>,
-    envelope: &crate::envelope::EnvelopeTilingParams,
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
 ) -> (TilingStep, Round5EnumerationDecision) {
     let (enumeration, escalations) = enumerate_round5_adaptive(state, pi);
-    let bestand = resolve_tiling_step_with_variant(state, pi, net, envelope, variant, net_tiling_tiebreak);
+    let bestand = resolve_tiling_step_with_variant(state, pi, net, variant, net_tiling_tiebreak);
     let Some((best, _score)) =
         crate::tiling_enumeration::select_completion_by_final_score(&enumeration.completions, pi)
     else {

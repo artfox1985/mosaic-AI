@@ -713,10 +713,6 @@ fn gumbel_select_child_can_pick_a_strongly_preferred_unvisited_candidate_over_ex
     );
 }
 
-// Ein Mutex serialisiert die Tests, die `SearchConfig::from_env()` gegen die
-// ECHTEN Produktions-Env-Namen lesen (`from_env` cacht nichts), gleiches
-// Kompromiss-Muster wie `AGGRESSION_TEST_LOCK`.
-static SEARCH_CONFIG_ENV_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Alle Knoepfe aus, env-unabhaengig (Bestandsverhalten) -- fuer Tests,
 /// die eine Config brauchen, ohne die Umgebung zu lesen.
@@ -727,16 +723,6 @@ fn search_config_off() -> SearchConfig {
         score_utility_c: 0.0,
         score_utility_b: SCORE_UTILITY_B_DEFAULT,
         score_utility_root_margin: None,
-        envelope_search_c: 0.0,
-        envelope_tiling_w: 0.0,
-        envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
-        envelope_tiling_value_w: 0.0,
-        envelope_projection_mode: 0,
-        envelope_flush_w: 0.0,
-        envelope_hull_form: 1,
-        special_row6_w: 0.0,
-        dead_cell_w: 0.0,
-        out_wild_w: 0.0,
         round_est_c: 0.0,
         round_est_b_profile: ROUND_EST_B_PROFILE_DEFAULT,
         special_unlock_w: 0.0,
@@ -820,7 +806,7 @@ fn search_config_off() -> SearchConfig {
 fn search_config_from_spec_file_rejects_hv2_variant() {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("mosaic_test_spec_hv2_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv2"}"#).unwrap();
+    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv2"}"#).unwrap();
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     assert!(result.is_err(), "eine hv2-Spec darf in diesem Build NICHT still als hv1 laufen");
     let msg = result.unwrap_err();
@@ -838,14 +824,6 @@ const SPEC_DEFAULT_FIELDS: &[(&str, &str)] = &[
     ("long_row_init_shaping_w", "0.0"),
     ("score_utility_c", "0.0"),
     ("score_utility_b", "20.0"),
-    ("envelope_search_c", "0.0"),
-    ("envelope_tiling_w", "0.0"),
-    ("envelope_profile", "[1.0, 0.92, 0.67, 0.33, 0.0]"),
-    ("envelope_tiling_value_w", "0.0"),
-    ("envelope_projection_mode", "0"),
-    ("envelope_flush_w", "0.0"),
-    ("envelope_hull_form", "1"),
-    ("special_row6_w", "0.0"),
     ("heuristik_variante", "\"hv1\""),
 ];
 
@@ -952,10 +930,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     let base = load_spec_text(&spec_min("")).expect("eine Spec ohne die optionalen Felder muss laden");
     assert!(base.tiling_leaf_ctx.is_none(), "der Kontext kommt nie aus der Spec");
 
-    let too_big_mode = (crate::envelope::PROJECTION_MODE_MAX + 1).to_string();
-    let too_big_hull = (crate::envelope::HULL_FORM_MAX + 1).to_string();
-    // Basis der Zeilen, die mit eingeschalteter Huellensuche prueften.
-    let env_on = [("envelope_search_c", "1.0"), ("envelope_projection_mode", "1")];
 
     let mut rows: Vec<SpecRow> = vec![
         // ── par.5e1 (PREREG_asymmetric_selfplay.md): tau_tiebreak_q optional; 2 kommt an, 1 ist entfernt ──
@@ -1204,39 +1178,39 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         // ── par.4 PREREG_dome_return_order.md / start_by_search: optional, fehlt = Bestand 0 ──
         spec_row(
             "return_order_mode fehlt: Bestand 0",
-            spec_with(&env_on),
+            spec_with(&[]),
             SpecExpect::Accept(|_, c| c.return_order_mode == 0),
         ),
         spec_row(
             "return_order_mode 0",
-            spec_with(&[env_on[0], env_on[1], ("return_order_mode", "0")]),
+            spec_with(&[("return_order_mode", "0")]),
             SpecExpect::Accept(|_, c| c.return_order_mode == 0),
         ),
         spec_row(
             "return_order_mode 1",
-            spec_with(&[env_on[0], env_on[1], ("return_order_mode", "1")]),
+            spec_with(&[("return_order_mode", "1")]),
             SpecExpect::Accept(|_, c| c.return_order_mode == 1),
         ),
         spec_row(
             "return_order_mode 2",
-            spec_with(&[env_on[0], env_on[1], ("return_order_mode", "2")]),
+            spec_with(&[("return_order_mode", "2")]),
             SpecExpect::Accept(|_, c| c.return_order_mode == 2),
         ),
         // PREREG_start_dome_choice.md par.9c: die EINGEFRORENEN Artefakt-Specs tragen das Feld
         // nicht und muessen weiter laden, sonst waere jede Elo-Kante gegen ein Artefakt tot.
         spec_row(
             "start_by_search fehlt: Handregel 0",
-            spec_with(&env_on),
+            spec_with(&[]),
             SpecExpect::Accept(|_, c| c.start_by_search == 0),
         ),
         spec_row(
             "start_by_search 0",
-            spec_with(&[env_on[0], env_on[1], ("start_by_search", "0")]),
+            spec_with(&[("start_by_search", "0")]),
             SpecExpect::Accept(|_, c| c.start_by_search == 0),
         ),
         spec_row(
             "start_by_search 1",
-            spec_with(&[env_on[0], env_on[1], ("start_by_search", "1")]),
+            spec_with(&[("start_by_search", "1")]),
             SpecExpect::Accept(|_, c| c.start_by_search == 1),
         ),
         // ── Variante (UMBENENNUNG 2026-08-28): nur `hv1` ist spielbar, die ALTEN Namen
@@ -1268,57 +1242,20 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             spec_with(&[("heuristik_variante", "")]),
             reject(&[]),
         ),
-        // ── envelope_projection_mode (Promotion 2026-09-04): MAX + 1 wird abgelehnt, 4 (K3-P2) ist gueltig ──
-        spec_row(
-            "envelope_projection_mode jenseits MAX",
-            spec_with(&[("envelope_search_c", "1.0"), ("envelope_projection_mode", too_big_mode.as_str())]),
-            reject(&["envelope_projection_mode"]),
-        ),
-        spec_row(
-            "envelope_projection_mode 4",
-            spec_with(&[("envelope_search_c", "1.0"), ("envelope_projection_mode", "4")]),
-            SpecExpect::Accept(|_, c| c.envelope_projection_mode == 4),
-        ),
-        // ── K3 par.8.15 Teil B: envelope_hull_form Pflichtfeld, nur 1 und 2 gueltig ──
-        spec_row(
-            "envelope_hull_form fehlt (Pflichtfeld)",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "")]),
-            reject(&["envelope_hull_form"]),
-        ),
-        spec_row(
-            "envelope_hull_form 0",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "0")]),
-            reject(&["envelope_hull_form"]),
-        ),
-        spec_row(
-            "envelope_hull_form MAX + 1",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", too_big_hull.as_str())]),
-            reject(&["envelope_hull_form"]),
-        ),
-        spec_row(
-            "envelope_hull_form 1",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "1")]),
-            SpecExpect::Accept(|_, c| c.envelope_hull_form == 1),
-        ),
-        spec_row(
-            "envelope_hull_form 2",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2")]),
-            SpecExpect::Accept(|_, c| c.envelope_hull_form == 2),
-        ),
         // ── A3 (PREREG_code_cleanup_closeout.md par.3 Punkt 3): score_utility_b Pflichtfeld UND > 0 ──
         spec_row(
             "score_utility_b 0.0",
-            spec_with(&[env_on[0], env_on[1], ("score_utility_b", "0.0")]),
+            spec_with(&[("score_utility_b", "0.0")]),
             reject(&["score_utility_b"]),
         ),
         spec_row(
             "score_utility_b -1.0",
-            spec_with(&[env_on[0], env_on[1], ("score_utility_b", "-1.0")]),
+            spec_with(&[("score_utility_b", "-1.0")]),
             reject(&["score_utility_b"]),
         ),
         spec_row(
             "score_utility_b 20.0 (Default der lebenden Specs)",
-            spec_with(&[env_on[0], env_on[1], ("score_utility_b", "20.0")]),
+            spec_with(&[("score_utility_b", "20.0")]),
             SpecExpect::Accept(|_, c| c.score_utility_b == SCORE_UTILITY_B_DEFAULT),
         ),
         // ── K1: eine Spec OHNE die Score-Utility-Felder wird abgelehnt (Pflichtfeld-Regel) ──
@@ -1326,28 +1263,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             "score_utility_c fehlt (Pflichtfeld)",
             r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "heuristik_variante": "hv1"}"#.to_string(),
             reject(&["score_utility_c"]),
-        ),
-        // ── K5 par.9: special_row6_w Pflichtfeld, >= 0, kommt unveraendert an ──
-        spec_row(
-            "special_row6_w fehlt (Pflichtfeld)",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2"), ("special_row6_w", "")]),
-            reject(&["special_row6_w"]),
-        ),
-        spec_row(
-            "special_row6_w -0.5",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2"), ("special_row6_w", "-0.5")]),
-            reject(&["special_row6_w"]),
-        ),
-        spec_row(
-            "special_row6_w 0.5",
-            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2"), ("special_row6_w", "0.5")]),
-            SpecExpect::Accept(|_, c| c.special_row6_w == 0.5),
-        ),
-        // ── K3: das Profil muss genau fuenf Zahlen haben ──
-        spec_row(
-            "envelope_profile mit 2 Zahlen",
-            spec_with(&[("envelope_profile", "[1.0, 0.5]")]),
-            reject(&["genau 5 Zahlen"]),
         ),
         // ── K6 par.4 (stack_chance): optional, 0/1, sonst Fehler ──
         spec_row("stack_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.stack_chance)),
@@ -1445,7 +1360,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     );
     for (field, values) in [("return_order_mode", ["3", "-1", "1.5"]), ("start_by_search", ["2", "-1", "0.5"])] {
         for value in values {
-            let spec = spec_with(&[env_on[0], env_on[1], (field, value)]);
+            let spec = spec_with(&[(field, value)]);
             rows.push(spec_row(&format!("{field} {value}"), spec, reject(&[field])));
         }
     }
@@ -1480,7 +1395,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
 /// Spec-Minimalrumpf der Tests unten: genau die PFLICHTFELDER. Alles
 /// Optionale fehlt absichtlich -- so prueft jeder Test mit, dass eine Spec
 /// ohne das neue Feld weiter laedt.
-const SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1""#;
+const SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv1""#;
 
 /// Env-Text des Knopfs: 0/1/2 (auch mit Leerraum), leer = Default, alles
 /// andere ungueltig (der Leser faellt dann mit Warnung auf 0 zurueck).
@@ -2540,7 +2455,7 @@ fn r5_switch_off_searches_round5_with_the_net() {
 fn search_config_from_spec_file_accepts_hv1() {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("mosaic_test_spec_hv1_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.25, "long_row_init_shaping_w": 0.3, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1"}"#).unwrap();
+    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.25, "long_row_init_shaping_w": 0.3, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv1"}"#).unwrap();
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     std::fs::remove_file(&path).ok();
     let cfg = result.expect("hv1 muss angenommen werden");
@@ -2550,11 +2465,6 @@ fn search_config_from_spec_file_accepts_hv1() {
     assert_eq!(cfg.score_utility_c, 0.0);
     assert_eq!(cfg.score_utility_b, 20.0);
     assert_eq!(cfg.score_utility_root_margin, None, "x0 kommt nie aus einer Spec");
-    assert_eq!(cfg.envelope_search_c, 0.0);
-    assert_eq!(cfg.envelope_tiling_w, 0.0);
-    assert_eq!(cfg.envelope_profile, crate::envelope::ENVELOPE_PROFILE_DEFAULT);
-    assert_eq!(cfg.envelope_tiling_value_w, 0.0);
-    assert_eq!(cfg.envelope_projection_mode, 0);
 }
 
 /// A1 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 1): der Zaehler der
@@ -2638,32 +2548,13 @@ fn start_action_ids_match_action_to_id() {
     );
 }
 
-/// K3-Knoepfe aus der Umgebung: Defaults (aus, aus, b01-Profil) und ein
-/// gesetztes Profil.
-#[test]
-fn search_config_from_env_envelope_defaults_and_profile() {
-    let _guard = SEARCH_CONFIG_ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    for n in ["MOSAIC_ENVELOPE_SEARCH_C", "MOSAIC_ENVELOPE_TILING_W", "MOSAIC_ENVELOPE_PROFILE"] {
-        std::env::remove_var(n);
-    }
-    let cfg = SearchConfig::from_env();
-    assert_eq!(cfg.envelope_search_c, 0.0);
-    assert_eq!(cfg.envelope_tiling_w, 0.0);
-    assert_eq!(cfg.envelope_profile, crate::envelope::ENVELOPE_PROFILE_DEFAULT);
-    std::env::set_var("MOSAIC_ENVELOPE_PROFILE", "1, 0.75, 0.5, 0.25, 0");
-    assert_eq!(SearchConfig::from_env().envelope_profile, [1.0, 0.75, 0.5, 0.25, 0.0]);
-    std::env::set_var("MOSAIC_ENVELOPE_PROFILE", "1,0.5");
-    assert_eq!(read_envelope_profile_env(), crate::envelope::ENVELOPE_PROFILE_DEFAULT, "zu kurz -> Default");
-    std::env::remove_var("MOSAIC_ENVELOPE_PROFILE");
-}
-
 /// Abnahme (c): unbekanntes Feld ist ein harter Fehler (kein stilles
 /// Ignorieren -- sonst maskiert ein Tippfehler eine ganze Messung).
 #[test]
 fn search_config_from_spec_file_rejects_unknown_field() {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("mosaic_test_spec_unknown_field_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.2, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "tpyo_feld": 1.0}"#).unwrap();
+    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.2, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "tpyo_feld": 1.0}"#).unwrap();
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     assert!(result.is_err(), "unbekanntes Feld muss einen Fehler ergeben, nicht still ignoriert werden");
     std::fs::remove_file(&path).ok();

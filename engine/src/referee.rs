@@ -192,22 +192,21 @@ pub(crate) fn choose_tiling_step_json(
     }
     let pi = state.current_player;
     // Die Variante kommt aus der SPEC dieser Seite (heute nur `hv1`).
-    let envelope = crate::envelope::EnvelopeTilingParams::OFF;
     let step = match net {
         // S0 (par.4i): dasselbe Tor wie in der Arena, aus der Spec DIESER Seite.
         Some(n) if crate::self_play::s0_applies(search_config, net, &state) => {
-            crate::self_play::resolve_tiling_step_s0(&state, pi, n, search_config, &envelope)
+            crate::self_play::resolve_tiling_step_s0(&state, pi, n, search_config)
         }
         // SR5: dasselbe Tor wie in der Arena, aus der Spec DIESER Seite.
         _ if crate::self_play::round5_enumeration_applies(search_config, &state) => {
             crate::self_play::resolve_tiling_step_round5_enumeration(
-                &state, pi, net, &envelope,
+                &state, pi, net,
                 search_config.heuristic_variant, search_config.net_tiling_tiebreak,
             )
             .0
         }
         _ => crate::self_play::resolve_tiling_step_with_variant(
-            &state, pi, net, &envelope,
+            &state, pi, net,
             search_config.heuristic_variant,
             // par.16.10: aus der Spec DIESER Seite, wie die Variante darueber.
             search_config.net_tiling_tiebreak,
@@ -739,12 +738,12 @@ impl RefereeGame {
                         // S0 (par.4i): wie in der Arena, nur mit gesetztem Spec-Feld.
                         (Some(n), Some(c)) if crate::self_play::s0_applies(c, net, &self.game.state) => {
                             crate::self_play::resolve_tiling_step_s0(
-                                &self.game.state, pi, n, c, &crate::envelope::EnvelopeTilingParams::OFF,
+                                &self.game.state, pi, n, c,
                             )
                         }
                         (_, Some(c)) if crate::self_play::round5_enumeration_applies(c, &self.game.state) => {
                             crate::self_play::resolve_tiling_step_round5_enumeration(
-                                &self.game.state, pi, net, &crate::envelope::EnvelopeTilingParams::OFF,
+                                &self.game.state, pi, net,
                                 c.heuristic_variant, tiebreak,
                             )
                             .0

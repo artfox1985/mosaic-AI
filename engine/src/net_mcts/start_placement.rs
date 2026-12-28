@@ -16,7 +16,7 @@ use super::*;
 // Mit `MOSAIC_START_BY_SEARCH=1` (bzw. Spec-Feld `start_by_search`) wird die
 // Setzung zu dem, was jede andere Kuppelplatzierung schon ist: Wurzel =
 // Zustand vor der Setzung, Kinder = die legalen Start-Aktionen, Prior aus dem
-// Policy-Kopf, Blatt = Netzwert samt Einhuellenden-Verschiebung (K3/K4/
+// Policy-Kopf, Blatt = Netzwert samt allen Zustands-Korrekturen (K4/
 // Floor/Plate-Shaping -- alles, was `make_node` ohnehin rechnet).
 //
 // DREI Eigenschaften, die beim Aendern zu halten sind:

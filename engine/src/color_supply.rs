@@ -1,6 +1,6 @@
 //! Oeffentlich zaehlbarer Farbvorrat (`remaining_colors`, `still_reachable_colors`, `color_index`), aus
 //! `provocation.rs` ausgelagert (reine Verschiebung, 2026-12-20, `docs/test_review_2026-12-19/
-//! dead_arm_removal_plan.md` Schritt 3): `features.rs`, `envelope.rs`, `serialize.rs`, `lib.rs` und die
+//! dead_arm_removal_plan.md` Schritt 3): `features.rs`, `serialize.rs`, `lib.rs` und die
 //! Heuristik-Bauer lesen sie; sie bleiben, wenn `provocation.rs` zurueckgebaut wird.
 
 use crate::state::GameState;

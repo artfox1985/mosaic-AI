@@ -79,7 +79,7 @@ class SelfPlayKnobs:
     (AUS, kein Ausflug, keine zusaetzliche Zufallszahl, kein Zustands-Klon).
     `excursion_profile=None` (Default) laesst MOSAIC_EXCURSION_PROFILE
     UNGESETZT -- Rust faellt dann auf sein eigenes Default-Profil zurueck
-    (ENVELOPE_PROFILE_DEFAULT), die Python-Seite muss die fuenf Zahlen also
+    (EXCURSION_ROUND_PROFILE_DEFAULT), die Python-Seite muss die fuenf Zahlen also
     nicht kennen.
     `start_slot_random_p` (PREREG_start_dome_choice.md par.9b,
     PREREG_v29_window.md par.6b): wie die Knoepfe oben KEIN pyo3-Parameter --

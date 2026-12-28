@@ -3,7 +3,7 @@
 //! Zellen-Kosten- und Zellen-Wert-Funktionen und die generischen Plattenbauer sind entfernt (`PREREG_provocation.md`
 //! ist ENTSCHIEDEN, kein Setzer in Rezepten oder Werkzeugen). Hier bleibt, was lebende Verbraucher brauchen:
 //!
-//!  - [`cell_is_completable`], [`column_is_completable`]: Planes-Kanal 76, Huelle, `plate_completability_json`;
+//!  - [`cell_is_completable`], [`column_is_completable`]: Planes-Kanal 76, `plate_completability_json`;
 //!  - [`achievable_column_fill`]: erreichbarer Endfuellstand je Rasterspalte (Zustands-JSON, Features).
 //!
 //! Frueher `column_build.rs`, umbenannt 2026-12-21 (Rueckbau-Schritt 12).

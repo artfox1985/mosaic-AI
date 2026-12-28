@@ -45,7 +45,7 @@ use crate::serialize::state_to_json;
 use crate::state::{GameState, Phase};
 use crate::tile::TileColor;
 use crate::tiling_solver::{
-    best_first_step_exact_or_valued, best_first_step_exact_or_valued_envelope, solve_round_final_score,
+    best_first_step_exact_or_valued, best_first_step_exact_or_valued_with_tiebreak, solve_round_final_score,
     TilingStep,
 };
 
@@ -181,9 +181,6 @@ pub fn play_one_game<R: Rng + ?Sized>(
     let player = PlayerLoopConfig {
         agent: &agent,
         tiling_net: None,
-        envelope_tiling_w: 0.0,
-        envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
-        envelope_tiling_value_w: 0.0,
         apply_via_chosen_action: false,
         // par.4: Heuristik-Self-Play -- der Stapelzug wird hier gar nicht
         // aufgeloest (`apply_via_chosen_action: false`), der Knopf bleibt aus.

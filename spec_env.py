@@ -51,20 +51,8 @@ SPEC_TO_ENV = {
     "long_row_init_shaping_w": "MOSAIC_LONG_ROW_INIT_W",
     "score_utility_c": "MOSAIC_SCORE_UTILITY_C",
     "score_utility_b": "MOSAIC_SCORE_UTILITY_B",
-    "envelope_search_c": "MOSAIC_ENVELOPE_SEARCH_C",
-    "envelope_tiling_w": "MOSAIC_ENVELOPE_TILING_W",
-    "envelope_profile": "MOSAIC_ENVELOPE_PROFILE",
-    "envelope_tiling_value_w": "MOSAIC_ENVELOPE_TILING_VALUE_W",
-    "envelope_projection_mode": "MOSAIC_ENVELOPE_PROJECTED",
-    "envelope_flush_w": "MOSAIC_ENVELOPE_FLUSH_W",
-    "envelope_hull_form": "MOSAIC_ENVELOPE_HULL_FORM",
-    "special_row6_w": "MOSAIC_SPECIAL_ROW6_W",
-    # par.12c (2026-09-11): beide OPTIONAL mit Default 0. Fehlende Felder
-    # werden uebersprungen, aeltere Specs bleiben also unveraendert.
-    "dead_cell_w": "MOSAIC_DEAD_CELL_W",
-    "out_wild_w": "MOSAIC_OUT_WILD_W",
     # K4 (PREREG_round_estimate_leaf_term.md par.3/par.4): OPTIONAL; das Profil
-    # ist eine Liste und wird wie envelope_profile kommasepariert uebergeben.
+    # ist eine Liste und wird kommasepariert uebergeben.
     "round_est_c": "MOSAIC_ROUND_EST_C",
     "round_est_b_profile": "MOSAIC_ROUND_EST_B_PROFILE",
     # K6 (PREREG_special_tile_yield.md par.13/par.13.1): OPTIONAL, Default 0
@@ -174,8 +162,26 @@ UNMAPPED_ON_PURPOSE = {
 }
 
 
+# Huelle, zurueckgebaut 2026-12-28 (PREREG_entity_g4_experiment_plan.md par.12u). Bestehende Specs tragen die Felder
+# weiter; sie sind wirkungslos, solange die drei Gewichte 0 sind. Dieselbe Regel wie im Rust-Spec-Leser.
+REMOVED_ENVELOPE_WEIGHTS = ("envelope_search_c", "envelope_tiling_w", "envelope_tiling_value_w")
+REMOVED_ENVELOPE_FIELDS = REMOVED_ENVELOPE_WEIGHTS + (
+    "envelope_profile", "envelope_projection_mode", "envelope_flush_w", "envelope_hull_form",
+    "special_row6_w", "dead_cell_w", "out_wild_w",
+)
+
+
+def removed_envelope_error(spec: dict) -> str | None:
+    """Fehlertext, wenn die Spec die zurueckgebaute Huelle einschaltet, sonst None."""
+    active = {k: spec[k] for k in REMOVED_ENVELOPE_WEIGHTS if k in spec and spec[k] != 0}
+    if not active:
+        return None
+    return (f"Spec schaltet die zurueckgebaute Huelle ein ({active}); sie braucht das Wheel ihres eingefrorenen "
+            "Champions oder ein aelteres (PREREG_entity_g4_experiment_plan.md par.12u)")
+
+
 def env_text(value) -> str:
-    """Spec-Wert als Env-Text. Listen kommasepariert (wie envelope_profile)."""
+    """Spec-Wert als Env-Text. Listen kommasepariert (wie round_est_b_profile)."""
     if isinstance(value, list):
         return ",".join(str(v) for v in value)
     return str(value)
@@ -192,7 +198,7 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
     Der Bericht traegt vier Listen:
       `gesetzt`     -- "ENV=wert", tatsaechlich gesetzt
       `ueberstimmt` -- nur bei `respect_existing`: Umgebung schlaegt Spec
-      `uebergangen` -- Felder aus `UNMAPPED_ON_PURPOSE`, mit Grund
+      `uebergangen` -- Felder aus `UNMAPPED_ON_PURPOSE` und zurueckgebaute Felder, mit Grund
       `unbekannt`   -- Felder, die WEDER abgebildet NOCH begruendet sind
 
     `unbekannt` ist der Fall, um dessentwillen es diese Funktion gibt: still
@@ -202,6 +208,10 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
         environ = os.environ
     if not isinstance(spec, dict):
         spec = json.loads(open(spec, encoding="utf-8").read())
+
+    error = removed_envelope_error(spec)
+    if error:
+        raise ValueError(error)
 
     applied, overridden = [], []
     for field, env_name in SPEC_TO_ENV.items():
@@ -215,7 +225,9 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
         applied.append(f"{env_name}={text}")
 
     on_purpose = [f"{k} ({UNMAPPED_ON_PURPOSE[k]})" for k in sorted(spec) if k in UNMAPPED_ON_PURPOSE]
-    unknown = sorted(k for k in spec if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE)
+    on_purpose += [f"{k} (Huelle zurueckgebaut, Gewicht 0)" for k in sorted(spec) if k in REMOVED_ENVELOPE_FIELDS]
+    unknown = sorted(k for k in spec
+                     if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_ENVELOPE_FIELDS)
     return {
         "gesetzt": applied,
         "ueberstimmt": overridden,

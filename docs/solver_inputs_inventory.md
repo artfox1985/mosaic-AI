@@ -81,6 +81,9 @@ Werten von `models/g3-b01s1.spec.json` (geprueft: `tiling_value_select` 1, `r5_n
 
 ## 4. Huelle (Such-Term der Spec, Auftrag des Koordinators)
 
+**Stand 2026-12-28: der Such-Term, sein Tiling-Zweig und `envelope.rs` sind aus der Engine zurueckgebaut**
+(`PREREG_entity_g4_experiment_plan.md` par.12u). Der Rest dieses Abschnitts beschreibt den Stand davor.
+
 Die g3-Spec fuehrt die Huellen-Familie aktiv: `envelope_search_c` 1.0, `envelope_projection_mode` 1,
 `envelope_hull_form` 2, `envelope_profile` [1.0, 0.92, 0.67, 0.33, 0.0]; die `_w`-Felder stehen auf 0.0
 (geprueft: Spec-Datei).

@@ -426,7 +426,7 @@ pub(super) fn deviation_best_action<R: Rng + ?Sized>(
 //
 // Die Abzweigstelle wird waehrend der Hauptschleife per GEWICHTETEM
 // Reservoir-Sampling gezogen (Nutzer-Spezifikation 2026-09-07 09:20):
-// Gewicht = Rundenprofil (Value-Kopf-Unsicherheit, `envelope::profile_weight`)
+// Gewicht = Rundenprofil (Value-Kopf-Unsicherheit, `excursion::round_profile_weight`)
 // * Zahl der legalen Aktionen an diesem Halbzug. Sequenzielles Verfahren
 // (Reservoir-Groesse 1): `S += w_i`, mit Wahrscheinlichkeit `w_i / S` wird
 // der aktuelle Kandidat ersetzt -- das liefert am Ende exakt eine Ziehung

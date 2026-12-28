@@ -89,8 +89,7 @@ class SpecTest(unittest.TestCase):
     def test_tiling_fields_read_from_environment_agree(self):
         # `py.rs::ai_tiling_step` liest diese Felder aus der Umgebung (Champion-Spec), nicht aus der Spec der Stufe.
         for level_id in (2, 3, 4, 5, 6):
-            for field in ("envelope_tiling_w", "envelope_tiling_value_w", "envelope_profile", "net_tiling_tiebreak",
-                          "return_order_mode"):
+            for field in ("net_tiling_tiebreak", "return_order_mode"):
                 self.assertEqual(self.spec(level_id).get(field), self.spec(6).get(field), (level_id, field))
 
     def test_nosearch_levels_and_only_they_play_the_prior(self):
@@ -105,7 +104,7 @@ class SpecTest(unittest.TestCase):
 
     def test_missing_engine_default_is_an_error(self):
         with self.assertRaises(ValueError):
-            dl.isolate_from_environment({}, {"special_row6_w": 1.0})
+            dl.isolate_from_environment({}, {"special_unlock_w": 1.0})
 
 
 @unittest.skipIf(server is None or getattr(server, "_mr", None) is None, "server.py oder mosaic_rust fehlt")

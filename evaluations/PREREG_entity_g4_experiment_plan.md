@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
+<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2411,6 +2411,21 @@ Verdopplung voraus (Annahme); Trainingszeit zaehlt nicht mit. Die Hebel schliess
 
 **Nachtrag 2026-12-28:** t170 / t171 sind gespielt, vierfache Suche in Runde 1 und 2 traegt klar (+4,41 Punkte je Partie, z +7,8). Die Klasse gehoert ins
 g5-Rezept, mit dem Wheel aus Commit `d9e80110` oder neuer; Anteil offen, Vorschlag rund 6.000 Partien (`PREREG_entity_early_round_depth.md` par.7).
+
+**Rueckbau gebaut und geprueft (2026-12-28; Nutzer: *"Ja, anfangen"*).** Entfernt: `envelope.rs`, der Such-Term, der Tiling-Zweig mit Wert-Anteil und alle zwoelf
+`MOSAIC_*`-Knoepfe samt ihrer Spec-Felder. Das Rundenprofil des Ausflugs liegt jetzt in `self_play/excursion.rs`, Werte unveraendert. Uebergangsregel wie oben in
+`net_mcts/removed_envelope_fields.rs` und `spec_env.py`: Gewicht 0 oder fehlend wird angenommen, sonst harter Fehler. Die g-Specs mit Huelle (z.B. g4-b19) brauchen
+damit ein aelteres Wheel.
+
+Bitgleich gegen das Wheel davor (`data/engine_early4`, SHA-256 `8e90bd53...`), neues Pruef-Wheel SHA-256 `4c610d5c...`:
+
+| Pruefung | Ergebnis | Artefakt |
+| --- | --- | --- |
+| Champion, 20 Partien von t171 | GLEICH | `no_hull_wheel_champion_bytecheck_20261228.json` |
+| Erzeugung am Champion-Netz, je 10 Spielverlaeufe policy / dice / excursion | 2.102 / 1.993 / 3.578 Records, 0 ungleich | `no_hull_selfplay_bitcheck_*_20261228.json` |
+| Konservierung `hv1_anchor_seg2` | GRUEN, 1.763 Schritte | `anchor_seg2_conservation_no_hull_20261228.json` |
+| Drift `hv1_wega` | ROT an derselben Stelle wie vor dem Rueckbau (Schritt 1051), Ursache Runde-5-Loeser (`PREREG_entity_early_round_depth.md` par.6) | `anchor_wega_drift_no_hull_20261228.json` |
+| Rust-Tests | 592 gruen, 0 rot, 8 uebersprungen (vorher 598: 12 gestrichen, 6 neu) | |
 
 ### 12v. REGISTRIERT (2026-12-28, VOR dem Lauf): g4-b22, TD-Bootstrap im Hauptkopf (T3), zweite Maschine
 

@@ -98,19 +98,29 @@ pub(super) fn excursion_deviates_here(is_excursion: bool, move_number: u64) -> b
     is_excursion && move_number == EXCURSION_DEVIATION_MOVE
 }
 
+/// Gemessenes Rundenprofil `w_e(r)` aus der Verlaesslichkeit des Value-Kopfs je
+/// Runde (`PREREG_geometric_envelope.md` par.8.5, Traeger `v23-b01_brierbest`,
+/// `evaluations/artifacts/value_head_reliability_by_round.json`):
+/// `w_e(r) = (rho(5) - rho(r)) / (rho(5) - rho(1))`, Runde 5 immer 0.
+pub(super) const EXCURSION_ROUND_PROFILE_DEFAULT: [f64; 5] = [1.0, 0.92, 0.67, 0.33, 0.0];
+
+/// `w_e(runde)` aus dem Profil: Index `runde - 1`, Runde 0 wie Runde 1,
+/// Runden >= 5 lesen den letzten Eintrag.
+pub(super) fn round_profile_weight(profile: &[f64; 5], round: u32) -> f64 {
+    let idx = (round.max(1) as usize - 1).min(4);
+    profile[idx]
+}
+
 /// Rundenprofil der Abzweig-Gewichte (`MOSAIC_EXCURSION_PROFILE`, Default
-/// `envelope::ENVELOPE_PROFILE_DEFAULT`) -- gleiche Fuenf-Kommazahlen-Form
-/// und Validierung wie `net_mcts::read_envelope_profile_env`, aber ein
-/// EIGENER Knopf: dieses Profil gewichtet die Reservoir-Abzweigstelle, jenes
-/// shaped Suche/Tiling -- unabhaengige Zwecke trotz gleicher Default-Kurve
-/// (par.8.5: dort ist das Profil die Verlaesslichkeit des Value-Kopfs je
-/// Runde, genau die Groesse, die hier "wo braucht das Training mehr Daten"
-/// beantworten soll).
+/// [`EXCURSION_ROUND_PROFILE_DEFAULT`]): fuenf Kommazahlen, Runde 1..5. Es
+/// gewichtet die Reservoir-Abzweigstelle (par.8.5: die Verlaesslichkeit des
+/// Value-Kopfs je Runde ist genau die Groesse, die hier "wo braucht das
+/// Training mehr Daten" beantworten soll).
 pub(super) fn excursion_profile_env() -> [f64; 5] {
     static CELL: std::sync::OnceLock<[f64; 5]> = std::sync::OnceLock::new();
     *CELL.get_or_init(|| {
         let Ok(raw) = std::env::var("MOSAIC_EXCURSION_PROFILE") else {
-            return crate::envelope::ENVELOPE_PROFILE_DEFAULT;
+            return EXCURSION_ROUND_PROFILE_DEFAULT;
         };
         let parsed: Vec<f64> = raw.split(',').filter_map(|s| s.trim().parse::<f64>().ok()).collect();
         if parsed.len() == 5 && raw.split(',').count() == 5 && parsed.iter().all(|v| v.is_finite()) {
@@ -121,9 +131,9 @@ pub(super) fn excursion_profile_env() -> [f64; 5] {
         eprintln!(
             "⚠️  MOSAIC_EXCURSION_PROFILE={raw:?} ignoriert -- erwartet genau 5 Kommazahlen \
              (Runde 1..5); Default {:?} gilt.",
-            crate::envelope::ENVELOPE_PROFILE_DEFAULT
+            EXCURSION_ROUND_PROFILE_DEFAULT
         );
-        crate::envelope::ENVELOPE_PROFILE_DEFAULT
+        EXCURSION_ROUND_PROFILE_DEFAULT
     })
 }
 
@@ -168,7 +178,7 @@ pub(super) fn excursion_gate(game_seed: u64) -> bool {
 // Zaehler `move_number`); `docs/architecture_reference.md` bleibt unberuehrt.
 //
 // DEFAULT AUS = BYTE-IDENTISCH: `excursion_branch_weight` rechnet bei Knopf 0
-// exakt den Bestandsausdruck `profile_weight(..) * actions.len() as f64`, die
+// exakt den Bestandsausdruck `round_profile_weight(..) * actions.len() as f64`, die
 // Diskrepanz wird gar nicht berechnet (`net_drafting_policy_with_fallback_flag`),
 // und `branch_kl` bleibt `None` (kein Record-Feld).
 
@@ -357,9 +367,9 @@ pub(super) fn policy_kl_by_id(state: &GameState, policy: &[(Action, f64)], prior
 
 /// Reservoir-Gewicht EINES Halbzugs fuer die Ausflug-Abzweigstelle.
 /// `kl_mode == false` (Default): EXAKT der Bestandsausdruck
-/// `profile_weight(profile, round) * n_actions as f64` -- gleiche Operanden,
+/// `round_profile_weight(profile, round) * n_actions as f64` -- gleiche Operanden,
 /// gleiche Reihenfolge, bitgleiches Ergebnis. `kl_mode == true`:
-/// `profile_weight(profile, round) * kl`; ohne gueltige Diskrepanz (keine
+/// `round_profile_weight(profile, round) * kl`; ohne gueltige Diskrepanz (keine
 /// echte Suche: eine legale Aktion, Rueckfall, Runde-5-Loeser) oder bei
 /// `kl <= 0` Gewicht `0.0` -- `reservoir_step` zieht dann keine Zufallszahl,
 /// dieselbe strukturelle Sperre wie Runde 5 im Default-Profil.
@@ -371,10 +381,10 @@ pub(super) fn excursion_branch_weight(
     policy_kl: Option<f64>,
 ) -> f64 {
     if !kl_mode {
-        return crate::envelope::profile_weight(profile, round) * n_actions as f64;
+        return round_profile_weight(profile, round) * n_actions as f64;
     }
     match policy_kl {
-        Some(kl) if kl.is_finite() && kl > 0.0 => crate::envelope::profile_weight(profile, round) * kl,
+        Some(kl) if kl.is_finite() && kl > 0.0 => round_profile_weight(profile, round) * kl,
         _ => 0.0,
     }
 }
@@ -507,5 +517,21 @@ pub(super) fn reshuffle_hidden_world_for_excursion<R: Rng + ?Sized>(state: &mut 
     state.bonus_chip_pool = hidden_chips;
     for (idx, chip) in unrevealed_idxs.into_iter().zip(for_factories) {
         state.factories[idx].bonus_chip = Some(chip);
+    }
+}
+
+#[cfg(test)]
+mod round_profile_tests {
+    use super::*;
+
+    #[test]
+    fn round_profile_weight_reads_round_index_and_pins_round_five_to_last_entry() {
+        let p = EXCURSION_ROUND_PROFILE_DEFAULT;
+        assert_eq!(round_profile_weight(&p, 1), 1.0);
+        assert_eq!(round_profile_weight(&p, 2), 0.92);
+        assert_eq!(round_profile_weight(&p, 4), 0.33);
+        assert_eq!(round_profile_weight(&p, 5), 0.0);
+        assert_eq!(round_profile_weight(&p, 7), 0.0, "jenseits Runde 5 wie Runde 5");
+        assert_eq!(round_profile_weight(&p, 0), 1.0, "Runde 0 wie Runde 1");
     }
 }

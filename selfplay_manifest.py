@@ -64,9 +64,8 @@ def _spec_block(spec_path) -> dict | None:
     """Pfad, sha256 und INHALT der Spec-Datei, mit der der Lauf gefahren ist.
 
     Anlass (STATUS 6 Punkt 7, geprueft 2026-09-13; Nutzer-Auftrag 2026-09-25):
-    `engine_config` meldet fuer die Spec-Felder `envelope_search_c`,
-    `envelope_projection_mode`, `envelope_hull_form`, `special_row6_w` und
-    `return_order_mode` den ENV-Default, nicht den wirksamen Spec-Wert -- die
+    `engine_config` meldet fuer Spec-Felder wie `return_order_mode` (damals auch
+    die Huelle, zurueckgebaut 2026-12-28) den ENV-Default, nicht den wirksamen Spec-Wert -- die
     Spec wird je Seite in der Spielschleife geladen, `engine_config_json` sieht
     davon nichts. Am 2026-09-23 hat genau das eine falsche Aufzaehlung in
     `PREREG_v32_window.md` par.6 erzeugt ("alles uebrige 0", die Datei trug

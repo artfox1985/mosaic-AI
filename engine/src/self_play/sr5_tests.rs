@@ -39,7 +39,7 @@ fn record(state: &GameState, on: bool) -> Map<String, Value> {
     let mut game = Game { state: state.clone() };
     let mut rng = StdRng::seed_from_u64(1);
     tiling_step_with_variant(
-        &mut game, None, &mut rng, &crate::envelope::EnvelopeTilingParams::OFF,
+        &mut game, None, &mut rng,
         crate::mcts::HeuristicVariant::Hv1, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
         false, false, 0, 0, on,
     )
@@ -54,7 +54,7 @@ fn sr5_plays_first_step_of_highest_final_score_completion() {
     let (best, _) = crate::tiling_enumeration::select_completion_by_final_score(&e.completions, 0).unwrap();
     let want = e.completions[best].first_step.clone();
     let (step, d) = resolve_tiling_step_round5_enumeration(
-        &s, 0, None, &crate::envelope::EnvelopeTilingParams::OFF,
+        &s, 0, None,
         crate::mcts::HeuristicVariant::Hv1, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
     );
     assert_eq!(step, want);
@@ -76,7 +76,7 @@ fn sr5_plays_first_step_of_highest_final_score_completion() {
 fn sr5_off_is_stock_behaviour() {
     let s = round_state(5);
     let stock = resolve_tiling_step_with_variant(
-        &s, 0, None, &crate::envelope::EnvelopeTilingParams::OFF,
+        &s, 0, None,
         crate::mcts::HeuristicVariant::Hv1, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
     );
     let rec = record(&s, false);

@@ -185,34 +185,8 @@ pub fn reset_net_eval_failures() {
 /// lassen). Selbes Muster wie die bestehenden Python-seitigen `MOSAIC_*`-Env-
 /// Var-Leser (z.B. `config.py::MOSAIC_DATA_DIR`, `player_profiles.py::
 /// MOSAIC_PROFILES_PATH`) -- hier auf Rusts `std::env::var` uebertragen.
-/// K3-Profil `MOSAIC_ENVELOPE_PROFILE` als fuenf Kommazahlen (Runde 1..5,
-/// z.B. `1,0.92,0.67,0.33,0`). Fehlend -> `ENVELOPE_PROFILE_DEFAULT`; nicht
-/// parsbar oder nicht genau fuenf Werte -> Default plus einmalige stderr-
-/// Warnung, kein Panic (Laufzeit-Konfiguration darf keinen Prozess stuerzen,
-/// gleiche Disziplin wie `read_f64_env`).
-pub(crate) fn read_envelope_profile_env() -> [f64; 5] {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let Ok(raw) = std::env::var("MOSAIC_ENVELOPE_PROFILE") else {
-        return crate::envelope::ENVELOPE_PROFILE_DEFAULT;
-    };
-    let parsed: Vec<f64> = raw.split(',').filter_map(|s| s.trim().parse::<f64>().ok()).collect();
-    if parsed.len() == 5 && raw.split(',').count() == 5 && parsed.iter().all(|v| v.is_finite()) {
-        let mut out = [0.0; 5];
-        out.copy_from_slice(&parsed);
-        return out;
-    }
-    WARNED.get_or_init(|| {
-        eprintln!(
-            "⚠️  MOSAIC_ENVELOPE_PROFILE={raw:?} ignoriert -- erwartet genau 5 Kommazahlen \
-             (Runde 1..5); Default {:?} gilt.",
-            crate::envelope::ENVELOPE_PROFILE_DEFAULT
-        );
-    });
-    crate::envelope::ENVELOPE_PROFILE_DEFAULT
-}
-
 /// K4-Skala `MOSAIC_ROUND_EST_B_PROFILE` als VIER Kommazahlen (Runde 1..4,
-/// z.B. `3,8,10,12`) -- gleiches Muster wie [`read_envelope_profile_env`]:
+/// z.B. `3,8,10,12`) -- Regeln:
 /// fehlend -> [`ROUND_EST_B_PROFILE_DEFAULT`]; nicht parsbar, nicht genau
 /// vier Werte oder ein Wert nicht > 0 -> Default plus einmalige
 /// stderr-Warnung, kein Panic. Die Positivpruefung steht hier, weil jeder
@@ -582,7 +556,7 @@ pub(crate) fn read_f64_env(name: &str, default: f64) -> f64 {
 /// Werte HART ab (`from_spec_file`, eine Spec legt das Suchverhalten
 /// vollstaendig fest); der Env-Weg darf einen Prozess nicht stuerzen und
 /// faellt darum auf [`SCORE_UTILITY_B_DEFAULT`] zurueck -- mit EINMALIGER
-/// Warnung, gleiche Disziplin wie [`read_f64_env`]/[`read_envelope_profile_env`].
+/// Warnung, gleiche Disziplin wie [`read_f64_env`].
 /// Gueltige Werte (alles > 0 und endlich, Default 20) kommen unveraendert
 /// zurueck: bitidentisch zum Bestand.
 pub(crate) fn sanitized_score_utility_b(raw: f64) -> f64 {

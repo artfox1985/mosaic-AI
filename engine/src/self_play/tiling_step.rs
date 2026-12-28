@@ -11,24 +11,13 @@ pub(super) fn tiling_step<R: Rng + ?Sized>(
     net: Option<&Net>,
     rng: &mut R,
 ) -> Map<String, Value> {
-    tiling_step_with(game, net, rng, &crate::envelope::EnvelopeTilingParams::OFF)
-}
-
-/// Wie [`tiling_step`], mit `W_TILE`/Profil der Seite (K3 (d)); der
-/// Wrapper oben (0,0) bleibt fuer alle Heuristik-Pfade byte-identisch.
-fn tiling_step_with<R: Rng + ?Sized>(
-    game: &mut Game,
-    net: Option<&Net>,
-    rng: &mut R,
-    envelope: &crate::envelope::EnvelopeTilingParams,
-) -> Map<String, Value> {
     tiling_step_with_variant(
-        game, net, rng, envelope, crate::mcts::HeuristicVariant::Hv1,
+        game, net, rng, crate::mcts::HeuristicVariant::Hv1,
         crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, false, false, 0, 0, false,
     )
 }
 
-/// Wie [`tiling_step_with`], mit ausdruecklicher Heuristik-Variante, dem
+/// Wie [`tiling_step`], mit ausdruecklicher Heuristik-Variante, dem
 /// Stichentscheid-Knopf dieser Seite (par.16.10), S0 (par.4i,
 /// `tiling_value_select`: Runde 1-4 mit Netz per
 /// [`resolve_tiling_step_value_select`], dessen Zaehler hier verworfen werden)
@@ -44,7 +33,6 @@ pub(super) fn tiling_step_with_variant<R: Rng + ?Sized>(
     game: &mut Game,
     net: Option<&Net>,
     rng: &mut R,
-    envelope: &crate::envelope::EnvelopeTilingParams,
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
     tiling_value_select: bool,
@@ -61,15 +49,15 @@ pub(super) fn tiling_step_with_variant<R: Rng + ?Sized>(
     let (step, s0_diag) = match s0_net {
         Some(n) => {
             let (step, d) =
-                resolve_tiling_step_value_select(&game.state, pi, n, envelope, variant, net_tiling_tiebreak, false);
+                resolve_tiling_step_value_select(&game.state, pi, n, variant, net_tiling_tiebreak, false);
             (step, Some(d))
         }
-        None => (resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak), None),
+        None => (resolve_tiling_step_with_variant(&game.state, pi, net, variant, net_tiling_tiebreak), None),
     };
     // par.4i-c SR5: Runde 5, Feld der Seite gesetzt; ersetzt den Bestandsschritt.
     let (step, r5_diag) = if round5_tiling_enumeration && game.state.round_number >= 5 {
         let (step, d) = resolve_tiling_step_round5_enumeration(
-            &game.state, pi, net, envelope, variant, net_tiling_tiebreak,
+            &game.state, pi, net, variant, net_tiling_tiebreak,
         );
         (step, Some(d))
     } else {

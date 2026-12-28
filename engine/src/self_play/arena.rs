@@ -289,9 +289,6 @@ fn play_net_game<R: Rng + ?Sized>(
     let net_player = PlayerLoopConfig {
         agent: &net_agent,
         tiling_net: Some(net),
-        envelope_tiling_w: search_config.envelope_tiling_w,
-        envelope_profile: search_config.envelope_profile,
-        envelope_tiling_value_w: search_config.envelope_tiling_value_w,
         apply_via_chosen_action: true,
         return_order_mode: search_config.return_order_mode,
         // par.9c: nur die NETZ-Seite kann ihre Startsetzung suchen, und auch
@@ -309,9 +306,6 @@ fn play_net_game<R: Rng + ?Sized>(
     let heur_player = PlayerLoopConfig {
         agent: &heur_agent,
         tiling_net: None,
-        envelope_tiling_w: 0.0,
-        envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
-        envelope_tiling_value_w: 0.0,
         apply_via_chosen_action: false,
         // par.4: die Heuristik-Seite dieser Arena bleibt bei Modus 0 (hv1
         // liest den Knopf nicht).
@@ -504,9 +498,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
             PlayerLoopConfig {
                 agent: &agent_a,
                 tiling_net: Some(net_a),
-                envelope_tiling_w: search_config_a.envelope_tiling_w,
-                envelope_profile: search_config_a.envelope_profile,
-                envelope_tiling_value_w: search_config_a.envelope_tiling_value_w,
                 apply_via_chosen_action: true,
                 return_order_mode: search_config_a.return_order_mode,
                 // par.9c: je Seite aus IHRER Spec -- genau der Messnutzen
@@ -527,9 +518,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
             PlayerLoopConfig {
                 agent: &agent_b,
                 tiling_net: Some(net_b),
-                envelope_tiling_w: search_config_b.envelope_tiling_w,
-                envelope_profile: search_config_b.envelope_profile,
-                envelope_tiling_value_w: search_config_b.envelope_tiling_value_w,
                 apply_via_chosen_action: true,
                 return_order_mode: search_config_b.return_order_mode,
                 start_search: StartSearchParams::for_net(

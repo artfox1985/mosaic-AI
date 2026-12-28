@@ -387,9 +387,6 @@ fn unified_loop_starts_from_seeded_state_and_terminates() {
         let player = PlayerLoopConfig {
             agent: &agent,
             tiling_net: None,
-            envelope_tiling_w: 0.0,
-            envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
-    envelope_tiling_value_w: 0.0,
             apply_via_chosen_action: false,
             return_order_mode: 0,
             start_search: None,
@@ -445,9 +442,6 @@ fn heuristic_summary_game(seed: u64, max_steps: u32, hang_alarm_secs: u64) -> Va
     let player = PlayerLoopConfig {
         agent: &agent,
         tiling_net: None,
-        envelope_tiling_w: 0.0,
-        envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
-        envelope_tiling_value_w: 0.0,
         apply_via_chosen_action: false,
         return_order_mode: 0,
         start_search: None,
@@ -557,9 +551,6 @@ fn selfplay_records_carry_abort_reason_only_when_aborted() {
         let player = PlayerLoopConfig {
             agent: &agent,
             tiling_net: None,
-            envelope_tiling_w: 0.0,
-            envelope_profile: crate::envelope::ENVELOPE_PROFILE_DEFAULT,
-            envelope_tiling_value_w: 0.0,
             apply_via_chosen_action: false,
             return_order_mode: 0,
             start_search: None,
@@ -2654,10 +2645,10 @@ fn reservoir_step_is_uniform_at_equal_weights() {
     // gewinnen, unabhaengig vom RNG-Zustand -- und die Gewichtsumme bleibt
     // unveraendert (sonst wuerde ein spaeterer Kandidat falsch normiert).
     {
-        let profile = crate::envelope::ENVELOPE_PROFILE_DEFAULT;
+        let profile = EXCURSION_ROUND_PROFILE_DEFAULT;
         // Faktor (Aktionszahl) ist hier beliebig > 0 -- das Gewicht ist ein
         // PRODUKT, und Rundenprofil 0 macht es unabhaengig davon 0.
-        let w_round5 = crate::envelope::profile_weight(&profile, 5) * 40.0;
+        let w_round5 = round_profile_weight(&profile, 5) * 40.0;
         assert_eq!(
             w_round5, 0.0,
             "Default-Profil muss Runde 5 Gewicht 0 geben (par.4.1)"
@@ -2684,7 +2675,7 @@ fn reservoir_step_is_uniform_at_equal_weights() {
 // ── PREREG_targeted_branching.md par.7: Abzweig nach der Policy-Diskrepanz ──
 
 /// (a) Knopf aus: `excursion_branch_weight` liefert BITGLEICH den
-/// Bestandsausdruck `profile_weight(..) * actions.len() as f64`, egal was
+/// Bestandsausdruck `round_profile_weight(..) * actions.len() as f64`, egal was
 /// als Diskrepanz hereinkommt -- die Default-Byte-Identitaet des Reservoirs
 /// haengt genau daran. Dazu: ungesetzt ist der Knopf aus, und nur 0/1 sind
 /// gueltige Werte.
@@ -2701,11 +2692,11 @@ fn excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit() {
     assert_eq!(sanitize_excursion_kl_weight(2.0), None);
     assert_eq!(sanitize_excursion_kl_weight(f64::NAN), None);
 
-    let profiles = [crate::envelope::ENVELOPE_PROFILE_DEFAULT, [0.3, 1.7, 0.05, 2.5, 0.9]];
+    let profiles = [EXCURSION_ROUND_PROFILE_DEFAULT, [0.3, 1.7, 0.05, 2.5, 0.9]];
     for profile in &profiles {
         for round in 1..=5u32 {
             for n_actions in [1usize, 2, 7, 38, 113] {
-                let legacy = crate::envelope::profile_weight(profile, round) * n_actions as f64;
+                let legacy = round_profile_weight(profile, round) * n_actions as f64;
                 for kl in [None, Some(0.0), Some(0.37), Some(f64::NAN)] {
                     let w = excursion_branch_weight(profile, round, n_actions, false, kl);
                     assert_eq!(
@@ -2725,9 +2716,9 @@ fn excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit() {
     // dem Reservoir-Test `reservoir_step_is_uniform_at_equal_weights`); ohne Diskrepanz
     // oder bei KL <= 0 / nicht endlich Gewicht 0.
     {
-        let profile = crate::envelope::ENVELOPE_PROFILE_DEFAULT;
+        let profile = EXCURSION_ROUND_PROFILE_DEFAULT;
         for round in 1..=4u32 {
-            let p = crate::envelope::profile_weight(&profile, round);
+            let p = round_profile_weight(&profile, round);
             assert!(p > 0.0, "Default-Profil Runde {round} muss > 0 sein");
             let w1 = excursion_branch_weight(&profile, round, 10, true, Some(0.2));
             let w2 = excursion_branch_weight(&profile, round, 10, true, Some(0.4));

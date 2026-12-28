@@ -1,6 +1,7 @@
 //! `SearchConfig` und die Spezifikations-/Umgebungs-Auswertung (aus net_mcts.rs ausgelagert, reine Verschiebung).
 
 use super::*;
+use super::removed_envelope_fields::{check_removed_envelope_fields, is_removed_envelope_field};
 
 // ── PREREG_implicit_minimax_backup.md par.1: Implicit-Minimax-Backup-Knopf
 // (Baier/Winands). PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot):
@@ -75,68 +76,6 @@ pub struct SearchConfig {
     /// Suche, bei `c == 0` oder wenn das Netz keinen der beiden Koepfe hat;
     /// dann ist der Term aus.
     pub score_utility_root_margin: Option<f64>,
-    /// K3 (e), `PREREG_geometric_envelope.md` par.8.2: `C_HULL`, Gewicht des
-    /// Huellen-Potentials am Netz-Blattwert (`shift = C_HULL * tanh(w_e(r) *
-    /// (H0 - H1))`, Nullsumme, geklammert). Default `0.0` = aus, byte-identisch.
-    pub envelope_search_c: f64,
-    /// K3 (d), par.8.3: `W_TILE`, Punkte je Zellenkosten-Einheit fuer den
-    /// Huellen-Gewinn eines Tiling-Abschlusses in Runde 1-4. Default `0.0` =
-    /// Bestandspfad (Netz-Stichentscheid unveraendert).
-    pub envelope_tiling_w: f64,
-    /// K3-Profil `w_e(Runde 1..5)` (par.8.5: aus der Verlaesslichkeit des
-    /// Value-Kopfs je Traeger berechnet, Runde 5 immer 0). Default ist die
-    /// gemessene b01-Kurve (`envelope::ENVELOPE_PROFILE_DEFAULT`).
-    pub envelope_profile: [f64; 5],
-    /// K3 (d), par.8.6 (Nutzer 2026-09-03): `W_VAL`, Punkte je vorhergesagtem
-    /// Endpunkt fuer den Value-Anteil im Tiling-Score (Marge aus Punkte- und
-    /// Gegnerpunkte-Kopf am Endzustand des Kandidaten, Gewicht `1 - w_e`).
-    /// Default `0.0` = aus; bei `> 0` entfaellt der multiplikative
-    /// Netz-Stichentscheid. Nur Runde 1-4.
-    pub envelope_tiling_value_w: f64,
-    /// Projektions-Modus des Such-Terms (e) (par.8.7/8.9): 0 Raster, 1
-    /// Musterreihen (K3-P), 2 Erreichbarkeit, 3 Ownership. Seit der
-    /// Promotion 2026-09-04 ein Spec-Feld (Pflicht), damit eine Spec das
-    /// Suchverhalten VOLLSTAENDIG festlegt; Env-Default `MOSAIC_ENVELOPE_PROJECTED`.
-    pub envelope_projection_mode: u8,
-    /// K3-F (par.8.14, gebaut 2026-09-06): `w_flush`, Gewicht des
-    /// Freiraeum-Bonus fuer gebundene Musterreihen, die die Huelle nicht
-    /// mehr bedienen koennen (`envelope::row_can_serve_hull`). Nur in den
-    /// Modi 1 und 4 wirksam; `0.0` = aus, bitidentisch. Spec-Pflichtfeld je
-    /// Seite (`envelope_flush_w`), Env-Default `MOSAIC_ENVELOPE_FLUSH_W`.
-    pub envelope_flush_w: f64,
-    /// Huellenform des Such-Terms (e) (par.8.15 Teil B, gebaut 2026-09-06):
-    /// 1 = Dreieck wie bisher (Default, bitidentisch), 2 = Dreieck plus die
-    /// zweite Zelle der Rasterzeile 6 (LINKS (5,1), RECHTS (5,4); 22 Zellen,
-    /// Gesamtkosten 62). Wirkt in ALLEN Projektions-Modi; Tiling-Zweig (d)
-    /// und Huellen-Bauer bleiben auf dem Dreieck. Spec-Pflichtfeld je Seite
-    /// (`envelope_hull_form`), Env-Default `MOSAIC_ENVELOPE_HULL_FORM`.
-    pub envelope_hull_form: u8,
-    /// K5 (`PREREG_special_tile_yield.md` par.9, gebaut 2026-09-07): `w_k5`,
-    /// Gewicht der Regel "eine Spezialfliese in Reihe 6" in der
-    /// K3-P-Projektion -- das noch unbelegte Spezialfeld auf einer
-    /// Huellenzelle der Rasterzeile 6 zaehlt als kuenftig belegt, und die
-    /// Normalzellen derselben Platte innerhalb der Huelle werden verstaerkt
-    /// (`envelope::apply_row6_special_in`). Nur in den Modi 1 und 4
-    /// wirksam; `0.0` = aus, bitidentisch. Spec-Pflichtfeld je Seite
-    /// (`special_row6_w`), Env-Default `MOSAIC_SPECIAL_ROW6_W`.
-    pub special_row6_w: f64,
-    /// K3-D (`PREREG_geometric_envelope.md` par.8.9b Baustein 2 / par.12c,
-    /// gebaut 2026-09-11): `dead_cell_w`, Gewicht des Abzugs je TOTER
-    /// Huellenzelle -- eine Zelle der bestpassenden Huelle, die laut
-    /// `completability::cell_is_completable` nicht mehr erfuellbar ist, zaehlt
-    /// `-dead_cell_w * (r + 1) / Gesamtkosten` (56 bzw. 62,
-    /// `envelope::dead_hull_mass_in`). Wirkt in ALLEN Projektions-Modi;
-    /// `0.0` = aus, bitidentisch. Spec-Feld je Seite (`dead_cell_w`,
-    /// OPTIONAL mit Default 0), Env-Default `MOSAIC_DEAD_CELL_W`.
-    pub dead_cell_w: f64,
-    /// Jokerfeld-Regel (par.12c, gebaut 2026-09-11): `out_wild_w`, Anteil
-    /// des Aussen-Abzugs, der fuer Zellen AUSSERHALB der Huelle ENTFAELLT,
-    /// die zu einer bereits gelegten Kuppelplatte gehoeren
-    /// (`envelope::outside_wild_mass_in`). `0.0` = voller Abzug wie bisher
-    /// (bitidentisch), `1.0` = kein Abzug fuer solche Zellen. Wirkt in ALLEN
-    /// Projektions-Modi. Spec-Feld je Seite (`out_wild_w`, OPTIONAL mit
-    /// Default 0), Env-Default `MOSAIC_OUT_WILD_W`.
-    pub out_wild_w: f64,
     /// K4 (`PREREG_round_estimate_leaf_term.md` par.3/par.6a, gebaut
     /// 2026-09-12): `C_est`, Gewicht des Rundenschaetzer-Terms am
     /// Netz-Blattwert (`shift = C_est * tanh((E(0) - E(1)) / B_est(Runde))`,
@@ -184,7 +123,7 @@ pub struct SearchConfig {
     /// Bestand (`self_play::choose_start_placement`, bitidentisch, Default),
     /// `1` = [`search_start_placement`] -- Wurzel ist die Startsetzung des
     /// Spielers, Kinder sind die legalen Start-Aktionen, Blatt ist der
-    /// gewoehnliche Netzwert samt Einhuellenden-Verschiebung.
+    /// gewoehnliche Netzwert samt allen Blatt-Korrekturen.
     ///
     /// Gilt NUR, wo ein NETZ die Zuege macht. Heuristik-Seiten (hv1/hv2, der
     /// eingefrorene Elo-Anker) behalten die Handregel auch bei `1` -- ein
@@ -227,10 +166,9 @@ pub struct SearchConfig {
     /// 2026-09-17: "tiling stichentscheid als knopf bauen und im A/B messen"):
     /// [`crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT`] (= 1) ist der
     /// BESTAND, [`crate::tiling_solver::NET_TILING_TIEBREAK_OFF`] schaltet den
-    /// Zweig an BEIDEN Lesestellen ab
-    /// (`tiling_solver::best_first_step_exact_or_valued_envelope` und
-    /// `best_first_step_envelope_valued`), dann entscheiden die exakten Punkte
-    /// bzw. der bereinigte Huellen-Score.
+    /// Zweig an der Lesestelle ab
+    /// (`tiling_solver::best_first_step_exact_or_valued_with_tiebreak`), dann
+    /// entscheiden die exakten Punkte.
     ///
     /// Umgekehrte Polung gegenueber den Nachbarn: `0` ist hier die
     /// Verhaltensaenderung. Spec-Feld je Seite (`net_tiling_tiebreak`,
@@ -397,7 +335,7 @@ pub struct SearchConfig {
     /// Tiling-Abschluss per Netzwert ueber ALLE Abschluesse einschliesslich
     /// "aufhoeren mit uebrigen Chips" (`tiling_enumeration::enumerate_tiling_completions`,
     /// Wahl in `self_play::resolve_tiling_step_value_select`); die Bestands-Zweige
-    /// von `best_first_step_exact_or_valued_envelope` entscheiden dann nicht
+    /// von `best_first_step_exact_or_valued_with_tiebreak` entscheiden dann nicht
     /// mehr. Runde 5 bleibt Bestand. Wirkt nur auf Pfaden der vereinheitlichten
     /// Spielschleife mit Netz (`PlayerLoopConfig::tiling_value_select`), in
     /// `py.rs::ai_tiling_step` (nur mit geladener Stufen-/Champion-Spec) und im Referee
@@ -529,8 +467,8 @@ pub struct SearchConfig {
     /// NACH [`blended_leaf_win_prob`], mit `points_utility_w` ungleich 0 also
     /// EINSCHLIESSLICH des Punkteanteils. Die
     /// Zustands-Korrekturen der Kette `shape_leaf` laufen danach und bleiben
-    /// unskaliert (u.a. `score_utility_c`, Floor-Shaping, das Huellen-Potential
-    /// `envelope_search_c`, `round_est_c`, `special_unlock_w`); bei s < 1
+    /// unskaliert (u.a. `score_utility_c`, Floor-Shaping,
+    /// `round_est_c`, `special_unlock_w`); bei s < 1
     /// steigt ihr relatives Gewicht gegen den Netzwert. Mit `r5_net_solver` an
     /// gibt jeder Netz-Sucheinstieg den Drafting-Zug in Runde 5 an den Loeser
     /// ab ([`r5_solver_takes_over`]), und Blaetter einer Suche in Runde 1-4
@@ -583,7 +521,7 @@ pub struct SearchConfig {
     // Suchaufrufs und Env-Knoepfe der Self-Play-Schleife.
     //
     // ALLE sechs sind OPTIONAL mit bestandserhaltendem Default -- dieselbe
-    // Begruendung wie bei `dead_cell_w`/`round_est_c` weiter oben: die
+    // Begruendung wie bei `round_est_c` weiter oben: die
     // eingefrorenen Artefakt-Specs und die lebenden `models/*.spec.json`
     // tragen sie nicht, und mit dem Default beschreibt eine Spec ohne sie
     // bitgenau das Verhalten, das sie schon immer beschrieben hat.
@@ -676,16 +614,6 @@ impl SearchConfig {
             // Warnung (siehe `sanitized_score_utility_b`).
             score_utility_b: sanitized_score_utility_b(read_f64_env("MOSAIC_SCORE_UTILITY_B", SCORE_UTILITY_B_DEFAULT)),
             score_utility_root_margin: None,
-            envelope_search_c: read_f64_env("MOSAIC_ENVELOPE_SEARCH_C", 0.0),
-            envelope_tiling_w: read_f64_env("MOSAIC_ENVELOPE_TILING_W", 0.0),
-            envelope_profile: read_envelope_profile_env(),
-            envelope_tiling_value_w: read_f64_env("MOSAIC_ENVELOPE_TILING_VALUE_W", 0.0),
-            envelope_projection_mode: crate::envelope::projection_mode(),
-            envelope_flush_w: crate::envelope::flush_weight(),
-            envelope_hull_form: crate::envelope::hull_form(),
-            special_row6_w: crate::envelope::special_row6_weight(),
-            dead_cell_w: crate::envelope::dead_cell_weight(),
-            out_wild_w: crate::envelope::out_wild_weight(),
             round_est_c: read_f64_env("MOSAIC_ROUND_EST_C", 0.0),
             round_est_b_profile: read_round_est_b_profile_env(),
             special_unlock_w: read_f64_env("MOSAIC_SPECIAL_UNLOCK_W", 0.0),
@@ -778,16 +706,6 @@ impl SearchConfig {
             "long_row_init_shaping_w",
             "score_utility_c",
             "score_utility_b",
-            "envelope_search_c",
-            "envelope_tiling_w",
-            "envelope_profile",
-            "envelope_tiling_value_w",
-            "envelope_projection_mode",
-            "envelope_flush_w",
-            "envelope_hull_form",
-            "special_row6_w",
-            "dead_cell_w",
-            "out_wild_w",
             "round_est_c",
             "round_est_b_profile",
             "special_unlock_w",
@@ -851,12 +769,15 @@ impl SearchConfig {
             "deviate_candidates",
         ];
         for key in obj.keys() {
-            if !KNOWN_FIELDS.contains(&key.as_str()) {
+            if !KNOWN_FIELDS.contains(&key.as_str()) && !is_removed_envelope_field(key) {
                 return Err(format!(
                     "Spec-Datei {path}: unbekanntes Feld '{key}' (bekannt: {KNOWN_FIELDS:?})"
                 ));
             }
         }
+        // Entfernte Huellen-Felder (PREREG_entity_g4_experiment_plan.md par.12u): angenommen,
+        // solange die drei Gewichte 0 sind.
+        check_removed_envelope_fields(path, obj)?;
         let get_required = |name: &str| -> Result<f64, String> {
             obj.get(name)
                 .ok_or_else(|| format!("Spec-Datei {path}: Feld '{name}' fehlt"))?
@@ -882,7 +803,7 @@ impl SearchConfig {
         let score_utility_c = get_required("score_utility_c")?;
         let score_utility_b = get_required("score_utility_b")?;
         // A3 (PREREG_code_cleanup_closeout.md par.3 Punkt 3): Bereichspruefung
-        // wie bei `envelope_flush_w`/`special_row6_w` darunter. `b` ist der
+        // fuer `b`. Er ist der
         // Nenner in `atan((x - x0) / b)`: 0 macht den Term zur
         // Vorzeichenfunktion (NaN bei x == x0), negativ dreht sein Vorzeichen.
         // `!(x > 0.0)` faengt auch NaN.
@@ -891,71 +812,8 @@ impl SearchConfig {
                 "Spec-Datei {path}: 'score_utility_b' muss > 0 sein, ist {score_utility_b}"
             ));
         }
-        // K3 (PREREG_geometric_envelope.md par.8): dieselbe Pflicht-Regel;
-        // das Profil als Feld mit GENAU fuenf Zahlen (Runde 1..5).
-        let envelope_search_c = get_required("envelope_search_c")?;
-        let envelope_tiling_w = get_required("envelope_tiling_w")?;
-        let envelope_tiling_value_w = get_required("envelope_tiling_value_w")?;
-        let envelope_projection_mode = {
-            let v = get_required("envelope_projection_mode")?;
-            let max = f64::from(crate::envelope::PROJECTION_MODE_MAX);
-            if v.fract() != 0.0 || !(0.0..=max).contains(&v) {
-                return Err(format!(
-                    "Spec-Datei {path}: 'envelope_projection_mode' muss eine ganze Zahl 0..{max} sein \
-                     (0 Raster, 1 K3-P, 2 K3-R, 3 K3-O, 4 K3-P2), ist {v}"
-                ));
-            }
-            v as u8
-        };
-        // K3-F (par.8.14): dieselbe Pflicht-Regel wie die Felder darueber. Die
-        // lebenden models/*.spec.json tragen das Feld seit dem K3-F-Bau; aeltere
-        // Wheels lehnen es als unbekanntes Feld ab (gewollt, siehe oben).
-        let envelope_flush_w = get_required("envelope_flush_w")?;
-        if !(envelope_flush_w >= 0.0) {
-            return Err(format!(
-                "Spec-Datei {path}: 'envelope_flush_w' muss >= 0 sein, ist {envelope_flush_w}"
-            ));
-        }
-        // K3 par.8.15 Teil B (Huellenform): dieselbe Pflicht-Regel; gueltig sind
-        // 1 (Dreieck, Bestand) und 2 (plus zweite Zelle der Zeile 6).
-        let envelope_hull_form = {
-            let v = get_required("envelope_hull_form")?;
-            let max = f64::from(crate::envelope::HULL_FORM_MAX);
-            if v.fract() != 0.0 || !(1.0..=max).contains(&v) {
-                return Err(format!(
-                    "Spec-Datei {path}: 'envelope_hull_form' muss eine ganze Zahl 1..{max} sein \
-                     (1 Dreieck, 2 Dreieck plus zweite Zelle der Zeile 6), ist {v}"
-                ));
-            }
-            v as u8
-        };
-        // K5 (PREREG_special_tile_yield.md par.9): dieselbe Pflicht-Regel wie
-        // die Felder darueber; negatives Gewicht waere sinnlos (die Regel
-        // wuerde das Spezialfeld dann meiden).
-        let special_row6_w = get_required("special_row6_w")?;
-        if !(special_row6_w >= 0.0) {
-            return Err(format!(
-                "Spec-Datei {path}: 'special_row6_w' muss >= 0 sein, ist {special_row6_w}"
-            ));
-        }
-        // K3-D und Jokerfeld-Regel (PREREG_geometric_envelope.md par.12c):
-        // die beiden EINZIGEN Spec-Felder mit Default -- sie sind OPTIONAL,
-        // wo alle Felder darueber PFLICHT sind. Der Grund ist nicht Bequem-
-        // lichkeit, sondern die Richtung der Vertragsbindung: die Pflicht
-        // sichert, dass eine Spec das Suchverhalten vollstaendig festlegt;
-        // ein fehlendes Pflichtfeld ist deshalb ein harter Fehler, weil man
-        // dem alten Artefakt sonst still ein neues Verhalten unterschoebe.
-        // Genau das kann hier NICHT passieren: der Default ist 0, und bei 0
-        // wird der Zweig in `envelope::search_shift_state` gar nicht
-        // betreten -- die Spec ohne diese Felder beschreibt bitgenau das
-        // Verhalten, das sie schon immer beschrieben hat. Die Alternative
-        // (Pflicht) haette die eingefrorenen Artefakte
-        // (`models/frozen_champions/*/spec.json`,
-        // `models/frozen_heuristics/*/spec.json`) und die lebenden
-        // `models/*.spec.json` auf DIESEM Wheel unlesbar gemacht, obwohl sie
-        // inhaltlich vollstaendig sind. Wird einer der beiden Knoepfe je
-        // Rezeptbestandteil, wandert er per `tools/spec_add_field.py` in die
-        // lebenden Specs und kann dann auf Pflicht hochgestuft werden.
+        // Felder mit Default: eine Spec ohne sie beschreibt bitgenau das Verhalten, das sie
+        // schon immer beschrieben hat (der Default laesst den jeweiligen Zweig unbetreten).
         let get_optional_non_negative = |name: &str, default: f64| -> Result<f64, String> {
             let Some(v) = obj.get(name) else { return Ok(default) };
             let v = v
@@ -966,10 +824,8 @@ impl SearchConfig {
             }
             Ok(v)
         };
-        let dead_cell_w = get_optional_non_negative("dead_cell_w", 0.0)?;
-        let out_wild_w = get_optional_non_negative("out_wild_w", 0.0)?;
         // K4 (PREREG_round_estimate_leaf_term.md par.3/par.6a): dieselbe
-        // OPTIONAL-Begruendung wie bei den beiden Zell-Knoepfen darueber, Wort
+        // OPTIONAL-Begruendung wie oben beim Helfer, Wort
         // fuer Wort uebertragbar -- die eingefrorenen Artefakt-Specs
         // (`models/frozen_champions/*/spec.json`,
         // `models/frozen_heuristics/*/spec.json`) und die lebenden
@@ -1216,26 +1072,6 @@ impl SearchConfig {
                 }
                 x as u64
             }
-        };
-        let envelope_profile = {
-            let arr = obj
-                .get("envelope_profile")
-                .ok_or_else(|| format!("Spec-Datei {path}: Feld 'envelope_profile' fehlt"))?
-                .as_array()
-                .ok_or_else(|| format!("Spec-Datei {path}: 'envelope_profile' ist kein Feld"))?;
-            if arr.len() != 5 {
-                return Err(format!(
-                    "Spec-Datei {path}: 'envelope_profile' braucht genau 5 Zahlen (Runde 1..5), hat {}",
-                    arr.len()
-                ));
-            }
-            let mut out = [0.0f64; 5];
-            for (i, v) in arr.iter().enumerate() {
-                out[i] = v
-                    .as_f64()
-                    .ok_or_else(|| format!("Spec-Datei {path}: 'envelope_profile'[{i}] ist keine Zahl"))?;
-            }
-            out
         };
         // Das Feld ist PFLICHT: die Specs der eingefrorenen Artefakte tragen
         // es, und ein weggelassenes Pflichtfeld waere ein stiller
@@ -1593,16 +1429,6 @@ impl SearchConfig {
             score_utility_c,
             score_utility_b,
             score_utility_root_margin: None,
-            envelope_search_c,
-            envelope_tiling_w,
-            envelope_profile,
-            envelope_tiling_value_w,
-            envelope_projection_mode,
-            envelope_flush_w,
-            envelope_hull_form,
-            special_row6_w,
-            dead_cell_w,
-            out_wild_w,
             round_est_c,
             round_est_b_profile,
             special_unlock_w,

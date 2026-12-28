@@ -34,10 +34,9 @@ pub(crate) fn resolve_tiling_step_s0(
     pi: usize,
     net: &Net,
     cfg: &crate::net_mcts::SearchConfig,
-    envelope: &crate::envelope::EnvelopeTilingParams,
 ) -> TilingStep {
     resolve_tiling_step_value_select(
-        state, pi, net, envelope, cfg.heuristic_variant, cfg.net_tiling_tiebreak, false,
+        state, pi, net, cfg.heuristic_variant, cfg.net_tiling_tiebreak, false,
     )
     .0
 }

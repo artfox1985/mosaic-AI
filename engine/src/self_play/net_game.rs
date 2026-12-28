@@ -247,9 +247,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     let player0 = PlayerLoopConfig {
         agent: &agent0,
         tiling_net: Some(nets[0]),
-        envelope_tiling_w: search_config.envelope_tiling_w,
-        envelope_profile: search_config.envelope_profile,
-        envelope_tiling_value_w: search_config.envelope_tiling_value_w,
         apply_via_chosen_action: true,
         return_order_mode: search_config.return_order_mode,
         // par.9c, Traegerprinzip: was die Arena spielt, erzeugt das
@@ -269,9 +266,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     let player1 = PlayerLoopConfig {
         agent: &agent1,
         tiling_net: Some(nets[1]),
-        envelope_tiling_w: search_config.envelope_tiling_w,
-        envelope_profile: search_config.envelope_profile,
-        envelope_tiling_value_w: search_config.envelope_tiling_value_w,
         apply_via_chosen_action: true,
         return_order_mode: search_config.return_order_mode,
         start_search: StartSearchParams::for_net(

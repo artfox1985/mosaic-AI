@@ -22,7 +22,6 @@ pub mod chip_stage;
 pub mod dome;
 pub mod entity_infer;
 pub mod entity_row_info;
-pub mod envelope;
 pub mod execution;
 pub mod factory;
 pub mod feature_formula;
@@ -1022,26 +1021,6 @@ fn engine_config_json() -> String {
         // ueberschreibbar per Spec-Datei (dann steht der Spec-Wert dort).
         "score_utility_c": crate::net_mcts::SearchConfig::from_env().score_utility_c,
         "score_utility_b": crate::net_mcts::SearchConfig::from_env().score_utility_b,
-        // K3 (PREREG_geometric_envelope.md par.8): Env-Defaults der drei Knoepfe.
-        "envelope_search_c": crate::net_mcts::SearchConfig::from_env().envelope_search_c,
-        "envelope_tiling_w": crate::net_mcts::SearchConfig::from_env().envelope_tiling_w,
-        "envelope_profile": crate::net_mcts::SearchConfig::from_env().envelope_profile.to_vec(),
-        "envelope_tiling_value_w": crate::net_mcts::SearchConfig::from_env().envelope_tiling_value_w,
-        // par.8.7/8.9: Projektions-Modus (prozessweit, MOSAIC_ENVELOPE_PROJECTED) und
-        // w_r -- muessen im Lauf-Manifest stehen (Lehre vom Stack-Draw-Knopf, v24 par.6c).
-        "envelope_projection_mode": crate::net_mcts::SearchConfig::from_env().envelope_projection_mode,
-        "envelope_reach_w": crate::envelope::reach_weight(),
-        "envelope_slot_w": crate::envelope::slot_weight(),
-        "envelope_flush_w": crate::net_mcts::SearchConfig::from_env().envelope_flush_w,
-        // par.8.15 Teil B: Huellenform des Such-Terms (1 Dreieck, 2 plus zweite Zelle Zeile 6).
-        "envelope_hull_form": crate::net_mcts::SearchConfig::from_env().envelope_hull_form,
-        // K5 (PREREG_special_tile_yield.md par.9): Gewicht der Regel "eine
-        // Spezialfliese in Reihe 6" in der K3-P-Projektion.
-        "special_row6_w": crate::net_mcts::SearchConfig::from_env().special_row6_w,
-        // par.12c: K3-D (tote Huellenzellen) und die Jokerfeld-Regel (Zellen
-        // ausserhalb der Huelle auf bereits gelegten Kuppelplatten).
-        "dead_cell_w": crate::net_mcts::SearchConfig::from_env().dead_cell_w,
-        "out_wild_w": crate::net_mcts::SearchConfig::from_env().out_wild_w,
         // K4 (PREREG_round_estimate_leaf_term.md par.3/par.4): Gewicht und
         // Runden-Skala des Rundenschaetzer-Terms am Netz-Blattwert.
         "round_est_c": crate::net_mcts::SearchConfig::from_env().round_est_c,
@@ -1067,7 +1046,7 @@ fn engine_config_json() -> String {
         // Variable setzen, DANN lesen).
         "return_order_random_p": crate::self_play::return_order_random_p(),
         // PREREG_tie_mirror.md par.2: Wahrscheinlichkeit je Partie, dass die
-        // ERZEUGUNG die Gleichstandsregeln (Huellenwahl, Tiling-Zelle) nach
+        // ERZEUGUNG die Gleichstandsregel der Tiling-Zelle nach
         // rechts kippt (0 = Bestand). Aus demselben Grund im Manifest wie
         // `return_order_random_p` darueber; kein Spec-Feld, Getter aus
         // `tie_mirror` mit derselben OnceLock-Regel (Variable setzen, DANN lesen).
@@ -1167,8 +1146,8 @@ fn engine_config_json() -> String {
         // entstanden sind (`data/manifest_v27-b01-policy_20260910_234958.json`
         // fuehrt ihn nicht). Genau der Fall, den der Kommentar bei
         // `return_order_mode` oben beschreibt: ein fehlendes Flag ist ein
-        // stiller Default. Ironischerweise berief sich die Aufnahme der
-        // Huellen-Knoepfe schon auf die "Lehre vom Stack-Draw-Knopf", waehrend
+        // stiller Default. Ironischerweise wurden andere Knoepfe schon mit der
+        // "Lehre vom Stack-Draw-Knopf" aufgenommen, waehrend
         // der Knopf selbst weiter fehlte.
         //
         // ACHTUNG OnceLock: beide Getter cachen beim ERSTEN Aufruf. Wer
@@ -1836,7 +1815,7 @@ fn tiling_choice_state_json(
 ///
 /// Gewaehlt wird wie in `self_play::resolve_tiling_step_value_select`
 /// (`select_completion_by_value` mit `value_select_win_prob`). S0 ersetzt in
-/// Runde 1-4 alle Loeser-Zweige; Huelle (`EnvelopeTilingParams::OFF`), Variante
+/// Runde 1-4 alle Loeser-Zweige; Variante
 /// (`Hv1`) und Stichentscheid (`NET_TILING_TIEBREAK_DEFAULT`) wirken nur auf den
 /// mitgerechneten Bestand (`solver`), nicht auf die S0-Wahl. Der Bestand wird je
 /// Netz gerechnet (der Stichentscheid liest das Netz); `solver` auf oberster
@@ -1890,7 +1869,6 @@ fn tiling_s0_compare_batch_json(states_json: Vec<String>, model_paths: Vec<Strin
             return Err(PyValueError::new_err(format!("Zustand {idx}: player {pi} ausserhalb")));
         }
         let enumeration = enumerate_tiling_completions(&state, pi);
-        let env = crate::envelope::EnvelopeTilingParams::OFF;
         let variant = crate::mcts::HeuristicVariant::Hv1;
         let tiebreak = crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT;
         let before = &state.players[pi];
@@ -1900,7 +1878,7 @@ fn tiling_s0_compare_batch_json(states_json: Vec<String>, model_paths: Vec<Strin
         let mut net_rows: Vec<serde_json::Value> = Vec::with_capacity(nets.len());
         let mut solver_first: Option<String> = None;
         for (ni, net) in nets.iter().enumerate() {
-            let stock = crate::self_play::resolve_tiling_step_with_variant(&state, pi, Some(net), &env, variant, tiebreak);
+            let stock = crate::self_play::resolve_tiling_step_with_variant(&state, pi, Some(net), variant, tiebreak);
             let stock_str = format!("{stock:?}");
             if ni == 0 {
                 solver_first = Some(stock_str.clone());

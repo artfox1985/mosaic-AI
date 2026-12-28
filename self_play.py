@@ -676,11 +676,10 @@ if __name__ == "__main__":
                         help="Weg B: Rundenprofil der Abzweig-Gewichte, fuenf Kommazahlen "
                              "(Runde 1..5, z.B. '1,0.92,0.67,0.33,0'). Default None laesst "
                              "MOSAIC_EXCURSION_PROFILE UNGESETZT -- Rust faellt dann auf "
-                             "envelope::ENVELOPE_PROFILE_DEFAULT zurueck (dieselbe Kurve, aus "
+                             "excursion::EXCURSION_ROUND_PROFILE_DEFAULT zurueck (dieselbe Kurve, aus "
                              "der Verlaesslichkeit des Value-Kopfs je Runde hergeleitet, "
                              "PREREG_geometric_envelope.md par.8.5). EIGENER Knopf, gewichtet "
-                             "NUR die Reservoir-Abzweigstelle, nicht Suche/Tiling wie "
-                             "MOSAIC_ENVELOPE_PROFILE.")
+                             "NUR die Reservoir-Abzweigstelle.")
     parser.add_argument("--start-slot-random-p", dest="start_slot_random_p", type=float, default=0.0,
                         help="PREREG_start_dome_choice.md par.9b / PREREG_v29_window.md par.6b "
                              "(Startkuppel-Streuung): Wahrscheinlichkeit JE PARTIE UND JE SPIELER "

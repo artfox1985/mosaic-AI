@@ -815,7 +815,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     // Runde wechseln, der Record-Zustand ist der davor).
                     let record_round = game.state.round_number;
                     let mut rec = tiling_step_with_variant(
-                        &mut game, pcfg.tiling_net, rng, &pcfg.envelope_params(),
+                        &mut game, pcfg.tiling_net, rng,
                         pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
                         pcfg.tiling_value_select, pcfg.tiling_policy,
                         pcfg.tiling_search_sims, tiling_search_seed(cfg.game_seed, steps),
@@ -854,7 +854,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     let step = match s0_net {
                         Some(n) => {
                             let (step, d) = resolve_tiling_step_value_select(
-                                &game.state, pi, n, &pcfg.envelope_params(),
+                                &game.state, pi, n,
                                 pcfg.heuristic_variant, pcfg.net_tiling_tiebreak, true,
                             );
                             let s = &mut tiling_s0_stats[pi][round_idx];
@@ -870,7 +870,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         }
                         None if sr5_on => {
                             let (step, d) = resolve_tiling_step_round5_enumeration(
-                                &game.state, pi, pcfg.tiling_net, &pcfg.envelope_params(),
+                                &game.state, pi, pcfg.tiling_net,
                                 pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
                             );
                             let s = &mut tiling_r5_stats[pi];
@@ -884,7 +884,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             step
                         }
                         None => resolve_tiling_step_with_variant(
-                            &game.state, pi, pcfg.tiling_net, &pcfg.envelope_params(),
+                            &game.state, pi, pcfg.tiling_net,
                             pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
                         ),
                     };

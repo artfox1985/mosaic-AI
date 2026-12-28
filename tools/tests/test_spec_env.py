@@ -29,6 +29,8 @@ _ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 
 from spec_env import (  # noqa: E402
+    REMOVED_ENVELOPE_FIELDS,
+    REMOVED_ENVELOPE_WEIGHTS,
     SPEC_TO_ENV,
     UNMAPPED_ON_PURPOSE,
     apply_spec_env,
@@ -106,6 +108,17 @@ class ApplySpecEnv(unittest.TestCase):
                 for name, entry in zip(want_skipped, report["uebergangen"]):
                     self.assertIn(name, entry)
 
+    def test_removed_envelope_is_harmless_at_weight_zero_and_an_error_otherwise(self):
+        """Bestehende Specs tragen die Felder weiter: bei Gewicht 0 setzen sie nichts, sonst laeuft kein Arm still ohne."""
+        zero = {k: 0.0 for k in REMOVED_ENVELOPE_WEIGHTS} | {"envelope_hull_form": 2, "special_row6_w": 1.0}
+        env = {}
+        report = apply_spec_env(zero, environ=env)
+        self.assertEqual((env, report["gesetzt"], report["unbekannt"]), ({}, [], []))
+        self.assertEqual(len(report["uebergangen"]), len(zero))
+        for field in REMOVED_ENVELOPE_WEIGHTS:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                apply_spec_env(zero | {field: 0.5}, environ={})
+
     def test_existing_environment_against_the_spec(self):
         """(Fall, Kwargs, erwarteter Wert in der Umgebung, erwartete Meldung `gesetzt`,
         erwartete Zahl `ueberstimmt`; None = nicht geprueft). Mit `respect_existing`
@@ -141,7 +154,7 @@ class TheNineAbSpecsInTheTreeAreFullyMapped(unittest.TestCase):
             if not isinstance(spec, dict):
                 continue
             undecided = [k for k in spec
-                         if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE]
+                         if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_ENVELOPE_FIELDS]
             if undecided:
                 affected[p.name] = undecided
         self.assertEqual(affected, {})

@@ -4,26 +4,18 @@
 //!
 //! ANLASS: Self-Play und Arena bauen volle Spalten nur links (c0/c1), obwohl
 //! das Brett bis auf Gleichstandsregeln links-rechts-symmetrisch bewertet wird.
-//! Zwei solche Regeln entscheiden deterministisch fuer LINKS:
-//!
-//! 1. die Huellenwahl `envelope.rs` (`best_hull_in`, `best_hull_frac_in`,
-//!    `envelope_score_row6_in`): bei gleicher Abweichung gewinnt `Hull::Left`.
-//!    Fruehe Bretter mit Steinen nur in Rasterzeile 0 liegen in BEIDEN
-//!    Huellen, der Gleichstand ist dort der Normalfall -- die Suche
-//!    (Such-Term (e), `SearchConfig::envelope_search_c`) bewertet dann ab
-//!    Runde 1 den linken Aufbau hoeher und legt die Kuppelplatten links. Das
-//!    ist der tragende Hebel (Koordinator-Praezisierung 2026-09-26; Herleitung
-//!    aus dem Code, nicht gemessen -- Einzelheiten bei `envelope::pick_hull`).
-//! 2. die Tiling-Wahl `tiling_solver.rs`: die Kandidaten entstehen in
-//!    `generate_tiling_actions` mit Slot-Spalte aufsteigend, und jeder
-//!    Waehler uebernimmt nur bei strikt besserem Wert -- bei Gleichstand
-//!    gewinnt die linke Zelle.
+//! Eine solche Regel entscheidet deterministisch fuer LINKS, die Tiling-Wahl
+//! `tiling_solver.rs`: die Kandidaten entstehen in `generate_tiling_actions`
+//! mit Slot-Spalte aufsteigend, und jeder Waehler uebernimmt nur bei strikt
+//! besserem Wert -- bei Gleichstand gewinnt die linke Zelle. (Die zweite
+//! Regel, die Seitenwahl der geometrischen Einhuellenden, ist mit dieser aus
+//! der Engine entfernt, `PREREG_entity_g4_experiment_plan.md` par.12u.)
 //!
 //! BAU: EINE Muenze je Partie, abgeleitet aus dem Partie-Seed (eigener
 //! Distinguisher, der Partie-RNG wird NICHT verbraucht, Muster
 //! `PREREG_search_rng_split.md`). Faellt sie, ist die Partie "gespiegelt":
-//! ein THREAD-LOKALER Schalter ([`set_game_tie_mirror`]) kippt beide
-//! Gleichstandsregeln nach RECHTS. Gesetzt wird er ausschliesslich in
+//! ein THREAD-LOKALER Schalter ([`set_game_tie_mirror`]) kippt die
+//! Gleichstandsregel nach RECHTS. Gesetzt wird er ausschliesslich in
 //! `self_play.rs::run_net_self_play`, im Thread der Partie (und im Thread des
 //! Ausflugs, der denselben Wert uebernimmt). Heuristik-, Arena-, Referee- und
 //! GUI-Pfade setzen ihn NIE; dort bleibt er `false`, also Bestand.
@@ -31,8 +23,8 @@
 //! WARUM THREAD-LOKAL (gleiche Bauform wie die frueheren Partie-Schalter
 //! `set_game_seed` und `set_game_shaping_weight`, Rueckbau Schritt 6c/7): der
 //! Schalter wird an Stellen gelesen,
-//! deren Signaturen oeffentlich und vielfach aufgerufen sind (Huellen-
-//! Funktionen, Tiling-Waehler, Rundenuebergang in der Suche). Ein Parameter
+//! deren Signaturen oeffentlich und vielfach aufgerufen sind (Tiling-
+//! Waehler, Rundenuebergang in der Suche). Ein Parameter
 //! haette jede dieser Signaturen geaendert. `run_with_watchdog` spawnt je
 //! Partie einen FRISCHEN Thread; ein Leck in eine Folgepartie ist dort
 //! strukturell ausgeschlossen.
@@ -75,8 +67,7 @@ pub(crate) fn set_game_tie_mirror(on: bool) {
     GAME_TIE_MIRROR.with(|c| c.set(on));
 }
 
-/// Liest den Spiegel-Schalter der Partie auf DIESEM Thread. Die Leser sind
-/// [`crate::envelope::pick_hull`] (Huellen-Gleichstand) und die
+/// Liest den Spiegel-Schalter der Partie auf DIESEM Thread. Gelesen wird er von der
 /// Kandidaten-Reihenfolge des echten Tiling-Zugs in `tiling_solver.rs`.
 #[inline]
 pub(crate) fn game_tie_mirror() -> bool {

@@ -222,7 +222,7 @@ pub(crate) fn apply_step(state: &GameState, pi: usize, step: &TilingStep) -> Opt
 // (`2 * slot_col + space_index % 2` absteigend); Reihenfolge der Musterreihen
 // und Lage der Chip-Schritte bleiben, wie sie sind. Damit kippen ALLE
 // Gleichstandsbrueche, die an der Kandidaten-Reihenfolge haengen (Punkte,
-// Huellen-Score, Netz-Stichentscheid bei gleichem Wert, Runde-5-`max_by_key`)
+// Netz-Stichentscheid bei gleichem Wert, Runde-5-`max_by_key`)
 // in das Spiegelbild, ohne dass ein Waehler selbst angefasst wird.
 //
 // Gelesen wird der Schalter NUR auf dem Entscheidungspfad
@@ -1227,21 +1227,19 @@ pub fn round5_best_outcome(state: &GameState, pi: usize) -> Option<(TilingOutcom
 /// die Umstellung ist damit bitidentisch, und alles bisher Gemessene bleibt
 /// gueltig. Der Wert wird NICHT hier aus der Umgebung gelesen, sondern als
 /// Parameter durchgereicht (siehe
-/// [`best_first_step_exact_or_valued_envelope`]): er gehoert der SEITE, und ein
+/// [`best_first_step_exact_or_valued_with_tiebreak`]): er gehoert der SEITE, und ein
 /// prozessweiter Getter waere fuer ein A/B im selben Prozess unbrauchbar.
 ///
 /// Anlass der Messung: die Stufe-0-Sonde (par.16.9c) hat gezaehlt, dass der
 /// Zweig die exakte lokale Rechnung zu rund 70 Prozent FALSCH ueberstimmt.
 pub const NET_TILING_TIEBREAK_DEFAULT: u32 = 1;
 /// Der ausgeschaltete Wert des Knopfs: der Stichentscheid entfaellt, es
-/// entscheiden die exakten Punkte (bzw. der bereinigte Score in
-/// [`best_first_step_envelope_valued`]). Benannte Konstante statt einer nackten
+/// entscheiden die exakten Punkte. Benannte Konstante statt einer nackten
 /// `0`, gleiche Disziplin wie `ROUND_TRANSITION_LEAF_ON` in `net_mcts.rs`.
 pub const NET_TILING_TIEBREAK_OFF: u32 = 0;
 
-/// Wendet der Knopf den Stichentscheid auf diese Runde an? EINE Stelle fuer
-/// beide Leser ([`best_first_step_exact_or_valued_envelope`] und
-/// [`best_first_step_envelope_valued`]), damit das Rundenfenster `2..=4` nicht
+/// Wendet der Knopf den Stichentscheid auf diese Runde an? EINE Stelle, damit
+/// das Rundenfenster `2..=4` nicht
 /// zweimal dasteht und still auseinanderlaufen kann.
 #[inline]
 pub fn net_tiling_tiebreak_applies(mode: u32, round_number: u32) -> bool {
@@ -1380,64 +1378,31 @@ pub fn best_first_step_valued(
     select_best_tiling_candidate(cands, tiling_select_mode_env(), evaluator)
 }
 
-/// Bestandssignatur: Tiling-Wahl ohne Huellen-Gewinn und mit Default-Stichentscheid --
-/// delegiert an [`best_first_step_exact_or_valued_envelope`]. Alle Heuristik-Pfade und die
+/// Bestandssignatur: Tiling-Wahl mit Default-Stichentscheid -- delegiert an
+/// [`best_first_step_exact_or_valued_with_tiebreak`]. Alle Heuristik-Pfade und die
 /// Bestandstests dieses Moduls bleiben dadurch bei der kurzen Signatur.
 pub fn best_first_step_exact_or_valued(
     state: &GameState,
     pi: usize,
     evaluator: Option<&dyn Fn(&GameState) -> f64>,
 ) -> TilingStep {
-    best_first_step_exact_or_valued_envelope(
-        state, pi, evaluator, &crate::envelope::EnvelopeTilingParams::OFF, None,
-        NET_TILING_TIEBREAK_DEFAULT,
-    )
+    best_first_step_exact_or_valued_with_tiebreak(state, pi, evaluator, NET_TILING_TIEBREAK_DEFAULT)
 }
 
-/// K3 (d), `PREREG_geometric_envelope.md` par.8.3: Huellen-Gewinn neben den
-/// Sofortpunkten. Bereinigter Score je Kandidat (Top-12 wie der Netz-
-/// Stichentscheid):
+/// Exakte Punkte bzw. Netz-Stichentscheid (Task #20, Runden 2-4).
 ///
-/// ```text
-/// score(k) = punkte(k) + W_TILE * w_e(runde) * dH_kosten(k)
-/// ```
-///
-/// Argmax darueber; der bestehende Netz-Stichentscheid (Zweig 2) greift NUR
-/// noch unter Kandidaten mit gleichem bereinigtem Score (Modus 0 wird
-/// `score * P(Sieg)`, Modus 1 bleibt `P(Sieg)`; Runde 2-4, Evaluator
-/// vorhanden). Bei `W_TILE == 0` oder Runde >= 5 wird dieser Zweig nicht
-/// betreten: bitgleich zum Bestand.
-///
-/// par.8.6 (Nutzer 2026-09-03): mit `W_VAL > 0` kommt der Value-Anteil in
-/// Punkten dazu, `W_VAL * (1 - w_e) * M(k)` mit `M(k)` aus
-/// `margin_evaluator` (vorhergesagte Endmarge am Endzustand des Kandidaten,
-/// `self_play::net_tiling_margin_value`); der multiplikative Stichentscheid
-/// entfaellt dann (Gleichstand -> erster Kandidat).
 /// par.16.10: `net_tiling_tiebreak` ist der Knopf DIESER SEITE
 /// (`MOSAIC_NET_TILING_TIEBREAK` / Spec-Feld `net_tiling_tiebreak`,
 /// [`NET_TILING_TIEBREAK_DEFAULT`] = Bestand). Er kommt als Parameter herein
 /// und nicht aus einem Env-Getter, weil ein prozessweiter Wert fuer ein A/B
 /// im selben Prozess unbrauchbar waere (gleiche Begruendung wie bei
 /// `heuristic_variant` in `SearchConfig`).
-pub fn best_first_step_exact_or_valued_envelope(
+pub fn best_first_step_exact_or_valued_with_tiebreak(
     state: &GameState,
     pi: usize,
     evaluator: Option<&dyn Fn(&GameState) -> f64>,
-    envelope: &crate::envelope::EnvelopeTilingParams,
-    margin_evaluator: Option<&dyn Fn(&GameState) -> Option<f64>>,
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
-    // Zweig 1b (K3 (d), par.8.3): Huellen-bereinigter Score, Runden 1-4, VOR
-    // dem Netz-Stichentscheid; dieser entscheidet dann nur noch Gleichstaende.
-    if !envelope.is_off() && (1..=4).contains(&state.round_number) {
-        let w_e = crate::envelope::profile_weight(&envelope.profile, state.round_number);
-        if let Some(step) = best_first_step_envelope_valued(
-            state, pi, envelope.w_tile, envelope.w_val, w_e, evaluator, margin_evaluator,
-            net_tiling_tiebreak,
-        ) {
-            return step;
-        }
-    }
     // Zweig 2 (Task #20): Netz-Stichentscheid, Runden 2-4. Seit par.16.10 am
     // Knopf `net_tiling_tiebreak` dieser SEITE (Default 1 = Bestand).
     if net_tiling_tiebreak_applies(net_tiling_tiebreak, state.round_number) {
@@ -1449,77 +1414,6 @@ pub fn best_first_step_exact_or_valued_envelope(
     }
     // Zweig 3: reine Punktemaximierung (deckt Runde >= 5 selbst ab).
     best_first_step_exact(state, pi)
-}
-
-/// Auswahlkern von K3 (d), OHNE Env-Zugriff (`w_tile`, `w_e` als Parameter,
-/// direkt testbar): bereinigter Score ueber die Top-12, Argmax, Netz-
-/// Stichentscheid nur unter Gleichen (Toleranz `ENVELOPE_TIE_EPS`); ohne
-/// Evaluator oder in Runde 1 gewinnt bei Gleichstand der ZUERST gefundene
-/// Kandidat (dieselbe Regel wie `select_best_tiling_candidate`).
-pub(crate) fn best_first_step_envelope_valued(
-    state: &GameState,
-    pi: usize,
-    w_tile: f64,
-    w_val: f64,
-    w_e: f64,
-    evaluator: Option<&dyn Fn(&GameState) -> f64>,
-    margin_evaluator: Option<&dyn Fn(&GameState) -> Option<f64>>,
-    net_tiling_tiebreak: u32,
-) -> Option<TilingStep> {
-    let cands = top_k_tilings(state, pi, NET_TILING_TOPK);
-    if cands.is_empty() {
-        return None;
-    }
-    // K3 (d) bleibt auf dem DREIECK: der Knopf `envelope_hull_form`
-    // (PREREG_geometric_envelope.md par.8.15 Teil B) wirkt nur im Such-Term (e);
-    // der Nachzug des Tiling-Zweigs ist dort als eigener Schritt vorgesehen.
-    let before = crate::envelope::envelope_score(&state.players[pi]);
-    let scored: Vec<(f64, TilingOutcome)> = cands
-        .into_iter()
-        .map(|c| {
-            let delta = if w_tile != 0.0 {
-                crate::envelope::HULL_TOTAL_COST
-                    * (crate::envelope::envelope_score(&c.final_state.players[pi]) - before)
-            } else {
-                0.0
-            };
-            // par.8.6: EIN Vorwaertspass je Kandidat (derselbe, der heute
-            // P(Sieg) liefert), nur bei W_VAL != 0.
-            let margin = if w_val != 0.0 { margin_evaluator.and_then(|m| m(&c.final_state)) } else { None };
-            (
-                crate::envelope::adjusted_tiling_score_with_value(
-                    f64::from(c.points), w_tile, w_e, delta, w_val, margin,
-                ),
-                c,
-            )
-        })
-        .collect();
-    let best = scored.iter().map(|(s, _)| *s).fold(f64::NEG_INFINITY, f64::max);
-    let tied: Vec<&(f64, TilingOutcome)> =
-        scored.iter().filter(|(s, _)| (s - best).abs() <= crate::envelope::ENVELOPE_TIE_EPS).collect();
-    // par.8.6: bei W_VAL > 0 kein multiplikativer Stichentscheid mehr.
-    // par.16.10: zusaetzlich am Knopf `net_tiling_tiebreak` dieser Seite.
-    if w_val == 0.0
-        && tied.len() >= 2
-        && net_tiling_tiebreak_applies(net_tiling_tiebreak, state.round_number)
-    {
-        if let Some(eval) = evaluator {
-            let mode = tiling_select_mode_env();
-            let mut best_c: Option<(f64, &TilingStep)> = None;
-            for (score, c) in &tied {
-                let p_win = eval(&c.final_state);
-                let val = match mode {
-                    1 => p_win,
-                    _ => score * p_win,
-                };
-                if best_c.as_ref().is_none_or(|(bv, _)| val > *bv) {
-                    best_c = Some((val, &c.first_step));
-                }
-            }
-            return best_c.map(|(_, s)| s.clone());
-        }
-    }
-    Some(tied[0].1.first_step.clone())
 }
 
 /// Greedy-Variante (Hot-Path / Tests).
@@ -2130,8 +2024,8 @@ mod tests {
         let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
         let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
 
-        let with_default = best_first_step_exact_or_valued_envelope(
-            &s, 0, Some(&biased), &crate::envelope::EnvelopeTilingParams::OFF, None,
+        let with_default = best_first_step_exact_or_valued_with_tiebreak(
+            &s, 0, Some(&biased),
             NET_TILING_TIEBREAK_DEFAULT,
         );
         assert_eq!(
@@ -2209,8 +2103,8 @@ mod tests {
             }
         }
         // --- frueher eigener Test `net_tiling_tiebreak_off_falls_back_to_exact_points` ---
-        // Tor (b), erste Lesestelle: **0 schaltet den Zweig in
-        // [`best_first_step_exact_or_valued_envelope`] ab** -- dann entscheiden die
+        // Tor (b): **0 schaltet den Zweig in
+        // [`best_first_step_exact_or_valued_with_tiebreak`] ab** -- dann entscheiden die
         // exakten Punkte (`best_first_step_exact`), der Evaluator wird nicht mehr
         // gefragt.
         {
@@ -2221,8 +2115,8 @@ mod tests {
             let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
             let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
 
-            let off = best_first_step_exact_or_valued_envelope(
-                &s, 0, Some(&biased), &crate::envelope::EnvelopeTilingParams::OFF, None,
+            let off = best_first_step_exact_or_valued_with_tiebreak(
+                &s, 0, Some(&biased),
                 NET_TILING_TIEBREAK_OFF,
             );
             assert_eq!(
@@ -2235,43 +2129,9 @@ mod tests {
                 "Seed {seed}: bei 0 darf der Evaluator die Wahl nicht mehr kippen"
             );
         }
-        // --- frueher eigener Test `net_tiling_tiebreak_off_also_disables_the_envelope_branch_tiebreak` ---
-        // Tor (b), zweite Lesestelle: **0 schaltet auch den Gleichstands-
-        // Stichentscheid des K3-(d)-Zweigs ab**
-        // ([`best_first_step_envelope_valued`]). `w_tile = 0` und `w_val = 0`
-        // bewusst: dann ist der bereinigte Score exakt die Punktzahl, die
-        // Gleichstandsgruppe ist genau die punktegleiche Spitze, und der Test
-        // prueft den Stichentscheid statt der Huellen-Arithmetik. Ohne Knopf
-        // gewinnt wie bisher der ZUERST gefundene Kandidat.
-        {
-            let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
-                "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
-                 in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
-            );
-            let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
-            let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
-
-            let on = best_first_step_envelope_valued(
-                &s, 0, 0.0, 0.0, 1.0, Some(&biased), None, NET_TILING_TIEBREAK_DEFAULT,
-            )
-            .expect("Kandidaten vorhanden");
-            let off = best_first_step_envelope_valued(
-                &s, 0, 0.0, 0.0, 1.0, Some(&biased), None, NET_TILING_TIEBREAK_OFF,
-            )
-            .expect("Kandidaten vorhanden");
-            assert_eq!(
-                on, cands[1].first_step,
-                "Seed {seed}: bei Default 1 entscheidet der Evaluator den Gleichstand"
-            );
-            assert_eq!(
-                off, cands[0].first_step,
-                "Seed {seed}: bei 0 gewinnt der zuerst gefundene Gleichstands-Kandidat"
-            );
-            assert_ne!(on, off, "Seed {seed}: der Knopf muss hier tatsaechlich etwas aendern");
-        }
         // --- frueher eigener Test `net_tiling_tiebreak_applies_only_in_rounds_2_to_4_and_only_when_on` ---
         // Rundenfenster und Polung des Knopf-Praedikats an EINER Stelle geprueft
-        // ([`net_tiling_tiebreak_applies`]) -- beide Lesestellen haengen daran.
+        // ([`net_tiling_tiebreak_applies`]) -- die Lesestelle haengt daran.
         {
             for round in 1u32..=5 {
                 assert_eq!(
@@ -2763,9 +2623,9 @@ mod tests {
 
     /// Alle Waehler des echten Zugs auf dem Gleichstands-Brett, als
     /// Rasterspalte der gewaehlten Zelle: (exakter Loeser, Greedy-Loeser,
-    /// Netz-Stichentscheid Top-12, Huellen-Zweig K3 (d), voller Einstieg in
+    /// Netz-Stichentscheid Top-12, voller Einstieg in
     /// Runde 2 mit Stichentscheid).
-    fn chosen_cols_on_tie_board() -> [Option<usize>; 5] {
+    fn chosen_cols_on_tie_board() -> [Option<usize>; 4] {
         let s = mirror_tie_state();
         let neutral = |_: &GameState| 0.5;
         let mut s2 = s.clone();
@@ -2774,13 +2634,8 @@ mod tests {
             placed_col(&best_first_step_exact(&s, 0)),
             placed_col(&best_first_step(&s, 0)),
             best_first_step_valued(&s, 0, &neutral).as_ref().and_then(placed_col),
-            best_first_step_envelope_valued(
-                &s, 0, 0.0, 0.0, 1.0, None, None, NET_TILING_TIEBREAK_DEFAULT,
-            )
-            .as_ref()
-            .and_then(placed_col),
-            placed_col(&best_first_step_exact_or_valued_envelope(
-                &s2, 0, Some(&neutral), &crate::envelope::EnvelopeTilingParams::OFF, None,
+            placed_col(&best_first_step_exact_or_valued_with_tiebreak(
+                &s2, 0, Some(&neutral),
                 NET_TILING_TIEBREAK_DEFAULT,
             )),
         ];
@@ -2799,7 +2654,7 @@ mod tests {
         let cand_cols: Vec<usize> = cands.iter().filter_map(|c| placed_col(&c.first_step)).collect();
         assert_eq!(cand_cols, vec![1, 5], "Bestand: Top-k links vor rechts");
         assert_eq!(cands[0].points, cands[1].points, "Vorbedingung: Punktegleichstand");
-        assert_eq!(chosen_cols_on_tie_board(), [Some(1); 5], "Bestand waehlt links");
+        assert_eq!(chosen_cols_on_tie_board(), [Some(1); 4], "Bestand waehlt links");
     }
 
     /// Knopf AN und Partie gespiegelt: bei zwei gleich guten Zellen wird an
@@ -2815,7 +2670,7 @@ mod tests {
         let cands = top_k_tilings(&s, 0, NET_TILING_TOPK);
         let cand_cols: Vec<usize> = cands.iter().filter_map(|c| placed_col(&c.first_step)).collect();
         assert_eq!(cand_cols, vec![5, 1], "gespiegelt: Top-k rechts vor links");
-        assert_eq!(chosen_cols_on_tie_board(), [Some(5); 5], "gespiegelt waehlt rechts");
+        assert_eq!(chosen_cols_on_tie_board(), [Some(5); 4], "gespiegelt waehlt rechts");
         assert_eq!(solve_max_tiling_points_exact(&s, 0), exact_off, "der Wert bleibt gleich");
     }
 

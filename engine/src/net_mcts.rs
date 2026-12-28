@@ -56,6 +56,7 @@ mod net_glance;
 mod node;
 mod node_sims_diag;
 mod prior_player;
+mod removed_envelope_fields;
 mod reuse;
 mod root_report;
 mod round_estimates;
@@ -373,11 +374,11 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
     };
 
     for (idx, p) in pending.into_iter().enumerate() {
-        let (logits, value, moon, points, opp_points, ownership) = outputs[idx].clone();
+        let (logits, value, moon, points, opp_points, _ownership) = outputs[idx].clone();
         let other_pass = other_outputs[idx].clone();
         let mut child = node_from_net_outputs(
             net_policy, net_value, p.child_state, Some(0), Some(p.action), p.prior, mover,
-            p.terminal, logits, value, moon, points, opp_points, ownership, other_pass, rng,
+            p.terminal, logits, value, moon, points, opp_points, other_pass, rng,
             search_config,
         );
         // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.

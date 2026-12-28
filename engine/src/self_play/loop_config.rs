@@ -23,14 +23,6 @@ pub(super) struct PlayerLoopConfig<'a> {
     /// `play_net_vs_net_game`/`play_net_self_play_game` beide, in
     /// `play_one_game` keine (dessen Zuege bleiben komplett Heuristik).
     pub(super) tiling_net: Option<&'a Net>,
-    /// K3 (d), `PREREG_geometric_envelope.md` par.8.3: `W_TILE` und Profil
-    /// dieser SEITE fuer den Tiling-Entscheid (aus ihrer `SearchConfig`;
-    /// Heuristik-Seiten 0,0 = Bestandspfad). Pro Seite, damit ein Netz mit
-    /// gegen dasselbe Netz ohne Gelaender messbar ist (kein Spiegelmatch).
-    pub(super) envelope_tiling_w: f64,
-    pub(super) envelope_profile: [f64; 5],
-    /// par.8.6: `W_VAL` dieser Seite (Value-Anteil im Tiling-Score).
-    pub(super) envelope_tiling_value_w: f64,
     /// `true` -> `apply_chosen_action` (sequenzielle Stapel-Zieh-Aufloesung,
     /// Netz-Spielpfade), `false` -> `game.apply_drafting` (Heuristik-Seiten;
     /// dort reicht die Einzelaktion, Folge-Entscheidungen kommen ueber den
@@ -89,17 +81,6 @@ pub(super) struct PlayerLoopConfig<'a> {
     /// (`best_first_step_round5`). Braucht kein `tiling_net`; Heuristik-Seiten
     /// und Pfade ohne Spec stehen auf `false` (Anker unberuehrt).
     pub(super) round5_tiling_enumeration: bool,
-}
-
-impl PlayerLoopConfig<'_> {
-    /// Tiling-Knoepfe dieser Seite als Buendel (par.8.3/8.6).
-    pub(super) fn envelope_params(&self) -> crate::envelope::EnvelopeTilingParams {
-        crate::envelope::EnvelopeTilingParams {
-            w_tile: self.envelope_tiling_w,
-            w_val: self.envelope_tiling_value_w,
-            profile: self.envelope_profile,
-        }
-    }
 }
 
 /// Gesamt-Konfiguration der vereinheitlichten Schleife.
