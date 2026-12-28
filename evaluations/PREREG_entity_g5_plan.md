@@ -62,7 +62,7 @@ Die Probe-Chunks (par.5) ersetzen diese Zahlen vor dem Start.
 - **Einzelzellen statt Faktorplan:** von den vier Faktoren des Lagebericht-Vorschlags bleibt nur die Tiefe uebrig. Lambda ist entschieden, Fenstergroesse und
   Vierfach-Klasse werden hier gesetzt statt gemessen.
 - **Kostenlage der Tiefe:** 4 Schichten kosten das 1,16- bis 1,19-Fache an Rechenzeit je Partie (g4-Plan par.12t).
-- **Startform:** geht g4-b04 gegen g4-b20 (g4-Plan par.12y, laeuft) mit z >= 3 aus, wird die Startform vor dem Training neu vorgelegt.
+- **Startform:** Warmstart mit 4 Epochen bleibt; der Kaltstart g4-b04 trug nicht gegen g4-b20 (-0,78, z -1,3; g4-Plan par.12y).
 - **Arenen:** g5-b01 gegen den Champion g4-b20 und g5-b02 gegen g5-b01, gleiche Seeds gegeneinander, je 200 Paare je Seed, Block 5, feste Laenge, @400, Champion-Form.
 
 **Leseregel (Vorschlag, wird mit den Tags vor dem Training festgeschrieben):** Margin je Partie, gepoolt 80 Bloecke; SE mit Seed-Anteil wird mitberichtet
@@ -78,7 +78,7 @@ rund 1 bis 1,2 h.
 
 ## par.5 Reihenfolge
 
-1. g4 abschliessen: g4-b04 gegen g4-b20 registrieren, danach Generationswechsel (`/mosaic-generation-turnover`).
+1. g4 ist abgeschlossen (g4-b04 gegen g4-b20 registriert, g4-Plan par.12y); danach Generationswechsel (`/mosaic-generation-turnover`).
 2. Gebaut am 2026-12-28: Rezept `models/entity_g5_generation.recipe.json`, Suchformen `models/g5_generation.spec.json` und `models/g5_generation_early4.spec.json`
    (wie `S_envelope00.spec.json`, ohne die entfernten Huellen-Felder), Kette `tools/chains/entity_g5_generation.ps1`, Anweisung
    `tools/chains/entity_g5_generation_remote.md`. Netz-Export mit Such-Momenten `alphazero_g4-b20sN_moments_leafeu.onnx`: gemeinsame Ausgaenge auf je 8

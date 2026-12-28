@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b04 (2 Schichten, kalt) gegen den Champion g4-b20 auswerten (par.12y) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: der Generationsschritt traegt (g4-b01 gegen g3-b31 +12,11, z +18,6, par.12a), ebenso der Korpus ohne ST (par.12l) und der Huellen-Abbau (par.12m, par.12s); Linien-Teile knapp (par.12g). Champion ist g4-b20 ohne Huelle (par.12s), Kaltstarts mit 4 und 2 Schichten schlagen ihn nicht nachweisbar (par.12w, par.12y); Tiefe mit warmem Start geht nach g5 (par.12x). -->
+<!-- OFFEN: keine -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2570,3 +2570,26 @@ und in par.12w das ganze Paket aus Kaltstart, Epochenzahl und Lernratenplan.
 **Dreieck (Bericht, kein Verdikt):** (g4-b05 minus g4-b04) + (g4-b04 minus g4-b20) gegen (g4-b05 minus g4-b20). Passen die drei Werte zusammen, zerlegt sich
 par.12w in Tiefe und Startform. SE der Summe rund 0,8, eine Abweichung unter rund 2 Punkten ist damit nicht zu sehen (HERLEITUNG).
 Mitberichtet: sechs Standard-Kennzahlen, Rundensaldo.
+
+#### ERGEBNIS (2026-12-28): kein nachgewiesener Unterschied, der Warmstart mit 4 Epochen bleibt
+
+Artefakte `g4_b04ch_t178_*`, `g4_b04ch_t179_*`.
+
+| Lauf | Siege | Margin je Partie | SE | z | Punkte g4-b04 / g4-b20 |
+| --- | --- | --- | --- | --- | --- |
+| t178 (Seed 1) | 212:188 | -0,35 | 0,81 | -0,4 | 68,9 / 69,2 |
+| t179 (Seed 2) | 182:218 | -1,21 | 0,91 | -1,3 | 70,5 / 71,7 |
+| gepoolt, 800 Partien, 80 Bloecke | 394:406 | **-0,78** | 0,61 | **-1,3** | |
+
+Mit Seed-Anteil (tau^2 0,82) SE 0,88, z -0,9 (HERLEITUNG). **Verdikt nach der Leseregel (-2 < z < 2): Warmstart mit 4 Epochen bleibt die Startform fuer g5.**
+
+**Dreieck (Bericht, kein Verdikt):** Tiefe +1,32 (par.12t) plus Startform -0,78 ergibt +0,54, direkt gemessen +1,10 (par.12w). Abweichung 0,56 bei einem SE der
+Summe von rund 0,8 (HERLEITUNG): die drei Werte vertragen sich. Eine Zerlegung ist damit nicht belegt, keiner der drei erreicht z = 3.
+
+**Kennzahlen** (g4-b04 minus g4-b20 je Brett, gepoolt): Strafleiste -0,28 Punkte (z -0,9). Wertungsplatten zusammen -0,69 (z -3,0): Vertikale -0,82 (z -2,4),
+Horizontale -0,44 (z -3,2), Eckplatten -0,34 (z -1,5), Mehrfarbige -0,18, Aeussere Felder -0,15, Diagonale -0,07, Farbenreiche +0,03, Spezialfelder +0,21.
+Rundensaldo Runde 1 +0,70 (z +7,8), Runde 2 -0,34 (z -1,4), Runde 3 +0,92 (z +2,9), Runde 4 +0,32 (z +0,8), Runde 5 -1,69 (z -4,4). Kosten fuer gezogene
+Kuppelplatten niedriger in Runde 2 -0,48 (z -4,4) und Runde 3 -0,46 (z -5,6). Lange Reihen vollendet 3,00 gegen 3,01, volle Reihen 0,17 gegen 0,24, volle Spalten
+1,23 gegen 1,29, Spalten >= 4 2,38 gegen 2,36. Der Kaltstart holt also frueh mehr und verliert es in Runde 5 und an der Endwertung; viele Vergleiche ohne Korrektur,
+Hinweise und kein Befund.
+Laufzeit (14 Threads, beide GEBREMST durch Sonden daneben): 4.354 und 3.561 s, 10,9 und 8,9 s je Partie.

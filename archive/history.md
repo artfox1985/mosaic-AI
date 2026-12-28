@@ -24614,7 +24614,7 @@ Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite,
 | 4 Schichten kalt gegen den Champion | g4-b05 gegen g4-b20 | +1,10 | +1,8 | kein Unterschied nachgewiesen, g4-b20 bleibt | par.12w |
 | Runde 1 und 2 vierfach gesucht | g4-b20 mit sich selbst | +4,41 | +7,8 | traegt, eigene Klasse in g5 | `PREREG_entity_early_round_depth.md` par.7 |
 
-- g4-b04 (2 Schichten, kalt) gegen den Champion: par.12y.
+- g4-b04 (2 Schichten, kalt, 8 Epochen) gegen den Champion g4-b20: -0,78, z -1,3, kein Unterschied nachgewiesen, der Warmstart bleibt (par.12y).
 - **Ohne eigene Arena-Zeile:** halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert sind datenhungrig (par.12f). Lambda 0,3 bleibt in
   allen Runden (`PREREG_entity_g4_lambda_sweep.md` par.8 und par.10). Der Kontrast Weg C mit gegen ohne (g4-b06/b07) ist nicht gefahren (par.12j).
 - **Champion** seit 2026-12-27 ist g4-b20s2 (Kapitel davor), eingefroren in `models/frozen_champions/g4-b20s2/`.
