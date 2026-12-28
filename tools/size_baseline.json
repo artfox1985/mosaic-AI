@@ -18,7 +18,6 @@
   "tools/block_stats.py": 3274,
   "tools/build_cache_incremental.py": 18706,
   "tools/build_cache_parallel.py": 18614,
-  "tools/build_cache_serial.py": 3011,
   "tools/build_frozen_golden_probe.py": 7169,
   "tools/build_release.py": 6793,
   "tools/cache_doctor.py": 50950,

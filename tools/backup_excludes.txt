@@ -30,7 +30,7 @@ env
 
 # --- Trainingscaches --------------------------------------------------------
 # 5.331 MB in 2.551 Dateien, gemessen 2026-08-30. Erzeugt von
-# tools/build_cache_parallel.py bzw. build_cache_serial.py, jederzeit
+# tools/build_cache_parallel.py, jederzeit
 # nachbaubar. Ausserhalb von data/ existiert keine einzige .h5 (geprueft),
 # der Pauschalausschluss trifft also nichts anderes.
 #

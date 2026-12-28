@@ -1,5 +1,9 @@
 # Rückbauplan der toten Zweige (Entwurf, 2026-12-20)
 
+**Nachtrag 2026-12-28:** Die Schritte 1-12 sind umgesetzt; Ast W bleibt, bis Faktor S4 durch ist. Die im Text
+genannten `README.md`, Karten (`removal_map_*`), Detailberichte und Lauflisten des Test-Reviews sind gelöscht und
+liegen nur noch in der git-Historie. Der Text darunter ist der Stand vor der Umsetzung.
+
 Folgearbeit 1 aus `README.md`: der Produktionscode der Arme, deren Tests im
 Test-Review gelöscht wurden. Regel dahinter: CLAUDE.md Teil 3, "Rückbau gehört
 zum Verdikt" und "Default aus heißt bitgleich". **Nichts davon ist umgesetzt.**
