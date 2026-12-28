@@ -226,13 +226,29 @@ pub fn select_completion_by_value(
 }
 
 /// Eigener ENDSTAND des Spielers `pi` am Abschluss `c` in Runde 5: Rundenpunkte
-/// des Tilings plus Endwertung des fertigen Bretts. Dieselbe Rechnung wie
-/// `tiling_solver::round5_best_outcome` fuer ihre Kandidaten (`points +
-/// calculate_end_scoring(..).total`); was nach `EndTiling` abgerechnet wird, steht
-/// in keinem der beiden Terme.
+/// des Tilings plus Endwertung des fertigen Bretts minus die Strafe der Reihen,
+/// die durch diesen Abschluss keinen Platz mehr haben
+/// ([`unplaceable_row_penalty`]). `tiling_solver::round5_best_outcome` (Bestand)
+/// rechnet diese Strafe nicht mit.
 pub fn completion_final_score(c: &TilingOutcome, pi: usize) -> i32 {
     c.points
         + crate::scoring::calculate_end_scoring(&c.final_state.players[pi], &c.final_state.scoring_tile_ids).total
+        + unplaceable_row_penalty(&c.final_state, pi)
+}
+
+/// Strafe (<= 0), die der Rundenabschluss nach diesem Abschluss zusaetzlich
+/// verbucht: Musterreihen ohne Platz wandern auf die Strafleiste, und welche das
+/// sind, haengt vom Abschluss ab. Gerechnet mit der Funktion des Spielpfads
+/// (`process_unplaceable_rows`) auf Kopien; die uebrige Strafleiste ist in jedem
+/// Abschluss gleich und bleibt aussen vor.
+fn unplaceable_row_penalty(state: &GameState, pi: usize) -> i32 {
+    if crate::round_end::find_unplaceable_rows(&state.players[pi]).is_empty() {
+        return 0;
+    }
+    let mut player = state.players[pi].clone();
+    let before = player.broken_penalty();
+    crate::round_end::process_unplaceable_rows(&mut player, &mut state.tower.clone());
+    player.broken_penalty() - before
 }
 
 /// SR5-Wahl (`PREREG_entity_net_tiling.md` par.4i-c): hoechster eigener Endstand
@@ -395,6 +411,33 @@ mod tests {
             assert_eq!(select_completion_by_final_score(&[], 0), None);
             assert_eq!(completion_final_score(&cs[0], 0), 2 + end);
         }
+    }
+
+    /// Ein Abschluss, der eine Musterreihe ohne Platz zuruecklaesst, zaehlt ihre
+    /// Strafe mit: bei gleichen Rundenpunkten gewinnt der andere.
+    #[test]
+    fn final_score_counts_the_penalty_of_rows_without_space() {
+        let mut rng = StdRng::seed_from_u64(11);
+        let clean = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        let mut clean = clean;
+        let pool = build_dome_tile_pool();
+        for sc in 0..3 {
+            // [Tuerkis, Schwarz, Rot, Wild]: die obere Zellreihe nimmt kein Rot.
+            let mut t = pool[11].clone();
+            t.tile_id = 100 + sc;
+            clean.players[0].dome_grid.place_dome_tile(t, 0, sc).unwrap();
+        }
+        let mut blocked = clean.clone();
+        blocked.players[0].pattern_lines[0].add_tiles(&[Rot]);
+        let end = crate::scoring::calculate_end_scoring(&clean.players[0], &clean.scoring_tile_ids).total;
+
+        assert_eq!(completion_final_score(&outcome(&blocked, 2, TilingStep::End), 0), 2 + end - 1);
+        let tie = vec![outcome(&blocked, 2, TilingStep::End), outcome(&clean, 2, TilingStep::End)];
+        assert_eq!(select_completion_by_final_score(&tie, 0), Some((1, 2 + end)));
+        let more_points = vec![outcome(&blocked, 4, TilingStep::End), outcome(&clean, 2, TilingStep::End)];
+        assert_eq!(select_completion_by_final_score(&more_points, 0), Some((0, 3 + end)));
+        // Die Reihe bleibt im Abschluss selbst liegen, nur die Rechnung nimmt die Strafe vorweg.
+        assert_eq!(blocked.players[0].broken_tiles.len(), 0);
     }
 
     /// Binding-Inneres: Zahl und Reihenfolge wie die Aufzaehlung, Form = `final_state` mit

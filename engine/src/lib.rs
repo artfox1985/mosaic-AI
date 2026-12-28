@@ -2443,12 +2443,10 @@ fn round5_enumeration_compare_from_json(
         VALUE_SELECT_NODE_BUDGET.saturating_mul(big_factor),
         VALUE_SELECT_MAX_COMPLETIONS.saturating_mul(big_factor as usize),
     );
-    // Rechnung der Bestandswahl ueber dieselbe Funktion wie die Aufzaehlung (Gegenprobe).
-    if let Some((o, sc, _)) = &best {
-        debug_assert_eq!(completion_final_score(o, pi), *sc);
-    }
     let b_step: Option<String> = best.as_ref().map(|(o, _, _)| format!("{:?}", o.first_step));
-    let b_score: Option<i64> = best.as_ref().map(|(_, sc, _)| i64::from(*sc));
+    // Endstand der Bestandswahl mit derselben Funktion wie die Aufzaehlung (samt Strafe der Reihen ohne Platz,
+    // die der Bestand bei seiner Wahl selbst nicht mitrechnet), sonst waere `gain` verschoben.
+    let b_score: Option<i64> = best.as_ref().map(|(o, _, _)| i64::from(completion_final_score(o, pi)));
     let b_leaves = best.as_ref().map_or(0, |(_, _, l)| *l);
     let diff = |a: &serde_json::Value| match (a["final_score"].as_i64(), b_score) {
         (Some(x), Some(y)) => Some(x - y),
