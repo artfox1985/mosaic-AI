@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
+<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Tiefenvergleich 4 gegen 2 Schichten, beide warm, als Zelle im g5-Trainingsplan registrieren (par.12x) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2506,3 +2506,19 @@ Arena-Seeds 20261520 / 20261521. Kette `tools/chains/entity_g4_cell_arena.ps1 -C
 
 **Aufloesung:** SE rund 0,5 bis 0,6, z = 3 ab rund 1,7 Punkten. Mitberichtet: sechs Standard-Kennzahlen, Rundensaldo, Punkte je Rechenzeit (Kosten par.12t:
 1,16- bis 1,19-fach je Partie, wenn beide Seiten 4 Schichten haben).
+
+### 12x. VORGEMERKT fuer g5 (Nutzer 2026-12-28): Tiefenvergleich mit warmem Start auf beiden Seiten
+
+Anlass, Nutzer 2026-12-28 nach dem ersten Seed von par.12w: *"der vergleich hinkt ein wenig. kalt gegen warmstart ist nicht ganz fair"*; auf den Vorschlag
+unten: *"Ja, aufnehmen"*. Par.12w vermengt Tiefe, Startart und Epochenzahl und entscheidet nur ueber die fertigen Netze; die Tiefe allein misst
+bisher par.12t (beide kalt, je 8 Epochen: +1,32, z +2,7, knapp).
+
+**Zelle fuer den g5-Trainingsplan:** 4 Schichten, warm aus g4-b05sN, gegen 2 Schichten, warm aus g4-b20sN; g5-Korpus, Epochenzahl, Lernrate und alle uebrigen
+Knoepfe gleich, 2 Seeds. Die Seite mit 2 Schichten ist die Grundzelle von g5, zusaetzlich zu trainieren sind also nur die zwei tieferen Netze.
+Kennung, Tags, Seeds und Leseregel werden mit dem g5-Plan registriert, vor dem Training.
+
+**Bleibende Ungleichheit:** g4-b20 stammt warm aus g3-b31, g4-b05 hat nur den g4-Korpus gesehen (8 statt 4 Epochen). Ganz gleiche Vorgeschichte haette nur
+g4-b04 (2 Schichten, kalt) als Start der flachen Seite; das waeren zwei Trainings mehr und ist eine Option fuer den g5-Plan, kein Teil dieses Entscheids.
+
+**Verhaeltnis zu par.12w:** dessen Leseregel gilt unveraendert fuer Champion und Grundform. Diese Zelle ist ein Vergleich und bleibt auch bei einem Ergebnis
+ohne Nachweis im Plan; faellt par.12w mit z <= -2 aus, wird sie dem Nutzer noch einmal vorgelegt.
