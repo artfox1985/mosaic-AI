@@ -24592,3 +24592,33 @@ neuen champ"*). In der GUI spielt es mit ST. Herleitung und Kennzahlen: `PREREG_
 * **Diagnostiken:** 5b Anzeige-Fit A -0,0205 / B 1,2546 in `server.py`; 5c sigma/Prior 3,13, nur notiert (Schwelle gestrichen).
 * **Artefakt** `models/frozen_champions/g4-b20s2/`, Golden Probe (10 Sonden, 40 Partien), Referee-Selbsttest gruen. Zwei-Champion-Regel: v35-b16 wird als
   eingefrorener Vergleichsgegner weiter gebraucht.
+
+# Generation g4 (2026-12-20 bis 2026-12-28, Entity-Linie) und Wechsel auf g5
+
+Plan, alle Laeufe und Leseregeln: `PREREG_entity_g4_experiment_plan.md` par.11d (Fenster, Netz-Audit) und par.12 bis par.12y. Fenster 52.000 Partien,
+Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite, gepoolt ueber 2 Seeds (800 Partien, 80 Bloecke), @400.
+
+| Frage | Vergleich | Margin | z | Ausgang | Absatz |
+| --- | --- | --- | --- | --- | --- |
+| Grundzelle | g4-b01 gegen g3-b31 | +12,11 | +18,6 | traegt | par.12a |
+| 8 statt 4 Epochen (warm) | g4-b02 gegen g4-b01 | +0,89 | +1,3 | kein Unterschied nachgewiesen | par.12b |
+| Ausflug-Klasse | g4-b15 (mit) gegen g4-b16 (ohne) | +0,12 | +0,2 | Nutzen in keiner von drei Groessen, entfaellt ab g5 | par.12i |
+| Linien-Teile im Wertkopf | g4-b19 gegen g4-b01 | +1,67 | +2,7 | knapp, Grundrezept | par.12g |
+| Korpus ohne ST, gleiche Rechenzeit | g4-b08 gegen g4-b01 | +2,73 | +4,9 | traegt | par.12l |
+| umgebauter Weg C | g4-b18 gegen g4-b08 | +0,45 | +0,6 | kein Unterschied nachgewiesen | par.12o |
+| Korpus ohne ST mit Linien-Teilen | g4-b20 gegen g4-b19 | +1,98 | +2,7 | knapp, wurde Champion | par.12r |
+| halbe gegen volle Huelle | g4-b19 mit sich selbst | +3,72 | +5,6 | traegt | par.12m |
+| ohne gegen halbe Huelle | g4-b20 mit sich selbst | +2,62 | +4,2 | Champion spielt ohne Huelle, Such-Term zurueckgebaut | par.12s, par.12u |
+| 4 gegen 2 Schichten, beide kalt | g4-b05 gegen g4-b04 | +1,32 | +2,7 | knapp, 1,16- bis 1,19-fache Rechenzeit | par.12t |
+| Bootstrap im Hauptkopf | g4-b22 gegen g4-b19 | +1,09 | +1,6 | nicht uebernommen | par.12v |
+| 4 Schichten kalt gegen den Champion | g4-b05 gegen g4-b20 | +1,10 | +1,8 | kein Unterschied nachgewiesen, g4-b20 bleibt | par.12w |
+| Runde 1 und 2 vierfach gesucht | g4-b20 mit sich selbst | +4,41 | +7,8 | traegt, eigene Klasse in g5 | `PREREG_entity_early_round_depth.md` par.7 |
+
+- g4-b04 (2 Schichten, kalt) gegen den Champion: par.12y.
+- **Ohne eigene Arena-Zeile:** halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert sind datenhungrig (par.12f). Lambda 0,3 bleibt in
+  allen Runden (`PREREG_entity_g4_lambda_sweep.md` par.8 und par.10). Der Kontrast Weg C mit gegen ohne (g4-b06/b07) ist nicht gefahren (par.12j).
+- **Champion** seit 2026-12-27 ist g4-b20s2 (Kapitel davor), eingefroren in `models/frozen_champions/g4-b20s2/`.
+- **Generatorwahl g5:** g4-b20s1 und g4-b20s2 je zur Haelfte, Form des Champions; 50.000 neue Partien, Fenster 66.000 (`PREREG_entity_g5_plan.md` par.2 und
+  par.3). Der Start braucht ein eigenes Nutzer-Wort; Nutzer 2026-12-28: *"nein g5 werden wir nicht so schnell starten"*.
+- **Engine fuer g5:** Wheel SHA-256 `7b27e43b...` (Commit `60c8c718`), Drift und Konservierung des Ankers GRUEN (`PREREG_entity_early_round_depth.md` par.6).
+- **Laufzeiten** der Generation: `docs/measured_runtimes.md`.

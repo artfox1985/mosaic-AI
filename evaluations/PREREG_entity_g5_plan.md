@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
-<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf beiden Maschinen (par.5); Fensterliste und Trainingsrezept bauen (par.5) -->
+<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf beiden Maschinen (par.5); Fensterliste und Trainingsrezept bauen (par.5); Auswahl der Altpartien und Vorab-Messungen, Nutzer-Entscheid offen (par.7) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
@@ -95,3 +95,18 @@ rund 1 bis 1,2 h.
 | --- | --- |
 | Stapelwahl in zwei Schritten (`PREREG_entity_input_sight_gaps.md` par.7c) | aendert Aktionen und Records, der warme Start aus g4 waere ohne Umbau nicht mehr moeglich (HERLEITUNG) |
 | Suchbudget je Entscheid selbst verteilen (`PREREG_adaptive_sims.md`) | nicht gebaut; die Vierfach-Klasse nutzt den gemessenen Teil der Idee |
+
+## par.7 Vorab-Punkte aus dem Generationswechsel (Bestandsaufnahme 2026-12-28, nichts davon gelaufen)
+
+| Punkt | Stand |
+| --- | --- |
+| Erzeuger-Netze, Suchformen, Wheel | liegen; SHA-256 beider Netz-Exporte und des installierten Wheels gleich dem Soll, Anker-Drift des installierten Wheels GRUEN (`anchor_engine2_drift_installed_20261228.json`) |
+| Einfrieren | g4-b20s2 eingefroren; g4-b20s1 nicht, wie g3-b31 beim Wechsel auf g4 |
+| Welche Altpartien | OFFEN: vom g3-Netz liegen 1.440 Dateien (14.400 Partien) der Klasse policy, gebraucht 1.200; vom g2-Netz ist die Aufteilung der 4.000 auf policy, Ausflug und Wuerfel nicht festgelegt |
+| Val-Satz | OFFEN: Vorschlag wie g4, 50 Dateien je Erzeuger-Seed, dazu der g4-Val-Satz als fester Vergleich |
+| Sims-Vorschau am Erzeuger | nicht registriert: Suche gegen Netz beim Wert, Abweichung vom Prior, N gegen 2N. An g3-b31 gelaufen (g4-Plan par.11d Nr. 7), an g4-b20 nicht |
+| Rueckblick, was g4 von der Suche aufgenommen hat | nicht registriert; braucht keine neuen Partien, Bezug g3-b31 gegen g4-b20 auf dem g4-Val-Satz |
+| Probe-Chunks | offen (par.5 Nr. 3) |
+| Trainingsrezept | nicht gebaut; Vorlage Klasse b20 in `models/entity_g4_train_late.recipe.json`, neu sind Fenster, Cache, Val-Pool, `val_frac`, Linien-Teile und Startnetze, fuer g5-b02 `entity_layers` 4 |
+| Netz-Audit | nach Fenster und Cache; `tools/probes/input_block_ablation.py` (Wirkungs-Inventur) ist mit Commit `b7c16ac9` entfernt und muesste aus der Historie zurueck |
+| Vielfalt-Waechter | nach der Korpus-Abnahme; Vergleichsbasis `corpus_diversity_watch_baseline.json` liegt |
