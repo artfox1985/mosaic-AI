@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 202 Dateien = 6 OFFEN + 173 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 203 Dateien = 7 OFFEN + 173 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (6)
+## OFFEN (7)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -92,6 +92,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_entity_deviation_excursion_benefit.md` | Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). |
 | `PREREG_entity_g5_plan.md` | Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). |
 | `PREREG_floor_choice_twin_probe.md` | Ist ein gewaehlter Strafzug des Champions (Strafleiste oder Startspielerstein, obwohl ein billigerer Steinzug erlaubt war) im Ausgang schlechter als der beste billigere Steinzug? | Runde 5 entschieden (par.7): NEIN, der gespielte Zug ist besser, Leiste +0,97 Punkte Margin je Stellung (z 3,10; 540 Stellungen), Startspielerstein +1,77 (z 2,96; 211). Runde 2 bis 4 vorregistriert (par.8), Lauf auf der zweiten Maschine (par.8e) wartet auf Maschinenzeit. Erzwungener Teil beschrieben (par.9): keine Nullsumme, wer den letzten Steinzug der Runde macht, zahlt rund doppelt. |
+| `PREREG_native_kernel_wallclock.md` | Wie viel Wanduhr je Partie sparen zwei Umbauten am Rechenkern der eigenen Netz-Inferenz, die Paar-Kachel (gleiche Zahlen) und halb so grosse Gewichte (f16, gerundete Zahlen), in Self-Play und Arena? | nichts in der Engine gebaut. Im Nachbau ist die Paar-Kachel bitgleich und im Kopfteil 1,8-mal so schnell (par.2); erwartet rund 1,2-fach je Partie (HERLEITUNG, par.3). f16 braechte in der Arena nur wenig dazu und wartet auf ein Tempo-Tor (par.6). Bau par.4, Abnahme und Regel par.5, Reihenfolge der uebrigen Hebel par.8. |
 
 ## ENTSCHIEDEN (173)
 
