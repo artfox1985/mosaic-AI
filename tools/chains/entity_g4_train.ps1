@@ -23,7 +23,7 @@
 #   verkettete Reihe an der Grenze zwischen zwei Aufrufen. Ein laufender Aufruf bleibt unberuehrt.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04", "b05", "b08", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b18", "b19", "b20", "b21")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04", "b05", "b08", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b18", "b19", "b20", "b21", "b22")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
@@ -84,7 +84,7 @@ function Get-BodyEpochChoice([string]$bodyName, [int]$expectEpochs) {
 # ---- (0) Vorbedingungen ----
 $problems = @()
 # Zellen ab b20 und der lambda-Sweep b10 bis b13, b21 stehen in einer eigenen Rezeptdatei (g4-Plan par.12k)
-$recipePath = if ($Cell -in @("b04", "b05", "b10", "b11", "b12", "b13", "b20", "b21")) { "models/entity_g4_train_late.recipe.json" } else { "models/entity_g4_train.recipe.json" }
+$recipePath = if ($Cell -in @("b04", "b05", "b10", "b11", "b12", "b13", "b20", "b21", "b22")) { "models/entity_g4_train_late.recipe.json" } else { "models/entity_g4_train.recipe.json" }
 if (-not (Test-Path $recipePath)) { Fail "fehlt: $recipePath" }
 $recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
 $cls = $recipe.classes.$Cell
@@ -103,6 +103,8 @@ if ($cls.row_mask -and -not (Test-Path $cls.row_mask)) { $problems += "fehlt: $(
 if ($cls.line_parts -and -not ((Test-Path $cls.line_parts) -and (Test-Path ($cls.line_parts -replace '\.npy$', '_round.npy')))) { $problems += "fehlt: $($cls.line_parts) oder die Rundendatei _round.npy daneben (tools/build_line_parts.py, PREREG_entity_line_parts_value_head.md par.9)" }
 # Kaltstart (g4-Plan par.12t): Rumpf ohne --load, alles andere gleich
 $coldStart = $Cell -in @("b04", "b05")
+# Lehrer des Form-Ziels je Seed (g4-Plan par.12v): g4-b19 desselben Seeds; die uebrigen Lehrer-Knoepfe stehen im Rezept
+function Get-TeacherArgs([int]$s) { if ($Cell -eq "b22") { return @("--margin-form-teacher", "g4-b19s$s") } else { return @() } }
 $plan = @()
 foreach ($s in $Seed) {
     $name = "$outArm" + "s$s"
@@ -114,6 +116,7 @@ foreach ($s in $Seed) {
     $specSrc = "evaluations/artifacts/g3_b31st_specs/p2_g3-b31s$($s)_S.spec.json"
     $spec = "models/$name.spec.json"
     $bodyTargets = @("models/alphazero_$bodyName.pth") + @(1..$expectEpochs | ForEach-Object { "models/alphazero_$($bodyName)_ep$_.pth" })
+    if ($Cell -eq "b22" -and -not (Test-Path "models/alphazero_g4-b19s$s.pth")) { $problems += "fehlt: models/alphazero_g4-b19s$s.pth (Lehrer)" }
     foreach ($f in @($recipePath, $fileList, $trainList, $valList, $(if ($coldStart) { $recipePath } else { "models/alphazero_$load.pth" }), $specSrc)) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
     if ($SkipBody) { foreach ($f in $bodyTargets) { if (-not (Test-Path $f)) { $problems += "-SkipBody, aber Rumpf fehlt: $f" } } }
     $resumeThis = $ResumeBody -and -not $SkipBody -and (Test-Path "models/alphazero_$($bodyName)_resume.pth")
@@ -165,7 +168,7 @@ if ($DryRun) {
     Write-Host "[DryRun] $(Format-Cmd $valMergeArgs); dann umbenennen nach data/.cache_<Schluessel>.h5"
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
     foreach ($p in $plan) {
-        $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell) + $(if ($coldStart) { @() } else { @("--load", $p.Load) }) + @("--name", $p.BodyName, "--seed", "$($p.Seed)") + $(if ($p.Resume) { @("--resume") } else { @() })
+        $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell) + $(if ($coldStart) { @() } else { @("--load", $p.Load) }) + @("--name", $p.BodyName, "--seed", "$($p.Seed)") + @(Get-TeacherArgs $p.Seed) + $(if ($p.Resume) { @("--resume") } else { @() })
         Write-Host "[DryRun] $($p.Name): Rumpf:"
         Write-Host "[DryRun] $(Format-Cmd $bodyArgs)"
         Write-Host "[DryRun] $($p.Name): Epochenwahl (kleinste policy_val_loss aus epoch_history von models/manifest_train_$($p.BodyName)_*.json, nach dem Rumpf) -> $choiceOut; Stufen mit <K> = gewaehlte Epoche:"
@@ -226,7 +229,7 @@ foreach ($p in $plan) {
     # ---- (2) Rumpf ----
     if (-not $SkipBody) {
     Set-Step "rumpf"
-    $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell) + $(if ($coldStart) { @() } else { @("--load", $p.Load) }) + @("--name", $p.BodyName, "--seed", "$($p.Seed)") + $(if ($p.Resume) { @("--resume") } else { @() })
+    $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell) + $(if ($coldStart) { @() } else { @("--load", $p.Load) }) + @("--name", $p.BodyName, "--seed", "$($p.Seed)") + @(Get-TeacherArgs $p.Seed) + $(if ($p.Resume) { @("--resume") } else { @() })
     & python @bodyArgs
     Assert-Ok "Rumpf $($p.BodyName)"
     }

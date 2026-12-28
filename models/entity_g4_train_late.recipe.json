@@ -76,6 +76,14 @@
       "line_parts": "data/line_parts_g4_52k/line_parts.npy",
       "value_target_lambda_by_round": "0.3,0.3,0.3,0.7,0.7"
     },
+    "b22": {
+      "description": "g4-b22 Bootstrap-Ziel im Hauptkopf (g4-Plan par.12v): wie g4-b19, Form-Ziel = Verteilung des Lehrers am Start der Folgerunde plus verbuchter Teil. Lehrer g4-b19sN je Seed setzt die Kette.",
+      "line_parts": "data/line_parts_g4_52k/line_parts.npy",
+      "margin_form_teacher_mu": 0.0,
+      "margin_form_teacher_source": "next_round",
+      "margin_form_teacher_output": "round_blocks",
+      "margin_form_teacher_scope": "form"
+    },
     "b04": {
       "description": "g4-b04 Kaltstart mit 2 Schichten, sonst wie g4-b20, 8 Epochen (g4-Plan par.12t); Bezug fuer g4-b05.",
       "file_list": "data/window_entity_g4_nost.txt",

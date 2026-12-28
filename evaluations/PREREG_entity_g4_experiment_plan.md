@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Paritaets-Fixture neu erzeugen (par.12s); Kaltstart g4-b04 und g4-b05 (par.12t); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Test TD-Bootstrap im Hauptkopf auf der zweiten Maschine festlegen und bauen, nach b05, Vierfach-Test und g4-b21 (par.12v) -->
+<!-- OFFEN: Paritaets-Fixture neu erzeugen (par.12s); Kaltstart g4-b04 und g4-b05 (par.12t); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2362,20 +2362,42 @@ mal 0,9 / 1,1): nativer Pfad meldet 4 Bloecke, groesste Abweichung 0,00014 (poli
 - **Alte Specs:** der Parser lehnt unbekannte Schluessel ab, und die Specs der Netze tragen die Huellen-Felder. Der Rueckbau braucht eine Uebergangsregel:
   Felder entfernter Knoepfe werden angenommen, solange der Term darin aus ist (Gewicht 0), sonst Fehler mit Hinweis.
 
-### 12v. VORGEMERKT (Nutzer 2026-12-28): Test TD-Bootstrap im Hauptkopf (T3), zweite Maschine
+### 12v. REGISTRIERT (2026-12-28, VOR dem Lauf): g4-b22, TD-Bootstrap im Hauptkopf (T3), zweite Maschine
 
-*"ja, eintrag ändern und test vormerken auf der zweitmaschine"*. Vormerkung, noch KEINE Registrierung: Bau, Festlegungen und Leseregel fehlen.
+Nutzer 2026-12-28: *"ja, eintrag ändern und test vormerken auf der zweitmaschine"*, dann *"dann bereite alles für die zweitmaschine vor"*.
 
-- **Frage:** traegt der Hauptkopf besser, wenn sein Form-Ziel (Verteilung der Punktedifferenz) nicht nur vom Partie-Ende kommt, sondern aus dem
-  verbuchten Teil plus der Verteilung an einer spaeteren Stellung derselben Partie (T3, `PREREG_entity_g3_window.md` par.15.5 Nr. 7)?
-- **Warum messen:** die Streichung stuetzte sich darauf, dass T3 nur den Hauptkopf traefe und der nur in Runde 5 spielt. Der Hauptkopf formt im
-  Training aber auch den gemeinsamen Rumpf; dieser indirekte Nutzen ist ungemessen.
-- **Stand der Kenntnis:** Bootstrap ueber eine Runde traegt in den Rundenbloecken (g2-b87, +1,62, z 3,34, `PREREG_entity_round_result_heads.md`). Am alten
-  2D-Netz brachten die Varianten des Trajektorien-Bootstraps v35-b11 bis b15 nichts gegen v35-b02 (`PREREG_v35_window.md` par.19.6); dort war es das
-  WDL-Ziel und ein anderes Netz. Im Lambda-Sweep liegt "spaet mehr Ausgang" der Richtung nach oben, ohne Nachweis (`PREREG_entity_g4_lambda_sweep.md` par.8).
-- **Reihenfolge:** nach g4-b05, dem Vierfach-Test (t170 / t171) und g4-b21, das vorher auf derselben Maschine laeuft.
-- **Reserviert:** Zelle g4-b22, Tags t174 / t175, Arena-Seeds 20261518 / 20261519, 2 Seeds.
-- **Vor dem Lauf festzulegen:** Horizont, Lehrer (eigenes Netz oder eingefrorenes), Mischgewicht mit dem Partie-Ende, Bezugszelle, Leseregel. Der Verlust
-  kommt als eigener Baustein nach `engine/py/`, Voreinstellung aus und bitgleich.
-- **Aufwand (HERLEITUNG aus `PREREG_entity_g4_lambda_sweep.md` par.8):** je Seed Training 4.848 bis 7.948 s und Arena rund 3.400 s, zusammen rund 5 bis 6 h. Keine neuen
-  Partien. Aufloesung wie dort: SE rund 0,6 aus dem Blockrauschen, z = 3 erst ab rund 1,8 Punkten je Partie, mit Seed-Anteil ab 2,4 bis 2,7.
+**Frage:** traegt das Netz besser, wenn der Hauptkopf die Form der Punktedifferenz nicht vom Partie-Ende lernt, sondern vom verbuchten Teil plus der
+Verteilung am Start der Folgerunde? T3 war nur aus einer Ueberlegung gestrichen (es traefe nur den Hauptkopf, und der spielt nur Runde 5); der
+Hauptkopf formt im Training aber auch den gemeinsamen Rumpf, und das ist ungemessen.
+
+**Bestand statt Neubau:** das Ziel ist seit g2-b49 Stufe `b` gebaut (`engine/py/margin_form_teacher.py`, Quelle `next_round`;
+`PREREG_entity_shared_base_towers.md` par.5d), am Hauptkopf aber nie trainiert: der Arm wurde mit den Tuermen zurueckgestellt (dort par.13). Kein Manifest in
+`models/` traegt diese Quelle (gezaehlt 2026-12-28); g3-b10 nutzte denselben Schalter mit Quelle `same`, ein anderes Ziel.
+
+**Zelle:** wie g4-b19 (Fenster 52.000 Partien, Linien-Teile, Warmstart g3-b31sN, 4 Epochen, lambda 0,3 ueberall), einziger Unterschied das Form-Ziel des Rumpfs:
+
+| Festlegung | Wert | Grund |
+| --- | --- | --- |
+| Horizont | Start der Folgerunde | wie Zielquelle `d`, die in den Rundenbloecken traegt (g2-b87, +1,62, z 3,34); Horizont 3 traf schlechter als 2 (`PREREG_bootstrap_horizon.md`) |
+| Lehrer | g4-b19sN desselben Seeds, Ausgang `round_blocks` | das Netz ohne den Knopf, mit dem Kopf, der dort im Spiel gelesen wird |
+| Anteil Partie-Ende (mu) | 0 | g2-b87 traegt mit mu 0; die Lehrer-Ziele mit mu 0,5 und 0,8 trugen nicht (g2-b73, g2-b74) |
+| Geltungsbereich | nur Form | die Gewinnseite lernt weiter aus Ausgang und Suchwert (0,3 / 0,7) |
+| Runde 5 | hartes Ziel | keine Folgerunde |
+
+Bezug ist g4-b19 und nicht der Champion g4-b20: Fenster, Cache und Netze dieser Zelle liegen auf der zweiten Maschine.
+**Arena:** g4-b22sN gegen g4-b19sN, beide Seiten Form S ohne ST und OHNE Huelle wie der Champion (die Lambda-Zellen spielten mit voller Huelle), @400, 200 Paare je
+Seed, Block 5. Tags t174 / t175, Arena-Seeds 20261518 / 20261519.
+
+**Leseregel (vor dem Lauf):** Margin je Partie, g4-b22 minus g4-b19, gepoolt 80 Bloecke. z >= 3: ins Trainingsrezept von g5. 2 <= z < 3: "knapp", der Nutzer
+entscheidet, dritter Seed nur nach Rueckfrage. z < 2: nicht uebernommen, T3 abgeschlossen. Bericht ohne Verdikt: `policy_val_loss` und Brier je Epoche, die
+sechs Standard-Kennzahlen. Der Wertverlust (Value) ist zwischen den Zellen NICHT vergleichbar, das Ziel ist ein anderes.
+**Aufloesung:** wie `PREREG_entity_g4_lambda_sweep.md` par.9: SE rund 0,6, z = 3 ab rund 1,8 Punkten, mit Seed-Anteil ab 2,4 bis 2,7.
+**Grenze:** der Bezug ist auf der Hauptmaschine trainiert. Der Lehrer hat dieselben Partien gesehen, die er etikettiert (wie bei g2-b87).
+
+**Pruefung vor dem Lauf (2026-12-28):** Probelauf ueber 1 Epoche mit und ohne Knopf an 22 Dateien, beide ohne Fehler. Das Ziel gegen den echten Rest der Partie,
+Grundmenge 140 Trainings-Partien (22.449 Zeilen der Runden 1 bis 4) und 80 Val-Partien (13.377 Zeilen), Einheit Punkte: mittlerer Fehler je Runde -0,57 bis +0,21,
+Korrelation 0,29 bis 0,81 (steigt mit der Runde). Zum Vergleich ohne den Perspektivwechsel am Spielerwechsel: Korrelation 0,06 bis 0,45, negative
+Log-Likelihood in jeder Runde schlechter. 83 Prozent der Zeilen haben eine Folgerunde.
+
+**Ablauf:** Rezeptklasse `b22` in `models/entity_g4_train_late.recipe.json`, `tools/chains/entity_g4_lambda_sweep.ps1 -Only b22`, Anweisung
+`tools/chains/entity_g4_b22_remote.md`. Start nach g4-b21 (gleiche Maschine). Aufwand (HERLEITUNG aus `PREREG_entity_g4_lambda_sweep.md` par.8): 3,6 bis 5,4 h.
