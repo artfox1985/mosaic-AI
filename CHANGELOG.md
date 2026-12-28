@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Engine 2.0.1 (patch): same game, same network contract, same moves; less code.
+Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`bac61d70`).
 
 - Removed the batched-inference interleaving of several search threads (`MOSAIC_INTERLEAVE_*`) and engine bindings
   without callers.
