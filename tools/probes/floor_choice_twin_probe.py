@@ -9,8 +9,10 @@ ausgespielt. In Runde 5 ist das Rundenende das Partieende, die Endpunkte sind al
 Ablauf je Stellung:
 - Stellung aus dem Replay des Arena-Logs (exakter Zustand VOR dem Steinzug).
 - Alternative: EINE Netz-Suche (Modell und Spec der Arena) auf einer Kopie mit neu gezogenen verdeckten
-  Chips; unter den Kandidaten der hoechste Suchwert Q. Q gilt nur fuer Kandidaten mit Besuchen; hat
-  keiner Besuche, entscheidet der Prior.
+  Chips; unter den Kandidaten der hoechste Suchwert Q (`--rank q`) oder die meisten Besuche, dann Q
+  (`--rank visits`). Q gilt nur fuer Kandidaten mit Besuchen; hat keiner Besuche, entscheidet der Prior.
+  Hat die Alternative eine Stapel-Reihenfolge zu waehlen, entscheidet je Variante eine Suche des danach
+  Ziehenden (`choose_stack_order`).
 - Auswertung: Mittel je Stellung, Standardfehler ueber Partie-Paare (gleicher `game_seed`).
 - Welten k = 0..K-1: je Welt ein Seed aus (Basis-Seed, game_seed, Partie- und Zugindex, k), beide Arme mit DEMSELBEN
   Seed und derselben verdeckten Welt. Beide Spieler spielen mit Modell und Spec bis `is_over()`.
@@ -20,7 +22,8 @@ unaufgedeckten Chips auf den Fabriken (das ist in Runde 5 gerade die offene Frag
 unaufgedeckte Fabrik-Chips und Pool im exakten Zustands-JSON gemeinsam neu verteilt (dieselbe Aufteilung
 wie `net_mcts/determinize.rs`), danach zusaetzlich `resample_hidden`.
 
-Grenze: Arm B spielt die ERSTE Mond-Reihenfolge der Nahme, Arm A die im Log gespielte.
+Der Runde-5-Lauf (Artefakt `floor_choice_twin_probe_g4_champion_r5.json`) lief noch OHNE diese
+Reihenfolge-Wahl: dort spielte Arm B die erste Variante.
 
 Aufruf:
     python -X utf8 -u tools/probes/floor_choice_twin_probe.py --artifact <arena.json> [--artifact ...]
@@ -31,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import itertools
 import json
 import multiprocessing
 import os
@@ -287,15 +291,48 @@ def choose_alternative(position: dict) -> dict:
     def rank(candidate: dict) -> tuple:
         s = stats.get(candidate["key"], empty)
         visited = s["visits"] > 0 and s["q"] is not None
+        if _W["rank"] == "visits":   # Rang der Suche selbst: wer am laengsten im Rennen blieb, dann Q
+            return (s["visits"], s["q"] if visited else 0.0, s["prior"])
         return (visited, s["q"] if visited else 0.0, s["visits"], s["prior"])
 
     best = max(position["candidates"], key=rank)
+    # `valid_moves` nennt je Nahme nur EINE Stapel-Reihenfolge; die uebrigen sind ihre Umordnungen
+    orders = sorted(set(itertools.permutations(best["move"].get("moon_order") or [])))
+    order_info = {"order_variants": len(orders), "order_basis": "single"}
+    if len(orders) > 1:
+        variants = [dict(best["move"], moon_order=list(order)) for order in orders]
+        best = dict(best, move=choose_stack_order(state_exact, seed, variants, position["player"], order_info))
     best_stats = dict(stats.get(best["key"], empty))
     if best_stats["visits"] == 0:
         best_stats["q"] = None
     basis = "q" if best_stats["q"] is not None else ("prior" if best_stats["prior"] > 0 else "order")
     played = stats.get(search_key(position["played"], json.loads(position["pre_exact"])), empty)
-    return {"alternative": best, "alternative_search": best_stats, "played_search": dict(played), "basis": basis}
+    return {"alternative": best, "alternative_search": best_stats, "played_search": dict(played), "basis": basis,
+            **order_info}
+
+
+def choose_stack_order(state_exact: str, seed: int, variants: list[dict], player: int, info: dict) -> dict:
+    """Stapel-Reihenfolge der Alternative: je Variante eine Suche des danach Ziehenden, gewaehlt wird die fuer
+    den Nehmenden beste (kleinster Suchwert des Gegners). Der gespielte Zug traegt die Reihenfolge, die die
+    Suche in der Partie gewaehlt hat; ohne diesen Schritt bekaeme die Alternative nur die erste Variante."""
+    scored = []
+    for variant in variants:
+        game = new_game(state_exact, seed)
+        game.apply_stone(variant["source"], variant["color"], variant["row"], variant.get("factory_id"),
+                         variant.get("moon_order"))
+        if game.is_over() or game.phase() != "drafting":
+            continue
+        mover = game.current_player()
+        moves = search_step(game)["debug"].get("moves") or []
+        chosen = next((m for m in moves if m.get("chosen") and m.get("mcts_q") is not None), None)
+        if chosen is None:
+            continue
+        scored.append((chosen["mcts_q"] if mover == player else -chosen["mcts_q"], len(scored), variant))
+    if len(scored) < len(variants):
+        info["order_basis"] = "first"
+        return variants[0]
+    info["order_basis"] = "search"
+    return max(scored)[2]
 
 
 def play_out(state_exact: str, seed: int, move: dict, player: int) -> dict:
@@ -329,7 +366,7 @@ def run_position(position: dict) -> dict:
         out.update(alternative=alternative["move"], alternative_cost=alternative["cost"],
                    alternative_takes_stone=alternative["takes_stone"], basis=choice["basis"],
                    alternative_search=choice["alternative_search"], played_search=choice["played_search"],
-                   worlds=[])
+                   order_variants=choice["order_variants"], order_basis=choice["order_basis"], worlds=[])
         for k in range(_W["worlds"]):
             seed = world_seed(_W["seed"], position, k)
             state_exact, hidden = draw_world(position["pre_exact"], seed)
@@ -347,6 +384,12 @@ def run_position(position: dict) -> dict:
 # ---------------------------------------------------------------- Auswertung
 
 def in_class(row: dict, name: str) -> bool:
+    if "_r" in name and name.rsplit("_r", 1)[1].isdigit():
+        base, round_number = name.rsplit("_r", 1)
+        return row["round"] == int(round_number) and in_class(row, base)
+    if name in ("floor_sun", "floor_moon"):
+        from_moon = row["played"]["source"].endswith("MOON")
+        return row["class"] == "floor" and from_moon == (name == "floor_moon")
     if name == "floor_direct":
         return row["class"] == "floor" and row["direct"]
     if name == "floor_overflow":
@@ -366,12 +409,20 @@ def cluster_ratio(totals: list[float], counts: list[int]) -> dict:
     return {"mean": mean, "se": se, "z": mean / se if se else None}
 
 
+def class_names(rows: list[dict]) -> list[str]:
+    names = list(CLASS_NAMES) + ["floor_sun", "floor_moon"]
+    rounds = sorted({r["round"] for r in rows})
+    if len(rounds) > 1:
+        names += [f"{base}_r{r}" for base in ("floor", "start_stone") for r in rounds]
+    return names
+
+
 def summarize(rows: list[dict], boards: int, pairs: list[tuple]) -> dict:
     """Je Klasse das Mittel je Stellung; Einheit der SE ist das PARTIE-PAAR (`game_seed`): die zwei Partien
     eines Paars teilen Ziehung und Auslage, ihre Stellungen sind nicht unabhaengig. Paare ohne Stellung der
     Klasse zaehlen mit Summe 0 mit."""
     out = {}
-    for name in CLASS_NAMES:
+    for name in class_names(rows):
         subset = [r for r in rows if "error" not in r and in_class(r, name)]
         entry = {"positions": len(subset), "positions_per_board": len(subset) / boards if boards else None,
                  "games": len({(r["artifact"], r["game_index"]) for r in subset}), "pairs": len(pairs)}
@@ -391,6 +442,8 @@ def summarize(rows: list[dict], boards: int, pairs: list[tuple]) -> dict:
             entry["share_diff_negative"] = sum(r["diff_margin"] < 0 for r in subset) / len(subset)
             entry["share_diff_positive"] = sum(r["diff_margin"] > 0 for r in subset) / len(subset)
             entry["share_basis_q"] = sum(r["basis"] == "q" for r in subset) / len(subset)
+            entry["alternative_visits_mean"] = statistics.fmean(r["alternative_search"]["visits"] for r in subset)
+            entry["share_order_choice"] = sum(r.get("order_variants", 1) > 1 for r in subset) / len(subset)
         out[name] = entry
     return out
 
@@ -417,6 +470,41 @@ def relative(path: str) -> str:
         return pathlib.Path(path).name
 
 
+TIMING_KEYS = ("seconds", "cpu_s", "selection_seconds")
+
+
+def without_timing(value):
+    """Zeile ohne Zeitfelder: der Rest muss auf jeder Maschine gleich herauskommen."""
+    if isinstance(value, dict):
+        return {k: without_timing(v) for k, v in value.items() if k not in TIMING_KEYS}
+    if isinstance(value, list):
+        return [without_timing(v) for v in value]
+    return value
+
+
+def compare_with_reference(rows: list[dict], reference_path: str) -> int:
+    """Vergleicht die Zeilen dieses Laufs mit einem Zeilenprotokoll; Rueckgabe = Zahl der Abweichungen."""
+    position = lambda r: (r["artifact"], r["game_index"], r["move_index"])
+    with open(reference_path, encoding="utf-8") as handle:
+        reference = {position(r): r for r in (json.loads(line) for line in handle if line.strip())}
+    own = {position(r): r for r in rows}
+    mismatches = 0
+    for key in sorted(set(reference) | set(own)):
+        if key not in reference or key not in own:
+            mismatches += 1
+            print(f"  ROT {key}: fehlt {'in der Referenz' if key not in reference else 'in diesem Lauf'}", flush=True)
+            continue
+        ours, theirs = without_timing(own[key]), without_timing(reference[key])
+        fields = sorted(k for k in set(ours) | set(theirs) if ours.get(k) != theirs.get(k))
+        if fields:
+            mismatches += 1
+            print(f"  ROT {key}: Felder {fields}", flush=True)
+    verdict = "GRUEN" if mismatches == 0 else "ROT"
+    print(f"Vergleich mit der Referenz: {verdict}, {len(own)} Zeilen, {len(reference)} in der Referenz, "
+          f"{mismatches} Abweichungen", flush=True)
+    return mismatches
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--artifact", action="append", required=True)
@@ -431,6 +519,11 @@ def main() -> int:
     parser.add_argument("--limit-positions", type=int, default=None, help="nur die ersten N Stellungen je Artefakt")
     parser.add_argument("--seed", type=int, default=20261228)
     parser.add_argument("--count-only", action="store_true", help="nur nachspielen und Stellungen zaehlen")
+    parser.add_argument("--rank", choices=("q", "visits"), default="q",
+                        help="Rang der Kandidaten: hoechstes Q (Runde-5-Lauf) oder meiste Besuche, dann Q")
+    parser.add_argument("--resume", action="store_true", help="Zeilenprotokoll <out>.rows.jsonl uebernehmen")
+    parser.add_argument("--print-positions", action="store_true", help="jede Stellung als JSON-Zeile ausgeben")
+    parser.add_argument("--check-against", help="Zeilenprotokoll einer anderen Maschine; Abweichung = Exit-Code 1")
     parser.add_argument("--out")
     args = parser.parse_args()
 
@@ -440,9 +533,19 @@ def main() -> int:
     rounds = sorted({int(x) for x in args.rounds.split(",")})
     config = {"focus_side": args.focus_side, "model": str(pathlib.Path(args.model).resolve()),
               "spec": str(pathlib.Path(args.spec).resolve()), "rounds": rounds, "worlds": args.worlds,
-              "sims": args.sims, "c_puct": args.c_puct, "seed": args.seed}
+              "sims": args.sims, "c_puct": args.c_puct, "seed": args.seed, "rank": args.rank}
     arenas = []
     worker_cpu = 0.0
+    resumed: list[dict] = []
+    rows_log = None
+    if args.out and not args.count_only:
+        rows_path = args.out + ".rows.jsonl"
+        if args.resume and os.path.exists(rows_path):
+            with open(rows_path, encoding="utf-8") as handle:
+                resumed = [json.loads(line) for line in handle if line.strip()]
+            resumed = [r for r in resumed if "error" not in r]
+            worker_cpu += sum(r["cpu_s"] for r in resumed)
+        rows_log = open(rows_path, "a" if args.resume else "w", encoding="utf-8")
     context = multiprocessing.get_context("spawn")
     with context.Pool(args.workers, initializer=worker_init, initargs=(config,)) as pool:
         for path in args.artifact:
@@ -481,23 +584,33 @@ def main() -> int:
                   f"{time.time() - started:.0f} s", flush=True)
             if args.count_only:
                 continue
-            rows: list[dict] = []
+            rows: list[dict] = [r for r in resumed if r["artifact"] == name]
+            finished = {(r["game_index"], r["move_index"]) for r in rows}
+            todo = [p for p in positions if (p["game_index"], p["move_index"]) not in finished]
+            random.Random(args.seed).shuffle(todo)   # jeder Anfang des Laufs ist eine Zufallsstichprobe
+            if rows:
+                print(f"  {len(rows)} Stellungen aus dem Zeilenprotokoll uebernommen, {len(todo)} offen", flush=True)
             step = 1 if len(positions) <= 20 else 10
-            for done, row in enumerate(pool.imap_unordered(run_position, positions, chunksize=1), 1):
+            for done, row in enumerate(pool.imap_unordered(run_position, todo, chunksize=1), len(rows) + 1):
                 rows.append(row)
                 worker_cpu += row["cpu_s"]
+                if rows_log:
+                    rows_log.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    rows_log.flush()
                 if "error" in row:
                     print(f"  FEHLER Partie {row['game_index']} Zug {row['move_index']}: {row['error']}", flush=True)
                 if done % step == 0 or done == len(positions):
                     print(f"  {done}/{len(positions)} Stellungen ausgespielt, {time.time() - started:.0f} s", flush=True)
             rows.sort(key=lambda r: (r["game_index"], r["move_index"]))
-            if args.limit_positions:   # Rauchtest: jede Stellung zum Nachpruefen ausschreiben
+            if args.print_positions:   # Rauchtest: jede Stellung zum Nachpruefen ausschreiben
                 for row in rows:
                     print("  " + json.dumps({k: v for k, v in row.items() if k != "cpu_s"}, ensure_ascii=False), flush=True)
             arenas.append({"artifact": name, "boards": boards, "games_replayed": replayed, "dropped": dropped,
                            "pairs": sorted(pairs), "summary": summarize(rows, boards, sorted(pairs)),
                            "positions": rows})
 
+    if rows_log:
+        rows_log.close()
     if args.count_only:
         print(f"\nnur gezaehlt, {time.time() - started:.0f} s", flush=True)
         return 0
@@ -524,6 +637,7 @@ def main() -> int:
         "mosaic_rust_version": version,
         "mosaic_env": {k: v for k, v in os.environ.items() if k.startswith("MOSAIC_")},
         "arenas": arenas, "pooled": pooled, "errors": sum("error" in r for r in all_rows),
+        "resumed_rows": len(resumed),   # > 0: Wanduhr unten zaehlt nur den letzten Abschnitt
         "playouts": len(playouts),
         "selection_seconds_mean": statistics.fmean(selections) if selections else None,
         "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(worker_cpu, 1), "threads": args.workers,
@@ -536,6 +650,8 @@ def main() -> int:
         with open(args.out, "w", encoding="utf-8") as handle:
             json.dump(output, handle, indent=1, ensure_ascii=False)
         print(f"geschrieben: {relative(args.out)}", flush=True)
+    if args.check_against and compare_with_reference(all_rows, args.check_against):
+        return 1
     return 0
 
 

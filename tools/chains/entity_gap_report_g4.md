@@ -134,6 +134,13 @@ noch Punkte liegen.
      z 2,96; 211 Stellungen). Die Lesart "Tausch, nicht Fehler" ist damit fuer Runde 5 gemessen; der dort als vermeidbar
      gezaehlte Teil (1,1 Punkte je Brett) ist kein Verlust. Nicht gemessen: Runde 2 bis 4. Nachtraeglicher Hinweis ohne
      Urteil: Ueberlauf-Zuege der Sonnenphase in Runde 5 zeigen in die andere Richtung (-1,05, z -1,56, 176 Stellungen).
+   - **Nachtrag 2026-12-28, Herkunft des erzwungenen Teils** (beschreibend, `PREREG_floor_choice_twin_probe.md` par.9;
+     t164 / t168, alle Runden, Punkte je Brett-Runde): keine Nullsumme (in 65 % der Partie-Runden zahlt keine Seite
+     erzwungen, Korrelation der Seiten -0,03 / -0,07). Wer den letzten Steinzug der Runde macht, zahlt rund doppelt
+     (Champion 0,55 gegen 0,30 und 0,69 gegen 0,37). Der Vorsprung des Champions sitzt in Runde 2 und 3 (gegen Champion-1
+     0,70 gegen 1,60 und 0,47 gegen 1,46) und kommt aus der Haeufigkeit (0,87 erzwungene Zuege je Brett gegen 1,53). Die
+     Enge ist drei eigene Zuege vor dem Rundenende schon sichtbar (4,5 freie Zuege gegen rund 10 in Runden ohne Zwang).
+     Runde 2 bis 4 des Wertvergleichs sind vorregistriert (par.8), der Lauf (rund 55 CPU-Stunden) wartet auf Maschinenzeit.
    - **Chips in R5 (im Code nachgesehen):** der Vorrat ist in R5 leer (16 nach dem Aufbau von R1, `engine/src/state.rs`
      Z.1020; 0 am Ende von drei nachgespielten Partien). Die Suche mischt die verdeckten Fabrik-Chips nur untereinander
      (`engine/src/net_mcts/determinize.rs` Z.134-157) und kennt in R5 damit, WELCHE Chips noch liegen, nicht wo. Sie zieht
