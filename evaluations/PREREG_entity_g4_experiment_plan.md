@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Tiefenvergleich 4 gegen 2 Schichten, beide warm, als Zelle im g5-Trainingsplan registrieren (par.12x); g4-b04 (2 Schichten, kalt) gegen den Champion g4-b20 auswerten (par.12y) -->
+<!-- OFFEN: g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Tiefenvergleich 4 gegen 2 Schichten, beide warm, als Zelle im g5-Trainingsplan registrieren (par.12x); g4-b04 (2 Schichten, kalt) gegen den Champion g4-b20 auswerten (par.12y) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2506,6 +2506,24 @@ Arena-Seeds 20261520 / 20261521. Kette `tools/chains/entity_g4_cell_arena.ps1 -C
 
 **Aufloesung:** SE rund 0,5 bis 0,6, z = 3 ab rund 1,7 Punkten. Mitberichtet: sechs Standard-Kennzahlen, Rundensaldo, Punkte je Rechenzeit (Kosten par.12t:
 1,16- bis 1,19-fach je Partie, wenn beide Seiten 4 Schichten haben).
+
+#### ERGEBNIS (2026-12-28): kein nachgewiesener Unterschied, g4-b20 bleibt Champion
+
+Artefakte `g4_b05ch_t176_*`, `g4_b05ch_t177_*`, Bericht `report_g4_b05ch.md`; SHA-256 aller 10 Dateien gleich der Quelle.
+
+| Lauf | Siege | Margin je Partie | SE | z | Punkte g4-b05 / g4-b20 |
+| --- | --- | --- | --- | --- | --- |
+| t176 (Seed 1) | 209:191 | +1,06 | 0,96 | +1,1 | 70,7 / 69,6 |
+| t177 (Seed 2) | 205:195 | +1,14 | 0,81 | +1,4 | 71,3 / 70,1 |
+| gepoolt, 800 Partien, 80 Bloecke | 414:386 | **+1,10** | 0,62 | **+1,8** | |
+
+Mit Seed-Anteil (tau^2 0,82) SE 0,89, z +1,2 (HERLEITUNG). **Verdikt nach der Leseregel (-2 < z < 2): g4-b20 bleibt Champion; die Tiefe fuer g5 entscheidet
+der Nutzer mit dem g5-Rezept** (vorgemerkt par.12x).
+
+**Kennzahlen** (g4-b05 minus g4-b20 je Brett, gepoolt): Strafleiste -0,48 Punkte (z -1,8); Rundensaldo Runde 1 +0,51 (z +5,3), Runden 2 bis 5 ohne Nachweis; weniger Kosten fuer
+gezogene Kuppelplatten in Runde 2 -0,49 (z -5,2) und 3 -0,61 (z -6,9); Wertungsplatten zusammen -0,26 (z -1,0). Lange Reihen vollendet 2,99 gegen 3,10, volle Reihen
+0,21 gegen 0,23, volle Spalten 1,28 gegen 1,32, Spalten >= 4 2,35 gegen 2,39. Viele Vergleiche ohne Korrektur, Hinweise und kein Befund.
+Laufzeit (zweite Maschine, 10 Threads): 4.238 und 3.640 s, 10,6 und 9,1 s je Partie, eine Seite mit 4 Schichten.
 
 ### 12x. VORGEMERKT fuer g5 (Nutzer 2026-12-28): Tiefenvergleich mit warmem Start auf beiden Seiten
 
