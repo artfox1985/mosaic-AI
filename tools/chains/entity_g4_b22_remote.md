@@ -20,8 +20,8 @@ daraus zusammen rund 3,6 bis 5,4 Stunden (HERLEITUNG).
    git merge --ff-only FETCH_HEAD
    ```
 
-2. **Dateien:** die meisten Eingaben liegen vom Sweep noch dort; der Befehl prueft 5.218 Dateien per sha256 und holt nur, was fehlt
-   (neu: `models/alphazero_g4-b19s1.pth`, `..s2.pth` als Lehrer, `S_envelope00.spec.json`):
+2. **Dateien:** die meisten Eingaben liegen vom Sweep noch dort; der Befehl prueft 5.217 Dateien per sha256 und holt nur, was fehlt
+   (neu: `models/alphazero_g4-b19s1.pth`, `..s2.pth` als Lehrer):
 
    ```
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g4_lambda_sweep.ps1 -Part fetch -FileTable data/g4_b22_remote_transfer.sha256 -Source \\HAUPTMASCHINE\mosaic-AI
