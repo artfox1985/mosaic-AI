@@ -110,3 +110,27 @@ rund 1 bis 1,2 h.
 | Trainingsrezept | nicht gebaut; Vorlage Klasse b20 in `models/entity_g4_train_late.recipe.json`, neu sind Fenster, Cache, Val-Pool, `val_frac`, Linien-Teile und Startnetze, fuer g5-b02 `entity_layers` 4 |
 | Netz-Audit | nach Fenster und Cache; `tools/probes/input_block_ablation.py` (Wirkungs-Inventur) ist mit Commit `b7c16ac9` entfernt und muesste aus der Historie zurueck |
 | Vielfalt-Waechter | nach der Korpus-Abnahme; Vergleichsbasis `corpus_diversity_watch_baseline.json` liegt |
+
+## par.8 Vorab-Messungen am Erzeuger g4-b20 (registriert 2026-12-28 VOR dem Lauf)
+
+Auftrag Nutzer 2026-12-28: *"dann mach die vorab messungen"*. Kette `tools/chains/entity_g5_preview.ps1`, nur Hauptmaschine, exklusiv, installiertes Wheel
+`7b27e43b...`. Die Erzeugung selbst startet damit nicht (par.5 Nr. 4). Aufbau wie an g3-b31 (`PREREG_entity_g4_experiment_plan.md` par.11d Nr. 7 und 8); die
+Frage ist, ob die Suche dem Netz noch etwas beizubringen hat, nicht, ob mehr Simulationen staerker spielen.
+
+1. **Probe-Chunks:** je 50 Partien `probe-s1-policy`, `probe-s1-dice`, `probe-s1-early4`, 10 Threads. Berichtet werden Sekunden je Partie und Klasse, Abbrueche,
+   `search_sims` je Runde und der Anteil der Abweichzuege. Abnahme: alle 150 Partien vollstaendig; early4 sucht in Runde 1 und 2 rund vierfach, ab Runde 3 wie policy.
+2. **Suche gegen Netz** auf diesen Partien (`g5_preview_divergence.json`), Netz g4-b20s1. Grundmenge Zuege mit Suche und mehr als einer legalen Aktion, je Klasse.
+   Wert: U-Brier Netz minus Suche (`root_win_p`); Intervall ganz ueber 0 heisst, die Suche hat beim Wert etwas zu lehren. Policy: Anteil "Suchzug ungleich
+   Favorit des Netzes" gegen den Rauschboden aus 3 (andere Stellungen, ohne Wurzelrauschen, also nur Groessenordnung); weit darueber heisst lernbares Signal.
+   Bezug g3-b31s1: 0,46 bis 0,48 Zuege, KL 0,81 bis 0,89 nats.
+3. **Zugvergleich N gegen 2N** (`g5_preview_n_vs_2n.json`): beide Seiten g4-b20s1, `g5_generation.spec.json` gegen `g5_generation_2n.spec.json` (Simulationen je
+   Knotenart verdoppelt, `r5_net_sims` 400 gleich), 100 Drafting-Stellungen je Runde aus `data/window_entity_g4_val.txt`, Rauschboden N gegen N mit zweitem Seed.
+   Kontrolle: Runde 5 muss gleich sein. Differenz gepoolt (R1 bis R4) unter 2 SE: Verdopplung bewegt weniger als ein neuer Seed. Darueber: sie aendert Zuege
+   systematisch; das belegt weder besseres Spiel noch mehr Lehrstoff.
+4. **Rueckblick** (`g5_lookback_*.json`): KL(Suche || Prior) in nats je Drafting-Entscheid auf dem g4-Val-Satz (nicht trainiert, geprueft: 0 von 100 Dateien in den
+   Trainingslisten), Klassen `g3-b31s1-policy` (26 Dateien) und `g3-b31s2-policy` (31), je Seed auf der Klasse des eigenen Erzeugers. Aufnahme =
+   1 - KL(g4-b20sN) / KL(g3-b31sN), je Runde und gepoolt. BESCHREIBEND; Bezug: g2 und g3 nahmen je rund 9 Prozent auf. Grenze: die Val-Partien
+   spielte g3-b31 in der Form ST, g4-b20 trainierte beim Seed-1-Anteil auf Partien ohne ST.
+
+**Folge:** Die Simulationszahl der Erzeugung bleibt, wenn 2 beim Wert ueber 0 liegt und die Zugabweichung klar ueber dem Rauschboden. Andernfalls geht die Frage
+vor dem Start an den Nutzer. Entfallen: kleinere Suchstufe und Wert-Schwarm (g5 hat beides nicht). Probe und Bitvergleich auf der zweiten Maschine stehen noch aus.
