@@ -24630,4 +24630,6 @@ Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite,
   Ablauf-Skripte auch löschen"*):** `tools/verify_backup.ps1 -Deep` vorher gruen (5.645 Packs gelesen, 903 s). Dann 297 Testreste (0,7 GB) und 4.357 doppelte
   Partiedateien in `data/compare_g4_nost` und `data/compare_g4_nost_redraw` (4,9 GB); die SHA-256-gleichen Gegenstuecke liegen weiter in `data/`, Manifeste und
   Hashlisten in den beiden Ordnern. Dazu 12 Ketten-Skripte und Anweisungen (Commit `f929dfc8`); `entity_g4_lambda_sweep.ps1` bleibt, der
-  ausstehende Strafzug-Lauf Runde 2 bis 4 holt damit seine Dateien. Offen: Listen 3 (alte Partien), 4 (Caches) und 5 (Epochenstaende).
+  ausstehende Strafzug-Lauf Runde 2 bis 4 holt damit seine Dateien.
+- **Liste 5 geloescht (Nutzer 2026-12-28: *"Liste 5 löschen"*):** 96 Epochen-Zwischenstaende `_ep*` der Zellen g4-b01, b02, b04, b08, b14, b15, b16, b18 und
+  b19 (0,9 GB), jede Datei groessengleich im Snapshot `9a916abc`. Die fertigen Netze dieser Zellen bleiben. Offen: Listen 3 (alte Partien) und 4 (Caches).
