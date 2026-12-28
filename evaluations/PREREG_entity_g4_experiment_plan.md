@@ -2368,8 +2368,29 @@ Artefakte `evaluations/artifacts/g4_b05_t142_*`, `g4_b05_t143_*`; je Seed 200 Pa
   faellt in Epoche 8 noch um 0,0024 bis 0,0037 in allen vier Netzen: beide Tiefen sind eher untertrainiert.
 - **Bericht, kein Vergleich im Spiel:** auf demselben Val-Satz steht der warm gestartete Champion g4-b20 nach 4 Epochen bei 1,0840 / 1,0826 und Brier 0,1752 / 0,1753, also
   hinter allen vier Kaltstarts. Laenge und Start sind dabei vermengt.
-- **Offen:** ob g4-b05 den Champion g4-b20 schlaegt (eigene Registrierung noetig), und was 4 Schichten in Suche und Erzeugung kosten (nicht gemessen).
+- **Offen:** ob g4-b05 den Champion g4-b20 schlaegt (eigene Registrierung noetig), und was 4 Schichten in der Erzeugung kosten (in der Arena-Suche gemessen, naechster Abschnitt).
 - **Keine Elo-Kante:** g4-b04 und g4-b05 haben keine Verbindung zum Anker.
+
+#### Rechenzeit der 4 Schichten und Punkte je Rechenzeit (2026-12-28)
+
+Nutzer 2026-12-28: *"schau mal wieviel langsamer die suche mit 4 schichten ist. dann können wir uns wieder ansehen punkte je rechenzeit"*. Aufbau: jedes Netz
+gegen sich selbst, je 40 Partien, 14 Threads, Champion-Form @400, Wheel `d9e80110`, Einheit s je Partie (`depth_cost_b0{4,5}s{1,2}_20261228.json`).
+
+| Netz | Seed 1 | Seed 2 | Mittel |
+| --- | --- | --- | --- |
+| g4-b04, 2 Schichten | 8,05 (GEBREMST, rund 90 s Nebenlast auf einem Kern) | 7,66 | 7,86 |
+| g4-b05, 4 Schichten | 9,11 | 9,17 | 9,14 |
+
+**4 Schichten kosten das 1,16-Fache, ohne den gebremsten Lauf das 1,19-Fache** (ganze Partie, CPU-nativer Pfad; die GPU ist nicht gemessen).
+
+| Hebel | Punkte je Partie | Rechenzeit | Punkte je Verdopplung der Rechenzeit (HERLEITUNG) |
+| --- | --- | --- | --- |
+| 4 statt 2 Schichten | +1,32 (SE 0,50; mit Seed-Anteil 0,81) | 1,16 bis 1,19 | 5,2 bis 6,1 (SE rund 2 bis 4) |
+| Runde 1 und 2 vierfach (`PREREG_entity_early_round_depth.md` par.7) | +4,41 (SE 0,56) | 2,23 | 3,8 (SE 0,5) |
+| doppelt in allen Runden (g3-b20 mit ST) | -0,06 (SE 0,98) | nicht gemessen | kein Gewinn gezeigt |
+
+Lesart: je Rechenzeit liegen beide Hebel in derselben Groessenordnung, der Unterschied ist nicht nachgewiesen. Die Umrechnung setzt gleichen Gewinn je
+Verdopplung voraus (Annahme); Trainingszeit zaehlt nicht mit. Die Hebel schliessen sich nicht aus, ob sie sich addieren, ist ungemessen.
 
 ### 12u. ENTSCHIEDEN (Nutzer 2026-12-27): g5-Erzeugung ohne Huelle, Huelle wird zurueckgebaut
 
