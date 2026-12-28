@@ -32,11 +32,12 @@ Sonden. `train.py`, `lib.rs`, `py.rs` und `static/js/app.js` nur in Teilen. `env
 - **Behoben und geprueft:** Nr. 1, 6, 7 (im Browser an einem eigenen Testserver nachgestellt: Ueberspringen, Neuladen vor der Wahl,
   Neuladen im Stapelzug vor und nach dem Aufhoeren), Nr. 8 (`tools/tests/test_server_edge_cases.py`), Nr. 9 (`se_block`,
   `cluster_se` in `tools/block_stats.py`), Nr. 11. Dazu die Beschriftung "Standard: H/V/D": stehen bleiben die drei ausgelosten Platten.
-- **Geschrieben, wartet auf Bau und Rust-Tests:** Nr. 2, 3, 5, 12, 13. Zu Nr. 5: Platten und Marken zaehlen immer gemeinsam hoch, die Zahl
+- **Gebaut und geprueft (`d9e80110`, Rust-Tests 598 gruen):** Nr. 2, 3, 5, 12, 13. Zu Nr. 5: Platten und Marken zaehlen immer gemeinsam hoch, die Zahl
   ist also exakt aus `tokens_used` ablesbar.
 - **Nr. 10, Festlegung:** die Rundenbloecke bleiben bei 4 Epochen, jetzt ausdruecklich als `BlockEpochs` in
   `tools/chains/entity_block_stages.ps1` (auch g4-b20 lief so).
-- **Nr. 4, mitgenommen (Nutzer 2026-12-28), wartet auf Bau und Rust-Tests:** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, die
+- **Nr. 4, gebaut und geprueft (`d9e80110`); Drift gegen `hv1_wega` seitdem ROT, eine von zehn Partien, allein durch diese Korrektur
+  (`PREREG_entity_early_round_depth.md` par.6), neu einfrieren wartet auf Nutzer:** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, die
   Korrektur aendert ihn nicht; die lebende Heuristik weicht ohnehin seit Weg A (2026-12-19) von ihm ab. Betroffen sind Stufe 1 der Oberflaeche
   und die Drift-Referenz `hv1_wega`. Schlaegt deren Pruefung nach dem Bau an, muessen die Abweichungen in Runde 5 beginnen; dann wird die
   Referenz mit Nutzer-Wort neu eingefroren.

@@ -25,6 +25,16 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
   in the same round instead of forcing the only alternative; reported as `deviate_min_legal` in `engine_config_json`
   (`3657117a`).
 - `world_check` removed from the search (`d208914a`).
+- Weg-C deviations and excursions rate their candidates on a determinised state; before, a candidate that emptied a
+  factory showed the net the real hidden chip (`d9e80110`).
+
+### Fixes and per-side search fields (default off)
+- New spec field `round_sims_factor`: multiplies the search budget in rounds 1 to 4 (`d9e80110`).
+- Round-5 solver: when one move reveals two bonus chips at once it now branches over all possibilities instead of using
+  the real chips (`d9e80110`).
+- `round5_tiling_enumeration` now also applies in the GUI step and the referee, not only in the arena (`d9e80110`).
+- A rejected stack choice no longer ends the draw; the number of dome tiles placed this round survives the JSON
+  round trip; the debug view shows the root value the search uses (`d9e80110`).
 
 The list covers rules, contract and the search fixes found while checking the rules; it is not a full log of the
 search work since the last release.

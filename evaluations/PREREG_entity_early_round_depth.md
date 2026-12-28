@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Gewinnt der Champion g4-b20, wenn er in Runde 1 und 2 viermal so tief sucht, und lohnt sich daraus eine Erzeugungsklasse fuer g5 anstelle des Ausflugs? | Beleg: registriert 2026-12-27 VOR dem Lauf (par.4); Vorwissen: 16-fach in Runde 1 +3,78 Punkte je Partie, doppelt ueberall kein Gewinn (par.2). -->
-<!-- OFFEN: Wheel mit round_sims_factor bauen und pruefen; Arenen t170 und t171; Verdikt nach par.4 -->
+<!-- OFFEN: Arenen t170 und t171; Verdikt nach par.4 -->
 # Vierfache Suche in Runde 1 und 2: Klasse fuer die g5-Erzeugung?
 
 ## par.1 Anlass
@@ -47,3 +47,15 @@ Mitberichtet: fertige Musterreihen und Rundensaldo je Runde, die sechs Standard-
 - Beide Seiten teilen Netz und Blattwert. Was der Wertkopf ueber die Eroeffnung falsch sieht, behebt Tiefe nicht.
 - HERLEITUNG der Kosten aus den Wurzel-Simulationen je Partie (`PREREG_adaptive_sims.md` par.6: R1 5.900, R2 6.100, Summe rund 27.700): vierfach
   in beiden Runden rund +130 Prozent je Seite.
+
+## par.6 Bau und Pruefung (2026-12-28)
+
+Bau: Commit `d9e80110`; Wheel SHA-256 `8e90bd53...`, Erweiterung `bda091bf...`, eigener Engine-Ordner, nicht installiert.
+- Rust-Tests: 598 gruen, 0 rot, 8 uebersprungen.
+- Champion auf altem und neuem Wheel: GLEICH, 20 Partien (die ersten 10 Paare von t168) Feld fuer Feld
+  (`early4_wheel_champion_bytecheck_20261228.json`).
+- Konservierung `hv1_anchor_seg2` GRUEN, 1.763 Schritte (`anchor_seg2_conservation_20261228.json`): die Leiter ist nicht beruehrt.
+- Drift gegen `hv1_wega` **ROT**: 1 von 10 Partien, erste andere Aktion in Runde 5 (`anchor_wega_drift_early4_20261228.json`). In der
+  Stellung liegt Rot auf zwei Manufakturen mit verdecktem Chip, ein Zug deckt also beide auf (Review 2026-12-28 Nr. 4). Gegenprobe: derselbe
+  Stand mit dem alten `round5.rs` ist GRUEN, 1.756 Schritte (`anchor_wega_drift_early4_without_round5_fix_20261228.json`); die
+  Korrektur ist damit die einzige Ursache. Fuer die Arenen hier ohne Folge, beide Seiten spielen mit `r5_net_solver` 0.
