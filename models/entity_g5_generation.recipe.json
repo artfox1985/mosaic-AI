@@ -1,0 +1,218 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "g5-Erzeugung (PREREG_entity_g5_plan.md par.2 und par.3; Nutzer 2026-12-28). Erzeuger g4-b20s1 / g4-b20s2, Export mit Such-Momenten, Suchform des Champions (S, ohne ST, ohne Huelle), Weg C mit MOSAIC_DEVIATE_MIN_LEGAL 3. Je Seed 25.000 Partien: policy 18.000, dice 2.000, early4 5.000. Seeds s1 20500000 bis 20504999, s2 20510000 bis 20514999 (Chunk-Seed = Basis + Chunk-Index). Aufruf ueber tools/chains/entity_g5_generation.ps1.",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1",
+    "MOSAIC_DEVIATE_MIN_LEGAL": "3"
+  },
+  "classes": {
+    "s1-policy": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s1-policy",
+      "seed": 20500000,
+      "games": 18000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "g4-b20s1, gewoehnliche Partien mit Weg C."
+    },
+    "s1-dice": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s1-dice-v2-r1",
+      "seed": 20503000,
+      "games": 2000,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0
+      },
+      "description": "g4-b20s1, Wuerfel-Klasse wie g4 (Runde 1), mit Weg C."
+    },
+    "s1-early4": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation_early4.spec.json",
+      "version": "g4-b20s1-early4",
+      "seed": 20504000,
+      "games": 5000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "g4-b20s1, Runde 1 und 2 mit vierfacher Suche, mit Weg C."
+    },
+    "probe-s1-policy": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s1-policy-probe",
+      "seed": 20500000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "Probe-Chunk: erster Chunk der Klasse s1-policy, gleicher Basis-Seed, Ordner data/probe_g5_chunk.",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g5_chunk"
+      }
+    },
+    "probe-s1-dice": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s1-dice-v2-r1-probe",
+      "seed": 20503000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0
+      },
+      "description": "Probe-Chunk: erster Chunk der Klasse s1-dice, gleicher Basis-Seed, Ordner data/probe_g5_chunk.",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g5_chunk"
+      }
+    },
+    "probe-s1-early4": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation_early4.spec.json",
+      "version": "g4-b20s1-early4-probe",
+      "seed": 20504000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "Probe-Chunk: erster Chunk der Klasse s1-early4, gleicher Basis-Seed, Ordner data/probe_g5_chunk.",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g5_chunk"
+      }
+    },
+    "s2-policy": {
+      "model": "models/alphazero_g4-b20s2_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s2-policy",
+      "seed": 20510000,
+      "games": 18000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "g4-b20s2, gewoehnliche Partien mit Weg C."
+    },
+    "s2-dice": {
+      "model": "models/alphazero_g4-b20s2_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s2-dice-v2-r1",
+      "seed": 20513000,
+      "games": 2000,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0
+      },
+      "description": "g4-b20s2, Wuerfel-Klasse wie g4 (Runde 1), mit Weg C."
+    },
+    "s2-early4": {
+      "model": "models/alphazero_g4-b20s2_moments_leafeu.onnx",
+      "spec": "models/g5_generation_early4.spec.json",
+      "version": "g4-b20s2-early4",
+      "seed": 20514000,
+      "games": 5000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "g4-b20s2, Runde 1 und 2 mit vierfacher Suche, mit Weg C."
+    }
+  }
+}

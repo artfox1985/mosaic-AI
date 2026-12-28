@@ -1,9 +1,10 @@
-<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: VORSCHLAG des Koordinators vom 2026-12-28, nichts gebaut, nichts gestartet; Umfang par.3, Training par.4, offene Entscheide par.6. -->
-<!-- OFFEN: Umfang und Fenster (par.3), wartet auf Nutzer; Trainingszellen (par.4), wartet auf Nutzer; Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Rezeptdateien bauen und Probe-Chunks fahren (par.5) -->
+<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
+<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf beiden Maschinen (par.5); Fensterliste und Trainingsrezept bauen (par.5) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
-**Angelegt 2026-12-28** auf Nutzer-Auftrag (*"Ja, g5-Rezept"*). Alles unter "VORSCHLAG" ist kein Entscheid. Bezug: `PREREG_entity_g4_experiment_plan.md` (g4-Plan).
+**Angelegt 2026-12-28** auf Nutzer-Auftrag (*"Ja, g5-Rezept"*). **Entschieden am selben Tag** (*"ja mischen und erhöh die 4fache suche auf 10k spiele"*): Fenster und Umfang
+wie in par.3, Zellen wie in par.4. Bezug: `PREREG_entity_g4_experiment_plan.md` (g4-Plan).
 
 ## par.1 Was feststeht (gemessen oder vom Nutzer entschieden)
 
@@ -16,24 +17,27 @@
 | Trainingsform | Linien-Teile, Lambda 0,3 in allen Runden, hartes Formziel, kein Bootstrap im Hauptkopf | g4-Plan par.12g, par.12v; `PREREG_entity_g4_lambda_sweep.md` par.10 |
 | Tiefenvergleich | 4 Schichten warm aus g4-b05sN gegen 2 Schichten warm aus g4-b20sN | g4-Plan par.12x |
 
-## par.2 Erzeuger (VORSCHLAG)
+## par.2 Erzeuger
 
 g4-b20s1 und g4-b20s2, je die halbe Partienzahl, @400, Form des Champions. Wie in g4 zwei Seeds, damit das Fenster nicht an einem einzelnen Netz haengt.
 
-## par.3 Umfang und Fenster (VORSCHLAG)
+## par.3 Umfang und Fenster (ENTSCHIEDEN, Nutzer 2026-12-28)
 
 | Klasse | je Erzeuger-Seed | zusammen |
 | --- | --- | --- |
 | gewoehnlich, mit Weg C (policy) | 18.000 | 36.000 |
 | Wuerfel (Runde 1, wie g4) | 2.000 | 4.000 |
-| Runde 1 und 2 vierfach, mit Weg C | 3.000 | 6.000 |
-| **neue Partien** | **23.000** | **46.000** |
-| dazu alt: Klasse policy ohne ST aus g4 (`data/compare_g4_nost`, Erzeuger g3-b31s1) | | 12.000 |
-| **Fenster** | | **58.000** |
+| Runde 1 und 2 vierfach, mit Weg C | 5.000 | 10.000 |
+| **neue Partien** | **25.000** | **50.000** |
+| alt, gespielt vom g3-Netz: Klasse policy ohne ST (`data/compare_g4_nost`, g3-b31s1) | | 12.000 |
+| alt, gespielt vom g2-Netz (g2-b90s1 und s2, aus dem g3-Korpus) | | 4.000 |
+| **Fenster** | | **66.000** |
 
-- **Warum 40.000 plus 6.000:** g4 hatte 40.000 neue Partien. Das halbe g4-Fenster war offline schlechter, Policy und Wert sind datenhungrig (g4-Plan par.12f);
-  wie viel eine Vergroesserung ueber g4 hinaus bringt, ist nicht gemessen. Die 6.000 vierfachen Partien sind die Rechenzeit der alten Ausflug-Klasse.
-- **Warum 12.000 alte Partien:** dieselbe Menge wie im g4-Fenster. Sie stammen aus derselben Suchform (S, ohne ST). Der Nutzen alter Partien selbst ist ungemessen.
+- **Warum 40.000 plus 10.000:** g4 hatte 40.000 neue Partien. Das halbe g4-Fenster war offline schlechter, Policy und Wert sind datenhungrig (g4-Plan par.12f);
+  wie viel eine Vergroesserung ueber g4 hinaus bringt, ist nicht gemessen. Vorgeschlagen waren 6.000 vierfache Partien (die Rechenzeit der alten
+  Ausflug-Klasse), der Nutzer hat auf 10.000 erhoeht; das sind 20 Prozent der neuen Partien und rund 36 Prozent der Rechenzeit (HERLEITUNG).
+- **Warum 16.000 alte Partien:** 12.000 vom vorigen und 4.000 vom vorvorigen Netz (im g4-Fenster 8.000 und 4.000). Der Nutzer hat den Anteil des
+  g3-Netzes am 2026-12-28 von 8.000 auf 12.000 erhoeht (*"g3 kannst auf 12000 erhöhen"*). Alter Anteil 24 Prozent, in g4 waren es 23. Der Nutzen alter Partien selbst ist ungemessen.
 - **Grenze der Vierfach-Klasse:** gemessen ist, dass die Partien besser gespielt sind, nicht dass ein Netz daraus mehr lernt. Der Trainingsplan in par.4 trennt
   ihren Beitrag nicht heraus; das waere eine eigene Zelle mit zwei weiteren Trainings.
 
@@ -42,13 +46,13 @@ g4-b20s1 und g4-b20s2, je die halbe Partienzahl, @400, Form des Champions. Wie i
 
 | Verteilung | Dauer |
 | --- | --- |
-| beide Maschinen, ausgeglichen | rund 29 h |
-| je Maschine ein Erzeuger-Seed | 39 h (Hauptmaschine) und 23 h (zweite) |
-| alles auf der zweiten Maschine | rund 46 h |
+| beide Maschinen, ausgeglichen | rund 34 h |
+| je Maschine ein Erzeuger-Seed | 46 h (Hauptmaschine) und 27 h (zweite) |
+| alles auf der zweiten Maschine | rund 54 h |
 
 Die Probe-Chunks (par.5) ersetzen diese Zahlen vor dem Start.
 
-## par.4 Training und Pruefung (VORSCHLAG)
+## par.4 Training und Pruefung
 
 | Zelle | Form | Seeds |
 | --- | --- | --- |
@@ -75,19 +79,19 @@ rund 1 bis 1,2 h.
 ## par.5 Reihenfolge
 
 1. g4 abschliessen: g4-b04 gegen g4-b20 registrieren, danach Generationswechsel (`/mosaic-generation-turnover`).
-2. Rezeptdatei, Specs und Startskripte bauen; Seed-Bereiche vorher im Baum suchen. Offen zu pruefen: der noetige Netz-Export von g4-b20 (g4 nutzte einen Export mit
-   Such-Momenten, fuer g4-b20 liegt nur `_leafeu.onnx`) und dass `round_sims_factor` in der ERZEUGUNG ankommt (gelesen ist der gemeinsame Budgetpfad, gemessen
-   ist es nur in der Arena).
+2. Gebaut am 2026-12-28: Rezept `models/entity_g5_generation.recipe.json`, Suchformen `models/g5_generation.spec.json` und `models/g5_generation_early4.spec.json`
+   (wie `S_envelope00.spec.json`, ohne die entfernten Huellen-Felder), Kette `tools/chains/entity_g5_generation.ps1`, Anweisung
+   `tools/chains/entity_g5_generation_remote.md`. Netz-Export mit Such-Momenten `alphazero_g4-b20sN_moments_leafeu.onnx`: gemeinsame Ausgaenge auf je 8
+   Zufallseingaben gleich dem Arena-Export (Abweichung 0). Testpartien (4 je Klasse, Arena-Nebenlast, keine Zeitmessung):
+   alle Klassen laufen durch, Such-Momente stehen in den Records, und die vierfache Suche kommt an: hoechstens 2.260 statt 565 ausgefuehrte Schritte je Entscheid
+   in Runde 1 und 2, ab Runde 3 unveraendert (Feld `search_sims`, 551 Records der Klasse early4). Die Fensterliste und das Trainingsrezept sind noch nicht gebaut.
 3. Je Klasse ein Probe-Chunk zu 50 Partien auf beiden Maschinen: Dauer, Korpuspruefung, Anteil der Tiefe.
-4. Start der Erzeugung NUR auf eigenes Nutzer-Wort.
+4. Start der Erzeugung NUR auf eigenes Nutzer-Wort. Stand 2026-12-28: der Nutzer startet g5 nicht so bald (*"nein g5 werden wir nicht so schnell starten"*).
 5. Korpus-Abnahme, Vielfalt-Waechter (`PREREG_corpus_diversity_watch.md`), Netz-Audit, Training, Arenen.
 
-## par.6 Offene Entscheide mit Empfehlung
+## par.6 Nicht in g5 (Empfehlung des Koordinators, vom Nutzer nicht beanstandet)
 
-| Frage | Empfehlung | Grund |
-| --- | --- | --- |
-| Umfang 46.000 neu, davon 6.000 vierfach | ja | par.3 |
-| 12.000 alte Partien im Fenster | ja | gleiche Menge wie g4 |
-| Zellen g5-b01 und g5-b02 | ja | par.4 |
-| Stapelwahl in zwei Schritten (`PREREG_entity_input_sight_gaps.md` par.7c) | nicht in g5 | aendert Aktionen und Records, der warme Start aus g4 waere nicht mehr ohne Umbau moeglich (HERLEITUNG) |
-| Suchbudget je Entscheid selbst verteilen (`PREREG_adaptive_sims.md`) | nicht in g5 | nicht gebaut; die Vierfach-Klasse nutzt den gemessenen Teil der Idee |
+| Punkt | Grund |
+| --- | --- |
+| Stapelwahl in zwei Schritten (`PREREG_entity_input_sight_gaps.md` par.7c) | aendert Aktionen und Records, der warme Start aus g4 waere ohne Umbau nicht mehr moeglich (HERLEITUNG) |
+| Suchbudget je Entscheid selbst verteilen (`PREREG_adaptive_sims.md`) | nicht gebaut; die Vierfach-Klasse nutzt den gemessenen Teil der Idee |
