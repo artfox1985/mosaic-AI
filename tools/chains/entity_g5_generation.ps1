@@ -9,7 +9,7 @@
 # Statusdatei logs/g5_generation_<Name>.status ("laeuft <Klasse> seit", "fertig", "FEHLER"); Laufzeit im Lauf-Manifest.
 # Fortsetzen: -ResumeGames <Rest> -ResumeSeed <Basis + fertige Chunks> gelten fuer die ERSTE genannte Klasse.
 # -Threads / -Chunk: Maschinenanpassung (docs/additional_machine.md Abschnitt 0a), 0 = Rezeptwert.
-#   pwsh -NoProfile -File tools/chains/entity_g5_generation.ps1 -Classes "s1-policy,s1-dice" -Name main [-DryRun]
+#   powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s1-policy,s1-dice" -Name main [-DryRun]
 param(
     [Parameter(Mandatory = $true)][string]$Classes,
     [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9_]+$')][string]$Name,
@@ -22,7 +22,7 @@ $recipePath = "models/entity_g5_generation.recipe.json"
 $status = "logs/g5_generation_$Name.status"
 if ($Threads -lt 0 -or ($Chunk -ne 0 -and ($Chunk -lt 10 -or $Chunk % 10 -ne 0))) { Write-Host "ABBRUCH: -Threads >= 0, -Chunk 0 oder ein Vielfaches von 10"; exit 2 }
 if (($ResumeGames -gt 0) -ne ($ResumeSeed -gt 0)) { Write-Host "ABBRUCH: -ResumeGames und -ResumeSeed nur zusammen"; exit 2 }
-$recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+$recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
 $order = @($Classes -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $problems = @()
 if ($order.Count -eq 0) { $problems += "keine Klasse genannt" }
@@ -32,7 +32,7 @@ if ($shellEnv.Count -gt 0) { $problems += "MOSAIC_*-Variablen in der Shell: $($s
 $busy = @(Get-CimInstance Win32_Process | Where-Object { ($_.Name -match 'python' -and $_.CommandLine -match 'self_play|paired_|arena|probe|train\.py|unittest|export_onnx') -or $_.Name -match '^(cargo|maturin|rustc)' })
 if ($busy.Count -gt 0) { $problems += "Maschine belegt (PID $(($busy | ForEach-Object { $_.ProcessId }) -join ', '))" }
 foreach ($k in $order) {
-    $c = $recipe.classes[$k]
+    $c = $recipe.classes.$k
     if (-not $c) { $problems += "Klasse $k fehlt im Rezept"; continue }
     foreach ($f in @($c.model, $c.spec)) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
     if ($ResumeSeed -gt 0 -and $k -eq $order[0]) { continue }

@@ -31,7 +31,7 @@ Quelle: `evaluations/PREREG_entity_g5_plan.md` par.2, par.3, par.5; bei Widerspr
 Drei Klassen zu 50 Partien, mit der Thread-Zahl der spaeteren Erzeugung:
 
 ```
-pwsh -NoProfile -File tools/chains/entity_g5_generation.ps1 -Classes "probe-s1-policy,probe-s1-dice,probe-s1-early4" -Name probe -Threads 16
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "probe-s1-policy,probe-s1-dice,probe-s1-early4" -Name probe -Threads 16
 ```
 
 Danach je Klasse der Vergleich Partie fuer Partie:
@@ -54,8 +54,8 @@ Aufteilung nach Klassen, damit beide Maschinen aehnlich lange laufen (HERLEITUNG
 | zweite Maschine | `s2-policy`, `s2-dice`, `s2-early4`, `s1-early4` | 30.000 | rund 37 h |
 
 ```
-pwsh -NoProfile -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4,s1-early4" -Name second -Threads 16 -DryRun
-pwsh -NoProfile -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4,s1-early4" -Name second -Threads 16
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4,s1-early4" -Name second -Threads 16 -DryRun
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4,s1-early4" -Name second -Threads 16
 ```
 
 Im Terminal starten, nicht als Hintergrundaufgabe einer Claude-Sitzung. Der Trockenlauf muss ohne `WARNUNG` durchgehen. Stand: `logs\g5_generation_second.status`.
