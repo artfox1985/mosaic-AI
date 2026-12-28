@@ -53,11 +53,12 @@ mod action_dict;
 mod arena;
 mod state_fixup;
 mod deviate;
+mod deviation_record;
 mod dome_dice;
 mod drafting_agents;
-mod excursion;
 mod game_abort;
 mod game_loop;
+mod hidden_reshuffle;
 mod label_sampling;
 mod leaf_sample;
 mod loop_config;
@@ -83,11 +84,12 @@ pub(crate) use action_dict::*;
 pub use arena::*;
 pub(crate) use state_fixup::*;
 pub(crate) use deviate::*;
+use deviation_record::*;
 pub(crate) use dome_dice::*;
 pub(crate) use drafting_agents::*;
-pub(crate) use excursion::*;
 use game_abort::*;
 use game_loop::*;
+use hidden_reshuffle::*;
 pub(crate) use label_sampling::*;
 pub(crate) use leaf_sample::*;
 use loop_config::*;
@@ -208,11 +210,6 @@ pub fn play_one_game<R: Rng + ?Sized>(
         // Abweichung filtert per NETZBEWERTUNG des Folgezustands, dieser
         // Pfad hat dafuer keinen Drafting-Netzpfad.
         deviate_net: None,
-        // Weg B (par.9f): kein Ausflug-Tracking ausserhalb des Netz-Self-Play,
-        // und dieser Aufruf IST kein Ausflug.
-        excursion_branch: None,
-        is_excursion: false,
-        excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
     };
@@ -455,19 +452,6 @@ pub fn run_net_self_play(
     ) {
         eprintln!("{msg}");
     }
-    // Klasse W, F8 (`PREREG_asymmetric_selfplay.md` par.3a): Ausflug und Wuerfel
-    // nie zusammen. Ein Ausflug erbt die Wuerfel-Seite nicht (Bauplan 11a F8) und
-    // liefe als G-G-Fortsetzung einer W-Partie weiter. Harter Fehler VOR dem
-    // Lauf statt `debug_assert`: der Release-Bau der Erzeugung muss es merken,
-    // und `self_play.py` lehnt die Kombination schon vorher ab -- hier landet
-    // nur, wer die Umgebungsvariablen von Hand setzt.
-    if dome_dice_enabled() && excursion_prob() > 0.0 {
-        return Err(format!(
-            "MOSAIC_DOME_DICE=1 und MOSAIC_EXCURSION_PROB={} schliessen sich aus (F8, \
-             PREREG_asymmetric_selfplay.md par.3a): Ausfluege bleiben in der G-G-Klasse.",
-            excursion_prob()
-        ));
-    }
     // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f Stufe 2):
     // ungueltiger Wert und verbotene Kombinationen VOR dem Lauf.
     let leaf_k = leaf_sample_k_checked()?;
@@ -580,23 +564,15 @@ pub fn run_net_self_play(
         let names = ["Netz".to_string(), "Netz".to_string()];
         let gid = format!("{prefix}_g{}", i + 1);
         let net = std::sync::Arc::clone(&net);
-        // Weg B (par.9f): EIGENER Klon, VOR der `move`-Closure unten geklont --
-        // die Closure zieht `net` (den Klon direkt darueber) vollstaendig in
-        // ihre Umgebung (Rust `move`-Semantik: ALLE referenzierten Variablen
-        // werden per Wert erfasst, unabhaengig davon, ob im Rumpf nur `&net`
-        // steht). Nach dem `run_with_watchdog`-Aufruf unten waere `net` selbst
-        // also nicht mehr verfuegbar -- `net_ex` sichert den Ausflug-eigenen
-        // Zugriff dagegen vorher ab.
-        let net_ex = std::sync::Arc::clone(&net);
-        // Blatt-Stichprobe: eigener Klon fuer das Ausspielen (gleicher Grund).
+        // Blatt-Stichprobe: eigener Klon fuer das Ausspielen, VOR der `move`-Closure
+        // unten geklont (die Closure zieht `net` per Wert in ihre Umgebung).
         let net_leaf = std::sync::Arc::clone(&net);
         let gid_thread = gid.clone();
         let move_counter_thread = Arc::clone(&move_counter);
         // Spiegelknopf (PREREG_tie_mirror.md par.2): EINE Muenze je Partie, aus
         // `per_game_seed` abgeleitet (eigener Distinguisher, der Partie-`rng`
         // bleibt unberuehrt). Hier in der aeusseren Closure geworfen, damit
-        // der Ausflug unten DENSELBEN Wert uebernimmt (dieselbe Welt, derselbe
-        // Stil). `p = 0` (Default): kein Wurf, `false`, kein Record-Feld.
+        // das Blatt-Ausspielen unten DENSELBEN Wert uebernimmt. `p = 0` (Default): kein Wurf, `false`, kein Record-Feld.
         let tie_p = crate::tie_mirror::tie_mirror_p();
         let tie_mirrored = crate::tie_mirror::tie_mirror_coin(tie_p, per_game_seed);
         let result = run_with_watchdog(watchdog_deadline, move || {
@@ -623,7 +599,7 @@ pub fn run_net_self_play(
                     play_net_self_play_game(
                         &net, base_sims, c_puct, ids, names, first, &gid_thread, &mut rng, add_root_noise,
                         deterministic, record_rtv, Some(&move_counter_thread), pcr_full_prob, pcr_cheap_sims,
-                        per_game_seed, start_state, search_config, false,
+                        per_game_seed, start_state, search_config,
                     )
                 },
             );
@@ -632,10 +608,10 @@ pub fn run_net_self_play(
             (played, leaves)
         });
         let mut leaf_outcome: Option<crate::net_mcts::LeafSampleOutcome> = None;
-        let (mut steps, excursion_branch) = match result {
-            WatchdogOutcome::Done(((v, b, _), leaves)) => {
+        let mut steps = match result {
+            WatchdogOutcome::Done((v, leaves)) => {
                 leaf_outcome = leaves;
-                (v, b)
+                v
             }
             WatchdogOutcome::Panicked(msg) => {
                 // Review #23c: eine Panic ist ein Programmfehler, keine
@@ -645,7 +621,7 @@ pub fn run_net_self_play(
                     "⚠️  [Panic] Spiel {gid} (seed={per_game_seed}) brach mit einer Panic ab -- \
                      verworfen: {msg}"
                 );
-                (Vec::new(), None)
+                Vec::new()
             }
             WatchdogOutcome::TimedOut => {
                 abort_counts.note_timeout();
@@ -653,7 +629,7 @@ pub fn run_net_self_play(
                     "⚠️  [Watchdog] Spiel {gid} ueberschritt die harte {watchdog_deadline:?}-Deadline -- \
                      als unvollstaendig verworfen (verwaister Thread laeuft im Hintergrund weiter)."
                 );
-                (Vec::new(), None)
+                Vec::new()
             }
         };
         // Spiegelknopf: additives Record-Feld `tie_mirrored` auf JEDEM Record
@@ -668,131 +644,13 @@ pub fn run_net_self_play(
             games_counter.fetch_add(1, Ordering::Relaxed);
             append_game_progress(&progress_file, &steps);
         }
-        // Weg B (`PREREG_start_position_seeding.md` par.9f): der Ausflug
-        // laeuft NACH der Hauptpartie, im GLEICHEN Thread dieser rayon-
-        // Closure (letztes Argument `true` = `excursion_run`: EINE erzwungene
-        // Abweichung an seinem ersten Halbzug, danach argmax bis zum echten
-        // Partieende) -- die Parallelisierung ueber `into_par_iter` (unten)
-        // bleibt unberuehrt, der Ausflug ist Teil derselben Aufgabe `i`.
-        // `excursion_branch` ist nur bei aktivem `MOSAIC_EXCURSION_PROB` UND
-        // erfolgreichem Bernoulli-Gate `Some` (`excursion_gate`) -- Default
-        // AUS spawnt hier keinen einzigen Ausflug. Offene Frage (par.9f,
-        // NICHT entschieden): ob ein Ausflug als eigene Partie im
-        // Fenster-Manifest zaehlt -- deshalb hier bewusst NICHT in
-        // `games_counter` gezaehlt (der die Ziel-Partiezahl `n_games`
-        // trackt), nur additiv in den flachen Record-Strom gefaltet.
-        if let Some(ExcursionBranch { state: mut branch_state, branch_kl, site: branch_site, record_index: _ }) =
-            excursion_branch
-        {
-            // Eigener, aus `per_game_seed` abgeleiteter Ausflug-Seed
-            // (Determinismus-Vorgabe) -- unabhaengig vom Hauptpartie-Strom,
-            // reservierter Zaehler (siehe `EXCURSION_GAME_SEED_COUNTER`-Doku).
-            let excursion_seed = crate::net_mcts::derive_search_seed(
-                per_game_seed ^ EXCURSION_SEED_DISTINGUISHER,
-                EXCURSION_GAME_SEED_COUNTER,
-            );
-            let mut ex_rng = StdRng::seed_from_u64(excursion_seed);
-            // #14 (`MOSAIC_EXCURSION_RESHUFFLE`): was keiner der beiden Spieler
-            // kennt, wird am Abzweig mit `ex_rng` neu gemischt (Begruendung am
-            // Abschnittskopf von `reshuffle_hidden_world_for_excursion`). Aus
-            // (Default): kein Aufruf, `ex_rng` unberuehrt, byte-identisch.
-            if excursion_reshuffle_enabled() {
-                reshuffle_hidden_world_for_excursion(&mut branch_state, &mut ex_rng);
-            }
-            let ex_ids = branch_state.scoring_tile_ids.clone();
-            let ex_first = branch_state.current_player;
-            let ex_names = ["Netz".to_string(), "Netz".to_string()];
-            let ex_gid = format!("{gid}_x1");
-            let ex_gid_thread = ex_gid.clone();
-            let move_counter_ex = Arc::clone(&move_counter);
-            let ex_result = run_with_watchdog(watchdog_deadline, move || {
-                // Thread-lokales Setup MUSS hier passieren (siehe Kommentar
-                // an der Hauptpartie oben, gleicher Grund: `run_with_watchdog`
-                // spawnt einen NEUEN Thread) -- eigener Ausflug-Seed statt
-                // `per_game_seed`.
-                // Spiegelknopf: der Ausflug uebernimmt den Wert der Hauptpartie
-                // (keine eigene Muenze aus `excursion_seed`).
-                crate::tie_mirror::set_game_tie_mirror(tie_mirrored);
-                crate::profiling::selfplay_profile::timed(
-                    crate::profiling::selfplay_profile::SelfplayCat::TotalSelfplay,
-                    || {
-                        play_net_self_play_game(
-                            &net_ex, base_sims, c_puct, ex_ids, ex_names, ex_first, &ex_gid_thread,
-                            &mut ex_rng, add_root_noise, deterministic, record_rtv,
-                            Some(&move_counter_ex), pcr_full_prob, pcr_cheap_sims, excursion_seed,
-                            Some(branch_state), search_config, true,
-                        )
-                    },
-                )
-            });
-            let ex_result = match ex_result {
-                WatchdogOutcome::Done(v) => Some(v),
-                WatchdogOutcome::Panicked(msg) => {
-                    abort_counts.note_panic();
-                    eprintln!(
-                        "⚠️  [Panic] Ausflug {ex_gid} (seed={excursion_seed}) brach mit einer Panic ab -- \
-                         verworfen: {msg}"
-                    );
-                    // Bereits gemeldet; `Some(..)`-Zweige unten greifen nicht.
-                    Some((Vec::new(), None, false))
-                }
-                WatchdogOutcome::TimedOut => {
-                    abort_counts.note_timeout();
-                    None
-                }
-            };
-            match ex_result {
-                // Der Ausflug zaehlt NUR, wenn seine erzwungene Abweichung
-                // wirklich zustande kam. Faellt sie aus -- Vorzugs-Waechter
-                // greift, oder `deviation_best_action` findet keinen Kandidaten
-                // (weniger als zwei legale Aktionen, oder nach dem Ausschluss
-                // des Suchzugs bleibt keine uebrig, par.9k) --, hat der Ausflug die
-                // Abzweigstellung bloss greedy nachgespielt. Da die Hauptpartie
-                // in den Weg-B-Klassen ebenfalls greedy laeuft, waere das eine
-                // exakte DUBLETTE ihrer Fortsetzung: dieselben Zuege, dieselben
-                // Wertziele, nur unter anderer `game_id`. Solche Kopien blaehen
-                // den Korpus und taeuschen dem Value-Kopf Evidenz vor, die es
-                // nicht gibt -- deshalb verworfen, mit Zeile im Log.
-                Some((ex_steps, _, true)) if !ex_steps.is_empty() => {
-                    eprintln!(
-                        "[excursion] game_id={ex_gid} seed={excursion_seed} records={}",
-                        ex_steps.len()
-                    );
-                    // Spiegelknopf: dasselbe Record-Feld wie die Hauptpartie.
-                    let mut ex_steps = ex_steps;
-                    // PREREG_targeted_branching.md par.7: `branch_kl` am
-                    // Abzweig-Record (erster Record des Ausflugs), NUR bei
-                    // aktivem KL-Knopf (`branch_kl` sonst `None`, kein Feld).
-                    stamp_branch_kl(&mut ex_steps, branch_kl);
-                    // K3 (par.9): Abzweigstelle der Hauptpartie auf jedem Record.
-                    stamp_excursion_branch(&mut ex_steps, &gid, branch_site);
-                    crate::tie_mirror::stamp_tie_mirrored(&mut ex_steps, tie_p, tie_mirrored);
-                    append_game_progress(&progress_file, &ex_steps);
-                    steps.extend(ex_steps);
-                }
-                Some((ex_steps, _, false)) if !ex_steps.is_empty() => {
-                    eprintln!(
-                        "[excursion] game_id={ex_gid} VERWORFEN: Abweichung kam nicht zustande                          (Vorzug oder zu wenige Aktionen), {} Records waeren eine Dublette                          der Hauptpartie",
-                        ex_steps.len()
-                    );
-                }
-                Some(_) => {}
-                None => {
-                    eprintln!(
-                        "⚠️  [Watchdog] Ausflug {ex_gid} ueberschritt die harte {watchdog_deadline:?}-Deadline -- \
-                         verworfen (verwaister Thread laeuft im Hintergrund weiter)."
-                    );
-                }
-            }
-        }
         // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f
-        // Stufe 2): NACH der Hauptpartie (und dem Ausflug), im selben rayon-
+        // Stufe 2): NACH der Hauptpartie, im selben rayon-
         // Faden. Je Blatt: Klon, Neumischung dessen, was KEIN Spieler kennt
-        // (`reshuffle_hidden_world_for_excursion`, eigener Strom je Blatt),
+        // (`reshuffle_hidden_world`, eigener Strom je Blatt),
         // dann dieselbe Partieform wie die Hauptpartie: dasselbe Netz, dieselbe
         // `search_config`, dieselben `base_sims`, `c_puct`, `add_root_noise`,
-        // `deterministic`, PCR-Werte; `excursion_run = false` (KEINE erzwungene
-        // Abweichung, anders als der Ausflug), kein Gegner, kein rtv-Label. Im
+        // `deterministic`, PCR-Werte; kein Gegner, kein rtv-Label. Im
         // Ausspiel-Faden ist kein Sampler installiert: keine Rekursion.
         if leaf_k > 0 {
             match leaf_outcome.take() {
@@ -833,7 +691,7 @@ pub fn run_net_self_play(
                         }
                         let mut leaf_rng = StdRng::seed_from_u64(playout_seed);
                         let mut leaf_state = sample.state.clone();
-                        reshuffle_hidden_world_for_excursion(&mut leaf_state, &mut leaf_rng);
+                        reshuffle_hidden_world(&mut leaf_state, &mut leaf_rng);
                         leaf_state.log.clear();
                         let leaf_ids = leaf_state.scoring_tile_ids.clone();
                         let leaf_first = leaf_state.current_player;
@@ -841,9 +699,9 @@ pub fn run_net_self_play(
                         let net_leaf_thread = std::sync::Arc::clone(&net_leaf);
                         let move_counter_leaf = Arc::clone(&move_counter);
                         let leaf_result = run_with_watchdog(watchdog_deadline, move || {
-                            // Thread-lokales Setup wie beim Ausflug (frischer Faden).
+                            // Thread-lokales Setup wie bei der Hauptpartie (frischer Faden).
                             crate::tie_mirror::set_game_tie_mirror(tie_mirrored);
-                            let (records, _branch, _deviated) = play_net_self_play_game(
+                            let records = play_net_self_play_game(
                                 &net_leaf_thread,
                                 base_sims,
                                 c_puct,
@@ -861,7 +719,6 @@ pub fn run_net_self_play(
                                 playout_seed,
                                 Some(leaf_state),
                                 search_config,
-                                false, // excursion_run: Partieform der Hauptpartie
                             );
                             playout_outcome(&records)
                         });

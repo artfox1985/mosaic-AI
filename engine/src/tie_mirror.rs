@@ -16,8 +16,8 @@
 //! `PREREG_search_rng_split.md`). Faellt sie, ist die Partie "gespiegelt":
 //! ein THREAD-LOKALER Schalter ([`set_game_tie_mirror`]) kippt die
 //! Gleichstandsregel nach RECHTS. Gesetzt wird er ausschliesslich in
-//! `self_play.rs::run_net_self_play`, im Thread der Partie (und im Thread des
-//! Ausflugs, der denselben Wert uebernimmt). Heuristik-, Arena-, Referee- und
+//! `self_play.rs::run_net_self_play`, im Thread der Partie (und in den Threads des
+//! Blatt-Ausspielens, das denselben Wert uebernimmt). Heuristik-, Arena-, Referee- und
 //! GUI-Pfade setzen ihn NIE; dort bleibt er `false`, also Bestand.
 //!
 //! WARUM THREAD-LOKAL (gleiche Bauform wie die frueheren Partie-Schalter
@@ -41,7 +41,7 @@ use std::cell::Cell;
 /// `derive_search_seed(game_seed ^ DISTINGUISHER, COUNTER)`). EIGENER Wert,
 /// verschieden von allen Distinguishern im Baum (Stand 2026-09-26:
 /// `RETURN_ORDER_SEED_DISTINGUISHER`, `RETURN_ORDER_NODE_SEED_DISTINGUISHER`,
-/// `DEVIATE_SEED_DISTINGUISHER`, `EXCURSION_SEED_DISTINGUISHER`,
+/// `DEVIATE_SEED_DISTINGUISHER`,
 /// `MOON_ORDER_SEARCH_SEED_DISTINGUISHER`) -- ein geteilter Wert koppelte die
 /// Muenze an einen anderen Entscheid derselben Partie.
 pub(crate) const TIE_MIRROR_SEED_DISTINGUISHER: u64 = 0x71E3_A1B0_5EED_C0DE;
@@ -60,7 +60,7 @@ thread_local! {
 }
 
 /// Setzt den Spiegel-Schalter der Partie auf DIESEM Thread. Nur
-/// `self_play.rs::run_net_self_play` ruft das (Hauptpartie und Ausflug, beide
+/// `self_play.rs::run_net_self_play` ruft das (Hauptpartie und Blatt-Ausspielen, beide
 /// in einem frisch gespawnten Watchdog-Thread).
 pub(crate) fn set_game_tie_mirror(on: bool) {
     GAME_TIE_MIRROR.with(|c| c.set(on));
@@ -136,8 +136,8 @@ pub(crate) fn tie_mirrored_field(p: f64, mirrored: bool) -> Option<Value> {
     (p > 0.0).then(|| json!(mirrored))
 }
 
-/// Stempelt [`TIE_MIRRORED_FIELD`] in jeden Record einer Partie (Hauptpartie
-/// oder Ausflug). Bei `p <= 0` passiert nichts.
+/// Stempelt [`TIE_MIRRORED_FIELD`] in jeden Record einer Partie.
+/// Bei `p <= 0` passiert nichts.
 pub(crate) fn stamp_tie_mirrored(records: &mut [Value], p: f64, mirrored: bool) {
     let Some(v) = tie_mirrored_field(p, mirrored) else { return };
     for rec in records.iter_mut() {

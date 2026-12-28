@@ -109,8 +109,8 @@ pub(super) fn sanitize_deviate_min_legal(raw: f64) -> Option<usize> {
 /// `PREREG_deviation_diversity_rebuild.md` par.3: an einer Zweierwahl ist der
 /// Abweichzug erzwungen (eine einzige Alternative, nichts zu ziehen und nichts
 /// zu filtern); mit Schwelle 3 wird die Stelle dort verworfen und weiter hinten
-/// in derselben Runde neu gezogen ([`redraw_index`]). Gilt NUR fuer Weg C, der
-/// Ausflug bleibt unberuehrt. Ungueltig -> 0 mit EINMALIGER Warnung.
+/// in derselben Runde neu gezogen ([`redraw_index`]). Ungueltig -> 0 mit
+/// EINMALIGER Warnung.
 pub(crate) fn deviate_min_legal() -> usize {
     static CELL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *CELL.get_or_init(|| {
@@ -345,8 +345,7 @@ pub(super) fn deviation_candidates_from<R: Rng + ?Sized>(
 /// genau den Suchzug reproduzieren. Gemessen am v26-Material war das in 11 %
 /// der Ausfluege der Fall (n = 200 Paare), womit die Zusage aus par.9i
 /// ("genau EIN Zug anders") nur fuer 89 % galt. Bleibt nach dem Ausschluss
-/// keine Aktion uebrig, kommt `None` zurueck -- beim Ausflug greift dann der
-/// Dubletten-Waechter in `run_net_self_play` und verwirft ihn.
+/// keine Aktion uebrig, kommt `None` zurueck.
 ///
 /// **Bit-Identitaet zum Bestand gilt hier NICHT.** Die Ziehlogik und der
 /// RNG-Aufruf sind unveraendert, aber sie laufen auf der um eine Aktion
@@ -402,33 +401,3 @@ pub(super) fn deviation_best_action<R: Rng + ?Sized>(
     }
     best.map(|(_, a)| a)
 }
-
-// ── Weg B: Ausflug-Reservoir der Self-Play-Erzeugung ─────────────────────────
-//
-// `PREREG_start_position_seeding.md` par.9/par.9a/par.9b/par.9f. Ein AUSFLUG
-// ist KEINE Abweichung IN der Hauptpartie (das ist Weg C oben), sondern eine
-// ZWEITE, vollstaendige Partie: an GENAU EINER Stelle wird der Zustand
-// geklont ("Stellung A"), die Hauptpartie laeuft von dort UNBEIRRT weiter,
-// und vom Klon laeuft (NACH der Hauptpartie, im selben Thread, siehe
-// `run_net_self_play`) eine eigene Partie bis zum regulaeren Ende.
-//
-// UMBAU 2026-09-07 (Nutzer-Auftrag): der Ausflug SAMPELT NICHT MEHR. Er
-// weicht an seinem ERSTEN Halbzug GENAU EINMAL ab (`deviation_best_action`,
-// dieselbe Funktion wie Weg C) und spielt danach greedy bis zum echten
-// Partieende. Vorher sampelte er zwoelf (den Default seines eigenen
-// tau-Knopfs, ersatzlos entfallen -- der Name steht im Registry-Eintrag von
-// `MOSAIC_EXCURSION_PROB`)
-// Halbzuege ab seinem Start -- das verfehlte den Zweck: das Value-Ziel des
-// Ausflugs soll der Wert der abgewichenen Stellung unter GUTEM Spiel sein
-// (par.9a/par.17), und jeder gesampelte Halbzug nach der Abzweigung verzerrt
-// genau das. Der Knopf ist ersatzlos entfallen, siehe
-// `EXCURSION_TAU_ARGMAX_FROM_MOVE`.
-//
-// Die Abzweigstelle wird waehrend der Hauptschleife per GEWICHTETEM
-// Reservoir-Sampling gezogen (Nutzer-Spezifikation 2026-09-07 09:20):
-// Gewicht = Rundenprofil (Value-Kopf-Unsicherheit, `excursion::round_profile_weight`)
-// * Zahl der legalen Aktionen an diesem Halbzug. Sequenzielles Verfahren
-// (Reservoir-Groesse 1): `S += w_i`, mit Wahrscheinlichkeit `w_i / S` wird
-// der aktuelle Kandidat ersetzt -- das liefert am Ende exakt eine Ziehung
-// proportional zu den Gewichten ueber die GANZE Partie, ohne die Gesamtsumme
-// vorher zu kennen (die Aktionszahl ist erst beim Spielen bekannt).

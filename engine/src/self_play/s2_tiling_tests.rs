@@ -128,9 +128,9 @@ fn s2_field_on_narrow_net_keeps_records_bit_identical() {
     let play = |cfg: crate::net_mcts::SearchConfig| {
         let mut rng = StdRng::seed_from_u64(2026_12_07);
         let ids = sample_valid_scoring_ids(3, &mut rng);
-        let (records, _excursion, _deviated) = play_net_self_play_game(
+        let records = play_net_self_play_game(
             &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["A".into(), "B".into()], 0, "s2_bitgleich",
-            &mut rng, false, true, false, None, None, 0, 2026_12_07, None, cfg, false,
+            &mut rng, false, true, false, None, None, 0, 2026_12_07, None, cfg,
         );
         serde_json::to_string(&records).unwrap()
     };

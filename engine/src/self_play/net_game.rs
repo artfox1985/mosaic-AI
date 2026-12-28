@@ -119,32 +119,17 @@ pub(super) fn play_net_self_play_game<R: Rng + ?Sized>(
     // PREREG_agent_encapsulation.md par.3/par.4 Punkt 4: EIN Spec fuer beide
     // Seiten (beide Seiten SIND dasselbe Netz).
     search_config: crate::net_mcts::SearchConfig,
-    // Weg B (`PREREG_start_position_seeding.md` par.9f, Bauform seit dem
-    // Umbau 2026-09-07): `true` NUR fuer den Ausflug-eigenen Aufruf
-    // (`run_net_self_play`s `play`-Abschluss). Der Ausflug bekommt damit
-    // BEIDES auf einmal, weil beides zusammengehoert:
-    //   1. `tau_argmax_override = Some(1)` -- ab seinem ersten Halbzug
-    //      argmax statt Sampling, unabhaengig vom GLOBALEN
-    //      `MOSAIC_TAU_ARGMAX_FROM_MOVE` (Weg A, wirkt auf die Hauptpartie);
-    //   2. `GameLoopConfig::is_excursion = true` -- an genau diesem ersten
-    //      Halbzug EINE erzwungene Abweichung (`deviation_best_action`).
-    // EIN Parameter statt zweier, damit die beiden Haelften nicht
-    // auseinanderlaufen koennen. `false` fuer die Hauptpartie und alle
-    // uebrigen Aufrufer = byte-identisches Bestandsverhalten.
-    excursion_run: bool,
-) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
+) -> Vec<Value> {
     // Klasse W (`PREREG_asymmetric_selfplay.md` par.2): der Knopf wird HIER
-    // gelesen, die Schleife bekommt nur das Ergebnis. Nie im Ausflug (F8: die
-    // Kombination ist verboten, `run_net_self_play` lehnt sie ab; der Ausflug
-    // erbte die Wuerfel-Seite ohnehin nicht, Bauplan 11a F8).
-    let dome_dice_place_sims = (dome_dice_enabled() && !excursion_run).then(dome_dice_sims);
+    // gelesen, die Schleife bekommt nur das Ergebnis.
+    let dome_dice_place_sims = dome_dice_enabled().then(dome_dice_sims);
     // par.5d: die Rundengrenze nur lesen, wenn Klasse W in dieser Partie an ist.
     let dome_dice_last_round_value =
         if dome_dice_place_sims.is_some() { dome_dice_last_round() } else { DOME_DICE_LAST_ROUND_DEFAULT };
     play_net_self_play_game_with_dice(
         net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
         deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
-        start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round_value,
+        start_state, search_config, dome_dice_place_sims, dome_dice_last_round_value,
     )
 }
 
@@ -193,10 +178,9 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     game_seed: u64,
     start_state: Option<GameState>,
     search_config: crate::net_mcts::SearchConfig,
-    excursion_run: bool,
     dome_dice_place_sims: Option<u32>,
     dome_dice_last_round: u32,
-) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
+) -> Vec<Value> {
     // Beide Seiten SIND dasselbe Netz; `deviate_net` ist je Spielerindex
     // gefuehrt (Schleifen-Schnittstelle), hier zweimal `net`.
     let nets: [&Net; 2] = [net, net];
@@ -209,9 +193,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     // (rtv/bootstrap) MIT Task-#80/#81-Profiling-Kategorien (`profiled`),
     // Timeout mit `EXTRA_GAME_TIMEOUT_SECS`-Zuschlag (Bugfix-Historie siehe
     // round_transition_deep.rs).
-    // Weg B: `Some(1)` genau dann, wenn dieser Aufruf ein Ausflug ist --
-    // sonst `None` (globales Verhalten, byte-identisch zum Bestand).
-    let tau_argmax_override = excursion_tau_argmax_override(excursion_run);
     // Klasse W: Seite je Partie (Bauplan 4.9). Ohne den Knopf: `None`, beide
     // Agenten bekommen `search_config` unveraendert (Bestand).
     let dice_side: Option<usize> = dome_dice_place_sims.map(|_| dome_dice_side(game_seed));
@@ -231,7 +212,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         pcr_full_prob,
         pcr_cheap_sims,
         search_config: agent_config(0),
-        tau_argmax_override,
     };
     let agent1 = NetSelfPlayAgent {
         net: nets[1],
@@ -242,7 +222,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         pcr_full_prob,
         pcr_cheap_sims,
         search_config: agent_config(1),
-        tau_argmax_override,
     };
     let player0 = PlayerLoopConfig {
         agent: &agent0,
@@ -277,15 +256,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         tiling_search_sims: search_config.tiling_search_sims,
         round5_tiling_enumeration: search_config.round5_tiling_enumeration,
     };
-    // Weg B (par.9f): Reservoir-Zelle IMMER angelegt und verdrahtet -- wie
-    // `deviate_net: Some(nets)` unten ist dieser Aufruf der EINZIGE Pfad mit
-    // Ausflug, die eigentliche Abschaltung (Default AUS) passiert INNEN
-    // (`excursion_gate`s Fruehausstieg bei `MOSAIC_EXCURSION_PROB<=0`), nicht
-    // hier ueber einen Bool-Parameter.
-    let excursion_cell: std::cell::Cell<Option<ExcursionBranch>> = std::cell::Cell::new(None);
-    // Weg B (Umbau 2026-09-07): nur fuer den Ausflug-Aufruf selbst -- er meldet
-    // hierher zurueck, ob seine erzwungene Abweichung wirklich zustande kam.
-    let excursion_deviated: std::cell::Cell<bool> = std::cell::Cell::new(false);
     let cfg = GameLoopConfig {
         // Self-Play: Bestandswert als Haenger-Alarm; der Watchdog in
         // `run_net_self_play` liegt `WATCHDOG_MARGIN_SECS` darueber. par.7c:
@@ -304,11 +274,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         // (`MOSAIC_DEVIATE_PROB=0`) ist byte-identisch zum Bestand. par.7:
         // je Seite das Netz dieser Seite.
         deviate_net: Some(nets),
-        excursion_branch: Some(&excursion_cell),
-        // Weg B (Umbau 2026-09-07): NUR der Ausflug-Aufruf selbst erzwingt
-        // an seinem ersten Halbzug eine Abweichung -- die Hauptpartie nicht.
-        is_excursion: excursion_run,
-        excursion_deviated: if excursion_run { Some(&excursion_deviated) } else { None },
         // Klasse W: Seite per Hash aus dem Partie-Seed, Platzsuche mit eigenem
         // Budget, Rueckgabesuche mit den Sockel-Sims dieser Partie.
         dome_dice: dome_dice_place_sims.map(|place_sims| DomeDiceConfig {
@@ -320,11 +285,8 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
             search_config,
         }),
     };
-    let out = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
+    match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,
         LoopOutput::Summary(_) => unreachable!("Records-Modus konfiguriert"),
-    };
-    // Dritter Rueckgabewert: taugt dieser Ausflug? Fuer Nicht-Ausflug-Aufrufe
-    // bedeutungslos (immer `false`), der Aufrufer wertet ihn nur beim Ausflug aus.
-    (out, excursion_cell.take(), excursion_deviated.get())
+    }
 }

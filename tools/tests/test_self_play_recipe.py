@@ -145,8 +145,7 @@ class Ordering(unittest.TestCase):
         worker = text[text.index("def _worker_run_chunk("):]
         self.assertLess(worker.index("export_worker_env(knobs)"), worker.index("import mosaic_rust as mr"))
         exported = export_env_source()
-        for env in ("MOSAIC_TIE_MIRROR_P", "MOSAIC_LABEL_RNG_SPLIT", "MOSAIC_EXCURSION_RESHUFFLE",
-                    "MOSAIC_EXCURSION_KL_WEIGHT"):
+        for env in ("MOSAIC_TIE_MIRROR_P", "MOSAIC_LABEL_RNG_SPLIT"):
             self.assertIn(f'os.environ["{env}"]', exported)
 
 

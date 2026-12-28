@@ -16,22 +16,22 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | **CHRONICLE** | nur `evaluations/` nennt es, also ein Messbericht oder eine Prereg. Typisch fuer Einmal-Skripte, deren Lauf vorbei ist. |
 | **UNNAMED** | niemand nennt es ausser ihm selbst. Kandidat fuer eine Ruecksprache -- aber nicht automatisch tot: ein Werkzeug, das man von Hand aufruft, steht nirgends. |
 
-**Stand: 281 Dateien** = 142 WIRED + 85 DOCUMENTED + 23 CHRONICLE + 31 UNNAMED.
+**Stand: 271 Dateien** = 136 WIRED + 79 DOCUMENTED + 25 CHRONICLE + 31 UNNAMED.
 
-## WIRED (142)
+## WIRED (136)
 
 | Datei | Zweck | Genannt von | Letzter Commit |
 | --- | --- | --- | --- |
 | `tools/analyze_game_log.py` | tools/analyze_game_log.py -- wiederverwendbares Werkzeug zur Analyse von | Aufruf 8, Kommentar 11, Regeln 3, docs 3, evaluations 64 | 2026-12-28 |
 | `tools/anchor_arena.py` | Arena gegen den EINGEFRORENEN Anker (B2 der Kapselungs-Kette). | Kommentar 1, Regeln 1, docs 5, evaluations 6 | 2026-12-19 |
-| `tools/arena.py` | Mosaic-AI — Arena (Rust-Engine) | Aufruf 13, Kommentar 6, Regeln 3, docs 15, evaluations 385 | 2026-12-28 |
+| `tools/arena.py` | Mosaic-AI — Arena (Rust-Engine) | Aufruf 13, Kommentar 6, Regeln 3, docs 16, evaluations 385 | 2026-12-28 |
 | `tools/arena_luck_correction.py` | Glueckskorrektur einer vorhandenen gepaarten Arena nach dem AIVAT-Muster. | Aufruf 1, Kommentar 2, docs 2, evaluations 1 | 2026-12-02 |
 | `tools/argmax_profile.sh` | argmax-Instrument (Tor 2a, docs/generation_loop.md): 200 Partien @400, Seed 20260931, deterministisch, | Regeln 1, docs 1, evaluations 6 | 2026-09-04 |
 | `tools/backup_common.ps1` | (kein Kopfkommentar) | Aufruf 3, docs 1 | 2026-08-31 |
 | `tools/block_stats.py` | tools/block_stats.py -- Blockmittel fuer Arena-Auswertungen, EINE Bauform. | Aufruf 1, docs 1, evaluations 2 | 2026-12-28 |
 | `tools/brier_best_checkpoint.py` | Welche Checkpoint-Datei eines Trainingslaufs ist die Brier-beste? (Code-Review 2, Befund 1) | Aufruf 1, docs 5, evaluations 1 | 2026-10-06 |
-| `tools/build_cache_incremental.py` | Cache JE DATEI, auch WAEHREND der Erzeugung (PREREG_cache_build_time.md par.6, | Aufruf 13, Kommentar 1, docs 7, evaluations 19 | 2026-12-22 |
-| `tools/build_cache_parallel.py` | Parallel gebauter Trainings-Cache (PREREG_cache_build_time.md Hebel 1). | Aufruf 4, Kommentar 4, docs 4, evaluations 4 | 2026-12-22 |
+| `tools/build_cache_incremental.py` | Cache JE DATEI, auch WAEHREND der Erzeugung (PREREG_cache_build_time.md par.6, | Aufruf 12, Kommentar 1, docs 7, evaluations 19 | 2026-12-22 |
+| `tools/build_cache_parallel.py` | Parallel gebauter Trainings-Cache (PREREG_cache_build_time.md Hebel 1). | Aufruf 3, Kommentar 4, docs 4, evaluations 4 | 2026-12-22 |
 | `tools/build_entity_row_info_test_onnx.py` | Erzeuger des Test-Fixtures `engine/tests/fixtures/entity_row_info_mini.onnx` (Schritt B, | Aufruf 1 | 2026-12-18 |
 | `tools/build_frozen_golden_probe.py` | Golden-Probe-Generator fuer eingefrorene Champion-Artefakte | Aufruf 1, docs 3, evaluations 5 | 2026-12-17 |
 | `tools/build_line_parts.py` | tools/build_line_parts.py -- Ziele der Linien-Teile je Zeile des Trainings-Monolithen. | Aufruf 4, docs 1, evaluations 2 | 2026-12-24 |
@@ -40,10 +40,8 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/cache_doctor.py` | Doktor fuer die FENSTER-Caches (`data/.cache_<schluessel>.h5`): wem gehoert | Aufruf 4, docs 6 | 2026-12-22 |
 | `tools/cache_inventory.py` | Inventar der Datei-Cache-Bloecke: welcher Block gehoert zu welcher Datei? | Aufruf 1, Regeln 1, docs 4, evaluations 4 | 2026-08-30 |
 | `tools/chains/entity_block_stages.ps1` | Gemeinsame Block- und Export-Stufen der g4-Trainingsketten (zurueckgeholt aus tools/chains/g3_block_stages.ps1, Commit | Aufruf 1, docs 1, evaluations 3 | 2026-12-28 |
-| `tools/chains/entity_g4_cell_arena.ps1` | Abnahme-Arena einer g4-Zelle gegen ihren Bezug (evaluations/PREREG_entity_g4_experiment_plan.md par.12, Tabelle und | Aufruf 3, docs 4, evaluations 3 | 2026-12-28 |
-| `tools/chains/entity_g4_generation_probe.ps1` | Erzeugungs-Sonde g4, Arme E / Z / S (evaluations/PREREG_entity_g4_experiment_plan.md par.4b, Registrierung VOR dem Lauf). | Aufruf 1, docs 1, evaluations 2 | 2026-12-14 |
-| `tools/chains/entity_g4_train.ps1` | Trainingskette der g4-Zellen (evaluations/PREREG_entity_g4_experiment_plan.md par.12): je Seed Rumpf, Epochenwahl, | Aufruf 2, docs 3, evaluations 49 | 2026-12-28 |
-| `tools/chains/level_nosearch_arena.ps1` | Schwierigkeitsstufen: Kanten zwischen Gegnern OHNE Suche (evaluations/PREREG_difficulty_levels.md par.15; Nutzer 2026-12-26). | Aufruf 1, docs 1, evaluations 1 | 2026-12-27 |
+| `tools/chains/entity_g4_cell_arena.ps1` | Abnahme-Arena einer g4-Zelle gegen ihren Bezug (evaluations/PREREG_entity_g4_experiment_plan.md par.12, Tabelle und | Aufruf 2, docs 3, evaluations 3 | 2026-12-28 |
+| `tools/chains/entity_g4_train.ps1` | Trainingskette der g4-Zellen (evaluations/PREREG_entity_g4_experiment_plan.md par.12): je Seed Rumpf, Epochenwahl, | Aufruf 1, docs 3, evaluations 49 | 2026-12-28 |
 | `tools/check_conventions.py` | tools/check_conventions.py -- Konventions-Linter (Baustein A5). | Aufruf 6, Kommentar 2, Regeln 3, docs 7, evaluations 12 | 2026-12-28 |
 | `tools/checkpoint_val_eval.py` | tools/checkpoint_val_eval.py -- Trainings-Checkpoints auf einer Val-Dateiliste | Aufruf 7, Kommentar 2, Regeln 1, docs 12, evaluations 293 | 2026-12-22 |
 | `tools/claude_play.py` | Spiel-Interface Claude gegen Netz (PREREG_claude_play_interface.md, Nutzer-Auftrag 2026-09-06). | Aufruf 4, Kommentar 1, Regeln 1, docs 2, evaluations 14 | 2026-12-24 |
@@ -57,7 +55,7 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/freeze_heuristic.py` | Friert eine Heuristik als vollstaendiges Agenten-Artefakt ein. | Aufruf 1, docs 3, evaluations 4 | 2026-12-28 |
 | `tools/frozen_champion_worker.py` | Wave-3-Worker (PREREG_agent_encapsulation.md par.8): persistenter Prozess | Aufruf 3, Kommentar 1, Regeln 1, docs 1, evaluations 4 | 2026-09-12 |
 | `tools/frozen_name_dialect.py` | Uebersetzt Heuristik-Variantennamen an der Grenze zu einem eingefrorenen | Aufruf 1, Kommentar 5, docs 2 | 2026-09-12 |
-| `tools/frozen_referee_match.py` | Wave-3-Referee (PREREG_agent_encapsulation.md par.8): Partie-Serie Seite A | Aufruf 8, Kommentar 2, Regeln 1, docs 5, evaluations 14 | 2026-12-26 |
+| `tools/frozen_referee_match.py` | Wave-3-Referee (PREREG_agent_encapsulation.md par.8): Partie-Serie Seite A | Aufruf 7, Kommentar 2, Regeln 1, docs 5, evaluations 14 | 2026-12-26 |
 | `tools/gating_block_z.py` | tools/gating_block_z.py -- Block-z je Tor-1-Seed und gepoolt, aus paired_gating-Artefakten. | Aufruf 1, docs 2, evaluations 10 | 2026-10-03 |
 | `tools/generate_carrier_manifest.py` | Erzeuger fuer Policy-Traeger-Manifeste (Rekonstruktion, 2026-08-29). | Regeln 1, docs 3, evaluations 8 | 2026-09-04 |
 | `tools/generate_dashboard.py` | tools/generate_dashboard.py -- erzeugt docs/dashboard.html, das Uebergabe-Dashboard | Aufruf 4, Regeln 3, docs 2 | 2026-12-23 |
@@ -69,7 +67,7 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/mosaic_backup.ps1` | (kein Kopfkommentar) | Aufruf 2, Regeln 2, docs 4, evaluations 1 | 2026-08-31 |
 | `tools/paired_arena_arm_worker.py` | Ein-Arm-Worker für den gepaarten Speed-Bündel-A/B (Phase 2a/2b, | Aufruf 1, Kommentar 1, docs 2, evaluations 9 | 2026-09-03 |
 | `tools/paired_arena_env_ab.py` | tools/paired_arena_env_ab.py -- generischer gepaarter Zwei-Arm-A/B fuer | Aufruf 3, docs 6, evaluations 27 | 2026-12-28 |
-| `tools/paired_gating.py` | Gepaartes Netz-vs-Netz-Gating als STANDARD-Werkzeug fuer Kandidaten- | Aufruf 16, Kommentar 4, docs 11, evaluations 54 | 2026-12-20 |
+| `tools/paired_gating.py` | Gepaartes Netz-vs-Netz-Gating als STANDARD-Werkzeug fuer Kandidaten- | Aufruf 15, Kommentar 4, docs 11, evaluations 54 | 2026-12-28 |
 | `tools/plate_points_from_arena.py` | Wertungsplatten-Punkte und Strafleiste aus gepaarten Arena-Ergebnissen ziehen. | Aufruf 2, Kommentar 1, Regeln 3, docs 9, evaluations 290 | 2026-12-28 |
 | `tools/platt_fit.py` | tools/platt_fit.py -- Platt-Kalibrierungs-Fit des Value-Kopfs gegen den | Aufruf 1, Kommentar 2, docs 5, evaluations 9 | 2026-09-21 |
 | `tools/pool_arena_cells.py` | Poolt die Arena-Artefakte einer Zelle ueber ihre Seeds: Siege, Margin auf Blockebene, die sechs Standard-Kennzahlen. | Aufruf 1, evaluations 2 | 2026-12-28 |
@@ -92,16 +90,12 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/probes/entity_infer_parity_bench.py` | Eigene Entity-Inferenz gegen tract 0.23 und ONNX Runtime (CPU): Paritaet und Durchsatz. | Aufruf 1, docs 1, evaluations 1 | 2026-12-20 |
 | `tools/probes/entity_native_margin_parity.py` | Ast M, Stufe M2: native Entity-Inferenz gegen PyTorch, Margin- und WDL-Kopf. | Aufruf 4, Kommentar 1, evaluations 4 | 2026-12-23 |
 | `tools/probes/entity_role_ablation_probe.py` | Rollenbezogene Auslastung des Entity-Netzes: Wichtigkeit je Einheit und Rolle, Mittelwert-Ablation (Diagnose). | Aufruf 1, docs 3, evaluations 5 | 2026-12-22 |
-| `tools/probes/excursion_contrast_robustness.py` | Sonde Vielfalt im Ausflug-Kontrast g4-b15 (mit) gegen g4-b16 (ohne): PREREG_entity_g4_experiment_plan.md par.12i. | Aufruf 1, docs 2, evaluations 2 | 2026-12-25 |
-| `tools/probes/excursion_move_choice.py` | Sonde Ausflug-Zugwahl (PREREG_excursion_move_choice.md par.3/par.4 Nr. 2). | Aufruf 1, docs 2, evaluations 3 | 2026-12-23 |
-| `tools/probes/foreign_position_baseline.py` | Sonde Basislinie Fremdheitsaufschlag des Erzeugers g3-b31 (PREREG_foreign_position_baseline.md par.3-par.5). | Aufruf 2, docs 2, evaluations 3 | 2026-12-23 |
+| `tools/probes/foreign_position_baseline.py` | Sonde Basislinie Fremdheitsaufschlag des Erzeugers g3-b31 (PREREG_foreign_position_baseline.md par.3-par.5). | Aufruf 1, docs 2, evaluations 3 | 2026-12-23 |
 | `tools/probes/g3_target_noise_floor.py` | Rauschboden der Suchziele (PREREG_entity_g3_window.md par.13.4, Sims-Messung Teil a / c). | Aufruf 2, docs 1, evaluations 2 | 2026-12-11 |
-| `tools/probes/g4_probe_chunk_check.py` | Pruefung des Probe-Chunks vor der g4-Erzeugung (PREREG_entity_g4_experiment_plan.md par.11d Nr. 6). | Aufruf 1, evaluations 6 | 2026-12-20 |
-| `tools/probes/generation_probe_report.py` | Auswertung der Erzeugungs-Sonde E/Z/S (PREREG_entity_g4_experiment_plan.md par.4b). | Aufruf 1, evaluations 1 | 2026-12-14 |
 | `tools/probes/input_range_survey.py` | Wertebereich JEDES Netzeingangs: Flachvektor-Spalten und Ebenen-Kanaele. | Regeln 1, evaluations 6 | 2026-12-23 |
 | `tools/probes/line_completion_probe.py` | tools/probes/line_completion_probe.py -- Lesekopf auf dem eingefrorenen Rumpf: kennt er, welche | Aufruf 2, evaluations 4 | 2026-12-24 |
 | `tools/probes/line_points_probe.py` | Lesekopf-Vortest fuer Punkte je Spalte und Reihe (evaluations/PREREG_entity_line_points_probe.md). | Aufruf 2, evaluations 3 | 2026-12-25 |
-| `tools/probes/net_search_divergence.py` | tools/probes/net_search_divergence.py -- wie oft und wie weit weicht die Suche vom rohen | Aufruf 5, Regeln 1, evaluations 28 | 2026-12-25 |
+| `tools/probes/net_search_divergence.py` | tools/probes/net_search_divergence.py -- wie oft und wie weit weicht die Suche vom rohen | Aufruf 4, Regeln 1, evaluations 28 | 2026-12-25 |
 | `tools/probes/paired_gating_board_calls_bytecheck.py` | Byte-Pruefung `--board-calls` in tools/paired_gating.py (2026-12-04). | Aufruf 1, docs 2, evaluations 1 | 2026-12-14 |
 | `tools/probes/probe_val_data.py` | Gemeinsame Datenhilfen der Entity-Sonden auf dem Val-Cache (Rezept-Umgebung, Checkpoint laden, Val-Datensatz, | Aufruf 2, docs 2 | 2026-12-22 |
 | `tools/probes/referee_arena_summary.py` | Auswertung einer `frozen_referee_match`-Serie mit gespiegelten Seeds (jeder Seed zweimal, beide Sitzordnungen). | Aufruf 2, evaluations 2 | 2026-12-20 |
@@ -110,8 +104,8 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/probes/route_discovery.py` | Entdeckung: sind Zuege und Runden-Plaene, die das Netz verwirft, besser, als es glaubt? (evaluations/PREREG_route_discovery.md) | Aufruf 1, docs 2, evaluations 2 | 2026-12-25 |
 | `tools/probes/row_preference_probe.py` | Musterreihen-Praeferenz-Sonde (Auftrag 2026-08-23): prueft die Nutzer- | Regeln 2, docs 2, evaluations 2 | 2026-09-21 |
 | `tools/probes/search_prior_divergence_map.py` | tools/probes/search_prior_divergence_map.py -- Kartierung der Diskrepanz Suchziel gegen | Aufruf 1, docs 1, evaluations 2 | 2026-12-22 |
-| `tools/probes/selfplay_bitcheck.py` | Bitgleich-Vergleich zweier Self-Play-Laeufe derselben Klasse (gleiche Seeds), etwa vor und nach einem Wheel-Wechsel. | Aufruf 1, docs 1, evaluations 15 | 2026-12-21 |
-| `tools/probes/selfplay_cost_profile.py` | Self-Play-Kostenprofil @400: s je Partie und Aufteilung nach Kostenposten. | Aufruf 3, docs 2, evaluations 6 | 2026-12-22 |
+| `tools/probes/selfplay_bitcheck.py` | Bitgleich-Vergleich zweier Self-Play-Laeufe derselben Klasse (gleiche Seeds), etwa vor und nach einem Wheel-Wechsel. | Aufruf 1, docs 1, evaluations 18 | 2026-12-21 |
+| `tools/probes/selfplay_cost_profile.py` | Self-Play-Kostenprofil @400: s je Partie und Aufteilung nach Kostenposten. | Aufruf 2, docs 2, evaluations 6 | 2026-12-22 |
 | `tools/probes/sims_information_check.py` | Information oder Rauschen: bringt die doppelte Sims-Zahl einen BESSEREN Wurzelwert? | Aufruf 1, Regeln 1, evaluations 6 | 2026-12-05 |
 | `tools/probes/swarm_move_agreement.py` | Zugvergleich Schwarm-Suche gegen Erzeuger-Suche auf denselben Stellungen. | Aufruf 2, Kommentar 1, Regeln 1, docs 1, evaluations 6 | 2026-12-05 |
 | `tools/probes/target_audit.py` | Netz-Audit, Pruefung (3) "Zielpruefungen Z1-Z3" (PREREG_entity_search_generations.md, Abschnitt | Aufruf 1, docs 3, evaluations 4 | 2026-12-23 |
@@ -127,12 +121,12 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/runtime_block.py` | tools/runtime_block.py -- der `laufzeit`-Pflichtblock fuer Mess-Artefakte. | Aufruf 1, Kommentar 1, docs 1, evaluations 2 | 2026-09-21 |
 | `tools/set_champion.py` | tools/set_champion.py -- setzt den amtierenden Champion fuer das Server- | Aufruf 3, Kommentar 1, Regeln 1, docs 4, evaluations 2 | 2026-12-27 |
 | `tools/set_recipe_val_pool.py` | Traegt MOSAIC_VAL_POOL (Regex genau der Dateien einer Val-Liste) ins env eines Trainingsrezepts ein. | Aufruf 1, evaluations 1 | 2026-12-23 |
-| `tools/snapshot_models.ps1` | (kein Kopfkommentar) | Aufruf 2, docs 3 | 2026-08-31 |
+| `tools/snapshot_models.ps1` | (kein Kopfkommentar) | Aufruf 1, docs 3 | 2026-08-31 |
 | `tools/spec_add_field.py` | Ein Pflichtfeld in lebende Spec-Dateien nachziehen (models/*.spec.json). | Aufruf 3, Kommentar 1, docs 1, evaluations 5 | 2026-12-28 |
-| `tools/stamp_cache_key.py` | Praegt einem VORHANDENEN Trainings-Cache seinen Fenster-Schluessel auf | Aufruf 4, Kommentar 1, docs 3 | 2026-12-22 |
+| `tools/stamp_cache_key.py` | Praegt einem VORHANDENEN Trainings-Cache seinen Fenster-Schluessel auf | Aufruf 3, Kommentar 1, docs 3 | 2026-12-22 |
 | `tools/stats_exact.py` | tools/stats_exact.py -- exakte Tests ohne scipy, EINE Bauform. | Aufruf 1, evaluations 1 | 2026-09-21 |
 | `tools/tests/net_test_helpers.py` | Gemeinsame Test-Helfer: Mini-Netz (gemeinsames Entity-Netz, CPU, ohne Daten) und ein echter | Aufruf 1, evaluations 1 | 2026-12-20 |
-| `tools/tests/source_parser.py` | Hilfsmodul der Rezept-Tests: den argparse-Parser eines Werkzeugs aus | Aufruf 2, Kommentar 2, Regeln 1, docs 2 | 2026-09-27 |
+| `tools/tests/source_parser.py` | Hilfsmodul der Rezept-Tests: den argparse-Parser eines Werkzeugs aus | Aufruf 2, Kommentar 1, Regeln 1, docs 2 | 2026-09-27 |
 | `tools/tests/test_action_id_mirror.py` | Waechter gegen stille Aktions-ID-Kollisionen: Python-Spiegel gegen Rust. | Aufruf 1, Kommentar 1, docs 1, evaluations 2 | 2026-12-20 |
 | `tools/tests/test_cache_key_feature_formula_version.py` | Waechter: die Merkmals-FORMEL und die Merkmals-QUELLE stehen in BEIDEN | Aufruf 1, docs 1, evaluations 1 | 2026-12-22 |
 | `tools/tests/test_cache_key_knobs_are_env_coupled.py` | Waechter: jeder DATENWIRKSAME Knopf des Fenster-Schluessels muss aus der | Aufruf 3, Kommentar 1, docs 1, evaluations 1 | 2026-12-22 |
@@ -158,28 +152,24 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/tests/test_tiling_cell_policy.py` | S1 des Netz-Tilings, Python-Teil (`evaluations/PREREG_entity_net_tiling.md` par.4i-b, P2). | Aufruf 1, Kommentar 1 | 2026-12-22 |
 | `tools/tests/test_tiling_module_core.py` | Kern des zurueckgebauten Arms D3 (`engine/py/tiling_module.py`, E7 2026-12-21): Index-Tabelle der 92 | Aufruf 1, docs 1 | 2026-12-21 |
 | `tools/tests/test_towers_value_arms.py` | Bausteine, die nach dem Schliessen des Tuerme-Arms (evaluations/PREREG_entity_shared_base_towers.md | Aufruf 1, docs 3, evaluations 2 | 2026-12-20 |
-| `tools/tests/test_train_manifest_flags.py` | Jedes argparse-Flag von train.py mit Verhaltenswirkung landet im Manifest (`_cli_args`). | Aufruf 1, Kommentar 2, docs 2, evaluations 3 | 2026-12-24 |
+| `tools/tests/test_train_manifest_flags.py` | Jedes argparse-Flag von train.py mit Verhaltenswirkung landet im Manifest (`_cli_args`). | Aufruf 1, Kommentar 1, docs 2, evaluations 3 | 2026-12-24 |
 | `tools/tests/test_trajectory_bootstrap.py` | Trajektorien-Bootstrap (PREREG_v35_window.md par.12a, Arm v35-b03). | Aufruf 1, evaluations 1 | 2026-12-20 |
 | `tools/tests/test_window_cache_key_planes_ablation.py` | Der Fenster-Cache-Schluessel muss den Ablations-Schalter kennen. | Aufruf 1, Kommentar 1, docs 1, evaluations 3 | 2026-12-22 |
 | `tools/verify_backup.ps1` | (kein Kopfkommentar) | Aufruf 1, Regeln 1, docs 4 | 2026-09-09 |
 | `tools/verify_frozen_heuristic.py` | Prueft ein eingefrorenes Heuristik-Artefakt gegen seine Golden Probe. | Aufruf 2, Kommentar 3, Regeln 1, docs 2, evaluations 12 | 2026-11-30 |
 | `tools/window_train_split.py` | tools/window_train_split.py -- den Train/Val-Split von train.py VORAB | Aufruf 6, Kommentar 1, docs 4, evaluations 11 | 2026-12-22 |
 
-## DOCUMENTED (85)
+## DOCUMENTED (79)
 
 | Datei | Zweck | Genannt von | Letzter Commit |
 | --- | --- | --- | --- |
 | `tools/arena_trends.py` | Mosaic-AI — Arena-Trend-Log (Task #92, 2026-07-24, Nutzer-Anstoss). | docs 2, evaluations 1 | 2026-07-24 |
 | `tools/chains/entity_g4_cache_watch.ps1` | g4: Datei-Cache-Bloecke mitlaufend zur Erzeugung bauen (PREREG_entity_g4_experiment_plan.md par.11d) | Kommentar 1, docs 2, evaluations 2 | 2026-12-22 |
-| `tools/chains/entity_g4_cold_start.ps1` | Kaltstart-Zellen g4-b05 (4 Schichten) und g4-b04 (2 Schichten) nacheinander, evaluations/PREREG_entity_g4_experiment_plan.md par.12t. | docs 1, evaluations 1 | 2026-12-27 |
-| `tools/chains/entity_g4_compare_generation.ps1` | Vergleichskorpus OHNE ST bei gleicher Rechenzeit (evaluations/PREREG_entity_generation_cost.md par.14; Nutzer | docs 3, evaluations 2 | 2026-12-23 |
-| `tools/chains/entity_g4_generation.ps1` | g4-Erzeugung (evaluations/PREREG_entity_g4_experiment_plan.md par.11d; Rezept models/entity_g4_generation.recipe.json). | docs 2, evaluations 2 | 2026-12-22 |
-| `tools/chains/entity_g4_lambda_sweep.ps1` | lambda-Sweep g4 auf der zweiten Maschine (evaluations/PREREG_entity_g4_lambda_sweep.md par.7, Zusatzpunkt b21 par.9): ruft je Zelle und Seed die | docs 5, evaluations 3 | 2026-12-28 |
-| `tools/chains/entity_g4_probe_chunk.ps1` | Probe-Chunk vor der g4-Erzeugung (evaluations/PREREG_entity_g4_experiment_plan.md par.11d Nr. 6, Nutzer 2026-12-20: | docs 2, evaluations 3 | 2026-12-20 |
-| `tools/chains/entity_g4_promotion.ps1` | Pruefspiele zur Promotion von g4-b20s2 ohne Huelle (evaluations/PREREG_entity_g4_experiment_plan.md par.12s), nacheinander: | docs 1, evaluations 2 | 2026-12-27 |
-| `tools/chains/entity_g4_wheel_bitcheck.ps1` | Bitgleich-Vergleich der g4-Erzeugungsform nach dem Wheel-Wechsel a1f56b5e -> f62b34ef (Tuerme-Rueckbau der Test-Review- | docs 4, evaluations 2 | 2026-12-22 |
+| `tools/chains/entity_g4_lambda_sweep.ps1` | lambda-Sweep g4 auf der zweiten Maschine (evaluations/PREREG_entity_g4_lambda_sweep.md par.7, Zusatzpunkt b21 par.9): ruft je Zelle und Seed die | docs 3, evaluations 3 | 2026-12-28 |
+| `tools/chains/entity_g4_wheel_bitcheck.ps1` | Bitgleich-Vergleich der g4-Erzeugungsform nach dem Wheel-Wechsel a1f56b5e -> f62b34ef (Tuerme-Rueckbau der Test-Review- | docs 3, evaluations 2 | 2026-12-22 |
 | `tools/chains/entity_g5_generation.ps1` | g5-Erzeugung (evaluations/PREREG_entity_g5_plan.md par.2 und par.3; Rezept models/entity_g5_generation.recipe.json). | docs 1, evaluations 1 | 2026-12-28 |
-| `tools/chains/selfplay_thread_scaling.ps1` | Thread-Skalierung der Entity-Erzeugung (evaluations/PREREG_entity_generation_cost.md par.15, Hebel 10 vorab). | docs 4, evaluations 1 | 2026-12-22 |
+| `tools/chains/level_nosearch_arena.ps1` | Schwierigkeitsstufen: Kanten zwischen Gegnern OHNE Suche (evaluations/PREREG_difficulty_levels.md par.15; Nutzer 2026-12-26). | docs 1, evaluations 1 | 2026-12-27 |
+| `tools/chains/selfplay_thread_scaling.ps1` | Thread-Skalierung der Entity-Erzeugung (evaluations/PREREG_entity_generation_cost.md par.15, Hebel 10 vorab). | docs 3, evaluations 1 | 2026-12-22 |
 | `tools/chance_node_pretest.py` | tools/chance_node_pretest.py -- Billiger Vortest zur Stochastic-MuZero- | docs 3, evaluations 2 | 2026-09-21 |
 | `tools/game_log_report.py` | tools/game_log_report.py -- die MARKDOWN-DARSTELLUNG einer Partie-Analyse. | Kommentar 1, docs 2, evaluations 3 | 2026-10-08 |
 | `tools/generate_tools_index.py` | Erzeugt `docs/tools_index.md`: was liegt in tools/, wozu, und wird es benutzt? | docs 2, evaluations 2 | 2026-09-09 |
@@ -194,18 +184,17 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/probes/corpus_s0_chip_target_count.py` | Zaehlt je Korpus-Klasse die Tiling-Waehler (`tiling_choice.chooser`) und die daraus ableitbaren Chip-Policy-Ziele | docs 1, evaluations 2 | 2026-12-19 |
 | `tools/probes/correct_corpus_k1_k2_check.py` | Abnahme (b) der K1/K2-Korpuskorrektur (tools/correct_corpus_k1_k2.py) auf echten Dateien. | docs 2 | 2026-11-30 |
 | `tools/probes/deviate_side_margin_probe.py` | Margin der abweichenden Seite in Weg-C-Partien. | docs 1, evaluations 2 | 2026-12-03 |
-| `tools/probes/deviation_cost_distribution.py` | Diag-2: Verteilung der Abweichkosten von Weg C. | docs 3, evaluations 1 | 2026-12-20 |
+| `tools/probes/deviation_cost_distribution.py` | Diag-2: Verteilung der Abweichkosten von Weg C. | docs 2, evaluations 1 | 2026-12-20 |
 | `tools/probes/deviation_dose_count.py` | tools/probes/deviation_dose_count.py -- wie viel Material liegt HINTER einer Abweichung? | docs 1, evaluations 2 | 2026-12-23 |
 | `tools/probes/entity_row_info_parity.py` | Paritaet der Reihen-Info am Zell-Token (Schritt B, PREREG_entity_net_tiling.md par.4i-h-8) auf echten | Kommentar 1, docs 1, evaluations 1 | 2026-12-18 |
-| `tools/probes/excursion_pair_cost.py` | Diag-3: Paar Hauptpartie und Ausflug -- ordnet die Wertseite Geschwisterzuege richtig? | docs 3, evaluations 1 | 2026-12-20 |
 | `tools/probes/floor_choice_twin_probe.py` | Zwillings-Ausspielung: war ein gewaehlter Strafzug in Runde 5 schlechter als der straffreie Zug? | docs 4, evaluations 1 | 2026-12-28 |
 | `tools/probes/forced_floor_origin_probe.py` | Wo entsteht die Zwangslage hinter den erzwungenen Strafleisten-Zuegen einer geloggten Arena? | docs 1, evaluations 1 | 2026-12-28 |
 | `tools/probes/generator_repro_probe.py` | Reproduziert der heutige Build den v22-Korpus-Erzeuger? (Nutzer-Auftrag 2026-08-26) | docs 1, evaluations 5 | 2026-12-19 |
 | `tools/probes/native_bit_snapshot.py` | Bit-Schnappschuss der nativen Entity-Inferenz ueber das installierte Wheel (vor/nach einem Umbau). | docs 2, evaluations 1 | 2026-12-05 |
 | `tools/probes/node_sims_from_arena.py` | Sims je Knotenart aus einem Arena-Artefakt (PREREG_entity_search_generations.md par.4d, Arm R2). | docs 1, evaluations 2 | 2026-12-01 |
 | `tools/probes/policy_certainty_noise_precheck.py` | Vorpruefung zu g4 T4 (PREREG_entity_g4_experiment_plan.md par.7 Nr. 7): trifft das Gewicht der | docs 1, evaluations 2 | 2026-12-20 |
-| `tools/probes/position_probe_common.py` | Gemeinsame Bausteine der Stellungs-Sonden `excursion_move_choice.py` und `foreign_position_baseline.py`. | docs 1, evaluations 2 | 2026-12-23 |
-| `tools/probes/r5_exact_endgame_probe.py` | Runde 5 exakt: ab welchem Halbzug loesbar, und was verschenkt das Netz dort? | docs 1, evaluations 1 | - |
+| `tools/probes/position_probe_common.py` | Gemeinsame Bausteine der Stellungs-Sonden (`foreign_position_baseline.py`). | docs 1, evaluations 2 | 2026-12-23 |
+| `tools/probes/r5_exact_endgame_probe.py` | Runde 5 exakt: ab welchem Halbzug loesbar, und was verschenkt das Netz dort? | docs 1, evaluations 1 | 2026-12-28 |
 | `tools/probes/round5_tiling_choice_regret.py` | Vorpruefung Tiling-Wahl in Runde 5 gegen den wahren Endstand | Kommentar 2, docs 2, evaluations 1 | 2026-12-20 |
 | `tools/probes/triangle_hull_coverage_probe.py` | PREREG_heuristic_v2_long_rows.md par.3b.8 Stufe D -- Huellen-Deckung. | docs 1, evaluations 3 | 2026-09-21 |
 | `tools/probes/wegc_forced_site_count.py` | tools/probes/wegc_forced_site_count.py -- erzwungene Weg-C-Stellen im ganzen Korpus zaehlen. | docs 1, evaluations 4 | 2026-12-22 |
@@ -225,7 +214,6 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/tests/test_corpus_completeness_check.py` | Vollstaendigkeitspruefung: abgeschnittene Partie, Inhalts-Dublette unter anderer game_id. | docs 1 | 2026-12-23 |
 | `tools/tests/test_elo_tracker_convergence.py` | Der Elo-Fit laeuft bis zur Konvergenz, nicht fest 500 Iterationen (Nutzer-Auftrag 2026-12-11). | docs 1 | 2026-12-11 |
 | `tools/tests/test_entity_capacity_probe.py` | Synthetische Tests der Auslastungssonde (tools/probes/entity_capacity_probe.py), CPU, winzige Tensoren. | docs 1, evaluations 1 | 2026-12-04 |
-| `tools/tests/test_excursion_contrast_robustness.py` | Auswertung der Sonde `excursion_contrast_robustness.py`, ohne Engine und ohne Netz. | docs 1 | 2026-12-25 |
 | `tools/tests/test_export_partial_load.py` | Code-Review 2026-09-26 #18: der ONNX-Export bricht ab, wenn der Checkpoint | docs 1 | 2026-12-20 |
 | `tools/tests/test_ladder_identity_fallback.py` | Namensaufloesung KI-Modell -> Elo-Leiter (Nutzer-Meldung 2026-09-09: das | Kommentar 1 | 2026-09-09 |
 | `tools/tests/test_line_completion_probe.py` | Test der reinen Bausteine von tools/probes/line_completion_probe.py an von Hand nachrechenbaren | Kommentar 1 | 2026-12-24 |
@@ -234,7 +222,7 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/tests/test_name_path_cache_key_guard.py` | Waechter: auch der NAMENSPFAD des Fenster-Caches prueft Name gegen Inhalt. | docs 2 | 2026-12-20 |
 | `tools/tests/test_paired_gating_recipe.py` | Rezeptdatei in `tools/paired_gating.py` (Klasse = Lauf; docs/working_rules.md | Kommentar 1 | 2026-12-20 |
 | `tools/tests/test_pending_stage_features.py` | g4: Zwischenstufen-Block (pending stage, 299 Werte), Python-Seite. | Kommentar 1, docs 1, evaluations 1 | 2026-12-22 |
-| `tools/tests/test_position_probes.py` | Synthetische Tests der Stellungs-Sonden (position_probe_common, excursion_move_choice, | docs 1, evaluations 2 | 2026-12-23 |
+| `tools/tests/test_position_probes.py` | Synthetische Tests der Stellungs-Sonden (position_probe_common, | docs 1, evaluations 2 | 2026-12-23 |
 | `tools/tests/test_pre_push_logtext.py` | Code-Review 2026-09-26 #19: die Logtext-Herabstufung im pre-push-Haken | Kommentar 1 | 2026-12-20 |
 | `tools/tests/test_probe_val_data.py` | Reine Rechenfunktionen der Sondenhilfen `tools/probes/probe_val_data.py` (aus der Treue-Sonde des | docs 2 | 2026-12-21 |
 | `tools/tests/test_replayer_skips_diagnostic_lines.py` | Diagnosezeilen im Partie-Log brechen den Replayer nicht mehr. | docs 1 | 2026-12-20 |
@@ -255,12 +243,14 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/tests/test_value_tower_move_divergence.py` | Tests fuer tools/probes/value_tower_move_divergence.py ohne Engine. | Kommentar 1 | 2026-12-20 |
 | `tools/tests/test_window_key_covers_data_knobs.py` | Jeder Knopf, der die ZIELE oder EINGABEN im Cache veraendert, steht im | docs 1, evaluations 2 | 2026-12-22 |
 
-## CHRONICLE (23)
+## CHRONICLE (25)
 
 | Datei | Zweck | Genannt von | Letzter Commit |
 | --- | --- | --- | --- |
 | `tools/build_window_entity_g4.py` | tools/build_window_entity_g4.py -- Fensterlisten des g4-Trainings bauen. | evaluations 1 | 2026-12-25 |
 | `tools/probes/g2_probe_chunk_check.py` | Pruefung des Probe-Chunks vor der g2-Erzeugung (PREREG_entity_search_generations.md par.6c Nr. 5, | evaluations 1 | 2026-12-02 |
+| `tools/probes/g4_probe_chunk_check.py` | Pruefung des Probe-Chunks vor der g4-Erzeugung (PREREG_entity_g4_experiment_plan.md par.11d Nr. 6). | evaluations 6 | 2026-12-20 |
+| `tools/probes/generation_probe_report.py` | Auswertung der Erzeugungs-Sonde E/Z/S (PREREG_entity_g4_experiment_plan.md par.4b). | evaluations 1 | 2026-12-14 |
 | `tools/tests/test_analyze_game_log_pass.py` | Pass als eigene Log-Zeile (Nutzer 2026-09-07; PREREG_action_id_logging.md S2, Luecke 1 | evaluations 1 | 2026-12-20 |
 | `tools/tests/test_build_line_parts.py` | `tools/build_line_parts.py` (PREREG_entity_line_parts_value_head.md par.3): Ziele je Datei ueber | evaluations 1 | 2026-12-24 |
 | `tools/tests/test_build_window_entity_g4.py` | Fensterbauer g4: Reihenfolge ueber einen fortgesetzten Lauf, Ueberhang und Luecke (ohne Korpusdateien). | evaluations 1 | 2026-12-25 |
@@ -274,8 +264,8 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | `tools/tests/test_no_raw_corpus_readers.py` | Waechter: Korpusdateien werden ueber `corpus_io` gelesen, nicht roh. | evaluations 1 | 2026-12-21 |
 | `tools/tests/test_round_seam_metric.py` | Naht an der Rundengrenze (tools/round_seam_metric.py, PREREG_entity_value_target.md par.4k, | evaluations 1 | 2026-12-20 |
 | `tools/tests/test_runtime_block_fields.py` | Waechter: jeder `laufzeit`-Block traegt seine vier Pflichtfelder. | evaluations 1 | 2026-09-21 |
-| `tools/tests/test_self_play_recipe.py` | Rezeptdatei in `self_play.py` (STATUS Fahrplan 3e, docs/working_rules.md | evaluations 1 | 2026-12-20 |
-| `tools/tests/test_selfplay_followup_timeout.py` | Not-Deckel des Chunks: Formel ohne feste Klammer, waechst mit Folgepartien (Blatt-Stichprobe, Ausflug). | evaluations 1 | 2026-12-21 |
+| `tools/tests/test_self_play_recipe.py` | Rezeptdatei in `self_play.py` (STATUS Fahrplan 3e, docs/working_rules.md | evaluations 1 | 2026-12-28 |
+| `tools/tests/test_selfplay_followup_timeout.py` | Not-Deckel des Chunks: Formel ohne feste Klammer, waechst mit Folgepartien (Blatt-Stichprobe). | evaluations 1 | 2026-12-21 |
 | `tools/tests/test_spec_add_field.py` | tools/spec_add_field.py: Feld landet vor 'heuristik_variante', wird nie ueberschrieben, --check schreibt nicht. | evaluations 1 | 2026-12-20 |
 | `tools/tests/test_stats_exact.py` | Waechter fuer den EINEN exakten Binomialtest (Durchsicht 2026-09-21, par.8h Punkt 4). | evaluations 1 | 2026-12-20 |
 | `tools/tests/test_trajectory_variant_cache_keys.py` | Varianten b11 bis b15 des Trajektorien-Bootstraps in BEIDEN Cache-Schluesseln | evaluations 1 | 2026-12-22 |
@@ -289,7 +279,7 @@ Verwendungs-Evidenz, KEIN Loeschvorschlag.
 | --- | --- | --- | --- |
 | `tools/arena_progress.py` | Knappe Fortschrittszeile je Block fuer `frozen_referee_match` (Nutzer 2026-12-19: Werte, die sich je Block nicht | niemand | 2026-12-20 |
 | `tools/tests/test_anchor_player.py` | Waechter fuer `anchor_player.py`: Stufe 1 spielt eine ganze Partie mit dem eingefrorenen Anker in der lebenden Engine. | niemand | 2026-12-28 |
-| `tools/tests/test_arena_incomplete_games.py` | Waechter fuer Code-Review 2026-10-02 Befund 20: `tools/arena.py` wertet keine | niemand | - |
+| `tools/tests/test_arena_incomplete_games.py` | Waechter fuer Code-Review 2026-10-02 Befund 20: `tools/arena.py` wertet keine | niemand | 2026-12-28 |
 | `tools/tests/test_block_stats.py` | Waechter fuer die EINE Blockmittel-Regel (Durchsicht 2026-09-21, par.8h Fund 3). | niemand | 2026-12-28 |
 | `tools/tests/test_chip_usage_from_arena.py` | Test fuer tools/probes/chip_usage_from_arena.py gegen ECHTE Logzeilen. | niemand | 2026-12-20 |
 | `tools/tests/test_claude_play_moon_source.py` | K11 (PREREG_entity_search_generations.md par.3, Nachtrag Regel-Abgleich). | niemand | 2026-12-01 |

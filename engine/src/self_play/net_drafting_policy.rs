@@ -49,12 +49,11 @@ pub(crate) fn net_drafting_policy<R: Rng + ?Sized>(
     add_root_noise: bool,
     deterministic: bool,
     move_number: u64,
-    tau_argmax_override: Option<usize>,
     search_config: &crate::net_mcts::SearchConfig,
 ) -> (Action, Vec<Value>, Option<f64>, Vec<f64>) {
-    let (chosen, policy, root_q, child_q, _fallback, _policy_kl) = net_drafting_policy_with_fallback_flag(
+    let (chosen, policy, root_q, child_q, _fallback) = net_drafting_policy_with_fallback_flag(
         net, state, actions, base_sims, c_puct, rng, add_root_noise, deterministic, move_number,
-        tau_argmax_override, search_config,
+        search_config,
     );
     (chosen, policy, root_q, child_q)
 }
@@ -63,14 +62,6 @@ pub(crate) fn net_drafting_policy<R: Rng + ?Sized>(
 /// genau dann, wenn der Zufalls-Rueckfall gegriffen hat (leere/nutzlose
 /// Suchstatistik, Zug = zufaellige legale Aktion, Policy-Ziel = Eins darauf).
 /// Einziger Aufrufer mit Record ist `NetSelfPlayAgent::decide`.
-///
-/// SECHSTER Rueckgabewert (PREREG_targeted_branching.md par.7): die
-/// Policy-Diskrepanz `KL(completed-Q-Ziel || Prior)` an der Wurzel dieser
-/// Suche ([`policy_kl_by_id`]). NUR berechnet, wenn
-/// `MOSAIC_EXCURSION_KL_WEIGHT=1` ([`excursion_kl_weight_enabled`]), sonst
-/// `None` -- reine Arithmetik auf Werten, die die Suche ohnehin liefert (kein
-/// Netzaufruf, kein RNG-Zug), Zugwahl und Policy-Ziel bleiben unberuehrt.
-/// `None` auch im Rueckfall-Zweig (keine brauchbare Suche).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn net_drafting_policy_with_fallback_flag<R: Rng + ?Sized>(
     net: &Net,
@@ -82,19 +73,18 @@ pub(crate) fn net_drafting_policy_with_fallback_flag<R: Rng + ?Sized>(
     add_root_noise: bool,
     deterministic: bool,
     move_number: u64,
-    tau_argmax_override: Option<usize>,
     search_config: &crate::net_mcts::SearchConfig,
-) -> (Action, Vec<Value>, Option<f64>, Vec<f64>, bool, Option<f64>) {
+) -> (Action, Vec<Value>, Option<f64>, Vec<f64>, bool) {
     // Duenner Wrapper: derselbe Rumpf, derselbe RNG-Verbrauch, die
-    // Wurzelstatistik (siebter Wert) wird verworfen.
-    let (chosen, policy, root_q, child_q, fallback, policy_kl, _stats) = net_drafting_policy_with_stats(
+    // Wurzelstatistik (sechster Wert) wird verworfen.
+    let (chosen, policy, root_q, child_q, fallback, _stats) = net_drafting_policy_with_stats(
         net, state, actions, base_sims, c_puct, rng, add_root_noise, deterministic, move_number,
-        tau_argmax_override, search_config,
+        search_config,
     );
-    (chosen, policy, root_q, child_q, fallback, policy_kl)
+    (chosen, policy, root_q, child_q, fallback)
 }
 
-/// Rumpf von [`net_drafting_policy_with_fallback_flag`] mit SIEBTEM Rueckgabewert
+/// Rumpf von [`net_drafting_policy_with_fallback_flag`] mit SECHSTEM Rueckgabewert
 /// (`PREREG_asymmetric_selfplay.md` par.5d3 Punkt 1): die Wurzelstatistik der
 /// Suche `(Aktion, Besuche, Q)` in Kinderreihenfolge (im Rueckfall-Zweig die
 /// unbrauchbare Statistik, wie sie kam). Reines Durchreichen, Zugwahl, Ziele
@@ -111,13 +101,6 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     add_root_noise: bool,
     deterministic: bool,
     move_number: u64,
-    // Weg B (`PREREG_start_position_seeding.md` par.9f): `Some(k)` ersetzt
-    // das GLOBALE `net_mcts::tau_argmax_from_move()` fuer DIESEN Aufruf --
-    // der Ausflug braucht einen vom Hauptpartie-Umschaltpunkt (Weg A)
-    // UNABHAENGIGEN, relativ zu seinem eigenen `move_number` gezaehlten
-    // Schwellenwert. `None` (alle Bestandsaufrufer) = byte-identisch: exakt
-    // dieselbe globale Env-Var-Abfrage wie vor diesem Parameter.
-    tau_argmax_override: Option<usize>,
     search_config: &crate::net_mcts::SearchConfig,
 ) -> (
     Action,
@@ -125,14 +108,12 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     Option<f64>,
     Vec<f64>,
     bool,
-    Option<f64>,
     Vec<(Action, u32, f64)>,
 ) {
     let sims = net_effective_sims(base_sims, actions.len());
-    // PREREG_targeted_branching.md par.7: dieselbe Suche wie ueber
-    // `net_root_child_stats_and_policy` (dessen Rumpf das IST), zusaetzlich die
-    // Wurzel-Priors als fuenfter Wert -- reines Auslesen, kein RNG-Zug.
-    let (stats, completed_q_policy, root_q, root_child_q, root_prior, root_own) =
+    // Dieselbe Suche wie ueber `net_root_child_stats_and_policy` (dessen Rumpf
+    // das IST), zusaetzlich die eigene Wurzelstatistik.
+    let (stats, completed_q_policy, root_q, root_child_q, _root_prior, root_own) =
         crate::net_mcts::net_root_child_stats_policy_prior_and_own(
             net, state, sims, c_puct, add_root_noise, rng, search_config,
         );
@@ -180,8 +161,6 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
             root_q,
             Vec::new(),
             true,
-            // par.7: keine brauchbare Suche -> keine Diskrepanz (Gewicht 0).
-            None,
             // par.5d3: die (unbrauchbare) Statistik, wie sie kam.
             stats,
         );
@@ -215,8 +194,7 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
         // `visits_then_q_index` ausgelagert (wortgleicher Rumpf), weil der
         // Rueckfall von Modus 2 des tau-Stichentscheids dieselbe Ordnung braucht.
         visits_then_q_index(&stats)
-    } else if tau_argmax_override
-        .or_else(crate::net_mcts::tau_argmax_from_move)
+    } else if crate::net_mcts::tau_argmax_from_move()
         .is_some_and(|n| move_number as usize >= n)
     {
         // τ-Annealing (PREREG_search_path_remeasurements.md, Messung 3):
@@ -278,15 +256,7 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
         weighted_index(&weights, total, rng)
     };
     let chosen = stats[idx].0.clone();
-    // PREREG_targeted_branching.md par.7: Policy-Diskrepanz nur bei aktivem
-    // Knopf. Bei Knopf 0 wird nichts berechnet (der Getter ist ein
-    // OnceLock-Lesezugriff) -- byte-identischer Bestand.
-    let policy_kl = if excursion_kl_weight_enabled() {
-        policy_kl_by_id(state, &completed_q_policy, &root_prior)
-    } else {
-        None
-    };
-    (chosen, policy, root_q, child_q, false, policy_kl, stats)
+    (chosen, policy, root_q, child_q, false, stats)
 }
 
 /// Task #35 (Ranking-Loss-Vorlauf): entscheidet, ob das additive

@@ -906,19 +906,10 @@ fn engine_config_json() -> String {
         // Partie-RNG. Aendert Self-Play-Bytes, darum im Manifest; OnceLock-Regel
         // wie oben (Variable setzen, DANN lesen).
         "label_rng_split": crate::self_play::label_rng_split_enabled(),
-        // Code-Review 2026-09-26 #14: Neumischung der verdeckten Welt am
-        // Ausflug-Abzweig (Weg B). Gleiche Begruendung und OnceLock-Regel.
-        "excursion_reshuffle": crate::self_play::excursion_reshuffle_enabled(),
         // PREREG_entity_value_metric_validation.md par.7f: Blatt-Stichprobe der
         // Suche (k Blaetter je Partie, 0 = aus). Ungueltiger Wert -> 0 hier,
         // run_net_self_play lehnt ihn ab.
         "leaf_sample_k": crate::self_play::leaf_sample_k(),
-        // PREREG_targeted_branching.md par.7: Abzweig-Gewicht des Ausflugs
-        // (0 = Rundenprofil x Aktionszahl, Bestand; 1 = Rundenprofil x
-        // KL(Ziel || Prior)). Aendert, WELCHE Stellen der Ausflug-Korpus
-        // enthaelt, darum im Manifest; OnceLock-Regel wie oben. Als Zahl
-        // gemeldet, weil die Variable als Zahl gesetzt wird.
-        "excursion_kl_weight": u8::from(crate::self_play::excursion_kl_weight_enabled()),
         // PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der tau-Zugwahl
         // (0 = Bestand). Aendert die GESPIELTEN Zuege der Erzeugung, darum im
         // Manifest; Env-Default der Seiten ohne Spec-Feld, wie der Knopf darueber.
@@ -1246,7 +1237,7 @@ fn net_drafting_policy_states_json_batch(
             continue;
         }
         let (_chosen, policy, root_q, _child_q) = crate::self_play::net_drafting_policy(
-            &net, &state, &actions, sims, c_puct, &mut rng, false, true, 0, None, &search_config,
+            &net, &state, &actions, sims, c_puct, &mut rng, false, true, 0, &search_config,
         );
         out.push(json!({ "policy": policy, "root_q": root_q, "n_actions": actions.len() }).to_string());
     }

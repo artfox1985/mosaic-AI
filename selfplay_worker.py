@@ -119,16 +119,12 @@ def _chunk_timeout_secs(n_games: int, threads: int, sims: int, has_model: bool) 
     return max(MIN_CHUNK_TIMEOUT_SECS, waves * per_game * GAME_HANG_SAFETY_FACTOR)
 
 
-def _scale_timeout_for_followups(timeout_secs: int, leaf_sample_k: int, excursion_prob: float) -> int:
-    """Not-Deckel fuer Folgepartien im SELBEN Worker-Faden: Blatt-Stichprobe (par.7f, k Rest-Partien je
-    Hauptpartie) und Ausflug (`MOSAIC_EXCURSION_PROB`, mit dieser Wahrscheinlichkeit ein Ausflug je
-    Hauptpartie). Beide verlaengern den Chunk, der Herzschlag bleibt der primaere Kill-Trigger. Ohne die
-    Ausflug-Anhebung riss der Einpass-Ausflugs-Chunk (50 + 50) den Deckel (466 s gegen 450 s,
-    PREREG_entity_g4_experiment_plan.md par.11d Nr. 9). Ohne beide Knoepfe unveraendert."""
+def _scale_timeout_for_followups(timeout_secs: int, leaf_sample_k: int) -> int:
+    """Not-Deckel fuer Folgepartien im SELBEN Worker-Faden: die Blatt-Stichprobe (par.7f) spielt je
+    Hauptpartie k Rest-Partien. Sie verlaengern den Chunk, der Herzschlag bleibt der primaere
+    Kill-Trigger. Ohne den Knopf unveraendert."""
     if leaf_sample_k:
         timeout_secs *= 1 + leaf_sample_k
-    if excursion_prob:
-        timeout_secs = int(round(timeout_secs * (1 + excursion_prob)))
     return timeout_secs
 
 

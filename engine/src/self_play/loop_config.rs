@@ -138,42 +138,8 @@ pub(super) struct GameLoopConfig<'a> {
     /// par.7): die Kandidaten bewertet das Netz der Seite, die gerade abweicht.
     /// Ohne Gegner tragen beide Eintraege dasselbe Netz (Bestand).
     pub(super) deviate_net: Option<[&'a Net; 2]>,
-    /// Weg B (`PREREG_start_position_seeding.md` par.9f): ist DIESER Aufruf
-    /// selbst ein Ausflug? `true` NUR fuer den Ausflug-Aufruf in
-    /// `run_net_self_play` -- dann weicht die Schleife an Halbzug
-    /// [`EXCURSION_DEVIATION_MOVE`] ERZWUNGEN ab (siehe
-    /// [`excursion_deviates_here`]), unabhaengig von `MOSAIC_DEVIATE_PROB`.
-    /// `false` (alle uebrigen Aufrufer) = byte-identisches
-    /// Bestandsverhalten: der Zweig wird nie betreten, es wird keine
-    /// Zufallszahl gezogen.
-    pub(super) is_excursion: bool,
-    /// Weg B: meldet zurueck, ob die erzwungene Abweichung TATSAECHLICH
-    /// stattgefunden hat. Sie kann ausfallen -- der Vorzugs-Waechter greift
-    /// (`d.preference.is_some()`), oder `deviation_best_action` findet keinen
-    /// Kandidaten (weniger als zwei legale Aktionen, oder nach dem Ausschluss
-    /// des Suchzugs bleibt keine uebrig, par.9k). Dann spielt der Ausflug die
-    /// Abzweigstellung nur GREEDY nach; weil die Hauptpartie in den
-    /// Weg-B-Klassen ebenfalls greedy laeuft (`--tau-argmax-from-move 1`),
-    /// waere sein Ergebnis eine exakte DUBLETTE ihrer Fortsetzung. Solche
-    /// Ausfluege verwirft der Aufrufer, statt den Korpus mit Kopien zu
-    /// fuellen. `None` fuer alle Nicht-Ausflug-Aufrufe.
-    pub(super) excursion_deviated: Option<&'a std::cell::Cell<bool>>,
-    /// Weg B (`PREREG_start_position_seeding.md` par.9f): Nebenausgabe des
-    /// per gewichtetem Reservoir-Sampling gezogenen Ausflug-Kandidaten
-    /// (Cell-Muster wie `preference_hits` oben). Die Schleife BESCHREIBT die
-    /// Zelle waehrend des Samplings (siehe `EXCURSION_SEED_DISTINGUISHER`-
-    /// Kommentar), der Aufrufer LIEST sie NACH `unified_game_loop`s
-    /// Rueckkehr aus (`.take()`). `Some(cell)` NUR im Netz-Self-Play
-    /// (`play_net_self_play_game`) -- Arena-Pfade und Heuristik-Self-Play
-    /// setzen `None` und lesen die `MOSAIC_EXCURSION_*`-Knoepfe damit gar
-    /// nicht erst. Auch im Self-Play ist der Default
-    /// (`MOSAIC_EXCURSION_PROB=0`) byte-identisch zum Bestand, siehe
-    /// [`excursion_gate`]. Seit PREREG_targeted_branching.md par.7 traegt die
-    /// Zelle neben der Stellung die Policy-Diskrepanz der Abzweigstelle
-    /// ([`ExcursionBranch`]).
-    pub(super) excursion_branch: Option<&'a std::cell::Cell<Option<ExcursionBranch>>>,
     /// Klasse W (`PREREG_asymmetric_selfplay.md` par.2): `Some` NUR im
-    /// Netz-Self-Play bei `MOSAIC_DOME_DICE=1` (und nie im Ausflug, F8). `None`
+    /// Netz-Self-Play bei `MOSAIC_DOME_DICE=1`. `None`
     /// (alle uebrigen Aufrufer und Default AUS) = byte-identischer Bestand:
     /// kein Ausloeser, kein Record-Feld, keine Diagnosezeile.
     pub(super) dome_dice: Option<DomeDiceConfig<'a>>,

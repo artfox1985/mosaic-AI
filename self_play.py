@@ -57,14 +57,10 @@ RECIPE_RESERVED_ENV = {
     "MOSAIC_DEVIATE_PROB": "deviate_prob",
     "MOSAIC_DEVIATE_CANDIDATES": "deviate_candidates",
     "MOSAIC_ACTION_TEMP": "action_temp",
-    "MOSAIC_EXCURSION_PROB": "excursion_prob",
-    "MOSAIC_EXCURSION_PROFILE": "excursion_profile",
     "MOSAIC_START_SLOT_RANDOM_P": "start_slot_random_p",
     "MOSAIC_RETURN_ORDER_RANDOM_P": "return_order_random_p",
     "MOSAIC_TIE_MIRROR_P": "tie_mirror_p",
     "MOSAIC_LABEL_RNG_SPLIT": "label_rng_split",
-    "MOSAIC_EXCURSION_RESHUFFLE": "excursion_reshuffle",
-    "MOSAIC_EXCURSION_KL_WEIGHT": "excursion_kl_weight",
     # Klasse W (PREREG_asymmetric_selfplay.md par.2/par.3a).
     "MOSAIC_DOME_DICE": "dome_dice",
     "MOSAIC_DOME_DICE_SIMS": "dome_dice_sims",
@@ -189,14 +185,10 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   spec: str | None = None,
                   deviate_prob: float = 0.0,
                   deviate_candidates: int = 6, action_temp: int = 0,
-                  excursion_prob: float = 0.0,
-                  excursion_profile: str | None = None,
                   start_slot_random_p: float = 0.0,
                   return_order_random_p: float = 0.0,
                   tie_mirror_p: float | None = None,
                   label_rng_split: bool = False,
-                  excursion_reshuffle: bool = False,
-                  excursion_kl_weight: bool = False,
                   dome_dice: bool = False,
                   dome_dice_sims: int = 600,
                   dome_dice_last_round: int = 4,
@@ -213,11 +205,10 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         tau_argmax_from_move=tau_argmax_from_move, seed_positions=seed_positions,
         heuristik_variante=heuristik_variante, spec=spec,  # konvention-ok: Feldname der pyo3-Signatur
         deviate_prob=deviate_prob, deviate_candidates=deviate_candidates,
-        action_temp=action_temp, excursion_prob=excursion_prob,
-        excursion_profile=excursion_profile, start_slot_random_p=start_slot_random_p,
+        action_temp=action_temp,
+        start_slot_random_p=start_slot_random_p,
         return_order_random_p=return_order_random_p, tie_mirror_p=tie_mirror_p,
-        label_rng_split=label_rng_split, excursion_reshuffle=excursion_reshuffle,
-        excursion_kl_weight=excursion_kl_weight, dome_dice=dome_dice,
+        label_rng_split=label_rng_split, dome_dice=dome_dice,
         dome_dice_sims=dome_dice_sims, dome_dice_last_round=dome_dice_last_round,
         tau_tiebreak_q=tau_tiebreak_q,
         dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
@@ -292,11 +283,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # ohne dieses Feld waere ein fehlendes Flag ein stiller Default, und
         # S1/S3/S4 waeren im Nachhinein nicht von S2/S5 zu unterscheiden.
         "action_temp": knobs.action_temp,
-        # Weg B (par.9f): Erzeugungs-Parameter, kein Spielparameter -- gehoert
-        # ins Lauf-Manifest, nicht in models/<name>.spec.json, aus demselben
-        # Grund wie das deviate-Paar oben.
-        "excursion_prob": knobs.excursion_prob,
-        "excursion_profile": knobs.excursion_profile,
         # par.9b: Erzeugungs-Parameter wie die Paare oben -- gehoert ins
         # Lauf-Manifest, nicht in models/<name>.spec.json. Ohne dieses Feld
         # waere ein fehlendes Flag ein stiller Default, und ein v29-Korpus
@@ -312,8 +298,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # (steht im Manifest unter `mosaic_env`).
         "tie_mirror_p": knobs.tie_mirror_p,
         "label_rng_split": knobs.label_rng_split,
-        "excursion_reshuffle": knobs.excursion_reshuffle,
-        "excursion_kl_weight": knobs.excursion_kl_weight,
         # Klasse W (PREREG_asymmetric_selfplay.md par.2): Erzeugungs-Knoepfe wie die
         # Zeilen darueber; die engine_config des Chunk-Prozesses meldet dazu
         # `dome_dice`, `dome_dice_sims`, `dome_dice_source_rule` und (par.3b) die
@@ -344,7 +328,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # weitere (Rest-)Partie; der Not-Deckel (`_chunk_timeout_secs`)
     # waechst darum mit (1 + k). Der Herzschlag tickt in den Ausspielungen weiter
     # (gemeinsamer Zugzaehler), der primaere Kill-Trigger bleibt unberuehrt.
-    timeout_secs = _scale_timeout_for_followups(timeout_secs, knobs.leaf_sample_k, knobs.excursion_prob)
+    timeout_secs = _scale_timeout_for_followups(timeout_secs, knobs.leaf_sample_k)
     print(start_banner(mode, model, num_games, simulations, c_puct, add_root_noise, deterministic,
                        record_rtv, threads, chunk, per_file, timeout_secs, knobs))
 
@@ -644,26 +628,6 @@ if __name__ == "__main__":
                              "bis 0,8 bei 72, ausserhalb gekappt. In beiden Faellen werden die "
                              "Gewichte visits^(1/T); das Policy-ZIEL bleibt die "
                              "completed-Q-Verteilung. Setzt NUR MOSAIC_ACTION_TEMP.")
-    parser.add_argument("--excursion-prob", dest="excursion_prob", type=float, default=0.0,
-                        help="PREREG_start_position_seeding.md par.9f, Weg B (Ausflug): "
-                             "Wahrscheinlichkeit je Partie, dass ueberhaupt ein Ausflug entsteht "
-                             "-- eine ZWEITE, vollstaendige Partie ab einer per gewichtetem "
-                             "Reservoir gezogenen Abzweigstelle (Gewicht = Rundenprofil * "
-                             "Aktionszahl an diesem Halbzug). Die Hauptpartie laeuft von der "
-                             "Abzweigstelle unbeirrt weiter; der Ausflug liefert eigene Records "
-                             "mit eigener game_id (Suffix _x1) und kommt ZUSAETZLICH zur "
-                             "Hauptpartie, nicht statt ihr. Default 0.0 = AUS (bitidentisch: es "
-                             "wird keine einzige zusaetzliche Zufallszahl gezogen und kein "
-                             "Zustand geklont). Setzt NUR MOSAIC_EXCURSION_PROB fuer den "
-                             "Rust-Aufruf, siehe self_play.rs. Nur bei --mode network wirksam.")
-    parser.add_argument("--excursion-profile", dest="excursion_profile", type=str, default=None,
-                        help="Weg B: Rundenprofil der Abzweig-Gewichte, fuenf Kommazahlen "
-                             "(Runde 1..5, z.B. '1,0.92,0.67,0.33,0'). Default None laesst "
-                             "MOSAIC_EXCURSION_PROFILE UNGESETZT -- Rust faellt dann auf "
-                             "excursion::EXCURSION_ROUND_PROFILE_DEFAULT zurueck (dieselbe Kurve, aus "
-                             "der Verlaesslichkeit des Value-Kopfs je Runde hergeleitet, "
-                             "PREREG_geometric_envelope.md par.8.5). EIGENER Knopf, gewichtet "
-                             "NUR die Reservoir-Abzweigstelle.")
     parser.add_argument("--start-slot-random-p", dest="start_slot_random_p", type=float, default=0.0,
                         help="PREREG_start_dome_choice.md par.9b / PREREG_v29_window.md par.6b "
                              "(Startkuppel-Streuung): Wahrscheinlichkeit JE PARTIE UND JE SPIELER "
@@ -736,19 +700,6 @@ if __name__ == "__main__":
                              "einem eigenen, aus dem Partie-Seed abgeleiteten Strom statt aus dem "
                              "Partie-RNG (self_play.rs label_rng). AENDERT Self-Play-Bytes. Setzt "
                              "MOSAIC_LABEL_RNG_SPLIT=1; ohne Flag bleibt die Variable unberuehrt.")
-    parser.add_argument("--excursion-reshuffle", dest="excursion_reshuffle", action="store_true",
-                        help="Code-Review 2026-09-26 #14: am Abzweig eines Ausflugs (Weg B, "
-                             "--excursion-prob) mit dem Ausflug-RNG neu mischen, was KEINER der "
-                             "beiden Spieler kennt (self_play.rs reshuffle_hidden_world_for_"
-                             "excursion). Setzt MOSAIC_EXCURSION_RESHUFFLE=1; ohne Flag bleibt "
-                             "die Variable unberuehrt.")
-    parser.add_argument("--excursion-kl-weight", dest="excursion_kl_weight", action="store_true",
-                        help="PREREG_targeted_branching.md par.7: der Ausflug (Weg B, "
-                             "--excursion-prob) zieht seine Abzweigstelle mit Gewicht Rundenprofil "
-                             "x Policy-Diskrepanz KL(completed-Q-Ziel || Prior) statt Rundenprofil x "
-                             "Aktionszahl und schreibt `branch_kl` an den ersten Ausflug-Record. "
-                             "Setzt MOSAIC_EXCURSION_KL_WEIGHT=1; ohne Flag bleibt die Variable "
-                             "unberuehrt.")
     parser.add_argument("--dome-dice", dest="dome_dice", action="store_true",
                         help="PREREG_asymmetric_selfplay.md par.2/par.3a, Klasse W (Wuerfel-"
                              "Kuppelplatten): je Partie ist EINE Seite (Hash aus dem Partie-Seed) "
@@ -758,7 +709,7 @@ if __name__ == "__main__":
                              "(--dome-dice-sims). Die Teilschritte schreiben keine Records; neue "
                              "Record-Felder dome_dice_side, forced_domes_before, dice_trigger, "
                              "dome_dice_cost. Setzt MOSAIC_DOME_DICE=1 (ohne Flag 0). Nur --mode "
-                             "network, nicht mit --excursion-prob > 0 (F8).")
+                             "network.")
     parser.add_argument("--dome-dice-sims", dest="dome_dice_sims", type=int, default=600,
                         help="Klasse W: Sim-Budget der Platzsuche des erzwungenen Plattenzugs "
                              "(Prereg par.2: 600). Setzt MOSAIC_DOME_DICE_SIMS; wirkt nur mit "
@@ -844,14 +795,10 @@ if __name__ == "__main__":
         deviate_prob=args.deviate_prob,
         deviate_candidates=args.deviate_candidates,
         action_temp=args.action_temp,
-        excursion_prob=args.excursion_prob,
-        excursion_profile=args.excursion_profile,
         start_slot_random_p=args.start_slot_random_p,
         return_order_random_p=args.return_order_random_p,
         tie_mirror_p=args.tie_mirror_p,
         label_rng_split=args.label_rng_split,
-        excursion_reshuffle=args.excursion_reshuffle,
-        excursion_kl_weight=args.excursion_kl_weight,
         dome_dice=args.dome_dice,
         dome_dice_sims=args.dome_dice_sims,
         dome_dice_last_round=args.dome_dice_last_round,

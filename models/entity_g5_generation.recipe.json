@@ -13,8 +13,7 @@
     "tau_argmax_from_move": 1,
     "start_slot_random_p": 0.15,
     "tie_mirror_p": 0.5,
-    "label_rng_split": true,
-    "excursion_reshuffle": true
+    "label_rng_split": true
   },
   "env": {
     "MOSAIC_STACK_DRAW_RESEARCH": "1",
@@ -33,7 +32,6 @@
       "games": 18000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 0,
@@ -55,7 +53,6 @@
       "dome_dice_place_eps": 0.02,
       "dome_dice_prior_temp": 2.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 1,
@@ -76,7 +73,6 @@
       "games": 5000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 0,
@@ -93,7 +89,6 @@
       "games": 50,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 0,
@@ -118,7 +113,6 @@
       "dome_dice_place_eps": 0.02,
       "dome_dice_prior_temp": 2.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 1,
@@ -142,7 +136,6 @@
       "games": 50,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 0,
@@ -162,7 +155,6 @@
       "games": 18000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 0,
@@ -184,7 +176,6 @@
       "dome_dice_place_eps": 0.02,
       "dome_dice_prior_temp": 2.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 1,
@@ -205,7 +196,6 @@
       "games": 5000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
         "dome_dice": 0,

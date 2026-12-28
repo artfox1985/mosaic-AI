@@ -237,9 +237,9 @@ pub(crate) fn choose_return_order(
 //      [`RETURN_ORDER_SEED_DISTINGUISHER`]) -- Begruendung dort.
 
 /// Stromindex der Rueckgabe-Streuung (`PREREG_search_rng_split.md`-Muster).
-/// EIGENER Wert, weder [`DEVIATE_SEED_DISTINGUISHER`] noch
-/// [`EXCURSION_SEED_DISTINGUISHER`]: alle drei ziehen mit demselben Zaehler
-/// (`move_number`), ein geteilter Distinguisher wuerde ihre Zuege koppeln.
+/// EIGENER Wert, nicht [`DEVIATE_SEED_DISTINGUISHER`]: beide ziehen mit
+/// demselben Zaehler (`move_number`), ein geteilter Distinguisher wuerde ihre
+/// Zuege koppeln.
 ///
 /// WARUM DIESER WEG UND NICHT DER PARTIE-RNG (der Bau-Entscheid, par.11 laesst
 /// beides zu): `unified_game_loop`s eigene Doku legt fest, dass der Partie-RNG
@@ -290,8 +290,7 @@ pub(crate) struct ReturnOrderRandom<'a> {
     /// Runde dieses Halbzugs (`game.state.round_number`, 1-basiert). Gestreut
     /// wird nur im Fenster aus par.11b, siehe [`return_order_round_allowed`].
     pub(super) round_number: u32,
-    /// Nebenausgabe an den Record-Bau (`Cell`-Muster wie `preference_hits` und
-    /// `excursion_deviated`): `true`, sobald die Muenze GEFALLEN ist -- nicht
+    /// Nebenausgabe an den Record-Bau (`Cell`-Muster wie `preference_hits`): `true`, sobald die Muenze GEFALLEN ist -- nicht
     /// erst, wenn die gezogene Permutation von der Ziehreihenfolge abweicht.
     /// Markiert wird die BEHANDLUNG, nicht ihr Ergebnis; eine Ziehung darf die
     /// Ziehreihenfolge treffen, genau wie die Startslot-Ziehung den
@@ -359,7 +358,7 @@ pub(super) const RETURN_ORDER_MIN_REST: usize = 3;
 ///
 /// **UND HIER STEHT DIE SPERRE zu par.11b Punkt 2/3** ("einmal je Partie,
 /// Gelegenheit per gleichgewichtetem Reservoir"): das ist im Rueckgabe-Pfad
-/// mit einem Reservoir NICHT erreichbar. Das Reservoir des Ausflugs
+/// mit einem Reservoir NICHT erreichbar. Das Reservoir des (entfernten) Ausflugs
 /// funktioniert, weil sein Kandidat ein ZUSTANDS-KLON ist
 /// (`cell.set(Some(game.state.clone()))`) und erst NACH der Partie verbraucht
 /// wird -- ein spaeterer Kandidat darf den frueheren kostenlos verdraengen,

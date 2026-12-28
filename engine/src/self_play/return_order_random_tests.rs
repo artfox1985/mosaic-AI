@@ -166,9 +166,8 @@ fn p_one_shuffles_the_whole_rest_without_a_cap() {
             "nur {} verschiedene Reihenfolgen aus 48 Seeds -- das ist keine Streuung",
             distinct.len()
         );
-        // Der eigene Stromindex darf nicht mit Weg B und Weg C kollidieren.
+        // Der eigene Stromindex darf nicht mit Weg C kollidieren.
         assert_ne!(RETURN_ORDER_SEED_DISTINGUISHER, DEVIATE_SEED_DISTINGUISHER);
-        assert_ne!(RETURN_ORDER_SEED_DISTINGUISHER, EXCURSION_SEED_DISTINGUISHER);
     }
 }
 

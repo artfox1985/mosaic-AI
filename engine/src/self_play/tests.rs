@@ -409,9 +409,6 @@ fn unified_loop_starts_from_seeded_state_and_terminates() {
             players: [player, player],
             start_state: Some(state),
             deviate_net: None,
-            excursion_branch: None,
-            is_excursion: false,
-            excursion_deviated: None,
             dome_dice: None,
         };
         match unified_game_loop(vec![], ["A".into(), "B".into()], 0, &mut r, cfg) {
@@ -464,9 +461,6 @@ fn heuristic_summary_game(seed: u64, max_steps: u32, hang_alarm_secs: u64) -> Va
         players: [player, player],
         start_state: None,
         deviate_net: None,
-        excursion_branch: None,
-        is_excursion: false,
-        excursion_deviated: None,
         dome_dice: None,
     };
     let mut rng = StdRng::seed_from_u64(seed);
@@ -548,9 +542,6 @@ fn selfplay_records_carry_abort_reason_only_when_aborted() {
             players: [player, player],
             start_state: None,
             deviate_net: None,
-            excursion_branch: None,
-            is_excursion: false,
-            excursion_deviated: None,
             dome_dice: None,
         };
         let ids = sample_valid_scoring_ids(3, &mut r);
@@ -1057,10 +1048,10 @@ fn self_play_records_stop_and_choice_with_gate() {
         if !ok || game.state.phase != Phase::Drafting {
             continue;
         }
-        let (records, _excursion, _deviated) = play_net_self_play_game(
+        let records = play_net_self_play_game(
             &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["A".into(), "B".into()], 0, "k2_records",
             &mut rng, false, true, false, None, None, 0, seed, Some(game.state.clone()),
-            crate::net_mcts::SearchConfig::from_env(), false,
+            crate::net_mcts::SearchConfig::from_env(),
         );
         let mut saw_stop = false;
         for r in &records {
@@ -1136,7 +1127,7 @@ fn net_parity_hash(net: &Net) -> u64 {
         let mut rng = StdRng::seed_from_u64(seed);
         let ids = sample_valid_scoring_ids(3, &mut rng);
         let names = ["Netz".to_string(), "Netz".to_string()];
-        let (records, _excursion, _deviated) = play_net_self_play_game(
+        let records = play_net_self_play_game(
             net,
             NET_PARITY_SIMS,
             crate::net_mcts::DEFAULT_C_PUCT,
@@ -1154,7 +1145,6 @@ fn net_parity_hash(net: &Net) -> u64 {
             seed,  // game_seed
             None,  // start_state
             crate::net_mcts::SearchConfig::from_env(),
-            false, // excursion_run (Weg B, par.9f) -- keine Ausflug-Partie
         );
         assert!(
             !records.is_empty(),
@@ -2077,27 +2067,12 @@ fn deviation_is_off_by_default_and_draws_no_random_number() {
         );
     }
 
-    // Auftrags-Test (1), STRUKTUR-Haelfte fuer BEIDE Wege zusammen: bei
-    // Default-AUS betritt die Spielschleife keinen der beiden
-    // Abweichungs-Zweige, es kann also gar keine zusaetzliche Zufallszahl
-    // gezogen werden. Geprueft an genau den Praedikaten, die die Schleife
-    // auswertet (`deviate_stream` in `unified_game_loop` ist ein
-    // `if excursion_deviates_here(..) {..} else if deviate_at == Some(..) {..}
-    // else { None }`), nicht an einer Kopie davon.
+    // Auftrags-Test (1), STRUKTUR-Haelfte: bei Default-AUS betritt die
+    // Spielschleife den Abweichungs-Zweig nicht, es kann also gar keine
+    // zusaetzliche Zufallszahl gezogen werden. Geprueft an genau dem Praedikat,
+    // das die Schleife auswertet (`deviate_at == Some(..)` in
+    // `unified_game_loop`), nicht an einer Kopie davon.
     {
-        // Weg B: `is_excursion` ist nur im Ausflug-Aufruf `true`, und ein
-        // Ausflug entsteht nur bei `MOSAIC_EXCURSION_PROB > 0`.
-        for move_number in [1u64, 2, 7, 42, 200] {
-            assert!(
-                !excursion_deviates_here(false, move_number),
-                "move_number={move_number}: ohne Ausflug darf nie erzwungen abgewichen werden"
-            );
-        }
-        assert_eq!(
-            excursion_tau_argmax_override(false),
-            None,
-            "ohne Ausflug bleibt der globale Umschaltpunkt allein zustaendig"
-        );
         // Weg C: `deviation_site` liefert bei Default-AUS `None`, und
         // `None == Some(..)` ist immer falsch -- der Vergleich der Schleife
         // kann bei keiner Runde und keinem Index anschlagen.
@@ -2322,7 +2297,7 @@ fn deviation_redraw_index_is_deterministic_larger_and_geometric() {
 fn deviation_field_writes_redraws_only_when_set() {
     let mut dev = DeviationSite {
         source: "wegc",
-        site: BranchSite { move_number: 17, round: 2, round_index: 5 },
+        site: MoveSite { move_number: 17, round: 2, round_index: 5 },
         player: 1,
         record_index: 3,
         redraws: None,
@@ -2514,9 +2489,7 @@ fn deviation_best_action_never_returns_the_excluded_search_move() {
     }
 
     // par.9k, andere Seite derselben Aenderung: bleibt nach dem Ausschluss
-    // KEINE Aktion uebrig, gibt es keine Abweichung (`None`). Der Aufrufer
-    // verwirft den Ausflug dann ueber den Dubletten-Waechter in
-    // `run_net_self_play`, statt eine Kopie der Hauptpartie zu erzeugen.
+    // KEINE Aktion uebrig, gibt es keine Abweichung (`None`).
     {
         // Fixture des Hosts (`net`, `state`, `actions`, `player`) wird mitbenutzt.
         let mut rng = StdRng::seed_from_u64(4242);
@@ -2542,380 +2515,31 @@ fn deviation_best_action_never_returns_the_excluded_search_move() {
                 &mut rng
             ),
             None,
-            "leerer Pool nach Ausschluss -> None (Dubletten-Waechter uebernimmt)"
+            "leerer Pool nach Ausschluss -> None"
         );
     }
 }
 
-// ── Weg B: Ausflug-Reservoir (PREREG_start_position_seeding.md par.9f) ──
+// ── PREREG_targeted_branching.md par.7: Policy-Diskrepanz ──
 
-/// Test (1) der Auftragsliste, DEFAULT-AUS-Haelfte: bei ungesetzten
-/// Env-Vars ist der Ausflug aus, und dann wird KEINE einzige Zufallszahl
-/// gezogen und KEIN Zustand geklont. Der zweite Teil ist strukturell und
-/// nicht nur statistisch geprueft (gleiches Muster wie `deviation_is_
-/// off_by_default_and_draws_no_random_number` oben): `excursion_gate`
-/// steigt bei `prob <= 0.0` VOR dem `StdRng`-Aufbau aus, und
-/// `excursion_active` in `unified_game_loop` verknuepft `cfg.excursion_
-/// branch.is_some()` per kurzschliessendem `&&` MIT `excursion_gate` --
-/// ist Letzteres `false`, wird der komplette Reservoir-Block (inkl.
-/// `game.state.clone()`) im Loop-Koerper gar nicht erst betreten (siehe
-/// dortiger `if excursion_active && ...`-Guard). Ohne Netz pruefbar,
-/// deshalb kein `#[ignore]`.
+/// Das Abweichungsfeld (K3, `PREREG_entity_deviation_excursion_benefit.md`
+/// par.9): `rel` ist -1 vor dem abweichenden Record, 0 an ihm, +1 danach; die
+/// Stelle steht auf jedem Record gleich.
 #[test]
-fn excursion_is_off_by_default_and_gate_draws_no_random_number() {
-    assert_eq!(
-        excursion_prob(),
-        0.0,
-        "MOSAIC_EXCURSION_PROB muss ungesetzt 0.0 (= AUS) sein"
-    );
-    for seed in 0..5_000u64 {
-        assert!(
-            !excursion_gate(seed),
-            "Seed {seed}: bei Default-AUS darf kein Ausflug-Gate durchgehen"
-        );
-    }
-}
-
-/// Test (2) der Auftragsliste: das gewichtete Reservoir zieht bei
-/// GLEICHEN Gewichten uniform. Deterministisch mit festem Seed pruefbar
-/// (der Trial-Index IST der Seed, der Testlauf ist damit reproduzierbar)
-/// -- die Uniformitaet selbst ist eine Verteilungsaussage und deshalb
-/// nur ueber viele unabhaengige Ziehungen zeigbar, gleiches Prinzip wie
-/// `deviation_round_follows_the_measured_round_mass` oben (Block
-/// "Abweichungsrate").
-/// Dazu, als Block: Runde 5 hat im Default-Profil Gewicht 0 und wird nie gezogen.
-#[test]
-fn reservoir_step_is_uniform_at_equal_weights() {
-    let n_items = 5usize;
-    let n_trials = 60_000u64;
-    let mut wins = vec![0u64; n_items];
-    for trial in 0..n_trials {
-        let mut rng = StdRng::seed_from_u64(trial);
-        let mut sum = 0.0f64;
-        let mut winner = 0usize;
-        for i in 0..n_items {
-            let (accept, new_sum) = reservoir_step(sum, 1.0, &mut rng);
-            sum = new_sum;
-            if accept {
-                winner = i;
-            }
-        }
-        wins[winner] += 1;
-    }
-    let expected = n_trials as f64 / n_items as f64;
-    for (i, &w) in wins.iter().enumerate() {
-        let rel_dev = (w as f64 - expected).abs() / expected;
-        assert!(
-            rel_dev < 0.05,
-            "Position {i}: {w} Treffer, erwartet ~{expected:.0} (Abweichung {:.1}%) -- \
-             das Reservoir zieht bei gleichen Gewichten nicht uniform",
-            rel_dev * 100.0
-        );
-    }
-
-    // Test (3) der Auftragsliste: das Rundenprofil wirkt -- Runde 5 hat im
-    // Default-Profil Gewicht 0 und wird deshalb NIE gezogen. Strukturell
-    // geprueft (nicht nur statistisch, gleiches Prinzip wie Test 1):
-    // `reservoir_step` nimmt bei `w <= 0.0` den Fruehausstieg VOR dem
-    // `rng.random`-Aufruf, ein Gewicht-0-Kandidat kann also gar nicht
-    // gewinnen, unabhaengig vom RNG-Zustand -- und die Gewichtsumme bleibt
-    // unveraendert (sonst wuerde ein spaeterer Kandidat falsch normiert).
-    {
-        let profile = EXCURSION_ROUND_PROFILE_DEFAULT;
-        // Faktor (Aktionszahl) ist hier beliebig > 0 -- das Gewicht ist ein
-        // PRODUKT, und Rundenprofil 0 macht es unabhaengig davon 0.
-        let w_round5 = round_profile_weight(&profile, 5) * 40.0;
-        assert_eq!(
-            w_round5, 0.0,
-            "Default-Profil muss Runde 5 Gewicht 0 geben (par.4.1)"
-        );
-        for seed in 0..2_000u64 {
-            let mut rng = StdRng::seed_from_u64(seed);
-            // Ein vorheriger positiver Kandidat, damit die Gewichtsumme beim
-            // Runde-5-Schritt nicht selbst 0 ist (sonst waere "nie
-            // akzeptiert" trivial durch 0/0 statt durch den Guard).
-            let (_, sum_before) = reservoir_step(0.0, 3.0, &mut rng);
-            let (accept, sum_after) = reservoir_step(sum_before, w_round5, &mut rng);
-            assert!(
-                !accept,
-                "Seed {seed}: Runde-5-Gewicht 0 darf nie akzeptiert werden"
-            );
-            assert_eq!(
-                sum_after, sum_before,
-                "Seed {seed}: ein Gewicht-0-Kandidat darf die Gewichtsumme nicht veraendern"
-            );
-        }
-    }
-}
-
-// ── PREREG_targeted_branching.md par.7: Abzweig nach der Policy-Diskrepanz ──
-
-/// (a) Knopf aus: `excursion_branch_weight` liefert BITGLEICH den
-/// Bestandsausdruck `round_profile_weight(..) * actions.len() as f64`, egal was
-/// als Diskrepanz hereinkommt -- die Default-Byte-Identitaet des Reservoirs
-/// haengt genau daran. Dazu: ungesetzt ist der Knopf aus, und nur 0/1 sind
-/// gueltige Werte.
-/// Dazu, als Block: Knopf an, Gewicht = Rundenprofil * KL.
-#[test]
-fn excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit() {
-    assert!(
-        !excursion_kl_weight_enabled(),
-        "MOSAIC_EXCURSION_KL_WEIGHT muss ungesetzt AUS sein"
-    );
-    assert_eq!(sanitize_excursion_kl_weight(0.0), Some(false));
-    assert_eq!(sanitize_excursion_kl_weight(1.0), Some(true));
-    assert_eq!(sanitize_excursion_kl_weight(0.5), None);
-    assert_eq!(sanitize_excursion_kl_weight(2.0), None);
-    assert_eq!(sanitize_excursion_kl_weight(f64::NAN), None);
-
-    let profiles = [EXCURSION_ROUND_PROFILE_DEFAULT, [0.3, 1.7, 0.05, 2.5, 0.9]];
-    for profile in &profiles {
-        for round in 1..=5u32 {
-            for n_actions in [1usize, 2, 7, 38, 113] {
-                let legacy = round_profile_weight(profile, round) * n_actions as f64;
-                for kl in [None, Some(0.0), Some(0.37), Some(f64::NAN)] {
-                    let w = excursion_branch_weight(profile, round, n_actions, false, kl);
-                    assert_eq!(
-                        w.to_bits(),
-                        legacy.to_bits(),
-                        "Knopf aus: Gewicht muss bitgleich zum Bestand sein \
-                         (Runde {round}, n={n_actions}, kl={kl:?})"
-                    );
-                }
-            }
-        }
-    }
-
-    // (c) Knopf an: Gewicht = Rundenprofil * KL, also proportional zu KL und
-    // unabhaengig von der Aktionszahl; Runde 5 bleibt im Default-Profil
-    // Gewicht 0 (und wird damit nie gezogen, siehe
-    // dem Reservoir-Test `reservoir_step_is_uniform_at_equal_weights`); ohne Diskrepanz
-    // oder bei KL <= 0 / nicht endlich Gewicht 0.
-    {
-        let profile = EXCURSION_ROUND_PROFILE_DEFAULT;
-        for round in 1..=4u32 {
-            let p = round_profile_weight(&profile, round);
-            assert!(p > 0.0, "Default-Profil Runde {round} muss > 0 sein");
-            let w1 = excursion_branch_weight(&profile, round, 10, true, Some(0.2));
-            let w2 = excursion_branch_weight(&profile, round, 10, true, Some(0.4));
-            assert!((w1 - p * 0.2).abs() < 1e-15, "Runde {round}: {w1} statt {}", p * 0.2);
-            assert!((w2 / w1 - 2.0).abs() < 1e-12, "Runde {round}: nicht proportional zu KL");
-            // Aktionszahl faellt weg.
-            let w_many = excursion_branch_weight(&profile, round, 90, true, Some(0.2));
-            assert_eq!(w_many.to_bits(), w1.to_bits(), "Runde {round}: Aktionszahl darf nicht wirken");
-            for bad in [None, Some(0.0), Some(-0.1), Some(f64::NAN), Some(f64::INFINITY)] {
-                assert_eq!(
-                    excursion_branch_weight(&profile, round, 10, true, bad),
-                    0.0,
-                    "Runde {round}: ungueltige Diskrepanz {bad:?} muss Gewicht 0 geben"
-                );
-            }
-        }
-        assert_eq!(
-            excursion_branch_weight(&profile, 5, 10, true, Some(3.0)),
-            0.0,
-            "Runde 5 muss auch mit Knopf 1 Gewicht 0 haben"
-        );
-    }
-}
-
-/// (b) KL-Funktion: identische Verteilungen -> 0; Handwert
-/// `KL([0,5; 0,5] || [0,25; 0,75]) = 0,5*ln 2 + 0,5*ln(2/3) = 0,5*ln(4/3)`;
-/// unnormierte Eingaben werden normiert; weniger als zwei IDs -> `None`
-/// (wie das Vortest-Werkzeug); Nullmasse im Ziel traegt nichts bei, Null im
-/// Prior wird per Epsilon abgefangen (endlich, >= 0).
-/// Dazu, als Block: Zusammenfassen nach Aktions-ID an einem echten Zustand.
-#[test]
-fn policy_kl_is_zero_for_identical_and_matches_a_hand_value() {
-    let same = [(0.2, 0.2), (0.5, 0.5), (0.3, 0.3)];
-    let kl_same = policy_kl_from_grouped(&same).expect("drei IDs -> Some");
-    assert!(kl_same.abs() < 1e-15, "identische Verteilungen muessen KL 0 haben, ist {kl_same}");
-
-    let hand = 0.5 * (4.0f64 / 3.0).ln();
-    let kl = policy_kl_from_grouped(&[(0.5, 0.25), (0.5, 0.75)]).expect("zwei IDs -> Some");
-    assert!((kl - hand).abs() < 1e-12, "Handwert {hand}, gerechnet {kl}");
-    // Normierung: dieselben Verhaeltnisse unnormiert.
-    let kl_scaled = policy_kl_from_grouped(&[(3.0, 1.0), (3.0, 3.0)]).unwrap();
-    assert!((kl_scaled - hand).abs() < 1e-12, "unnormiert {kl_scaled} statt {hand}");
-
-    assert_eq!(policy_kl_from_grouped(&[(1.0, 1.0)]), None, "eine ID -> None");
-    assert_eq!(policy_kl_from_grouped(&[]), None);
-    assert_eq!(policy_kl_from_grouped(&[(0.0, 0.5), (0.0, 0.5)]), None, "Zielsumme 0 -> None");
-
-    // Ziel-Masse 0 traegt nichts bei: KL([1;0] || [0,5;0,5]) = ln 2.
-    let kl_zero_t = policy_kl_from_grouped(&[(1.0, 0.5), (0.0, 0.5)]).unwrap();
-    assert!((kl_zero_t - 2.0f64.ln()).abs() < 1e-12);
-    // Prior 0 bei positivem Ziel: Epsilon statt ln(0) -> endlich und gross.
-    let kl_zero_p = policy_kl_from_grouped(&[(0.5, 1.0), (0.5, 0.0)]).unwrap();
-    assert!(kl_zero_p.is_finite() && kl_zero_p > 10.0, "Epsilon-Fall: {kl_zero_p}");
-
-    // (b, Fortsetzung) Zusammenfassen nach Aktions-ID an einem echten Zustand:
-    // Ziel und Prior proportional zueinander -> KL 0; Paarung, die nicht
-    // passt (Laenge oder Aktion je Index), -> `None`.
-    {
-        let mut rng = StdRng::seed_from_u64(20260927);
-        let mut state = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-        for p in state.players.iter_mut() {
-            p.start_tile_pending = false;
-        }
-        let actions = drafting_actions(&state);
-        let n_ids: std::collections::BTreeSet<usize> =
-            actions.iter().map(|a| action_to_id_direct(&state, a)).collect();
-        assert!(n_ids.len() >= 2, "Startzustand braucht >= 2 Aktions-IDs fuer diesen Test");
-
-        let policy: Vec<(Action, f64)> = actions.iter().map(|a| (a.clone(), 1.0)).collect();
-        let prior: Vec<(Action, f64)> = actions.iter().map(|a| (a.clone(), 0.25)).collect();
-        let kl = policy_kl_by_id(&state, &policy, &prior).expect("gepaart -> Some");
-        assert!(kl.abs() < 1e-12, "proportionale Verteilungen je ID -> KL 0, ist {kl}");
-
-        assert_eq!(policy_kl_by_id(&state, &policy, &prior[1..]), None, "Laenge weicht ab");
-        let mut swapped = prior.clone();
-        swapped.swap(0, 1);
-        if swapped[0].0 != prior[0].0 {
-            assert_eq!(policy_kl_by_id(&state, &policy, &swapped), None, "Aktion je Index weicht ab");
-        }
-        assert_eq!(policy_kl_by_id(&state, &[], &[]), None);
-    }
-}
-
-/// Record-Feld `branch_kl`: nur bei `Some`, nur am ersten Record; bei
-/// `None` bleiben die Records byte-gleich.
-/// Dazu, je als Block: das Abweichungsfeld (`rel` -1/0/+1) und die Abzweig-Marke auf jedem Ausflugs-Record.
-#[test]
-fn branch_kl_is_stamped_only_on_the_first_record_and_only_when_set() {
-    let before = vec![json!({"a": 1}), json!({"b": 2})];
-    let mut off = before.clone();
-    stamp_branch_kl(&mut off, None);
-    assert_eq!(off, before, "None muss die Records byte-gleich lassen");
-
-    let mut on = before.clone();
-    stamp_branch_kl(&mut on, Some(0.125));
-    assert_eq!(on[0].get("branch_kl"), Some(&json!(0.125)));
-    assert!(on[1].get("branch_kl").is_none(), "nur der Abzweig-Record traegt das Feld");
-
-    let mut empty: Vec<Value> = Vec::new();
-    stamp_branch_kl(&mut empty, Some(1.0));
-    assert!(empty.is_empty());
-
-    // K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): `rel` ist -1
-    // vor dem abweichenden Record, 0 an ihm, +1 danach; die Stelle steht auf
-    // jedem Record gleich.
-    {
-        let dev = DeviationSite {
-            source: "wegc",
-            site: BranchSite { move_number: 17, round: 2, round_index: 5 },
-            player: 1,
-            record_index: 3,
-            redraws: None,
-        };
-        let rels: Vec<i64> = (0..6).map(|i| deviation_field(&dev, i)["rel"].as_i64().unwrap()).collect();
-        assert_eq!(rels, vec![-1, -1, -1, 0, 1, 1]);
-        let v = deviation_field(&dev, 0);
-        assert_eq!(v["source"], "wegc");
-        assert_eq!(v["move"], 17);
-        assert_eq!(v["round"], 2);
-        assert_eq!(v["index"], 5);
-        assert_eq!(v["player"], 1);
-    }
-
-    // K3 (par.9): `excursion_branch` landet auf JEDEM Ausflugs-Record.
-    {
-        let mut steps = vec![json!({"a": 1}), json!({"b": 2}), json!({"c": 3})];
-        let site = BranchSite { move_number: 9, round: 1, round_index: 9 };
-        stamp_excursion_branch(&mut steps, "g42", site);
-        for s in &steps {
-            assert_eq!(s["excursion_branch"], json!({"main_game_id": "g42", "move": 9, "round": 1, "index": 9}));
-        }
-        let mut empty: Vec<Value> = Vec::new();
-        stamp_excursion_branch(&mut empty, "g42", site);
-        assert!(empty.is_empty());
-    }
-}
-
-/// Auftrags-Test (5): der Ausflug weicht an seinem ERSTEN Halbzug ab und
-/// spielt danach argmax.
-///
-/// Geprueft an genau den beiden Funktionen, die die Schleife und
-/// `play_net_self_play_game` auswerten -- `excursion_deviates_here` (der
-/// erste Zweig von `deviate_stream` in `unified_game_loop`) und
-/// `excursion_tau_argmax_override` (die Quelle von
-/// `NetSelfPlayAgent::tau_argmax_override`) --, kombiniert mit der
-/// woertlichen Guard-Bedingung aus `net_drafting_policy`
-/// (`is_some_and(|n| move_number >= n)`). Ohne Netz und ohne Partie
-/// pruefbar, gleiches Prinzip wie der abgeloeste Test dieser Stelle.
-///
-/// "Relativ zu seinem eigenen Start" bedeutet konkret: `move_number`
-/// beginnt bei JEDEM `unified_game_loop`-Aufruf bei 1, auch mit
-/// `start_state` (`GameLoopConfig::deviate_net`-Doku) -- der erste
-/// Halbzug des Ausflugs ist also `move_number == 1`.
-#[test]
-fn excursion_deviates_once_at_its_first_move_and_then_plays_argmax() {
-    assert_eq!(
-        crate::net_mcts::tau_argmax_from_move(),
-        None,
-        "Testumgebung: MOSAIC_TAU_ARGMAX_FROM_MOVE muss ungesetzt sein"
-    );
-    // (a) GENAU EINE erzwungene Abweichung, und zwar am ersten Halbzug.
-    assert!(
-        excursion_deviates_here(true, 1),
-        "der Ausflug muss an seinem ersten Halbzug abweichen"
-    );
-    for move_number in [2u64, 3, 12, 13, 200] {
-        assert!(
-            !excursion_deviates_here(true, move_number),
-            "move_number={move_number}: der Ausflug weicht nur EINMAL ab"
-        );
-    }
-    // (b) Ab genau diesem Halbzug argmax statt Sampling -- also auch
-    // schon AN ihm; die Abweichung ersetzt dort ohnehin die gespielte
-    // Aktion, gesampelt wird ab da nirgends mehr.
-    let excursion_override = excursion_tau_argmax_override(true);
-    assert_eq!(excursion_override, Some(1), "Ausflug schaltet ab Halbzug 1");
-    for move_number in [1u64, 2, 12, 200] {
-        let argmax = excursion_override
-            .or_else(crate::net_mcts::tau_argmax_from_move)
-            .is_some_and(|n| move_number as usize >= n);
-        assert!(
-            argmax,
-            "move_number={move_number}: der Ausflug muss ab seinem ersten \
-             Halbzug greedy spielen (unverzerrtes Wertziel, par.9a/par.17)"
-        );
-    }
-    // (c) Hauptpartie: kein Override, keine erzwungene Abweichung --
-    // byte-identisches Bestandsverhalten fuer alle Aufrufer ausser dem
-    // Ausflug (der globale Schwellenwert ist hier ungesetzt).
-    let main_override = excursion_tau_argmax_override(false);
-    assert_eq!(main_override, None);
-    for move_number in [1u64, 12, 200] {
-        let argmax = main_override
-            .or_else(crate::net_mcts::tau_argmax_from_move)
-            .is_some_and(|n| move_number as usize >= n);
-        assert!(
-            !argmax,
-            "move_number={move_number}: ohne Override und ohne globalen \
-             Schwellenwert darf nie argmax erzwungen werden"
-        );
-    }
-}
-
-/// Die beiden Ausflug-Zufallsstroeme duerfen sich nicht ueberschneiden:
-/// der erzwungenen Abweichung ist im Ausflug-Strom ein EIGENER Zaehler
-/// reserviert (`EXCURSION_DEVIATION_COUNTER`), sonst zoege sie aus
-/// bit-gleichem Seed wie der Reservoir-Zug desselben Halbzugs
-/// (Zaehler = `move_number`, und der erzwungene Halbzug ist die 1).
-#[test]
-fn excursion_seed_counters_do_not_collide() {
-    assert_ne!(EXCURSION_DEVIATION_COUNTER, EXCURSION_GAME_SEED_COUNTER);
-    assert!(
-        EXCURSION_DEVIATION_COUNTER > 100_000,
-        "der Zaehler der Reservoir-Zuege ist `move_number` -- der reservierte \
-         Wert muss weit ausserhalb realistischer Halbzugzahlen liegen"
-    );
-    let seed = 4711u64 ^ EXCURSION_SEED_DISTINGUISHER;
-    assert_ne!(
-        crate::net_mcts::derive_search_seed(seed, EXCURSION_DEVIATION_COUNTER),
-        crate::net_mcts::derive_search_seed(seed, EXCURSION_DEVIATION_MOVE),
-    );
-    // Und Weg B und Weg C ziehen ohnehin aus verschiedenen Stroemen.
-    assert_ne!(EXCURSION_SEED_DISTINGUISHER, DEVIATE_SEED_DISTINGUISHER);
+fn deviation_field_marks_position_relative_to_the_deviating_record() {
+    let dev = DeviationSite {
+        source: "wegc",
+        site: MoveSite { move_number: 17, round: 2, round_index: 5 },
+        player: 1,
+        record_index: 3,
+        redraws: None,
+    };
+    let rels: Vec<i64> = (0..6).map(|i| deviation_field(&dev, i)["rel"].as_i64().unwrap()).collect();
+    assert_eq!(rels, vec![-1, -1, -1, 0, 1, 1]);
+    let v = deviation_field(&dev, 0);
+    assert_eq!(v["source"], "wegc");
+    assert_eq!(v["move"], 17);
+    assert_eq!(v["round"], 2);
+    assert_eq!(v["index"], 5);
+    assert_eq!(v["player"], 1);
 }

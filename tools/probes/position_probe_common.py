@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Gemeinsame Bausteine der Stellungs-Sonden `excursion_move_choice.py` und `foreign_position_baseline.py`.
+"""Gemeinsame Bausteine der Stellungs-Sonden (`foreign_position_baseline.py`).
 
-Beide Sonden fragen an gespeicherten EXAKTEN Zustaenden: Referenzsuche, Netzurteil, Folgezustand einer Aktion.
+Die Sonden fragen an gespeicherten EXAKTEN Zustaenden: Referenzsuche, Netzurteil, Folgezustand einer Aktion.
 Die Engine-Einstiege, die sie brauchen (alle in `engine/src/lib.rs`):
 
 - `net_search_root_report_states_json_batch(states, model, sims, c_puct, seeds, spec, threads)`: Wurzelbericht

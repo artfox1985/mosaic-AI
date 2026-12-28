@@ -140,23 +140,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
     // Neuziehen der Weg-C-Stelle an Zweierwahlen (`MOSAIC_DEVIATE_MIN_LEGAL`,
     // `PREREG_deviation_diversity_rebuild.md` par.3): Zahl der Verwerfungen.
     let mut deviate_redraws: u32 = 0;
-    // Weg B (`PREREG_start_position_seeding.md` par.9f): ob DIESE Partie
-    // ueberhaupt einen Ausflug-Kandidaten sammelt. Nur der Netz-Self-Play
-    // setzt `excursion_branch`; bei `None` wird `excursion_gate` gar nicht
-    // erst aufgerufen (kurzschliessendes `&&`), und bei Default-AUS
-    // (`MOSAIC_EXCURSION_PROB=0`) liefert `excursion_gate` `false` OHNE eine
-    // einzige Zufallszahl zu ziehen -- exakt dasselbe Muster wie `deviate_at`
-    // oben.
-    let excursion_active: bool = cfg.excursion_branch.is_some() && excursion_gate(cfg.game_seed);
-    let excursion_profile: [f64; 5] = excursion_profile_env();
-    // PREREG_targeted_branching.md par.7: Abzweig-Gewicht nach der
-    // Policy-Diskrepanz statt nach der Aktionszahl (Default aus = Bestand).
-    let excursion_kl_mode: bool = excursion_kl_weight_enabled();
-    // Laufende Gewichtsumme des gewichteten Reservoir-Samplings (Reservoir-
-    // Groesse 1): `S += w_i`, mit Wahrscheinlichkeit `w_i / S` ersetzt der
-    // aktuelle Halbzug den bisherigen Kandidaten (siehe Modulkommentar vor
-    // `EXCURSION_SEED_DISTINGUISHER`).
-    let mut reservoir_weight_sum: f64 = 0.0;
     // K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): die WIRKLICH
     // gespielte Abweichung dieser Partie (hoechstens eine je Schleifenaufruf),
     // `None` = keine, dann auch kein Record-Feld (Bestand bytegleich).
@@ -365,54 +348,24 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     // wird NICHT abgewichen; die Partie hat dann keine Abweichung, was
                     // die Rate leicht unter den eingestellten Wert druecken kann (im
                     // Bericht je Lauf sichtbar, weil die `[deviate]`-Zeile fehlt).
-                    // GILT AUCH FUER DEN AUSFLUG: greift an seinem ersten
-                    // Halbzug der Vorzug, weicht er nicht ab und spielt die
-                    // Stellung nur greedy nach. Weil die Vorzugsketten
-                    // thread-lokalen Zustand fuehren und der Ausflug in einem
-                    // FRISCHEN Thread laeuft, ist das nicht dadurch
-                    // ausgeschlossen, dass die Abzweigstelle in der
-                    // Hauptpartie vorzugsfrei war.
-                    //
-                    // ZWEI Quellen, EIN Mechanismus (Umbau 2026-09-07): Weg C
-                    // trifft die aus der gemessenen Verteilung gezogene Stelle
-                    // (Runde UND Index innerhalb der Runde muessen passen),
-                    // Weg B erzwingt sie am ERSTEN Halbzug des Ausflugs. Bei
-                    // Gleichstand (nur moeglich, wenn BEIDE Knoepfe aktiv sind
-                    // und Weg C zufaellig auf Runde/Index des Ausflug-Starts
-                    // faellt) gewinnt der Ausflug -- er ist die Existenzgrund-
-                    // lage dieses Partie-Aufrufs. Beide Quellen haben ihren
-                    // EIGENEN Zufallsstrom (Distinguisher + Zaehler), damit
-                    // sie sich nicht ins Gehege kommen.
-                    let deviate_stream: Option<(u64, u64, &'static str)> =
-                        if excursion_deviates_here(cfg.is_excursion, move_number) {
-                            Some((
-                                EXCURSION_SEED_DISTINGUISHER,
-                                EXCURSION_DEVIATION_COUNTER,
-                                "ausflug",
-                            ))
-                        } else if deviate_at == Some((game.state.round_number, round_move_index)) {
-                            Some((DEVIATE_SEED_DISTINGUISHER, move_number, "wegc"))
-                        } else {
-                            None
-                        };
-                    if let Some((distinguisher, seed_counter, quelle)) = deviate_stream {
+                    // Die Stelle ist die aus der gemessenen Verteilung gezogene
+                    // (Runde UND Index innerhalb der Runde muessen passen), mit
+                    // eigenem Zufallsstrom.
+                    if deviate_at == Some((game.state.round_number, round_move_index)) {
                         // par.7 (Exploiter): das Netz der abweichenden Seite.
                         if let Some(net) = cfg.deviate_net.map(|nets| nets[player]) {
                             let want = deviate_candidates();
                             let mut deviate_rng =
                                 StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
-                                    cfg.game_seed ^ distinguisher,
-                                    seed_counter,
+                                    cfg.game_seed ^ DEVIATE_SEED_DISTINGUISHER,
+                                    move_number,
                                 ));
                             // par.9k (2026-09-09): der Suchzug ist aus der
-                            // Kandidatenmenge AUSGESCHLOSSEN -- fuer BEIDE
-                            // Quellen. Eine "Abweichung", die den Suchzug
-                            // reproduziert, ist in beiden Faellen keine:
-                            // beim Ausflug (Weg B) bricht sie die Zusage
-                            // "genau EIN Zug anders" (gemessen 11 % von
-                            // 200 Paaren), bei Weg C ersetzt sie `d.chosen`
-                            // durch sich selbst und die Partie ist trotz
-                            // `[deviate]`-Zeile unabgewichen.
+                            // Kandidatenmenge AUSGESCHLOSSEN. Eine
+                            // "Abweichung", die den Suchzug reproduziert, ist
+                            // keine: sie ersetzt `d.chosen` durch sich selbst
+                            // und die Partie ist trotz `[deviate]`-Zeile
+                            // unabgewichen.
                             let search_action = d.chosen.clone();
                             // Klasse W (par.3b Punkt 5): an einem Wuerfel-
                             // Knoten waehlt die Abweichung aus der
@@ -430,7 +383,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             };
                             let pool_len =
                                 dev_actions.iter().filter(|a| *a != dev_exclude).count();
-                            let min_legal = if quelle == "wegc" { deviate_min_legal() } else { 0 };
+                            let min_legal = deviate_min_legal();
                             if deviation_needs_redraw(min_legal, pool_len) {
                                 deviate_redraws += 1;
                                 let round = game.state.round_number;
@@ -447,18 +400,13 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                                 Some(dev_exclude),
                                 &mut deviate_rng,
                             ) {
-                                if quelle == "ausflug" {
-                                    if let Some(cell) = cfg.excursion_deviated {
-                                        cell.set(true);
-                                    }
-                                }
                                 // K3 (par.9): der Record DIESES Entscheids
                                 // wird gleich unten als naechster gepusht,
                                 // sein Index ist also `records.len()`.
                                 if recording {
                                     deviation_site_rec = Some(DeviationSite {
-                                        source: if quelle == "ausflug" { "excursion" } else { "wegc" },
-                                        site: BranchSite {
+                                        source: "wegc",
+                                        site: MoveSite {
                                             move_number,
                                             round: game.state.round_number,
                                             round_index: round_move_index,
@@ -475,9 +423,8 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                                 // Python-Konsumenten). Nur bei aktivem
                                 // Knopf, also hoechstens einmal je Partie.
                                 eprintln!(
-                                    "[deviate] quelle={} seed={} move={} runde={} index={} \
+                                    "[deviate] quelle=wegc seed={} move={} runde={} index={} \
                                      player={} legal={} candidates={}",
-                                    quelle,
                                     cfg.game_seed,
                                     move_number,
                                     game.state.round_number,
@@ -487,67 +434,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                                     want.max(2).min(pool_len)
                                 );
                                 d.chosen = a;
-                            }
-                        }
-                    }
-                    // Weg B (par.9f): gewichtetes Reservoir-Sampling der EINEN
-                    // Ausflug-Abzweigstelle. Gewicht = Rundenprofil (Value-
-                    // Kopf-Unsicherheit) * Zahl der legalen Aktionen an
-                    // DIESEM Halbzug. WAECHTER exakt wie beim Weg-C-Block
-                    // oben (`d.preference.is_none()`): greift der Bauer-/Kuppel-
-                    // Vorzug, ist `d.policy` ein Ein-Hot-Demonstrationsziel --
-                    // eine alternative Fortsetzung ab hier waere kein
-                    // sinnvoller Ausflug. Klont "Stellung A" -- den Zustand
-                    // VOR dieser Wahl, also VOR dem Apply unten.
-                    //
-                    // PREREG_targeted_branching.md par.7: bei
-                    // `MOSAIC_EXCURSION_KL_WEIGHT=1` ersetzt die Policy-
-                    // Diskrepanz `d.policy_kl` die Aktionszahl
-                    // ([`excursion_branch_weight`]); ohne Diskrepanz (keine
-                    // echte Suche) ist das Gewicht 0 -- dieselbe strukturelle
-                    // Sperre wie Runde 5, keine Zufallszahl. Bei Knopf 0 rechnet
-                    // `excursion_branch_weight` exakt den Bestandsausdruck.
-                    if let Some(cell) = cfg.excursion_branch {
-                        if excursion_active {
-                            let w = excursion_branch_weight(
-                                &excursion_profile,
-                                game.state.round_number,
-                                actions.len(),
-                                excursion_kl_mode,
-                                d.policy_kl,
-                            );
-                            // `w <= 0.0` (z.B. Runde 5 im Default-Profil):
-                            // `reservoir_step` selbst waere hier bereits ein
-                            // No-Op (struktureller Fruehausstieg, siehe dessen
-                            // Doku), der Guard hier spart zusaetzlich den
-                            // unbenutzten `StdRng`-Aufbau.
-                            if w > 0.0 {
-                                let mut reservoir_rng =
-                                    StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
-                                        cfg.game_seed ^ EXCURSION_SEED_DISTINGUISHER,
-                                        move_number,
-                                    ));
-                                let (accept, new_sum) =
-                                    reservoir_step(reservoir_weight_sum, w, &mut reservoir_rng);
-                                reservoir_weight_sum = new_sum;
-                                if accept {
-                                    // `branch_kl` ist bei Knopf 0 immer `None`
-                                    // (`d.policy_kl` wird dann gar nicht
-                                    // berechnet), der Abzweig-Record bleibt
-                                    // byte-identisch.
-                                    cell.set(Some(ExcursionBranch {
-                                        state: game.state.clone(),
-                                        branch_kl: if excursion_kl_mode { d.policy_kl } else { None },
-                                        site: BranchSite {
-                                            move_number,
-                                            round: game.state.round_number,
-                                            round_index: round_move_index,
-                                        },
-                                        // K3: Record dieses Halbzugs kommt als
-                                        // naechster (nur im Records-Modus).
-                                        record_index: records.len(),
-                                    }));
-                                }
                             }
                         }
                     }
@@ -577,7 +463,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     let return_random = if recording && return_order_random_p() > 0.0 {
                         Some(ReturnOrderRandom {
                             p: return_order_random_p(),
-                            // Eigener Strom neben Weg B und Weg C, Zaehler wie
+                            // Eigener Strom neben Weg C, Zaehler wie
                             // dort `move_number` (PREREG_search_rng_split.md).
                             seed: crate::net_mcts::derive_search_seed(
                                 cfg.game_seed ^ RETURN_ORDER_SEED_DISTINGUISHER,
@@ -595,7 +481,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     };
                     // Klasse W (Bauplan 4.3, F1/F7): der Ausloeser wird NACH dem
                     // kompletten Entscheid geprueft (Suche, Rueckgabe-Streuung,
-                    // Weg C, Reservoir) -- es zaehlt die TATSAECHLICH gespielte
+                    // Weg C) -- es zaehlt die TATSAECHLICH gespielte
                     // Aktion. Der Record dieses Halbzugs ist oben schon
                     // vorbereitet (Zustand VOR dem Plattenzug) und bleibt mit
                     // Policy- und Wertziel stehen (F2), markiert als
@@ -604,7 +490,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     // `MOSAIC_RECORD_PLAYED_ACTION` (par.4c): die gespielte
                     // Aktion als env-dict des Vor-Zustands. Steht NACH allem,
                     // was `d.chosen` ueberschreiben kann (Suche, Rueckgabe-
-                    // Streuung im Knoten-Weg, Weg C/Ausflug), und VOR dem
+                    // Streuung im Knoten-Weg, Weg C), und VOR dem
                     // Apply, in das `d.chosen` hineinbewegt wird. Knopf aus:
                     // `None`, kein Aufruf, kein Feld.
                     let played_action = if recording { played_action_field(&game.state, &d.chosen) } else { None };
@@ -1068,17 +954,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
             // Klasse W: `dome_dice_side` auf JEDEM Record einer W-Partie (auch
             // Start- und Tiling-Records), nur bei aktivem Knopf.
             let dice_side: Option<usize> = cfg.dome_dice.as_ref().map(|dd| dd.side);
-            // K3 (par.9): Abzweigstelle eines Ausflugs-Kandidaten. Die Zelle
-            // wird nur gelesen (take/set), `run_net_self_play` nimmt sie danach.
-            // Nur in der HAUPTPARTIE: die Ausflugs-Schleife zieht bei aktivem
-            // Knopf ebenfalls eine Reservoir-Stelle, die nie ausgespielt wird
-            // (gefunden an der Probe 2026-12-10, Feld stand auf `_x1`-Records).
-            let branch_record_index: Option<usize> = cfg.excursion_branch.filter(|_| !cfg.is_excursion).and_then(|cell| {
-                let b = cell.take();
-                let idx = b.as_ref().map(|b| b.record_index);
-                cell.set(b);
-                idx
-            });
             LoopOutput::Records(
                 records
                     .into_iter()
@@ -1087,15 +962,11 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         if let Some(dev) = &deviation_site_rec {
                             m.insert("deviation".into(), deviation_field(dev, i));
                         }
-                        if branch_record_index == Some(i) {
-                            m.insert("excursion_branch_site".into(), json!(true));
-                        }
                         if let Some(side) = dice_side {
                             m.insert("dome_dice_side".into(), json!(side));
                         }
                         m.insert("game_id".into(), json!(game_id));
-                        // K8 (g3 par.7): Partie-Seed dieses Schleifenaufrufs (im
-                        // Ausflug dessen eigener, abgeleiteter Seed), reine Angabe.
+                        // K8 (g3 par.7): Partie-Seed dieses Schleifenaufrufs, reine Angabe.
                         m.insert("game_seed".into(), json!(cfg.game_seed));
                         m.insert("scores".into(), json!(scores));
                         m.insert("scores_unclamped".into(), json!(scores_unclamped));

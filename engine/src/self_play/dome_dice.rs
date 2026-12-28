@@ -543,7 +543,7 @@ fn dice_search_choice(
     // par.5d3 Punkt 1: derselbe Rumpf wie `net_drafting_policy_with_fallback_flag`
     // (gleiche Suche, gleicher RNG-Verbrauch), zusaetzlich die Wurzelstatistik
     // (Aktion, Besuche, Q) fuer das eps-Fenster der Platzwahl.
-    let (chosen, policy, root_q, child_q, fallback, _kl, stats) = net_drafting_policy_with_stats(
+    let (chosen, policy, root_q, child_q, fallback, stats) = net_drafting_policy_with_stats(
         cfg.net,
         &game.state,
         &actions,
@@ -553,7 +553,6 @@ fn dice_search_choice(
         false, // add_root_noise (F6)
         true,  // deterministic: argmax der Besuche, Gleichstand nach Q (F6)
         move_number,
-        None,
         &cfg.search_config,
     );
     let root_win_p = crate::net_mcts::take_last_root_win_p();

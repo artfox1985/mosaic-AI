@@ -109,7 +109,7 @@ pub(crate) fn round_estimate_shift_from(
     if c == 0.0 || round >= 5 {
         return 0.0;
     }
-    // Runde 0 wie Runde 1 (Muster `self_play::excursion::round_profile_weight`).
+    // Runde 0 wie Runde 1.
     let b = b_profile[(round.max(1) as usize - 1).min(3)];
     if !(b > 0.0) {
         // Kann ueber Spec und Env-Getter nicht ankommen (beide pruefen > 0);

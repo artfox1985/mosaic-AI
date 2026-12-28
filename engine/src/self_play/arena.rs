@@ -342,10 +342,6 @@ fn play_net_game<R: Rng + ?Sized>(
         // Weg C (par.9c): Arena-Pfad -- die Abweichung ist eine Regel der
         // ERZEUGUNG, nie des Messens.
         deviate_net: None,
-        // Weg B (par.9f): dito -- kein Ausflug im Arena-Pfad.
-        excursion_branch: None,
-        is_excursion: false,
-        excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
     };
@@ -534,10 +530,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
         // Weg C (par.9c): Arena-Pfad -- die Abweichung ist eine Regel der
         // ERZEUGUNG, nie des Messens.
         deviate_net: None,
-        // Weg B (par.9f): dito -- kein Ausflug im Arena-Pfad.
-        excursion_branch: None,
-        is_excursion: false,
-        excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
     };

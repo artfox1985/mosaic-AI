@@ -45,12 +45,9 @@ WORKER_ENV = {
     "start-slot-random-p": "MOSAIC_START_SLOT_RANDOM_P",
     "return-order-random-p": "MOSAIC_RETURN_ORDER_RANDOM_P",
     "deviate-prob": "MOSAIC_DEVIATE_PROB",
-    "excursion-prob": "MOSAIC_EXCURSION_PROB",
     # Fahrplan 3e (2026-09-27): nur bei gegebenem Flag gesetzt, aber ebenfalls im Worker.
     "tie-mirror-p": "MOSAIC_TIE_MIRROR_P",
     "label-rng-split": "MOSAIC_LABEL_RNG_SPLIT",
-    "excursion-reshuffle": "MOSAIC_EXCURSION_RESHUFFLE",
-    "excursion-kl-weight": "MOSAIC_EXCURSION_KL_WEIGHT",
     # Klasse W (PREREG_asymmetric_selfplay.md par.2/par.3a): immer gesetzt.
     "dome-dice": "MOSAIC_DOME_DICE",
     "dome-dice-sims": "MOSAIC_DOME_DICE_SIMS",

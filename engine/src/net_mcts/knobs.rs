@@ -345,7 +345,7 @@ pub(crate) fn read_tree_reuse_round5_env() -> bool {
 //
 // `PREREG_asymmetric_selfplay.md` par.5e/par.5e1 (Frage 3). Wirkt NUR im
 // tau-Zweig der Self-Play-Zugwahl (`self_play::net_drafting_policy_with_own_gap`,
-// der Zweig ab `MOSAIC_TAU_ARGMAX_FROM_MOVE` bzw. ab dem Ausflug-Override): dort
+// der Zweig ab `MOSAIC_TAU_ARGMAX_FROM_MOVE`): dort
 // entscheidet er, welche Aktion GESPIELT wird. Policy-Ziel (`completed_q_policy`),
 // `root_q` und `root_child_q` bleiben unberuehrt (derselbe Grundsatz wie bei
 // `MOSAIC_ACTION_TEMP`). Der Arena-Pfad (`net_search_drafting_action`, Zugwahl

@@ -40,14 +40,6 @@ pub(super) struct DraftingDecision {
     /// `fallback_random_action: true` geschrieben -- NUR in diesem Fall, sonst
     /// fehlt das Feld (byte-identisch zum Bestand).
     pub(super) fallback_random_action: bool,
-    /// PREREG_targeted_branching.md par.7: Policy-Diskrepanz
-    /// `KL(completed-Q-Ziel || Prior)` an der Wurzel der Suche dieses
-    /// Entscheids. `Some` NUR bei `MOSAIC_EXCURSION_KL_WEIGHT=1` UND echter
-    /// Netzsuche (`NetSelfPlayAgent`, mehr als eine legale Aktion, kein
-    /// Vorzug, kein Rueckfall); sonst `None`. Wird NICHT in den Record
-    /// geschrieben -- nur das Abzweig-Gewicht liest es (und der Abzweig-Record
-    /// des Ausflugs traegt es als `branch_kl`).
-    pub(super) policy_kl: Option<f64>,
 }
 
 impl DraftingDecision {
@@ -63,7 +55,6 @@ impl DraftingDecision {
             root_child_q: Vec::new(),
             policy_target_valid: None,
             fallback_random_action: false,
-            policy_kl: None,
         }
     }
 }
@@ -334,14 +325,6 @@ pub(super) struct NetSelfPlayAgent<'n> {
     /// Spezifikation) nutzt EIN Spec fuer beide Seiten (beide Seiten SIND
     /// dasselbe Netz).
     pub(super) search_config: crate::net_mcts::SearchConfig,
-    /// Weg B (`PREREG_start_position_seeding.md` par.9f): Ausflug-eigener
-    /// τ-Umschaltpunkt, RELATIV zu diesem Agenten (siehe
-    /// [`excursion_tau_argmax_override`]). Beim Ausflug `Some(1)` -- ab
-    /// seinem ersten Halbzug argmax. `None` (alle uebrigen Aufrufer) ->
-    /// `net_drafting_policy` faellt auf das GLOBALE
-    /// `MOSAIC_TAU_ARGMAX_FROM_MOVE` zurueck (Weg A, byte-identisches
-    /// Bestandsverhalten).
-    pub(super) tau_argmax_override: Option<usize>,
 }
 
 impl DraftingAgent for NetSelfPlayAgent<'_> {
@@ -367,15 +350,13 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             Some(false) => crate::net_mcts::pcr_cheap_base_sims(state, self.pcr_cheap_sims, &self.search_config),
             _ => crate::net_mcts::round_adjusted_base_sims(state, self.base_sims, &self.search_config),
         };
-        // Sechster Wert (PREREG_targeted_branching.md par.7): Policy-Diskrepanz,
-        // nur aus einer echten Suche und nur bei aktivem Knopf `Some`.
         let mut root_win_p = None;
         let mut root_margin = None;
         let mut search_sims = None;
-        let (chosen, policy, root_q, root_child_q, fallback, policy_kl) = if actions.len() == 1 {
+        let (chosen, policy, root_q, root_child_q, fallback) = if actions.len() == 1 {
             let a = actions[0].clone();
             let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
-            (a, vec![e], None, Vec::new(), false, None)
+            (a, vec![e], None, Vec::new(), false)
         } else {
             // g2-Record-Felder (`PREREG_entity_g2_window.md` par.7): zweiter
             // Wurzelwert und Sims-Beleg je Knotenart. Reines Auslesen, kein
@@ -396,7 +377,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
                     net_drafting_policy_with_fallback_flag(
                         self.net, state, actions, effective_sims, self.c_puct, search_rng,
                         self.add_root_noise, self.deterministic, move_number,
-                        self.tau_argmax_override, &self.search_config,
+                        &self.search_config,
                     )
                 })
             });
@@ -423,7 +404,6 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             // Bestandswert `pcr_is_full`.
             policy_target_valid: if fallback { Some(false) } else { pcr_is_full },
             fallback_random_action: fallback,
-            policy_kl,
         }
     }
 }

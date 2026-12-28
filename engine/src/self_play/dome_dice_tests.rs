@@ -382,7 +382,7 @@ fn play_dice_game(net: &Net, seed: u64, place_sims: Option<u32>) -> Vec<Value> {
 fn play_dice_game_until(net: &Net, seed: u64, place_sims: Option<u32>, last_round: u32) -> Vec<Value> {
     let mut rng = StdRng::seed_from_u64(seed);
     let ids = sample_valid_scoring_ids(3, &mut rng);
-    let (records, _x, _d) = play_net_self_play_game_with_dice(
+    let records = play_net_self_play_game_with_dice(
         net,
         8,
         crate::net_mcts::DEFAULT_C_PUCT,
@@ -400,7 +400,6 @@ fn play_dice_game_until(net: &Net, seed: u64, place_sims: Option<u32>, last_roun
         seed,
         None,
         SearchConfig::from_env(),
-        false,
         place_sims,
         last_round,
     );
@@ -627,8 +626,8 @@ fn root_choice_of_the_plate_edge_triggers_the_real_dice() {
     let mut found: Option<Action> = None;
     for s in 0u64..40 {
         let mut rng = StdRng::seed_from_u64(s);
-        let (chosen, policy, _rq, _cq, fallback, _kl) = net_drafting_policy_with_fallback_flag(
-            &net, st, &actions, 32, crate::net_mcts::DEFAULT_C_PUCT, &mut rng, true, false, 1, None, &sc,
+        let (chosen, policy, _rq, _cq, fallback) = net_drafting_policy_with_fallback_flag(
+            &net, st, &actions, 32, crate::net_mcts::DEFAULT_C_PUCT, &mut rng, true, false, 1, &sc,
         );
         assert!(!fallback);
         assert_eq!(

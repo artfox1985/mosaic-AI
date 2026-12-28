@@ -39,7 +39,6 @@ fn all_seed_distinguishers_are_pairwise_distinct() {
         ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
         ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
         ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
-        ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
         ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
         ("round_transition 0x5EED", 0x5EED),
         ("round_transition 0xBEEF", 0xBEEF),
@@ -84,7 +83,7 @@ fn leaf_sampler_does_not_change_main_game_records() {
     let play = || {
         let mut rng = StdRng::seed_from_u64(seed);
         let ids = sample_valid_scoring_ids(3, &mut rng);
-        let (records, _ex, _dev) = play_net_self_play_game(
+        let records = play_net_self_play_game(
             &net,
             8,
             crate::net_mcts::DEFAULT_C_PUCT,
@@ -102,7 +101,6 @@ fn leaf_sampler_does_not_change_main_game_records() {
             seed,
             None,
             crate::net_mcts::SearchConfig::from_env(),
-            false,
         );
         records
     };
@@ -217,10 +215,10 @@ fn hidden_chip_ids(s: &GameState) -> Vec<usize> {
     ids
 }
 
-/// DER #14-Test: die Neumischung am Abzweig aendert die Beutelreihenfolge,
+/// DER #14-Test: die Neumischung der verdeckten Welt aendert die Beutelreihenfolge,
 /// laesst aber alles Oeffentliche und jeden Rueckgabeblock stehen.
 #[test]
-fn excursion_reshuffle_keeps_public_and_own_knowledge() {
+fn hidden_reshuffle_keeps_public_and_own_knowledge() {
     let mut s = drafting_state(2026);
     // Zwei bekannte Rueckgabebloecke am unteren Stapelende (einer je Spieler).
     assert!(s.dome_tile_pool.len() >= 8, "Stapel zu klein fuer den Test: {}", s.dome_tile_pool.len());
@@ -232,8 +230,8 @@ fn excursion_reshuffle_keeps_public_and_own_knowledge() {
 
     let before = s.clone();
     let mut after = s.clone();
-    let mut ex_rng = StdRng::seed_from_u64(99);
-    reshuffle_hidden_world_for_excursion(&mut after, &mut ex_rng);
+    let mut shuffle_rng = StdRng::seed_from_u64(99);
+    reshuffle_hidden_world(&mut after, &mut shuffle_rng);
 
     // Beutel: andere Reihenfolge, gleiche Multimenge.
     assert_ne!(after.bag.tiles, before.bag.tiles, "Beutelreihenfolge wurde nicht neu gemischt");
@@ -283,13 +281,13 @@ fn excursion_reshuffle_keeps_public_and_own_knowledge() {
     }
 }
 
-/// Reproduzierbar je Ausflug-Seed: gleicher RNG-Seed, gleiche Welt.
+/// Reproduzierbar: gleicher RNG-Seed, gleiche Welt.
 #[test]
-fn excursion_reshuffle_is_deterministic_per_seed() {
+fn hidden_reshuffle_is_deterministic_per_seed() {
     let s = drafting_state(7);
     let run = |seed: u64| {
         let mut st = s.clone();
-        reshuffle_hidden_world_for_excursion(&mut st, &mut StdRng::seed_from_u64(seed));
+        reshuffle_hidden_world(&mut st, &mut StdRng::seed_from_u64(seed));
         (
             st.bag.tiles.clone(),
             st.dome_tile_pool.iter().map(|t| t.tile_id).collect::<Vec<_>>(),

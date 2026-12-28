@@ -86,7 +86,7 @@ pub(super) enum WatchdogOutcome<T> {
 }
 
 /// Zaehler der verworfenen Partien eines `run_net_self_play`-Aufrufs, getrennt
-/// nach Ursache (Review #23c). Hauptpartien und Ausfluege zusammen.
+/// nach Ursache (Review #23c). Hauptpartien und Blatt-Ausspielen zusammen.
 #[derive(Default)]
 pub(super) struct SelfPlayAbortCounts {
     panics: AtomicU64,

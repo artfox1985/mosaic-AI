@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Not-Deckel des Chunks: Formel ohne feste Klammer, waechst mit Folgepartien (Blatt-Stichprobe, Ausflug).
+"""Not-Deckel des Chunks: Formel ohne feste Klammer, waechst mit Folgepartien (Blatt-Stichprobe).
 
 Anlass: die feste 450-s-Klammer beendete Chunks mit Fortschritt (PREREG_entity_g4_experiment_plan.md par.7 Nr. 13);
-vorher riss der Einpass-Ausflugs-Chunk sie (par.11d Nr. 9). Ohne beide Folgepartie-Knoepfe bleibt der Deckel gleich.
+Ohne den Folgepartie-Knopf bleibt der Deckel gleich.
 """
 import sys
 import unittest
@@ -31,18 +31,10 @@ class ChunkTimeoutTest(unittest.TestCase):
 
 class FollowupTimeoutTest(unittest.TestCase):
     def test_default_unchanged(self):
-        self.assertEqual(_scale_timeout_for_followups(4225, 0, 0.0), 4225)
-
-    def test_excursion_doubles_at_prob_one(self):
-        self.assertEqual(_scale_timeout_for_followups(450, 0, 1.0), 900)
-
-    def test_excursion_partial_prob_rounds_to_int(self):
-        out = _scale_timeout_for_followups(450, 0, 0.25)
-        self.assertIsInstance(out, int)
-        self.assertEqual(out, 562)
+        self.assertEqual(_scale_timeout_for_followups(4225, 0), 4225)
 
     def test_leaf_sample_unchanged_form(self):
-        self.assertEqual(_scale_timeout_for_followups(450, 2, 0.0), 1350)
+        self.assertEqual(_scale_timeout_for_followups(450, 2), 1350)
 
 
 if __name__ == "__main__":

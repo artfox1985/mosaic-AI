@@ -177,32 +177,3 @@ pub(super) fn playout_outcome(records: &[Value]) -> Option<([i32; 2], [i32; 2], 
     let completed = last.get("completed").and_then(|c| c.as_bool()).unwrap_or(false);
     Some((scores, scores_unclamped, winner, completed))
 }
-
-/// EIN Schritt des gewichteten Reservoir-Samplings (Reservoir-Groesse 1,
-/// sequenzielles Verfahren): gegeben die bisherige Gewichtsumme
-/// `weight_sum_before` und das Gewicht `w` des aktuellen Kandidaten, zieht
-/// hoechstens EINE Zufallszahl aus `rng` und entscheidet, ob der aktuelle
-/// Kandidat den bisherigen ersetzt. Gibt `(ersetzen?, neue Gewichtsumme)`
-/// zurueck.
-///
-/// `w <= 0.0` ersetzt NIE und zieht KEINE Zufallszahl -- ein Kandidat mit
-/// Gewicht 0 (z.B. Runde 5 im Default-Profil) kann per Konstruktion nicht
-/// gewinnen, das ist strukturell und nicht nur statistisch garantiert.
-///
-/// Korrektheit des Verfahrens: verarbeitet man Elemente sequenziell und
-/// ersetzt bei jedem Element `i` den aktuellen Kandidaten mit
-/// Wahrscheinlichkeit `w_i / (w_1+...+w_i)`, ist die Endverteilung exakt
-/// proportional zu den Gewichten -- Standardbeweis per Induktion ueber `i`
-/// (Basisfall `i=1`: Wahrscheinlichkeit 1, trivial korrekt; Induktionsschritt:
-/// ein bereits korrekt verteilter Kandidat bleibt mit Wahrscheinlichkeit
-/// `1 - w_i/S_i` erhalten, skaliert seine Gewinnwahrscheinlichkeit also exakt
-/// auf `w_j/S_i` fuer `j<i`). Reine Funktion, isoliert testbar -- gleiches
-/// Prinzip wie [`deviation_site`].
-pub(super) fn reservoir_step<R: Rng + ?Sized>(weight_sum_before: f64, w: f64, rng: &mut R) -> (bool, f64) {
-    if w <= 0.0 {
-        return (false, weight_sum_before);
-    }
-    let weight_sum = weight_sum_before + w;
-    let accept = rng.random::<f64>() < w / weight_sum;
-    (accept, weight_sum)
-}

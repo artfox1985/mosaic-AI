@@ -68,19 +68,6 @@ class SelfPlayKnobs:
     OnceLock (net_mcts::action_temp_mode), deshalb hier VOR dem
     `import mosaic_rust` in DIESEM Subprozess gesetzt. `0` (Default) ist fuer
     Rust identisch zu "ungesetzt" (AUS, rohe Besuchszahlen, bitidentisch).
-    `excursion_*` (Weg B, PREREG_start_position_seeding.md par.9f): wie
-    `deviate_*` KEIN pyo3-Parameter -- Rust liest MOSAIC_EXCURSION_PROB /
-    _PROFILE selbst per OnceLock (self_play.rs::excursion_prob
-    und Geschwister), deshalb hier VOR dem `import mosaic_rust` gesetzt. Wie
-    weit der Ausflug sampelt, ist seit 2026-09-07 kein Knopf mehr: er weicht
-    an seinem ERSTEN Halbzug genau einmal ab und spielt danach argmax bis zum
-    echten Partieende (unverzerrtes Wertziel, par.9a/par.17).
-    `excursion_prob=0.0` (Default) ist fuer Rust identisch zu "ungesetzt"
-    (AUS, kein Ausflug, keine zusaetzliche Zufallszahl, kein Zustands-Klon).
-    `excursion_profile=None` (Default) laesst MOSAIC_EXCURSION_PROFILE
-    UNGESETZT -- Rust faellt dann auf sein eigenes Default-Profil zurueck
-    (EXCURSION_ROUND_PROFILE_DEFAULT), die Python-Seite muss die fuenf Zahlen also
-    nicht kennen.
     `start_slot_random_p` (PREREG_start_dome_choice.md par.9b,
     PREREG_v29_window.md par.6b): wie die Knoepfe oben KEIN pyo3-Parameter --
     Rust liest MOSAIC_START_SLOT_RANDOM_P selbst per OnceLock
@@ -89,12 +76,12 @@ class SelfPlayKnobs:
     fuer Rust identisch zu "ungesetzt" (AUS, keine zusaetzliche Zufallszahl,
     kein zusaetzliches Record-Feld). Wirkt in BEIDEN Modi -- die Streuung
     braucht kein Netz, sie ersetzt nur den Slot der Handregel.
-    `tie_mirror_p` / `label_rng_split` / `excursion_reshuffle` (STATUS
+    `tie_mirror_p` / `label_rng_split` (STATUS
     Fahrplan 3e; `PREREG_tie_mirror.md`, Code-Review 2026-09-26 #13/#14):
     dieselbe Bauform (OnceLock in Rust, Variable VOR `import mosaic_rust`),
     aber ANDERS als die Knoepfe oben nur gesetzt, wenn das Flag gegeben ist
     (`None`/`False` = Variable unberuehrt). Grund: vor diesen Flags wurden die
-    drei Knoepfe nur ueber die Umgebung gesetzt; ein Aufruf ohne Flag muss sich
+    beiden Knoepfe nur ueber die Umgebung gesetzt; ein Aufruf ohne Flag muss sich
     darum genau wie bisher verhalten und eine geerbte Variable durchlassen.
     Die Doppelquelle (Flag UND abweichende geerbte Variable) faengt
     `generate_data` vor dem Start ab.
@@ -130,14 +117,10 @@ class SelfPlayKnobs:
     deviate_prob: float = 0.0
     deviate_candidates: int = 6
     action_temp: int = 0
-    excursion_prob: float = 0.0
-    excursion_profile: str | None = None
     start_slot_random_p: float = 0.0
     return_order_random_p: float = 0.0
     tie_mirror_p: float | None = None
     label_rng_split: bool = False
-    excursion_reshuffle: bool = False
-    excursion_kl_weight: bool = False
     dome_dice: bool = False
     dome_dice_sims: int = 600
     dome_dice_last_round: int = 4
@@ -180,13 +163,10 @@ def resolve_knobs(mode: str, model: str | None,
     deviate_prob = knobs.deviate_prob
     deviate_candidates = knobs.deviate_candidates
     action_temp = knobs.action_temp
-    excursion_prob = knobs.excursion_prob
     start_slot_random_p = knobs.start_slot_random_p
     return_order_random_p = knobs.return_order_random_p
     tie_mirror_p = knobs.tie_mirror_p
     label_rng_split = knobs.label_rng_split
-    excursion_reshuffle = knobs.excursion_reshuffle
-    excursion_kl_weight = knobs.excursion_kl_weight
     dome_dice = knobs.dome_dice
     dome_dice_sims = knobs.dome_dice_sims
     dome_dice_last_round = knobs.dome_dice_last_round
@@ -242,26 +222,13 @@ def resolve_knobs(mode: str, model: str | None,
     if action_temp and mode != "network":
         print(f"  ⚠️  --action-temp={action_temp} wirkt nur bei --mode network "
               f"(net_drafting_policy) -- bei --mode {mode!r} ist es ein No-Op.")
-    # Weg B (PREREG_start_position_seeding.md par.9f): Ausflug -- an EINER per
-    # gewichtetem Reservoir gezogenen Stelle wird der Zustand geklont, die
-    # Hauptpartie laeuft unbeirrt weiter, vom Klon laeuft NACH der Hauptpartie
-    # eine eigene Partie bis zum Ende. Wirkt nur im netzgefuehrten Self-Play
-    # (die Reservoir-Gewichtung und der Ausflug selbst brauchen das Netz) --
-    # wie bei deviate/tau/action_temp deshalb Warnung statt SystemExit, wenn
-    # der Modus nicht passt.
-    if not (0.0 <= excursion_prob <= 1.0):
-        raise SystemExit(f"❌ --excursion-prob muss in [0,1] liegen (0 = AUS), ist {excursion_prob}.")
-    if excursion_prob and mode != "network":
-        print(f"  ⚠️  --excursion-prob={excursion_prob} wirkt nur bei --mode network "
-              f"(der Ausflug braucht die Reservoir-Gewichtung und die Netz-Suche) -- "
-              f"bei --mode {mode!r} ist es ein No-Op.")
     # Startkuppel-Streuung (PREREG_start_dome_choice.md par.9b,
     # PREREG_v29_window.md par.6b): je Partie und je Spieler unabhaengig wird
     # der Slot der Startkuppel gleichverteilt gezogen statt von der Handregel
     # gelegt; Platte und Rotation bleiben Handregel. Zweck ist die Abdeckung
     # des Zustandsraums, den ein Gegner mit anderer Regel erzeugt -- NICHT,
     # einen besseren Slot zu lernen (Stufe 0: der Bestandsslot ist der beste).
-    # Anders als deviate/excursion braucht das KEIN Netz, wirkt also in beiden
+    # Anders als deviate braucht das KEIN Netz, wirkt also in beiden
     # Modi -- deshalb hier keine Modus-Warnung.
     if not (0.0 <= start_slot_random_p <= 1.0):
         raise SystemExit(
@@ -278,13 +245,7 @@ def resolve_knobs(mode: str, model: str | None,
     if tie_mirror_p and mode != "network":
         print(f"  ⚠️  --tie-mirror-p={tie_mirror_p} wirkt nur bei --mode network "
               f"(run_net_self_play) -- bei --mode {mode!r} ist es ein No-Op.")
-    if excursion_reshuffle and not excursion_prob:
-        print("  ℹ️  --excursion-reshuffle ohne --excursion-prob: es entsteht kein Ausflug, "
-              "der Knopf hat nichts zu mischen (Record-Bytes unveraendert).")
-    if excursion_kl_weight and not excursion_prob:
-        print("  ℹ️  --excursion-kl-weight ohne --excursion-prob: es entsteht kein Ausflug, "
-              "der Knopf gewichtet keinen Abzweig (Record-Bytes unveraendert).")
-    # Doppelquelle: die drei Knoepfe gab es vor ihren Flags nur als Variable.
+    # Doppelquelle: die beiden Knoepfe gab es vor ihren Flags nur als Variable.
     # Wer das Flag setzt UND eine abweichende Variable aus Kette/Shell erbt,
     # haette zwei Quellen; das Manifest (`mosaic_env`) zeigte die geerbte, der
     # Worker faehrt das Flag. Darum Abbruch statt stiller Ueberschreibung.
@@ -292,11 +253,7 @@ def resolve_knobs(mode: str, model: str | None,
     for _flag, _env, _want in (
             ("--tie-mirror-p", "MOSAIC_TIE_MIRROR_P",
              None if tie_mirror_p is None else str(tie_mirror_p)),
-            ("--label-rng-split", "MOSAIC_LABEL_RNG_SPLIT", "1" if label_rng_split else None),
-            ("--excursion-reshuffle", "MOSAIC_EXCURSION_RESHUFFLE",
-             "1" if excursion_reshuffle else None),
-            ("--excursion-kl-weight", "MOSAIC_EXCURSION_KL_WEIGHT",
-             "1" if excursion_kl_weight else None)):
+            ("--label-rng-split", "MOSAIC_LABEL_RNG_SPLIT", "1" if label_rng_split else None)):
         _have = os.environ.get(_env)
         if _want is not None and _have is not None and _have != _want:
             raise SystemExit(f"❌ {_flag} will {_env}={_want!r}, die Umgebung traegt schon "
@@ -315,13 +272,6 @@ def resolve_knobs(mode: str, model: str | None,
                          "(ohne Klasse W waere der Knopf still wirkungslos).")
     if dome_dice and mode != "network":
         raise SystemExit("❌ --dome-dice wirkt nur bei --mode network (die Platzsuche braucht das Netz).")
-    # F8 (par.3a): Ausflug und Wuerfel nie zusammen -- ein Ausflug erbte die
-    # Wuerfel-Seite nicht und liefe als G-G-Fortsetzung einer W-Partie weiter.
-    # Rust lehnt dieselbe Kombination in run_net_self_play ab.
-    if dome_dice and excursion_prob > 0:
-        raise SystemExit(f"❌ --dome-dice und --excursion-prob={excursion_prob} schliessen sich aus "
-                         "(F8, PREREG_asymmetric_selfplay.md par.3a): Ausfluege bleiben in der "
-                         "G-G-Klasse value-excursion.")
     # Doppelquelle wie oben: der Worker setzt beide Variablen immer; eine
     # abweichende geerbte Variable wuerde still ueberschrieben.
     for _env, _want in (("MOSAIC_DOME_DICE", "1" if dome_dice else "0"),
@@ -404,14 +354,10 @@ def export_worker_env(knobs: SelfPlayKnobs) -> None:
     deviate_prob = knobs.deviate_prob
     deviate_candidates = knobs.deviate_candidates
     action_temp = knobs.action_temp
-    excursion_prob = knobs.excursion_prob
     start_slot_random_p = knobs.start_slot_random_p
     return_order_random_p = knobs.return_order_random_p
-    excursion_profile = knobs.excursion_profile
     tie_mirror_p = knobs.tie_mirror_p
     label_rng_split = knobs.label_rng_split
-    excursion_reshuffle = knobs.excursion_reshuffle
-    excursion_kl_weight = knobs.excursion_kl_weight
     dome_dice = knobs.dome_dice
     dome_dice_sims = knobs.dome_dice_sims
     dome_dice_last_round = knobs.dome_dice_last_round
@@ -423,23 +369,16 @@ def export_worker_env(knobs: SelfPlayKnobs) -> None:
     os.environ["MOSAIC_DEVIATE_PROB"] = str(deviate_prob)
     os.environ["MOSAIC_DEVIATE_CANDIDATES"] = str(deviate_candidates)
     os.environ["MOSAIC_ACTION_TEMP"] = str(action_temp)
-    os.environ["MOSAIC_EXCURSION_PROB"] = str(excursion_prob)
     os.environ["MOSAIC_START_SLOT_RANDOM_P"] = str(start_slot_random_p)
     # PREREG_dome_return_order.md par.11a: dieselbe Stelle und derselbe Grund wie
     # oben -- Rust liest MOSAIC_RETURN_ORDER_RANDOM_P per OnceLock, also muss die
     # Variable VOR `import mosaic_rust` stehen.
     os.environ["MOSAIC_RETURN_ORDER_RANDOM_P"] = str(return_order_random_p)
-    if excursion_profile:
-        os.environ["MOSAIC_EXCURSION_PROFILE"] = excursion_profile
     # Fahrplan 3e: nur bei gegebenem Flag, siehe Docstring.
     if tie_mirror_p is not None:
         os.environ["MOSAIC_TIE_MIRROR_P"] = str(tie_mirror_p)
     if label_rng_split:
         os.environ["MOSAIC_LABEL_RNG_SPLIT"] = "1"
-    if excursion_reshuffle:
-        os.environ["MOSAIC_EXCURSION_RESHUFFLE"] = "1"
-    if excursion_kl_weight:
-        os.environ["MOSAIC_EXCURSION_KL_WEIGHT"] = "1"
     # Klasse W: immer gesetzt (siehe Docstring), Rust liest per OnceLock.
     os.environ["MOSAIC_DOME_DICE"] = "1" if dome_dice else "0"
     os.environ["MOSAIC_DOME_DICE_SIMS"] = str(dome_dice_sims)
@@ -463,7 +402,6 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
     deviate_prob = knobs.deviate_prob
     deviate_candidates = knobs.deviate_candidates
     action_temp = knobs.action_temp
-    excursion_prob = knobs.excursion_prob
     start_slot_random_p = knobs.start_slot_random_p
     dome_dice = knobs.dome_dice
     dome_dice_sims = knobs.dome_dice_sims
@@ -502,14 +440,6 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
                                   f"wirkungslos (argmax hat Vorrang)")
         else:
             action_temp_status = f"an: {form}"
-    # Weg B (par.9f): eine Zeile, damit im Log ablesbar ist, ob ein Ausflug
-    # entstehen kann (nur die Wahrscheinlichkeit -- OB tatsaechlich einer
-    # entsteht, entscheidet das Bernoulli-Gate je Partie in Rust).
-    if excursion_prob:
-        excursion_status = (f"p={excursion_prob}, EINE erzwungene Abweichung am ersten "
-                            f"Halbzug, danach argmax (par.9f)")
-    else:
-        excursion_status = "AUS (Standard)"
     # par.9b: eine Zeile, damit im Log ablesbar ist, ob gestreut wird (OB eine
     # einzelne Setzung gestreut wird, entscheidet das Bernoulli-Gate je Partie
     # und je Spieler in Rust).
@@ -530,7 +460,6 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
               f"τ-Annealing {tau_status} | "
               f"Aktions-Temperatur {action_temp_status} | "
               f"Abweichung {deviate_status} | "
-              f"Ausflug {excursion_status} | "
               f"Startslot-Streuung {start_slot_status} | "
               f"Wuerfel-Kuppelplatten {dome_dice_status} | "
               f"tau-Stichentscheid Modus {tau_tiebreak_q} | "

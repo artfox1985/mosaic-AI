@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). -->
-<!-- OFFEN: Rueckbau des Ausflug-Codes mit dem g5-Rezept (par.11); Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Kartierung Suche gegen Prior (PREREG_search_prior_divergence_map.md); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
+<!-- OFFEN: Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Kartierung Suche gegen Prior (PREREG_search_prior_divergence_map.md); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1278,7 +1278,7 @@ Quelle: `PREREG_entity_g4_experiment_plan.md`, dort selbst gelesen.
   Partien); in Schritt 2 erfuellt keine der drei Groessen (Trainingseffekt, Vielfalt, Diskrepanz) "besser". **Verdikt dort:
   die Ausflug-Klasse entfaellt ab der g5-Erzeugung**, Lesart "Nutzen nicht nachgewiesen", nicht "schaedlich"; die laufenden
   g4-Zellen behalten sie. Damit greift der Rueckbau aus par.10.6: der Erzeugungs-Code des Ausflugs faellt mit dem g5-Rezept
-  (Regel "Rueckbau gehoert zum Verdikt", CLAUDE.md), nicht vorher.
+  (Regel "Rueckbau gehoert zum Verdikt", CLAUDE.md), nicht vorher. Zurueckgebaut 2026-12-28.
 - **Weg C (g4-b06 gegen g4-b07), par.12j dort: GESTRICHEN, nicht gefahren** (Nutzer 2026-12-25: *"Nein, streichen"*; Grund
   die kleine Dosis, rund 2,6 Prozent der Trainingszeilen, HERLEITUNG dort). **Ob Weg C ueberhaupt nuetzt, bleibt ungemessen**;
   das ist weder ein Verdikt dafuer noch dagegen. F1 fuer Weg C ist damit nicht beantwortet.

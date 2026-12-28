@@ -354,8 +354,8 @@ pub fn net_root_child_stats_and_policy<R: Rng + ?Sized>(
 }
 
 /// Wie [`net_root_child_stats_and_policy`], liefert ZUSAETZLICH als fuenftes
-/// Element den PRIOR je Wurzelkandidat (PREREG_targeted_branching.md par.7:
-/// der Ausflug zweigt nach `KL(completed-Q-Ziel || Prior)` ab). EXAKT dieselbe
+/// Element den PRIOR je Wurzelkandidat (PREREG_targeted_branching.md par.7,
+/// Groesse `KL(completed-Q-Ziel || Prior)`). EXAKT dieselbe
 /// Reihenfolge und Laenge wie das zweite Element (`completed_q_policy`) --
 /// beide laufen ueber `children ∪ untried` der Wurzel (siehe
 /// [`root_prior_raw`]). Der Prior ist genau der Wert, den `improved_policy`
@@ -640,7 +640,7 @@ pub(super) fn root_prior_raw(nodes: &[Node]) -> Vec<(Action, f64)> {
 /// Wie [`average_completed_q_raw`], aber fuer [`root_prior_raw`]:
 /// arithmetisches Mittel je Aktion ueber den Determinisierungs-Wald,
 /// Schluessel und Reihenfolge der ersten Welt. Keine Renormierung hier (der
-/// Verbraucher normiert je Aktions-ID, siehe `self_play::policy_kl_by_id`).
+/// Verbraucher normiert je Aktions-ID).
 fn average_root_prior(forest: &[Vec<Node>]) -> Vec<(Action, f64)> {
     let per_world: Vec<Vec<(Action, f64)>> = forest.iter().map(|nodes| root_prior_raw(nodes)).collect();
     let Some(reference) = per_world.first() else { return Vec::new() };

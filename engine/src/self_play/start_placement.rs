@@ -115,8 +115,8 @@ pub(super) fn forced_start_slot(pi: usize) -> Option<(usize, usize)> {
 }
 
 /// Gueltigkeitspruefung von `MOSAIC_START_SLOT_RANDOM_P` -- `None` = ungueltig.
-/// Eigene reine Funktion (gleiches Muster wie `sanitize_deviate_prob` und
-/// `sanitize_excursion_prob`), damit die Pruefung isoliert testbar bleibt: der
+/// Eigene reine Funktion (gleiches Muster wie `sanitize_deviate_prob`), damit
+/// die Pruefung isoliert testbar bleibt: der
 /// Getter darunter cached prozessweit (OnceLock).
 pub(super) fn sanitize_start_slot_random_p(raw: f64) -> Option<f64> {
     (0.0..=1.0).contains(&raw).then_some(raw)
