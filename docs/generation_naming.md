@@ -81,7 +81,8 @@ Umbenennung am 2026-12-19:
 | Neu | Alt | Rezept | Was |
 | --- | --- | --- | --- |
 | `hv1_anchor_seg2` | `hv4_anchor` | hv1 | Elo-Anker Segment 2 (Wheel mit Phantom-Fix A2, eingefroren 2026-09-12); Register-Knoten `Heuristik_hv1_anchor_seg2`, Alt-Knoten `Heuristik_hv4_anchor` per `ANCHOR_ALIASES` gefaltet |
-| `hv1_wega` | `hv5_anchor` | hv1 | hv1 auf dem Weg-A-Wheel (eingefroren 2026-12-19), kein aktiver Anker |
+| `hv1_wega` | `hv5_anchor` | hv1 | hv1 auf dem Weg-A-Wheel (eingefroren 2026-12-19), kein aktiver Anker; Drift-Referenz bis 2026-12-28 |
+| `hv1_engine2` | neu | hv1 | **Drift-Referenz der lebenden Heuristik seit 2026-12-28** (Engine 2.0.0, Nutzer: "Ja, neu einfrieren"), kein Elo-Anker. Gegen `hv1_wega` ist die Drift seit der Korrektur des Runde-5-Loesers (`d9e80110`) erwartbar ROT |
 | `hv2_generator`, `hv3_generator` | unveraendert | hv2, hv3 | Erzeuger-Artefakte |
 
 `hv4`/`hv5` waren nie eigene Rezepte. **Nicht umgeschrieben** (wie bei

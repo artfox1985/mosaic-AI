@@ -59,6 +59,9 @@ Bau: Commit `d9e80110`; Wheel SHA-256 `8e90bd53...`, Erweiterung `bda091bf...`, 
   Stellung liegt Rot auf zwei Manufakturen mit verdecktem Chip, ein Zug deckt also beide auf (Review 2026-12-28 Nr. 4). Gegenprobe: derselbe
   Stand mit dem alten `round5.rs` ist GRUEN, 1.756 Schritte (`anchor_wega_drift_early4_without_round5_fix_20261228.json`); die
   Korrektur ist damit die einzige Ursache. Fuer die Arenen hier ohne Folge, beide Seiten spielen mit `r5_net_solver` 0.
+  Nachtrag 2026-12-28 (Nutzer: *"Ja, neu einfrieren"*): neue Drift-Referenz `models/frozen_heuristics/hv1_engine2` (Wheel 2.0.0, SHA-256
+  `7b27e43b...`, samt Rueckbau der Huelle und Strafleiste im Runde-5-Durchzaehlen), Drift und Konservierung GRUEN
+  (`anchor_engine2_drift_20261228.json`, `anchor_engine2_conservation_20261228.json`). `hv1_wega` und die Leiter bleiben unveraendert.
 
 ## par.7 Ergebnis und Verdikt (2026-12-28)
 

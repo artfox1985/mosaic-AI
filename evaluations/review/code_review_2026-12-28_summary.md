@@ -37,7 +37,7 @@ Sonden. `train.py`, `lib.rs`, `py.rs` und `static/js/app.js` nur in Teilen. `env
 - **Nr. 10, Festlegung:** die Rundenbloecke bleiben bei 4 Epochen, jetzt ausdruecklich als `BlockEpochs` in
   `tools/chains/entity_block_stages.ps1` (auch g4-b20 lief so).
 - **Nr. 4, gebaut und geprueft (`d9e80110`); Drift gegen `hv1_wega` seitdem ROT, eine von zehn Partien, allein durch diese Korrektur
-  (`PREREG_entity_early_round_depth.md` par.6), neu einfrieren wartet auf Nutzer:** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, die
+  (`PREREG_entity_early_round_depth.md` par.6), neu eingefroren 2026-12-28 als `hv1_engine2` (Nutzer: "Ja, neu einfrieren"):** der Elo-Anker spielt mit seinem eigenen eingefrorenen Wheel, die
   Korrektur aendert ihn nicht; die lebende Heuristik weicht ohnehin seit Weg A (2026-12-19) von ihm ab. Betroffen sind Stufe 1 der Oberflaeche
   und die Drift-Referenz `hv1_wega`. Schlaegt deren Pruefung nach dem Bau an, muessen die Abweichungen in Runde 5 beginnen; dann wird die
   Referenz mit Nutzer-Wort neu eingefroren.
