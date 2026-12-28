@@ -2544,6 +2544,11 @@ par.12w laeuft noch auf dem aelteren Wheel. Der Champion spielte auf beiden Stae
 | -2 < z < 2 | kein nachgewiesener Unterschied: Warmstart mit 4 Epochen bleibt, er kostet die Haelfte der Rumpfzeit |
 | z <= -2 | Kaltstart ist schwaecher: Warmstart bleibt |
 
+**Berichtigung (2026-12-28, waehrend t178, vor jedem Ergebnis dieser Zelle):** es unterscheidet sich noch ein drittes Merkmal, der Lernratenplan: `lr_t_max` 8 bei 8 Epochen
+(g4-b04, g4-b05) gegen `lr_t_max` 12 bei 4 Epochen (g4-b20). Die Lernrate laeuft beim Champion also nicht aus. Alle uebrigen Trainings-Argumente der drei Netze sind je
+Seed gleich, ausser Name und bei g4-b05 `entity_layers` (Vergleich der `cli_args` in den Manifesten `manifest_train_g4-b{04,05,20}s{1,2}_p_*`). "Startform" meint hier
+und in par.12w das ganze Paket aus Kaltstart, Epochenzahl und Lernratenplan.
+
 **Dreieck (Bericht, kein Verdikt):** (g4-b05 minus g4-b04) + (g4-b04 minus g4-b20) gegen (g4-b05 minus g4-b20). Passen die drei Werte zusammen, zerlegt sich
 par.12w in Tiefe und Startform. SE der Summe rund 0,8, eine Abweichung unter rund 2 Punkten ist damit nicht zu sehen (HERLEITUNG).
 Mitberichtet: sechs Standard-Kennzahlen, Rundensaldo.
