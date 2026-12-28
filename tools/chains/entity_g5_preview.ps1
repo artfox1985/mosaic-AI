@@ -18,7 +18,7 @@ if (@(Get-ChildItem Env: | Where-Object { $_.Name -like "MOSAIC_*" }).Count -gt 
 function Get-Busy { @(Get-CimInstance Win32_Process | Where-Object { ($_.Name -match 'python' -and $_.CommandLine -match 'self_play|paired_|arena|probe|train\.py|unittest|maturin') -or $_.Name -match '^(cargo|maturin|rustc)' }) }
 function Assert-Engine([string]$where) {
     $sha = & python -X utf8 -c "import glob,hashlib,importlib.util as u,os;print(hashlib.sha256(open(glob.glob(os.path.dirname(u.find_spec('mosaic_rust').origin)+'/*.pyd')[0],'rb').read()).hexdigest()[:12])"
-    if ($sha -ne "18d5049e5cc5") { Stop-Chain "andere Engine installiert ($sha) $where" 3 }
+    if ($sha -ne "dd38c53841ad") { Stop-Chain "andere Engine installiert ($sha) $where" 3 }
 }
 $free = 0
 while ($free -lt 4) {

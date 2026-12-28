@@ -134,3 +134,8 @@ Frage ist, ob die Suche dem Netz noch etwas beizubringen hat, nicht, ob mehr Sim
 
 **Folge:** Die Simulationszahl der Erzeugung bleibt, wenn 2 beim Wert ueber 0 liegt und die Zugabweichung klar ueber dem Rauschboden. Andernfalls geht die Frage
 vor dem Start an den Nutzer. Entfallen: kleinere Suchstufe und Wert-Schwarm (g5 hat beides nicht). Probe und Bitvergleich auf der zweiten Maschine stehen noch aus.
+
+**Engine-Wechsel VOR dem ersten Lauf (2026-12-28):** gemessen wird auf dem inzwischen installierten Wheel `45e55020...` (pyd `dd38c538...`, Stand nach dem
+Rueckbau des Ausflugs, Commit `2141e054`), nicht auf `7b27e43b...`. Belege der Gleichheit: `removal_excursion_selfplay_bitcheck_s1-{policy,dice,early4}.json`
+(4.102, 2.010 und 2.027 Records, 0 ungleich), `removal_excursion_champion_bytecheck.json` (20 Partien gleich), Anker-Drift GRUEN
+(`frozen_verify_hv1_engine2.json`). Der Vergleich lief auf einem Bau desselben Quellstands; ob es dieselbe Wheel-Datei war, steht nicht in den Artefakten.
