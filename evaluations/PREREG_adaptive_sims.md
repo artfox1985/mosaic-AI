@@ -97,3 +97,16 @@ Sims je Partie, vierfache knapp 60 Prozent.
 **Vorschlag, wenn das Thema drankommt:** zwei Arenen g4-b01 gegen sich selbst, je 2 Seeds und 200 Paare, Aufbau wie
 `PREREG_entity_round1_search_depth.md` par.2: (1) Runde 1 vierfach (1.600), (2) Runde 4 halb (200). Zusammen geschaetzt 5 bis
 6 Stunden CPU. Erst danach lohnt eine budgetgleiche Umschichtung oder der Bau von par.3. Leseregel vor dem Lauf festlegen.
+
+## par.7 Einsatzorte fuer den Fruehabbruch (Nutzer 2026-12-29, Idee, nichts gebaut oder gemessen)
+
+Nutzer: *"sprich für die arena gut, für das self play evtl. als eigene klasse oder in zusammenspiel mit der vierfach suche"*.
+
+- **Arena:** beide Seiten mit derselben Abbruchregel; vorher eine Kontroll-Arena, dasselbe Netz mit gegen ohne Abbruch.
+- **Self-Play, mit der vierfachen Suche (Vorschlag: zuerst):** Untergrenze ist das heutige Budget, nur der Aufschlag in Runde 1 und 2 faellt bei
+  klaren Zuegen weg. Kein Lernziel entsteht so aus weniger Suche als in der gewoehnlichen Klasse. HERLEITUNG aus den g5-Probe-Chunks (13,05 gegen
+  4,43 s je Partie, je 50 Partien, 10 Threads): bei 10.000 Partien kostet der Aufschlag rund 24 von 85 h; entfiele die Haelfte, rund 12 h (14 Prozent).
+- **Self-Play, eigene Klasse:** weniger Suche als heute bei klaren Zuegen, dafuer mehr Partien. Getrennt gehalten, damit sie sich im Training
+  einzeln weglassen und vergleichen laesst.
+- **Vorfrage fuer alle drei:** Anteil der Stellungen, in denen der spaetere Zug nach einem Viertel oder der Haelfte der Suche schon feststeht, und
+  ob ein Signal das rechtzeitig anzeigt; fuer das Self-Play zusaetzlich, wie weit das Policy-Ziel vom vollen Lauf abweicht.
