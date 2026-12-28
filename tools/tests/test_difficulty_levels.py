@@ -164,8 +164,6 @@ class ServerLevelTest(unittest.TestCase):
         """Stufe 1 fuehrt ihre Zuege selbst aus (anchor_player.py): das Log muss sie genau genug nennen."""
         if not self.start(1)["ok"]:
             self.skipTest("Wheel des Ankers fehlt")
-        # Das Nachspielen kennt den Schritt "hoert auf zu ziehen" der Menschenseite nicht; hier geht es um den Anker.
-        server._rust.set_stack_stop_node(0, False)
         while not server._rust.both_start_placed():
             if server._rust_state()["valid_moves"][0]["player"] == 1:
                 self.assertTrue(self.post("/api/ai/start_tile")["ok"])
@@ -178,6 +176,7 @@ class ServerLevelTest(unittest.TestCase):
             else:
                 server._rust.ai_step_json(20, False)
         server._flush_game_log()
+        self.assertIn("hoert auf zu ziehen", Path(server._game_log_path).read_text(encoding="utf-8"))
         played = json.loads(server._rust.state_json_exact())["players"]
         r = self.post("/api/debug/replay_log", {"log": Path(server._game_log_path).name})
         self.assertTrue(r["ok"], r)

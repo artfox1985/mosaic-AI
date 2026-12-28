@@ -123,6 +123,8 @@ PATTERNS: dict[str, re.Pattern] = {
         r"^(?P<name>.+?): Bonusplättchen von Fabrik (?P<fid>\d+) genommen \[(?P<used>\d+)/2 diese Runde\]$"
     ),
     "STACK_PEEK": re.compile(r"^📦 (?P<name>.+?): (?P<n>\d+)\. Kachel vom Stapel gezogen"),
+    # Eigener Schritt seit K2 (game.rs, `Action::StopDrawStack`), nur bei Seiten mit offenem Tor.
+    "STACK_STOP": re.compile(r"^(?P<name>.+?): hoert auf zu ziehen \((?P<n>\d+) Platte\(n\) aufgedeckt\)$"),
     "DOME_PLACE": re.compile(
         r"^(?P<name>.+?): Kachel (?P<tile>\d+) → Slot \((?P<r>\d+),(?P<c>\d+)\) rot=(?P<rot>\d+)° "
         r"\[Plättchen (?P<tok>\d+)/2\]$"
@@ -185,7 +187,7 @@ PATTERNS: dict[str, re.Pattern] = {
 # Primaere Aktionszeilen: loesen einen (oder mehrere) apply_*-Aufrufe aus.
 PRIMARY_CATEGORIES = {
     "GAME_START", "SCORING_CHOICE", "START_TILE", "SUN_TAKE", "MOON_GLOBAL_TAKE",
-    "CHIP_TAKE", "STACK_PEEK", "DOME_PLACE", "TILING_PLACE", "CHIPS_COMPLETE", "PASS",
+    "CHIP_TAKE", "STACK_PEEK", "STACK_STOP", "DOME_PLACE", "TILING_PLACE", "CHIPS_COMPLETE", "PASS",
     "ROUND_START", "GAME_OVER", "ROUND_STRAFE", "UNPLACEABLE", "FINAL_SCORE",
 }
 
@@ -1305,6 +1307,16 @@ def run(log_path: Path, model_path: Path, sims: int, c_puct: float, do_oracle: b
     return rep, lines, li, div
 
 
+def _draw_ends_with_stop(lines: list[LogLine], li: int) -> bool:
+    """Ob der Stapelzug ab `li` den eigenen Schritt "hoert auf zu ziehen" hat. Das Tor steht nicht im Log-Kopf: der
+    Server setzt es fuer Menschen, die Netz-KI je Zug selbst, die Heuristik nie. Umschalten geht nur VOR dem Zug."""
+    for line in lines[li:]:
+        cat, _ = classify(line.body)
+        if cat in ("STACK_STOP", "DOME_PLACE"):
+            return cat == "STACK_STOP"
+    return False
+
+
 def _run_loop(rep: "Replayer", lines: list[LogLine], name_to_idx: dict, n_lines: int, do_oracle: bool, t_start: float) -> int:
     li = 0
     n_oracle_done = 0
@@ -1373,9 +1385,17 @@ def _run_loop(rep: "Replayer", lines: list[LogLine], name_to_idx: dict, n_lines:
         elif cat == "STACK_PEEK":
             actor = name_to_idx[m.group("name")]
             rep.ensure_drafting_actor(actor, li)
+            if not json.loads(rep.g.state_json()).get("pending_stack_draw") and hasattr(rep.g, "set_stack_stop_node"):
+                gate = (actor, _draw_ends_with_stop(lines, li_disp))
+                rep.g.set_stack_stop_node(*gate)
+                rep.action_log.append(("set_stack_stop_node", gate, {}))  # `_fresh_game` spielt die Liste nach
             rep.maybe_oracle(actor, "dome_stack_peek", cur.body, {})
             li = rep.apply(lines, li, "apply_dome_stack_peek")
             n_oracle_done += 1
+
+        elif cat == "STACK_STOP":
+            rep.ensure_drafting_actor(name_to_idx[m.group("name")], li)
+            li = rep.apply(lines, li, "apply_dome_stack_stop")
 
         elif cat == "DOME_PLACE":
             actor = name_to_idx[m.group("name")]
