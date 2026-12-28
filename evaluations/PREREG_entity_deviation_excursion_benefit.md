@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). -->
-<!-- OFFEN: Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Kartierung Suche gegen Prior (PREREG_search_prior_divergence_map.md); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
+<!-- OFFEN: Optimieren (F3) ohne Nutzenbeleg fuer Weg C, Nutzer-Entscheid offen (par.11); Wuerfel-Klasse als dritte Vielfalt-Klasse, zurueckgestellt (par.10.9) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -1077,6 +1077,9 @@ selben Modul) wird dann ein eigener Schritt mit Anker-Pruefung. Bericht: die sec
 die Spaltenauslastung, weil die v28-Lesart dort ansetzt.
 
 ### par.10.7 Kartierung Suche gegen Prior (2026-12-22, vorregistriert, nichts gemessen)
+
+**Stand 2026-12-28:** die Kartierung ist ohne den Lauf fuer ihre Nr. 1, 2 und 4 geschlossen (dort par.8); gemessen ist nur
+der Anteil erzwungener Stellen unten. Die unten genannte K7-Bauform nach deren Lauf kommt nicht.
 
 Anlass: Nutzer 2026-12-22, Weg C und Ausflug seien *"noch nicht sauber kartiert bzw. mit messungen gestuetzt"*.
 Die Kartierung steht in einer eigenen Prereg (Nutzer: "Eigene Prereg"), `PREREG_search_prior_divergence_map.md`,

@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 201 Dateien = 6 OFFEN + 173 ENTSCHIEDEN + 22 UEBERHOLT.**
+**Stand (automatisch generiert): 201 Dateien = 5 OFFEN + 173 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (6)
+## OFFEN (5)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -91,7 +91,6 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_entity_deviation_excursion_benefit.md` | Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). |
 | `PREREG_entity_g5_plan.md` | Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). |
 | `PREREG_floor_choice_twin_probe.md` | Ist ein gewaehlter Strafzug des Champions (Strafleiste oder Startspielerstein, obwohl ein billigerer Steinzug erlaubt war) im Ausgang schlechter als der beste billigere Steinzug? | Runde 5 entschieden (par.7): NEIN, der gespielte Zug ist besser, Leiste +0,97 Punkte Margin je Stellung (z 3,10; 540 Stellungen), Startspielerstein +1,77 (z 2,96; 211). Runde 2 bis 4 vorregistriert (par.8), Lauf auf der zweiten Maschine (par.8e) wartet auf Maschinenzeit. Erzwungener Teil beschrieben (par.9): keine Nullsumme, wer den letzten Steinzug der Runde macht, zahlt rund doppelt. |
-| `PREREG_search_prior_divergence_map.md` | Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen (par.5a). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative, 86 % davon Mondwahl, ueber der 20-%-Schwelle (par.7b); Nr. 1, 2, 4 offen (par.4). |
 
 ## ENTSCHIEDEN (173)
 
@@ -271,7 +270,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_value_scale_correction.md` | Hebt eine monotone Value-Skalen-Korrektur (Task #30, `MOSAIC_VALUE_CAL_A/B`) die Spielstaerke? | Erstlauf +6pp n.s., Replikation zeigte KEINEN Effekt; `archive/history.md` Z. ~7461-7489 und ~9431-9457 |
 | `PREREG_variance_scaled_cpuct.md` | Macht eine mit der empirischen Nutzenvarianz des Knotens skalierte Explorationskonstante (KataGo-Form, ohne Unsicherheitskopf) die 400-Sim-Suche staerker, bei unveraendertem Netz? | ENTSCHIEDEN; nicht mehr verfolgt (Projektabschluss 2026-10-09, par.5): nichts gebaut, nichts gemessen; sigma/Prior des Champions 2,03 unter 3 (PREREG_v35_window.md par.22a). |
 
-## UEBERHOLT (22)
+## UEBERHOLT (23)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -291,6 +290,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_plate_head.md` | Lernt ein eigener Kopf die Endwertung je Wertungsplatte (8 Kriterien x eigene/Gegner-Seite, Verlust auf die aktiven maskiert) gut genug, um spaeter die Blattbewertung plattenbewusst zu machen? | Der plate_head wurde am 2026-08-10 gebaut und wieder ENTFERNT -- der Ownership-Kopf ist der Randlayer (STATUS-Architektur). Gegenstandslos (festgestellt 2026-08-20). |
 | `PREREG_plate_policy_supervision.md` | Laesst sich "dieser Zug baut die Spalte" als AKTIONS-Signal aus dem Zustand lernen -- und weiss der Ownership-Kopf es schon, ohne dass es die Zugwahl erreicht? | Nichts gebaut. Der Hebel fuer den Spaltenbau sitzt in der SUCHE (K3-P, PREREG_geometric_envelope.md par.8.7/11: Champion seit 2026-09-04), nicht im Aktions-Signal; der Ownership-Kopf ist geschlossen (Gewicht 0). Nutzer-Entscheid 2026-09-05: UEBERHOLT. |
 | `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400? | Projekt am 2026-11-28 beendet (Nutzer), P3 nie bestanden: bester Stand K2 u3874 gegen Tessa 32:68 Partien, -7,8 Punkte je Partie (par.9.13); Tessa bleibt Champion (par.10). |
+| `PREREG_search_prior_divergence_map.md` | Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | Ohne den Lauf geschlossen (Nutzer 2026-12-28, par.8). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative (par.7b). Nr. 1 und 4 sind Voraussetzung in PREREG_adaptive_sims.md. |
 | `PREREG_task28_power_extension.md` | Konfirmiert eine frische Stichprobe den la20-Denial-Effekt, und wo liegt der Kipppunkt (λ in {0;0,5;1;2;3;5})? | Praemisse (realer Effekt) entfiel: der scheinbare Widerspruch der Konfirmationsstichprobe war ein Block-Korrelations-Artefakt, kein echter Effekt in irgendeine Richtung -- Kipppunkt-Kartierung dadurch gegenstandslos gestrichen; `archive/history.md` Z. ~7278-7313 |
 | `PREREG_tessa_pool_and_targeted_teacher.md` | Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | nie gelaufen; Arme T und G gehen unveraendert als Arme T und G in `PREREG_entity_closeout_arms.md` auf (2026-11-28, gemeinsames Protokoll gegen Tessa statt gegen den Kontrollarm direkt). |
 | `PREREG_training_seed_arms.md` | Traegt der Trainings-Seed so viel Staerke, dass mehrere Seed-Arme je Generation den Sprung vergroessern? | ZURUECKGEZOGEN am Tag der Anlage (par.6). Widerspricht dem Nutzer-Entscheid vom 2026-09-10 (Seed gleich innerhalb einer Generation), der Seed-Sweep vom 2026-07-28 hat die Frage schon bearbeitet, und die Mehrkosten (+2,1 h Training, +6 h Tor 1) kaufen mehr als 4.000 Self-Play-Partien. Nichts gefahren. |

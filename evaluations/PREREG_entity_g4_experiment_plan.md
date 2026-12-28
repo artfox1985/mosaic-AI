@@ -1965,7 +1965,7 @@ Reihenfolge; die Zeiten sind Schaetzungen aus `docs/measured_runtimes.md`:
    nativen Pfads mit 4 Schichten. **g4-b09** nur, wenn g4-b08 unklar ausgeht (abs(z) < 2).
 5. **Champion-Wahl und Lagebericht**, danach fruehestens die Erzeugung g5: beides je eigenes Nutzer-Wort.
 6. **Lambda g4-b10 bis g4-b13** zuletzt, darf neben der g5-Erzeugung nur laufen, wenn deren Lastregel es zulaesst.
-7. **Kartierung** (`PREREG_search_prior_divergence_map.md`) in einer Luecke vor der g5-Erzeugung.
+7. **Kartierung** (`PREREG_search_prior_divergence_map.md`) in einer Luecke vor der g5-Erzeugung. **Entfaellt** (Nutzer 2026-12-28, dort par.8).
 
 Nicht in g4: Trainings-Arm mit tieferer Suche in Runde 1 (par.12c), adaptive Suche. Die dritte Dosisstufe g4-b17 ist gestrichen.
 

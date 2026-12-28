@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Ab welchem Halbzug laesst sich Runde 5 exakt loesen, und wie viele Punkte verschenkt das Champion-Netz dort? | Beleg: Gemessen (par.4): bis 7 offene Halbzuege fast immer loesbar; Netzverlust 2,6 Pkt je Partie, beide Seiten zusammen (n=39, Median 0), 1 von 254 Entscheidungen kippt den Ausgang. Einbau ist Nutzer-Entscheid (par.5). -->
-<!-- OFFEN: Nutzer-Entscheid offen: Runde 5 ab hoechstens 6 offenen Halbzuegen exakt rechnen (par.5) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Ab welchem Halbzug laesst sich Runde 5 exakt loesen, und wie viele Punkte verschenkt das Champion-Netz dort? | Beleg: Kein Einbau (Nutzer 2026-12-28, par.5). Gemessen (par.4): bis 7 offene Halbzuege fast immer loesbar; Netzverlust 2,6 Pkt je Partie, beide Seiten zusammen (n=39, Median 0). -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Runde 5, exaktes Endspiel
 
@@ -91,7 +91,13 @@ bei 6, 2 s bei 7, 7 s bei 8 offenen Halbzuegen. Netzzug mit 400 Sims (gebremst g
 
 **Sechs Standard-Kennzahlen:** entfallen, es wurden keine Partien gespielt.
 
-## par.5 Folge (Nutzer-Entscheid offen)
+## par.5 Folge: kein Einbau (Nutzer 2026-12-28)
+
+Zum Vorschlag, nur die letzten 6 Halbzuege exakt zu rechnen: *"das klingt irgendwie nach einer kruecke"*, danach zum offenen
+Punkt: *"ich denk die entscheidung ist hier gefallen"*. Die Suche in Runde 5 bleibt wie sie ist. Es kam kein Knopf dazu;
+die Sonde bleibt als Messwerkzeug, die Loeser-Korrektur aus par.3 bleibt als Fehlerbehebung.
+
+Stand der Abwaegung:
 
 Ein exaktes Rechnen ab hoechstens 6 offenen Halbzuegen holte auf diesen Stellungen 49 der 101 Punkte (rund 0,6 Pkt
 je Seite und Partie), ab hoechstens 7 66 Punkte, bei deutlich laengerer Rechenzeit. Der Loeser maximiert die

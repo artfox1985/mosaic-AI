@@ -316,3 +316,4 @@ Ausflug-Abzweigungen gegen eine Zufallsziehung treffen (Anreicherungsfaktor, par
 nutzt das als Gegenprobe ihrer eigenen Rechnung (par.6 Nr. 2). Das Verdikt dieser Datei
 (par.7d) bleibt davon unberuehrt: die Kartierung misst, wohin der Abzweig faellt, nicht was der
 Kopf dort lernt.
+Stand 2026-12-28: jene Kartierung ist ohne diesen Lauf geschlossen (dort par.8).

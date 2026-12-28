@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | Beleg: vorregistriert 2026-12-22, Leseregel par.6 bestaetigt; Sonde am Probe-Chunk abgenommen (par.5a). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative, 86 % davon Mondwahl, ueber der 20-%-Schwelle (par.7b); Nr. 1, 2, 4 offen (par.4). -->
-<!-- OFFEN: Lauf fuer Nr. 1, 2, 4 auf dem g4-Korpus Seed 1 wartet auf Nutzer-Freigabe, der g4-Cache liegt (par.4); Ergebnis in die drei Preregs aus par.1 zurueckspielen -->
+<!-- STATUS: UEBERHOLT | Frage: Wo im Spiel liegen Suchziel und Netz-Prior auseinander, wie viel dieser Diskrepanz treffen Weg-C-Stellen und Ausflug-Abzweigungen gegen eine Zufallsziehung, und wie viel Spielraum bleibt damit fuer K7 (Weg C nach Diskrepanz) und fuer adaptive Sims? | Beleg: Ohne den Lauf geschlossen (Nutzer 2026-12-28, par.8). Gemessen nur Nr. 3: 25,9 % [25,1; 26,7] von 10.882 Weg-C-Stellen (policy) haben genau eine Alternative (par.7b). Nr. 1 und 4 sind Voraussetzung in PREREG_adaptive_sims.md. -->
+<!-- OFFEN: keine -->
 # Kartierung: Diskrepanz Suchziel gegen Netz-Prior, und was Weg C, Ausflug und adaptive Sims davon treffen
 
 ## par.1 Auftrag und Bezug
@@ -257,3 +257,15 @@ fuer Weg C ist entfallen; die Vollzaehlung par.7b bleibt Vorgabe fuer den Umbau.
 nach zwei Korrekturen am Index (par.5a). Nr. 3 (erzwungene Stellen) als Vollzaehlung gemessen: rund 25 % der
 Weg-C-Stellen haben genau eine Alternative, fast immer die Mondwahl (par.7b). Der Lauf auf dem g4-Korpus Seed 1
 fuer Nr. 1, 2 und 4 (par.4) wartet auf den g4-Cache und auf die Freigabe des Nutzers.
+
+## par.8 Schluss ohne den Lauf (Nutzer 2026-12-28)
+
+Zum Vorschlag, die Kartierung als ueberholt zu schliessen: *"Ja, schliessen"*. Der Lauf aus par.4 wird nicht gefahren.
+
+- **Nr. 2** hat keinen Abnehmer mehr: K7 fuer Weg C ist entfallen (par.7b, letzter Absatz), der Ausflug ist aus der
+  Erzeugung zurueckgebaut (Commit `2141e054`).
+- **Nr. 1 und 4** nuetzen nur den adaptiven Sims (nicht gebaut, nicht in g5). Sie stehen dort als Voraussetzung
+  (`PREREG_adaptive_sims.md` par.5) und werden mit dem dann aktuellen Netz gemessen; das Netz aus par.4 ist das alte
+  Erzeuger-Netz g3-b31s1.
+- **Nr. 3** bleibt als Messung stehen (par.7b).
+- **Sonde und Test bleiben** als Messwerkzeug; `wegc_forced_site_count.py` und `deviation_dose_count.py` importieren sie.

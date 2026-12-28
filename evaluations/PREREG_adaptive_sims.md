@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). -->
-<!-- OFFEN: Wiedervorlage bei der g5-Planung, Voraussetzungen par.5 pruefen (Vorstufe par.6b ist gelaufen, PREREG_entity_search_generations.md); Konzentration und Vorhersagbarkeit der Diskrepanz aus PREREG_search_prior_divergence_map.md par.6 Nr. 4 einbeziehen; Idee Umschichten zwischen den Runden (par.6) nach den laufenden g4-Themen wieder vorlegen -->
+<!-- OFFEN: Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag
@@ -62,6 +62,10 @@ Verwandt: Ast T (automatische Knoepfe, dort zurueckgestellt, par.4g).
 **Nachtrag 2026-12-22:** die Vorfrage "wie stark konzentriert sich die Diskrepanz, und ist sie vor
 der Suche vorhersagbar" ist in `PREREG_search_prior_divergence_map.md` vorregistriert (par.3 Nr. 1
 und 4, Leseregel par.6 Nr. 4). Ihr Ergebnis gehoert zur Wiedervorlage bei der g5-Planung.
+
+**Nachtrag 2026-12-28:** jene Prereg ist ohne den Lauf geschlossen (dort par.8). Die Messung ist damit Voraussetzung
+**dieser** Datei: vor einem Bau Konzentration und Vorhersagbarkeit mit dem dann aktuellen Netz und seinem Korpus messen.
+Definition dort par.3 Nr. 1 und 4, Leseregel par.6 Nr. 4, Werkzeug `tools/probes/search_prior_divergence_map.py`.
 
 ## par.6 Idee: Sims zwischen den Runden umschichten (Nutzer 2026-12-25, nicht registriert, nichts gestartet)
 
