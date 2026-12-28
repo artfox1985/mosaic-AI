@@ -19,6 +19,8 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 ### Search (minor on its own)
 - Determinisation draws the top stack tile uniformly among its type and reshuffles the rest (`8f08374b`).
 - The solver preview outside the tiling phase ignores the row lock of the previous round (`1321c799`).
+- The geometric-envelope term and its twelve `MOSAIC_*` knobs are gone. Specs that carry its fields still load while
+  all three weights are 0; a spec that switches it on is rejected (`d6b5d393`).
 
 ### Self-play (patch on its own, default off)
 - New knob `MOSAIC_DEVIATE_MIN_LEGAL`: a Weg-C deviation site with fewer options than the threshold is redrawn later
