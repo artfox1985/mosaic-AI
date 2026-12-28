@@ -37,6 +37,8 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 - `round5_tiling_enumeration` now also applies in the GUI step and the referee, not only in the arena (`d9e80110`).
 - A rejected stack choice no longer ends the draw; the number of dome tiles placed this round survives the JSON
   round trip; the debug view shows the root value the search uses (`d9e80110`).
+- The round-5 completion choice (`round5_tiling_enumeration`, `tiling_leaf_round5`) now counts the floor penalty of
+  pattern rows that lose their space through the chosen completion (`60c8c718`).
 
 The list covers rules, contract and the search fixes found while checking the rules; it is not a full log of the
 search work since the last release.

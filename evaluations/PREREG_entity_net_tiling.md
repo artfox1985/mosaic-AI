@@ -3316,3 +3316,61 @@ gemessenem Nutzen); der Formel-2-Cache dc2ce9873539 deckt das g3-Fenster, das g4
 | F6 Laufzeit-Argument | ST- und S-Preis gemessen; der Arm mit Loeser-Eingaben fehlt und aendert nichts mehr, die Linie nutzt sie nicht | ebd. par.2b |
 | F7 Information oder Warmstart-Erbe | die Luecke ist zu; ob das Netz ohne das Erbe auskommt, zeigt nebenbei der geplante Kaltstart g4-b04 (Eingang ohne Loeser-Werte) | `PREREG_entity_g4_experiment_plan.md` par.12 |
 | F8 was heisst fertig | beim LEGEN entscheidet der Loeser noch in Runde 5 (`tiling_step.rs`, S0 nur Runde 1 bis 4). Vorschlag des Koordinators: dort lassen, siehe F4 | gelesen 2026-12-23; Suche, GUI und Referee NICHT geprueft |
+
+### SR5 in der Champion-Spec eingeschaltet (2026-12-28)
+
+Nutzer 2026-12-28: *"das wurde ja schon getestet. nur nie eingeschalten."* `models/g4-b20s2_leafeu.spec.json`
+traegt `round5_tiling_enumeration` 1. Grundlage: Offline-Messung par.4i-c (nie schlechter) und die Regelbedingung
+fuer SR5 ohne Arena (par.4i-g-1). Kuenftige Linien-Specs uebernehmen das Feld; eingefrorene Champions und
+Artefakt-Specs gelaufener Arenen bleiben unveraendert.
+
+**Oberflaeche und Schiedsrichter (Nutzer 2026-12-28: *"Ja, nachruesten"*):** `py.rs::ai_tiling_step` und beide
+Tiling-Stellen in `referee.rs` lesen das Feld ueber `round5_enumeration_applies` (`tiling_config_step.rs`).
+Bau: Commit `d9e80110`. Wirkung erst mit einem Wheel, das den Stand enthaelt: die Netz-Stufen der Oberflaeche
+spielen laut `models/play_engines.json` mit dem eingefrorenen Wheel ihres Netzes (Sumsi: 2.0.0).
+`champion_gui_spec.GUI_UNWIRED` fuehrt das Feld deshalb weiter.
+
+**Funktionspruefung (2026-12-28, privates Wheel aus `d9e80110`, Erweiterung SHA-256 `7a0dbf31812248cc...`):** 42
+Rundenend-Stellungen aus 39 Partien der Arena t164, Champion-Spec mit und ohne das Feld. Die Endmarge nach dem
+Ausspielen ist mit Feld in 42 von 42 gleich dem Blattwert des Runde-5-Loesers (Rundenpunkte plus Wertungsplatten),
+ohne Feld in 40 von 42; in den 2 abweichenden Stellungen ist der eigene Endstand mit Feld hoeher, nie niedriger.
+`PyGame` (`ai_step_net_json`) und `FrozenWorkerEngine.tiling` enden in allen 42 mit und ohne Feld auf denselben
+Endstaenden. **Nicht geprueft:** der Zweig in `referee.rs::advance_to_decision` (von Python aus nicht an einer
+vorgegebenen Stellung aufrufbar).
+
+**Laut der Sitzung, die den Stand gebaut hat (nicht selbst nachgefahren):** 598 Rust-Tests gruen, Champion alt
+gegen neu ohne das Feld 20 Partien gleich, Anker-Konservierung gruen; Drift gegen `hv1_wega` rot (1 von 10
+Partien ab Runde 5), Gegenprobe mit altem `round5.rs` gruen, also aus der Loeser-Korrektur Review Nr. 4, nicht aus
+diesem Feld.
+
+**Luecke in der Wahlgroesse (2026-12-28, Code gelesen; Haeufigkeit im Absatz darunter):** `completion_final_score`
+(`tiling_enumeration.rs`) ist Rundenpunkte plus Endwertung, ohne Strafleiste. Nach dem Tiling schiebt
+`execute_end_tiling` (`game.rs`) aber nicht mehr platzierbare Musterreihen auf die Strafleiste
+(`round_end.rs::process_unplaceable_rows`), und welche Reihen das trifft, kann vom gewaehlten Abschluss abhaengen
+(zwei Musterreihen teilen sich eine Kuppelreihe). Zwei Abschluesse mit gleicher Wahlgroesse koennen dann
+verschiedene Endstaende haben. Der Bestand (`round5_best_outcome`) rechnet laut Doc-Kommentar dieselbe Groesse.
+"Nie schlechter" aus Schritt 1 (2026-12-15) ist in dieser Groesse gemessen, nicht im Endstand nach Strafen.
+
+**Gezaehlt (2026-12-28):** n 830 Bretter (415 Stellungen am Beginn des Runde-5-Tilings aus den Partien der Arena t164,
+je beide Spieler; die Stellungen entstehen durch jeden legalen letzten Drafting-Zug), Einheit Punkte Endstand nach
+`EndTiling` und Endwertung. Drei Wahlen, Schritt fuer Schritt ausgespielt:
+
+| Wahl | Endstand Mittel | ms je Entscheid | ms je Brett | laengster Entscheid |
+|---|---|---|---|---|
+| Bestand (`best_first_step_exact`) | 68,230 | 7,1 | 42 | 0,07 s |
+| Durchzaehlen (SR5, adaptiv) | 68,424 | 24,4 | 144 | 8,2 s |
+| Durchzaehlen mit Strafleiste | 68,424 | 26,7 | 157 | 8,6 s |
+
+Durchzaehlen mit Strafleiste gegen ohne: 0 von 830 Brettern verschieden (Luecke hier nie wirksam; nach der
+Dreierregel hoechstens rund 0,4 % der Bretter). Durchzaehlen gegen Bestand: 21 Bretter besser (Summe 161 Punkte,
+Maximum 20), keines schlechter; unvollstaendige Aufzaehlungen 0. Lauf: voruebergehender Probe-Test in einer privaten
+Kopie von `d9e80110` (nicht im Repo), ein Thread, 286 s; daneben lief nur der GUI-Server, die Zeiten gelten als
+Vergleich der Spalten. Die uebrigen Standard-Kennzahlen sind nicht erhoben: verglichen wird nur das letzte Tiling
+eines Bretts.
+
+**Strafleiste aufnehmen (Nutzer 2026-12-28: *"ja, nimm die Strafleiste mit auf"*):** `completion_final_score` zaehlt
+die Strafe der Reihen ohne Platz mit (`unplaceable_row_penalty` ueber `process_unplaceable_rows`); der Bestand-Loeser
+bleibt unveraendert. Bau: Commit `60c8c718` (auf dem Stand nach dem Rueckbau der Huelle), mit einem neuen Test und
+CHANGELOG-Zeile; kein Versionsbump (2.0.0 deckt es ab). Die Funktion waehlt auch den bewerteten
+Abschluss im Runde-5-Blatt der Suche (`tiling_leaf_round5`); dort ist die Haeufigkeit nicht gezaehlt.
+Anker-Pruefung mit dem naechsten Wheel-Bau.
