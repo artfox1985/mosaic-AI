@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: keiner der vier Punkte von 0,3 unterscheidbar (z hoechstens 1,2 im Betrag, je 80 Bloecke, par.8), 0,3 bleibt; spaet mehr Ausgang zeigt nach oben (Haupteffekt +0,81, z +1,5), ohne Nachweis. Offen ist nur der Zusatzpunkt g4-b21 mit 0,7 in Runde 4 und 5 (par.9). -->
-<!-- OFFEN: Zusatzpunkt g4-b21 (0,7 in Runde 4 und 5) trainieren, spielen und auswerten (par.9) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welches Mischgewicht lambda zwischen Partieausgang und Suchwert im Wertziel traegt in g4, gleichmaessig oder je Runde verschieden? | Beleg: 0,3 bleibt in allen Runden; keiner der fuenf Punkte ist von 0,3 unterscheidbar (par.8), auch 0,7 in Runde 4 und 5 nicht: -0,20 Punkte je Partie, SE 0,61, z -0,3, 80 Bloecke (par.10). -->
+<!-- OFFEN: keine -->
 
 # Lambda-Sweep g4, gleichmaessig und je Runde (registriert 2026-12-23, VOR den Laeufen)
 
@@ -145,3 +145,22 @@ schlechter (`PREREG_entity_g2_lambda_sweep.md` par.3).
 
 **Ablauf:** Rezeptklasse `b21` in `models/entity_g4_train_late.recipe.json`, `tools/chains/entity_g4_lambda_sweep.ps1` (fertige Zellen werden
 uebersprungen), Anweisung `tools/chains/entity_g4_lambda_sweep_remote.md`. Aufwand aus par.8: Training 4.848 bis 7.948 s, Arena rund 3.400 s je Seed.
+
+## par.10 ERGEBNIS g4-b21 (2026-12-28): 0,7 in Runde 4 und 5 traegt nicht, 0,3 bleibt
+
+Artefakte `g4_b21_t172_*`, `g4_b21_t173_*`, Bericht der zweiten Maschine `report_g4_lambda_b21.md`; SHA-256 aller 22 geholten Dateien gleich der Quelle.
+
+| Lauf | Siege | Margin je Partie | SE | z | Punkte Zelle / g4-b19 |
+| --- | --- | --- | --- | --- | --- |
+| t172 (Seed 1) | 197:203 | -0,31 | 0,80 | -0,4 | 69,4 / 69,7 |
+| t173 (Seed 2) | 195:205 | -0,08 | 0,93 | -0,1 | 70,2 / 70,3 |
+| gepoolt, 800 Partien, 80 Bloecke | 392:408 | **-0,20** | 0,61 | **-0,3** | |
+
+**Verdikt nach par.9 (z < 2): 0,3 bleibt in allen Runden, der Sweep ist abgeschlossen.** Reihe in Runde 4 und 5 bei 0,3 sonst: 0,3 Bezug, 0,5 +0,45 (z +0,8),
+0,7 -0,20 (z -0,3). Die Richtung aus par.8 (spaet mehr Ausgang) hat sich an den neuen Partien nicht bestaetigt.
+
+**Trainingswerte** (Epoche 4, Seed 1 / 2): `policy_val_loss` 1,0956 / 1,0967, Brier 0,1773 / 0,1769, praktisch wie g4-b19 (par.8).
+**Sechs Kennzahlen** (Zelle / Bezug, Seed 1 und 2): lange Reihen vollendet 2,94 / 3,00 und 3,02 / 2,99; volle Reihen 0,19 / 0,23 und 0,23 / 0,20; volle Spalten
+1,25 / 1,28 und 1,30 / 1,30, Spalten >= 4 2,39 / 2,39 und 2,38 / 2,40; Strafleiste 9,18 / 8,40 und 8,82 / 8,42 Punkte; Wertungsplatten zusammen -0,03,
+je Kriterium zwischen -0,28 (Vertikale) und +0,33 (Mehrfarbige); eigene Punkte und Margin in der Tabelle.
+**Laufzeit** (zweite Maschine, 10 Threads): Training 6.432 und 8.146 s, Arena 3.266 s (GEBREMST) und 2.134 s.

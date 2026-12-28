@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
+<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -43,7 +43,7 @@ kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
 | --- | --- | --- | --- | --- | --- |
 | T1 | lambda je Runde: kleineres lambda in R1/R2 als in R5 | `PREREG_entity_g3_window.md` par.11 B | GEBAUT: `--value-target-lambda-by-round` (`train.py:1772`, fuenf Werte R1..R5) | vorhanden | offline 0,001 bis 0,003 Brier nahe Epoche 2, unter der Arena-Schwelle rund 0,006 (ebd.); im Plan nur sichtbar, wenn der Effekt groesser ausfaellt |
 | T2 | Wertziele der Kindstellungen der Wurzel (`root_child_q`) | ebd. par.14 | Verlust NICHT gebaut | Feld in normalen Drafting-Records: `engine/src/self_play.rs:4163-4188`; gezaehlt 2026-12-11 an `data/probe_g3_ref/selfplay_g3ref-s2-policy_20261211_1550_g10.pkl`: 1.434 von 1.434 Records mit `root_q` tragen es (2.044 Records gesamt) | greift am Auswendiglernen auf Partie-Ebene an (`PREREG_entity_g2_lambda_sweep.md` par.5); UNGEPRUEFT: Rekonstruierbarkeit der Kindzustaende (Zufall beim Kuppelplatten-Zug), Korrelation der Kind-Ziele einer Wurzel |
-| T3 | TD-Bootstrap fuer den Formteil des Hauptkopfs (Ziel = verbuchter Teil plus Verteilung an einer spaeteren Stellung, Muster Zielquelle `d`) | ebd. par.14, par.15.5 Nr. 7 | NICHT gebaut; Horizont und Lehrer offen | vorhanden (Partien) | weniger Rauschen aus dem Partie-Ende, dafuer Netzfehler im Ziel (Praezedenz Horizont 3 schlechter als 2, `PREREG_bootstrap_horizon.md` par.9f); Hauptkopf spielt nur R5 und lehrt die R4-Bloecke. ZURUECKGESTELLT, ungemessen; Test vorgemerkt (par.12v) |
+| T3 | TD-Bootstrap fuer den Formteil des Hauptkopfs (Ziel = verbuchter Teil plus Verteilung an einer spaeteren Stellung, Muster Zielquelle `d`) | ebd. par.14, par.15.5 Nr. 7 | gebaut und gemessen (g4-b22, par.12v) | vorhanden (Partien) | weniger Rauschen aus dem Partie-Ende, dafuer Netzfehler im Ziel (Praezedenz Horizont 3 schlechter als 2, `PREREG_bootstrap_horizon.md` par.9f); Hauptkopf spielt nur R5 und lehrt die R4-Bloecke. GEMESSEN 2026-12-28: +1,09, z +1,6, nicht uebernommen (par.12v) |
 | T4 | Policy-Verlust nach Zielsicherheit gewichten | ebd. par.14 (Zielrauschen, Hebel 3) | GEBAUT mit EINEM Mass (Nachtrag 2026-12-20, am Code gelesen): `engine/py/policy_certainty.py`, Mass `target_entropy` aus dem gespeicherten Policy-Ziel, Einsatz `train.py:192` und `:1202`; nie gelaufen. Ein Mass aus einem Record-Feld ist weiter NICHT gebaut | Sicherheitsmass je Record fehlt; Kandidaten (UNGEPRUEFT): Besuchs-Entropie, Gumbel-Abstand der Finalisten, zweite Suche | Rauschboden: zwei Suchen desselben Netzes 0,76 nats auseinander, Zug verschieden in 26,5 Prozent (n 14.407, `PREREG_entity_g3_window.md` par.13.4) |
 | T5 | weicheres Policy-Ziel (Temperatur) | ebd. par.14 (Hebel 2) | NICHT gebaut (grep `train.py` nach Temperatur des Ziels ohne Treffer, 2026-12-11) | vorhanden | wie T4; T4 und T5 greifen am selben Rauschen an und waeren im Plan ein vermengungsgefaehrdetes Paar |
 | T6 | Rumpftiefe: 4 statt 2 Entity-Schichten (d_model 48, 4 Koepfe unveraendert), als eigener Ast mit Kaltstart auf demselben Korpus (Nutzer 2026-12-18: *"ja, nimm Rumpftiefe in den g4-Versuchsplan auf"*) | par.8 Nr. 1, par.6a (Rumpf traegt, Policy +0,19 nats) | Knopf vorhanden: `--entity-layers` (`train.py:4003`, Default 2; Rezept `models/entity_g3_train.recipe.json` `entity_layers` 2); UNGEPRUEFT, ob der native Inferenzpfad mehr als 2 Schichten liest | vorhanden | hebt eher die Policy als den Wert (par.6a: Wert spaet am Flach-Zweig); Rumpf ist 1,9 Prozent der Parameter, mehr Schichten verteuern die Inferenz wenig; jeder Warmstart bricht (par.3), darum Kaltstart mit 2 Seeds plus Arena |
@@ -1736,9 +1736,9 @@ war etwas zu hoch.
 t136 (s1, Arena-Seed 20261486) und t137 (s2, 20261487).
 
 **Nicht im Plan:** T2 (Wertziele der Kindstellungen) nicht gebaut, Machbarkeit offen, Kandidat fuer spaeter. T3
-(TD-Bootstrap) ZURUECKGESTELLT, UNGEMESSEN (Nutzer 2026-12-28, vorher "entfaellt" nur aus der folgenden Ueberlegung; Test vorgemerkt in par.12v): die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
+(TD-Bootstrap) war hier nur aus der folgenden Ueberlegung gestrichen, inzwischen gemessen und nicht uebernommen (par.12v): die Rundenbloecke lernen in Form `d` bereits die eigene Runde gefaltet mit der Lehrer-Verteilung am
 Start der Folgerunde (`PREREG_entity_round_result_heads.md` par.11), und die Suche liest in R1 bis R4 diese Bloecke; T3 traefe
-nur den Hauptkopf. Ein indirekter Nutzen ueber den Rumpf ist nicht gemessen. Wuerfel-Kontrast: zurueckgestellt.
+nur den Hauptkopf und den Rumpf. Wuerfel-Kontrast: zurueckgestellt.
 
 ### par.12f ERGEBNIS Dosisstufe g4-b14 (2026-12-24): halbes Fenster schlechter, Policy und Wert sind datenhungrig
 
@@ -2466,6 +2466,24 @@ Log-Likelihood in jeder Runde schlechter. 83 Prozent der Zeilen haben eine Folge
 
 **Ablauf:** Rezeptklasse `b22` in `models/entity_g4_train_late.recipe.json`, `tools/chains/entity_g4_lambda_sweep.ps1 -Only b22`, Anweisung
 `tools/chains/entity_g4_b22_remote.md`. Start nach g4-b21 (gleiche Maschine). Aufwand (HERLEITUNG aus `PREREG_entity_g4_lambda_sweep.md` par.8): 3,6 bis 5,4 h.
+
+**ERGEBNIS (2026-12-28): nicht uebernommen.** Artefakte `g4_b22_t174_*`, `g4_b22_t175_*`, Bericht `report_g4_b22.md`; SHA-256 aller 22 geholten Dateien
+gleich der Quelle.
+
+| Lauf | Siege | Margin je Partie | SE | z | Punkte g4-b22 / g4-b19 |
+| --- | --- | --- | --- | --- | --- |
+| t174 (Seed 1) | 221:179 | +1,63 | 1,03 | +1,6 | 72,3 / 70,7 |
+| t175 (Seed 2) | 201:199 | +0,56 | 0,91 | +0,6 | 72,8 / 72,3 |
+| gepoolt, 800 Partien, 80 Bloecke | 422:378 | **+1,09** | 0,69 | **+1,6** | |
+
+**Verdikt nach der Leseregel (z < 2): nicht ins g5-Rezept, T3 abgeschlossen.** Ein Nachteil ist nicht zu sehen, ein Gewinn dieser Groesse waere mit 800 Partien nicht
+nachweisbar. Trainingswerte Epoche 4 (Seed 1 / 2): `policy_val_loss` 1,0972 / 1,0946, Brier 0,1772 / 0,1763, wie g4-b19.
+
+**Kennzahlen** (g4-b22 minus g4-b19 je Brett, gepoolt): Strafleiste -0,70 Punkte (z -2,5, weniger Strafe), Platzierung +1,78 (z +3,8), Wertungsplatten zusammen
+-0,59 (z -2,5; Spezialfelder -0,60, Vertikale -0,49, Mehrfarbige -0,46), Runde 1 -0,41 (z -4,2), Runde 4 +1,51 (z +3,7). Lange Reihen
+vollendet 3,05 gegen 3,03, volle Reihen 0,23 gegen 0,23, volle Spalten 1,28 gegen 1,28, Spalten >= 4 2,41 gegen 2,38. Das Netz spielt also etwas anders (mehr
+aus dem Legen, weniger aus der Endwertung), in Summe ohne Nachweis; viele Vergleiche ohne Korrektur, Hinweise und kein Befund.
+Laufzeit (zweite Maschine, 10 Threads): Training 7.169 und 8.049 s, Arena 3.258 s (GEBREMST) und 2.152 s.
 
 ### 12w. REGISTRIERT (2026-12-28, VOR dem Lauf): g4-b05 (4 Schichten) gegen den Champion g4-b20, zweite Maschine
 
