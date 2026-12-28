@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: Paritaets-Fixture neu erzeugen (par.12s); Kaltstart g4-b04 und g4-b05 (par.12t); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
+<!-- OFFEN: Paritaets-Fixture neu erzeugen (par.12s); 4 Schichten tragen knapp: Nutzer-Entscheid offen, ob g4-b05 gegen den Champion spielt oder ein dritter Seed folgt (par.12t); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2344,6 +2344,30 @@ Form beider Seiten, festgelegt 2026-12-27 VOR den Netzen: S ohne ST und OHNE Hue
 Ein Vergleich gegen den warm gestarteten Champion vermengt Tiefe mit Warmstart und braucht eine eigene Registrierung.
 Paritaet des nativen Pfads mit 4 Schichten vorab geprueft an einem Kunstnetz (Gewichte von g4-b20s2, Schichten 3 und 4 aus 1 und 2
 mal 0,9 / 1,1): nativer Pfad meldet 4 Bloecke, groesste Abweichung 0,00014 (policy), bestanden. Die Kette prueft das echte Netz erneut.
+
+#### ERGEBNIS (2026-12-28): 4 Schichten tragen knapp gegen 2, +1,32 Punkte, z +2,7
+
+Artefakte `evaluations/artifacts/g4_b05_t142_*`, `g4_b05_t143_*`; je Seed 200 Paare = 400 Partien = 40 Bloecke, Margin je Partie, g4-b05 minus g4-b04.
+
+| Seed | Siege | Margin | SE | z |
+| --- | --- | --- | --- | --- |
+| 1 (t142) | 203:197 | +0,10 | 0,63 | +0,2 |
+| 2 (t143) | 222:178 | +2,55 | 0,73 | +3,5 |
+| gepoolt, 80 Bloecke | 425:375 | +1,32 | 0,50 | +2,7 |
+
+**Verdikt nach der Leseregel (|z| >= 2): die Tiefe traegt, aber knapp** (2 <= z < 3, `PREREG_arena_seed_variance.md` par.6), und allein durch Seed 2; die Seeds liegen
+2,45 Punkte auseinander (z 2,5). Mit Seed-Anteil (tau^2 0,82) waere der SE 0,81 und z +1,6 (HERLEITUNG). Ein dritter Seed nur nach Rueckfrage.
+
+- **Sechs Kennzahlen** (g4-b05 / g4-b04, Seed 1; Seed 2): eigene Punkte 70,0 / 69,9; 70,9 / 68,3. Strafleiste 8,67 / 8,60; 8,23 / 8,66 (gepoolt -0,18, z -0,6). Volle
+  Spalten 1,28 / 1,16; 1,32 / 1,23. Spalten >= 4 2,38 / 2,41; 2,36 / 2,40. Volle Reihen 0,23 / 0,25; 0,20 / 0,22. Lange Reihen vollendet 2,97 / 2,95; 3,00 / 3,03. Wertungsplatten
+  gepoolt +0,28 (z +1,5): Vertikale +0,98 (z +3,3), Eckplatten +0,44 (z +2,2), Diagonale -0,30 (z -2,2); acht Kriterien ohne Korrektur, also Hinweise.
+- **Wo die Punkte herkommen:** Legepunkte +0,92 (z +2,1). Nach Runden holt g4-b05 in Runde 5 mehr (+1,03, z +2,6) und in Runde 2 weniger (-0,52, z -2,3).
+- **Training** (Epoche 8, Seed 1 / Seed 2): `policy_val_loss` 1,0705 / 1,0705 gegen 1,0741 / 1,0726, Brier 0,1748 / 0,1735 gegen 0,1743 / 0,1741. Der Policy-Verlust
+  faellt in Epoche 8 noch um 0,0024 bis 0,0037 in allen vier Netzen: beide Tiefen sind eher untertrainiert.
+- **Bericht, kein Vergleich im Spiel:** auf demselben Val-Satz steht der warm gestartete Champion g4-b20 nach 4 Epochen bei 1,0840 / 1,0826 und Brier 0,1752 / 0,1753, also
+  hinter allen vier Kaltstarts. Laenge und Start sind dabei vermengt.
+- **Offen:** ob g4-b05 den Champion g4-b20 schlaegt (eigene Registrierung noetig), und was 4 Schichten in Suche und Erzeugung kosten (nicht gemessen).
+- **Keine Elo-Kante:** g4-b04 und g4-b05 haben keine Verbindung zum Anker.
 
 ### 12u. ENTSCHIEDEN (Nutzer 2026-12-27): g5-Erzeugung ohne Huelle, Huelle wird zurueckgebaut
 
