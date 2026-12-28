@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Gewinnt der Champion g4-b20, wenn er in Runde 1 und 2 viermal so tief sucht, und lohnt sich daraus eine Erzeugungsklasse fuer g5 anstelle des Ausflugs? | Beleg: registriert 2026-12-27 VOR dem Lauf (par.4); Vorwissen: 16-fach in Runde 1 +3,78 Punkte je Partie, doppelt ueberall kein Gewinn (par.2). -->
-<!-- OFFEN: Arenen t170 und t171; Verdikt nach par.4 -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Gewinnt der Champion g4-b20, wenn er in Runde 1 und 2 viermal so tief sucht, und lohnt sich daraus eine Erzeugungsklasse fuer g5 anstelle des Ausflugs? | Beleg: TRAEGT 2026-12-28, +4,41 Punkte je Partie, z +7,8, 80 Bloecke; die Klasse kommt ins g5-Rezept, eine solche Partie kostet das 2,2-Fache (par.7). Ob ein Netz daraus mehr lernt, zeigt erst ein Training. -->
+<!-- OFFEN: keine -->
 # Vierfache Suche in Runde 1 und 2: Klasse fuer die g5-Erzeugung?
 
 ## par.1 Anlass
@@ -59,3 +59,43 @@ Bau: Commit `d9e80110`; Wheel SHA-256 `8e90bd53...`, Erweiterung `bda091bf...`, 
   Stellung liegt Rot auf zwei Manufakturen mit verdecktem Chip, ein Zug deckt also beide auf (Review 2026-12-28 Nr. 4). Gegenprobe: derselbe
   Stand mit dem alten `round5.rs` ist GRUEN, 1.756 Schritte (`anchor_wega_drift_early4_without_round5_fix_20261228.json`); die
   Korrektur ist damit die einzige Ursache. Fuer die Arenen hier ohne Folge, beide Seiten spielen mit `r5_net_solver` 0.
+
+## par.7 Ergebnis und Verdikt (2026-12-28)
+
+**Margin +4,41 Punkte je Partie, SE 0,56, z +7,8** (Grundmenge 800 Partien, 80 Bloecke je 5 Paare, Einheit (a_score - b_score) / 2 je Paar), Siege 493 : 307.
+
+| Lauf | Netz | Margin | SE | z | Siege | Punkte A / B |
+| --- | --- | --- | --- | --- | --- | --- |
+| t170 | g4-b20s1 | +3,75 | 0,84 | +4,5 | 236 : 164 | 73,6 / 69,8 |
+| t171 | g4-b20s2 | +5,07 | 0,75 | +6,8 | 257 : 143 | 74,1 / 69,1 |
+
+**Verdikt nach par.4 (z >= 3): die Klasse "Runde 1 und 2 vierfach" kommt ins g5-Rezept.**
+
+Je Runde, vierfach minus einfach, Mittel je Brett ueber beide Laeufe (800 Bretter je Seite):
+
+| Groesse | R1 | R2 | R3 | R4 | R5 |
+| --- | --- | --- | --- | --- | --- |
+| Rundensaldo (Punkte) | +1,11 (SE 0,10) | +2,01 (0,20) | +0,75 (0,34) | +0,45 (0,39) | -0,11 (0,40) |
+| fertige Musterreihen (Anzahl) | +0,28 (0,03) | +0,07 (0,04) | -0,14 (0,04) | +0,07 (0,04) | +0,03 (0,04) |
+| Rundenstrafe (Punkte) | -0,28 (0,08) | -0,69 (0,15) | -0,30 (0,14) | +0,42 (0,17) | -0,02 (0,17) |
+| Kosten gezogener Kuppelplatten (Punkte) | -0,31 (0,06) | -0,87 (0,12) | -0,21 (0,09) | +0,02 (0,04) | 0 |
+
+Der Gewinn faellt in den beiden tief gesuchten Runden an (+3,12) und wird danach nicht zurueckgezahlt. Runde 2 traegt den groesseren Teil; was davon aus
+der Tiefe in Runde 2 und was aus dem besseren Stand nach Runde 1 kommt, trennt der Lauf nicht.
+
+**Sechs Standard-Kennzahlen, vierfach / einfach, je Brett:**
+1. Reihen: lange Reihen vollendet t170 2,98 / 3,03, t171 3,02 / 2,98; Zellen auf dem Brett 19,1 / 18,7 und 19,2 / 18,6.
+2. Spalten: volle Spalten 1,28 / 1,33 und 1,34 / 1,29; Spalten ab Hoehe 4 2,43 / 2,38 und 2,43 / 2,38. Kein einheitlicher Unterschied.
+3. Strafleiste: 7,9 / 8,4 und 7,5 / 8,2 Punkte; gepoolt -0,59 je Partie, z -1,9.
+4. Wertungsplatten: gesamt +0,20, z +0,9; einzeln ueber |z| 2 nur Aeussere Felder (+0,26, z +2,3, 137 Paare), bei acht Platten ohne Aussage.
+5. Eigene Punkte: siehe Tabelle, rund 74 gegen 69,5.
+6. Margin: +4,41 je Partie.
+
+**Kosten, exklusiv gemessen** (`early4_cost_{single,early4}_20261228.json`: g4-b20s2 gegen sich selbst, beide Seiten gleiche Tiefe, je 40 Partien,
+14 Threads, dasselbe Wheel): einfach 7,6 s je Partie, vierfach 16,9 s, also das **2,23-Fache** (CPU-Zeit 2,18-fach; Herleitung in par.5 war 2,3).
+In der Erzeugung nicht gemessen; dort weicht der Faktor ab, wenn ein Teil der Zuege billig gesucht wird.
+
+**Anteil im g5-Rezept, VORSCHLAG, kein Entscheid:** die Rechenzeit der entfallenen Ausflug-Klasse. In g4 waren das 14.000 von 40.000 Partien;
+bei 2,2-fachen Kosten je Partie rund 6.000 Partien (HERLEITUNG, Annahme gleicher Kosten einer Ausflug- und einer gewoehnlichen Partie).
+
+Laufzeit der Arenen 4.485 s und 4.431 s (t170 GEBREMST durch eine Sonde daneben, bei t171 Nebenlast nicht erfasst).

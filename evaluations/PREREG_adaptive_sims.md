@@ -77,7 +77,8 @@ R1 rund 5.900, R2 6.100, R3 6.100, R4 5.700, R5 3.900.
 **Was gemessen ist:**
 
 - Runde 1 mit 16-facher Tiefe (6.400 statt 400): +3,78 Punkte je Partie, z +6,1, die Haelfte davon faellt erst in Runde 2
-  und 3 an (`PREREG_entity_round1_search_depth.md` par.7). Eine kleinere Dosis ist nicht gemessen.
+  und 3 an (`PREREG_entity_round1_search_depth.md` par.7). Vierfach in Runde 1 und 2 zusammen (g4-b20): +4,41,
+  z +7,8, bei 2,2-facher Rechenzeit (`PREREG_entity_early_round_depth.md` par.7); vierfach nur in Runde 1 ist nicht gemessen.
 - Das umgekehrte Profil 50/150/700/700 verlor rund 3 Punkte (g1, 80 Paare, z rund -2;
   `PREREG_entity_search_knobs.md` par.10.18).
 - An Runde 5 zu sparen hat in der 2D-Linie deutlich gekostet: 400 schlaegt 100 (z +7,56) und 200 (z +3,90)
