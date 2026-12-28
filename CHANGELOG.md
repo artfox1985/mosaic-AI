@@ -40,6 +40,11 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 - The round-5 completion choice (`round5_tiling_enumeration`, `tiling_leaf_round5`) now counts the floor penalty of
   pattern rows that lose their space through the chosen completion (`60c8c718`).
 
+### Removed
+- The ORT-CUDA inference path, the stage-3 arena, the hybrid (two-net) arena with `tools/hybrid_paired_arena.py`,
+  diagnostic bindings without a Python caller and the round-transition leaf variant B. Specs that carry
+  `round_transition_leaf` still load while it is 0 (`94aa9829`).
+
 The list covers rules, contract and the search fixes found while checking the rules; it is not a full log of the
 search work since the last release.
 
