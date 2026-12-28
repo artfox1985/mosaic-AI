@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
-<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Fensterliste und Trainingsrezept bauen (par.5); Auswahl der Altpartien und Val-Satz, Nutzer-Entscheid offen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
+<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
@@ -102,8 +102,8 @@ rund 1 bis 1,2 h.
 | --- | --- |
 | Erzeuger-Netze, Suchformen, Wheel | liegen; SHA-256 beider Netz-Exporte und des installierten Wheels gleich dem Soll, Anker-Drift des installierten Wheels GRUEN (`anchor_engine2_drift_installed_20261228.json`) |
 | Einfrieren | g4-b20s2 eingefroren; g4-b20s1 nicht, wie g3-b31 beim Wechsel auf g4 |
-| Welche Altpartien | OFFEN: vom g3-Netz liegen 1.440 Dateien (14.400 Partien) der Klasse policy, gebraucht 1.200; vom g2-Netz ist die Aufteilung der 4.000 auf policy, Ausflug und Wuerfel nicht festgelegt |
-| Val-Satz | OFFEN: Vorschlag wie g4, 50 Dateien je Erzeuger-Seed, dazu der g4-Val-Satz als fester Vergleich |
+| Welche Altpartien | ENTSCHIEDEN 2026-12-28 (par.9), Liste gebaut |
+| Val-Satz | ENTSCHIEDEN 2026-12-28 (par.9); gezogen wird nach der Erzeugung |
 | Sims-Vorschau am Erzeuger | GELAUFEN 2026-12-28 (par.8): die Simulationszahl bleibt |
 | Rueckblick, was g4 von der Suche aufgenommen hat | GELAUFEN 2026-12-28 (par.8): 14,3 und 12,2 Prozent |
 | Probe-Chunks | Hauptmaschine bestanden (par.8), zweite Maschine offen |
@@ -180,3 +180,23 @@ Rueckbau des Ausflugs, Commit `2141e054`), nicht auf `7b27e43b...`. Belege der G
 Arbeitsbaum gerade Python-Module umgebaut wurden; er lief danach aus einem Export des Commits `e7cb1763`, 469 s, Engine vor und nach jedem Netz gleich.
 **Vor der Erzeugung:** `tools/chains/entity_g5_generation_remote.md` nennt noch das Wheel `7b27e43b...`; beide Maschinen brauchen dasselbe Wheel, das zum
 heutigen `self_play.py` passt.
+
+## par.9 Altpartien und Val-Satz (ENTSCHIEDEN, Nutzer 2026-12-28: *"So festlegen"*)
+
+**Altpartien** (`data/window_entity_g5_legacy.txt`, gebaut mit `tools/build_window_entity_g5.py`, 1.600 Dateien, SHA-256 `c6bcf777...`):
+
+| Klasse | Dateien | Partien | Bestand ausserhalb der Val-Saetze |
+| --- | --- | --- | --- |
+| g3-b31s1 policy ohne ST | 1.200 | 12.000 | 1.440 |
+| g2-b90s1 / s2 policy | 110 / 110 | 2.200 | 220 / 220 |
+| g2-b90s1 / s2 Ausflug | 70 / 70 | 1.400 | 140 / 140 |
+| g2-b90s1 / s2 Wuerfel | 20 / 20 | 400 | 40 / 40 |
+
+- **Regel:** je Klasse die ersten Dateien in Erzeugungsreihenfolge, keine Auswahl nach Inhalt. Das Verhaeltnis der g2-Klassen ist das des g4-Fensters; der
+  g2-Teil ist Datei fuer Datei gleich dem des halben g4-Fensters (`window_entity_g4_26k.txt`).
+- Val-Dateien von g3 und g4 sind ausgenommen (Ueberschneidung mit dem g4-Val-Satz: 0).
+- Die Ausflug-Klasse entfaellt nur bei den neuen Partien (par.1); im g2-Anteil bleibt sie.
+
+**Val-Satz:** 50 Dateien (500 Partien) je Erzeuger-Seed aus den neuen Partien, ueber die drei Klassen gezogen wie in g4: Rahmen ist die erste Haelfte jeder
+Klasse, `random.Random(20261228 + Seed).sample`. Der Startwert 20261228 ist vom Bauer gesetzt (Datum des Entscheids, wie in g4). Sie zaehlen zu den 66.000
+Partien des Fensters und gehen nicht ins Training. Zweiter, fester Vergleich ist der g4-Val-Satz (`data/window_entity_g4_val.txt`, 100 Dateien, alle vorhanden).
