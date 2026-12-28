@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Tiefenvergleich 4 gegen 2 Schichten, beide warm, als Zelle im g5-Trainingsplan registrieren (par.12x) -->
+<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); Tiefenvergleich 4 gegen 2 Schichten, beide warm, als Zelle im g5-Trainingsplan registrieren (par.12x); g4-b04 (2 Schichten, kalt) gegen den Champion g4-b20 auswerten (par.12y) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2522,3 +2522,28 @@ g4-b04 (2 Schichten, kalt) als Start der flachen Seite; das waeren zwei Training
 
 **Verhaeltnis zu par.12w:** dessen Leseregel gilt unveraendert fuer Champion und Grundform. Diese Zelle ist ein Vergleich und bleibt auch bei einem Ergebnis
 ohne Nachweis im Plan; faellt par.12w mit z <= -2 aus, wird sie dem Nutzer noch einmal vorgelegt.
+
+### 12y. REGISTRIERT (2026-12-28, VOR dem Lauf): g4-b04 (2 Schichten, kalt) gegen den Champion g4-b20
+
+Nutzer 2026-12-28: *"eigentlich sollte b04 auch mal gegen b20 spielen. dann haben wir hier nochmal einen sauberen vergleich"*. Registriert nach Ansicht von t176
+(g4-b05s1 gegen g4-b20s1, +1,06, z +1,1); t177 lief noch.
+
+**Frage:** traegt ein Kaltstart mit 8 Epochen gegen den Warmstart mit 4 Epochen, bei gleicher Bauform (2 Schichten) und gleichem Korpus? Startart und Epochenzahl
+bleiben vermengt. Hinweis dazu: bei warmem Start brachten 8 statt 4 Epochen +0,89 (z +1,3, par.12b), ohne Nachweis.
+
+**Aufbau:** wie par.12w. g4-b04sN gegen g4-b20sN, beide Seiten `S_envelope00.spec.json`, @400, 200 Paare je Seed, Block 5, feste Laenge. Tags t178 / t179,
+Arena-Seeds 20261522 / 20261523, Kette `tools/chains/entity_g4_cell_arena.ps1 -Cell b04ch`, auf der Hauptmaschine, 14 Threads. Wheel `60c8c718` (SHA-256 `7b27e43b...`);
+par.12w laeuft noch auf dem aelteren Wheel. Der Champion spielte auf beiden Staenden 20 Partien gleich (`engine2_wheel_champion_bytecheck_20261228.json`).
+
+**Leseregel (vor dem Lauf):** Margin je Partie, g4-b04 minus g4-b20, gepoolt 80 Bloecke; SE mit Seed-Anteil (tau^2 0,82) wird mitberichtet.
+
+| Margin | Folge |
+| --- | --- |
+| z >= 3 | Kaltstart mit 8 Epochen ist staerker: als Startform fuer das g5-Training dem Nutzer vorlegen |
+| 2 <= z < 3 | knapp: Nutzer-Entscheid, dritter Seed nur nach Rueckfrage |
+| -2 < z < 2 | kein nachgewiesener Unterschied: Warmstart mit 4 Epochen bleibt, er kostet die Haelfte der Rumpfzeit |
+| z <= -2 | Kaltstart ist schwaecher: Warmstart bleibt |
+
+**Dreieck (Bericht, kein Verdikt):** (g4-b05 minus g4-b04) + (g4-b04 minus g4-b20) gegen (g4-b05 minus g4-b20). Passen die drei Werte zusammen, zerlegt sich
+par.12w in Tiefe und Startform. SE der Summe rund 0,8, eine Abweichung unter rund 2 Punkten ist damit nicht zu sehen (HERLEITUNG).
+Mitberichtet: sechs Standard-Kennzahlen, Rundensaldo.
