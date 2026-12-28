@@ -44,6 +44,8 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 - The ORT-CUDA inference path, the stage-3 arena, the hybrid (two-net) arena with `tools/hybrid_paired_arena.py`,
   diagnostic bindings without a Python caller and the round-transition leaf variant B. Specs that carry
   `round_transition_leaf` still load while it is 0 (`94aa9829`).
+- The self-play excursion (a second playout from a sampled position of the main game) with its four knobs and
+  probes; old recipes that name `excursion_*` no longer run with the current `self_play.py` (`2141e054`).
 
 The list covers rules, contract and the search fixes found while checking the rules; it is not a full log of the
 search work since the last release.
