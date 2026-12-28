@@ -2242,3 +2242,13 @@ dort mit R5-Mehrlauf und laengerer Replikation).
 15,3 s; Kompilat 56 s), danach derselbe Test ohne die Variable in einem FRISCHEN Prozess GRUEN (16,6 s). Checkliste damit
 vollstaendig: 1 Champion gesetzt, 2-4 Register, 5 Diagnostiken, 5b Platt, 5c sigma, 5d Fixture, 6 STATUS/history
 (Neufassung 2026-10-09 abends), 7 Artefakt.
+
+## Rueckbau 2026-12-28
+
+Entfernt: der Trajektorien-Bootstrap (`MOSAIC_BOOTSTRAP_SOURCE=trajectory` und `trajectory_lambda`,
+`MOSAIC_BOOTSTRAP_HORIZON_ROUNDS`, `MOSAIC_BOOTSTRAP_TRAJ_*`, `engine/py/trajectory_bootstrap.py` samt Tests).
+Damit sind die Arme `b03`, `b05`, `b06`, `b11` bis `b15` (samt `b14a`/`b14b`) und `b19` aus dem Baum nicht mehr
+baubar. Ebenfalls entfernt: der Mondkopf (`--moon-head`, `--moon-loss-weight`); Trainingskommandos mit diesen
+Optionen brechen mit Hinweis ab, der eingefrorene `v35-b16` bleibt ladbar. Es bleibt der Margin-Bootstrap
+(`MOSAIC_BOOTSTRAP_SOURCE=margin`, Arm `b04`), jetzt in `engine/py/margin_bootstrap.py`. Cache-Laeufe ohne
+`MOSAIC_FEATURES_FROM_RUST` bekommen neue Cache-Namen (`featsrc_rust`).

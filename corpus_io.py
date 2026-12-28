@@ -38,12 +38,6 @@ GZIP_MAGIC = b"\x1f\x8b"
 COMPRESS_LEVEL = 6
 
 
-def is_compressed(path) -> bool:
-    """True, wenn die Datei gzip-Inhalt hat -- unabhaengig von der Endung."""
-    with open(path, "rb") as f:
-        return f.read(2) == GZIP_MAGIC
-
-
 def load_records(path):
     """Laedt eine Korpus-Datei, komprimiert oder nicht."""
     with open(path, "rb") as f:

@@ -75,18 +75,14 @@ class TestHeadsK7(unittest.TestCase):
         self.assertFalse(any(k.startswith(("moon_order_head.", "ownership_head.", "endgame_head."))
                              for k in m.state_dict()))
 
-    def test_moon_head_and_retired_heads(self):
-        with self.subTest(case="moon_head_on_request_keeps_legacy_order"):
-            m = nn_.Mosaic2DNet(input_size=888, hidden_size=512, moon_head=True).eval()
-            self.assertEqual(m.output_names(), ["policy", "value", "moon", "points"])
-        with self.subTest(case="checkpoint_with_retired_heads_loads"):
-            sd = dict(nn_.Mosaic2DNet(input_size=888, hidden_size=512, moon_head=True).state_dict())
-            sd["ownership_head.proj.weight"] = torch.zeros(1152, 512)
-            sd["endgame_head.0.weight"] = torch.zeros(64, 512)
-            model, _ = nn_.build_model_from_checkpoint({"model_state": sd})
-            self.assertTrue(model.has_moon_head)
-            self.assertEqual(model.output_names()[2], "moon")
-            self.assertEqual(nn_.drop_retired_head_keys({"a": 1}), {"a": 1})
+    def test_checkpoint_with_retired_heads_loads(self):
+        sd = dict(nn_.Mosaic2DNet(input_size=888, hidden_size=512).state_dict())
+        sd["moon_order_head.0.weight"] = torch.zeros(32, 512)
+        sd["ownership_head.proj.weight"] = torch.zeros(1152, 512)
+        sd["endgame_head.0.weight"] = torch.zeros(64, 512)
+        model, _ = nn_.build_model_from_checkpoint({"model_state": sd})
+        self.assertEqual(model.output_names(), ["policy", "value", "points"])
+        self.assertEqual(nn_.drop_retired_head_keys({"a": 1}), {"a": 1})
 
 
 if __name__ == "__main__":

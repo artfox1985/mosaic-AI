@@ -38,7 +38,6 @@ V33_ARM_ARGV = ["--name", "v33-b03", "--load", "v32-b01_brierbest",
                 "--epochs", "12", "--lr", "5e-05", "--lr-schedule", "cosine", "--lr-t-max", "12",
                 "--val-frac", "0.1", "--encoder", "2d", "--value-head", "wdl",
                 "--value-target-variant", "nortv", "--value-target-lambda", "0.7",
-                "--moon-loss-weight", "0.0",
                 "--opp-points-head",
                 "--select-by-brier", "--fast-loader", "--seed", "20260957"]
 
@@ -48,7 +47,6 @@ ARM_RECIPE = {
     "common": {"load": "v32-b01_brierbest", "epochs": 12, "lr": 5e-05, "lr_schedule": "cosine",
                "lr_t_max": 12, "encoder": "2d", "value_head": "wdl",
                "value_target_variant": "nortv", "value_target_lambda": 0.7,
-               "moon_loss_weight": 0.0,
                "opp_points_head": True,
                "select_by_brier": True, "fast_loader": True, "seed": 20260957},
     "env": {"MOSAIC_FEATURES_FROM_RUST": "1"},

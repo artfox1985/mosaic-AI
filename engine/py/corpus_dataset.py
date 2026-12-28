@@ -32,10 +32,6 @@ from torch.utils.data import Dataset
 from file_cache_key import per_file_cache_key, _special_planes_off_key  # noqa: F401
 from coded_states import CodedStates
 from sparse_policies import SparsePolicies, compact_policies  # duenne Policy-Ziele im RAM
-from trajectory_bootstrap import (confidence_bootstrap_value, format_margin_counts,
-                                  format_trajectory_counts, margin_bootstrap_value,
-                                  mixed_bootstrap_value, trajectory_bootstrap_values,
-                                  trajectory_confidence_values, trajectory_lambda_values)
 from config import (NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS)
 
@@ -752,49 +748,26 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     # dem 2026-09-12 traegt. Gewollte Folge: alle vorhandenen Monolithen sind
     # unter dem neuen Schluessel nicht mehr adressierbar (Neubau faellt mit dem
     # INPUT_SIZE-Wechsel fuer den Arm v29-b07 ohnehin an).
-    #
-    # `MOSAIC_FEATURES_FROM_RUST` kommt aus der UMGEBUNG, nicht als Parameter --
-    # Holschuld an einer Stelle statt Bringschuld an sieben
-    # (`tools/tests/test_cache_key_knobs_are_env_coupled.py`). Die alte
-    # Begruendung "nicht im Schluessel, weil beide Bauer bit-identisch sind"
-    # (docs/knobs.md) gilt auf Alt-Records seit dem 2026-09-12 nicht mehr.
     from config import FEATURE_FORMULA_VERSION
-    from file_cache_key import _features_from_rust_key
     cache_key_material += "+featfmt_" + str(FEATURE_FORMULA_VERSION)
-    cache_key_material += ("+featsrc_rust" if _features_from_rust_key()
-                           else "+featsrc_record")
+    # Einziger Merkmalsbauer ist Rust; der Teil bleibt wortgleich, damit die Schluessel gleich bleiben.
+    cache_key_material += "+featsrc_rust"
     # Formel 2 (par.4i-h-11): Zusatz nur unter Formel 2, unter Formel 1 bleibt der Schluessel byte-gleich.
     from feature_formula import formula_cache_suffix
     cache_key_material += formula_cache_suffix()
-    # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
-    # Zusatzfeld `final_margin` (rohe Endmarge aus Sicht des Ziehers). Steht
-    # auch im BLOCK-Schluessel (`file_cache_key._final_margin_key`), denn der
-    # Block traegt das Feld. Nur ANHAENGEN, wenn gesetzt -- der Bestand behaelt
-    # seinen Schluessel, kein vorhandener Monolith verfaellt.
-    from file_cache_key import _final_margin_key
-    if _final_margin_key():
-        cache_key_material += "+finalmargin_v1"
     # Ast M (PREREG_entity_search_generations.md par.4j, M0): Zusatzfelder
     # `margin_eff_final`/`margin_now`. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._margin_dist_key`). Nur ANHAENGEN, wenn gesetzt.
     from file_cache_key import _margin_dist_key
     if _margin_dist_key():
         cache_key_material += "+margindist_v1"
-    # E4-Arm (PREREG_v34_window.md par.3): Angebots-Bedarfs-Block, 48 Werte hinter
-    # dem 888er-Basisvektor. Steht auch im BLOCK-Schluessel
-    # (`file_cache_key._supply_demand_key`), denn der Block traegt den Flachvektor.
-    # Nur ANHAENGEN, wenn gesetzt -- der Bestand behaelt seinen Schluessel
-    # (Stolperdraht `KEY_WITH_SWITCH_OFF` in test_window_cache_key_planes_ablation.py).
-    from file_cache_key import _supply_demand_key
-    if _supply_demand_key():
-        cache_key_material += "+supplydemand_v1"
     # Ast C (PREREG_entity_search_generations.md par.4m): Chip-Gedaechtnis, 30 Werte
     # ganz hinten im Flachvektor. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._chip_memory_key`). Nur ANHAENGEN, wenn gesetzt.
     from file_cache_key import _chip_memory_key
     if _chip_memory_key():
         cache_key_material += "+chipmemory_v1"
-    # g4: Zwischenstufen-Block, 299 Werte hinter Basis/E4 im Flachvektor. Steht auch im
+    # g4: Zwischenstufen-Block, 299 Werte hinter der Basis im Flachvektor. Steht auch im
     # BLOCK-Schluessel (`file_cache_key._pending_stage_key`). Nur ANHAENGEN, wenn gesetzt.
     from file_cache_key import _pending_stage_key
     if _pending_stage_key():
@@ -839,25 +812,6 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _mask_dice_phase_value_key
     if _mask_dice_phase_value_key():
         cache_key_material += "+maskdicephasevalue_v1"
-    # par.12a (PREREG_v35_window.md, Arm v35-b03): Bootstrap-Quelle im WDL-Ziel
-    # aus der echten Trajektorie (`trajectory_bootstrap`). Steht auch im
-    # BLOCK-Schluessel (`file_cache_key._bootstrap_trajectory_horizon_key`),
-    # denn der Block traegt `values_wdl`. Nur ANHAENGEN, wenn gesetzt.
-    # par.19.3/par.19.5 (Arme v35-b13/b15): Zusatz `_mix<m>` bzw. `_conf<s>` vor
-    # "_v1" (`file_cache_key._bootstrap_trajectory_suffix_key`, auch im
-    # BLOCK-Schluessel); ohne diese Knoepfe leer, der b03-Marker bleibt.
-    from file_cache_key import (_bootstrap_trajectory_horizon_key,
-                                _bootstrap_trajectory_suffix_key)
-    _traj_horizon = _bootstrap_trajectory_horizon_key()
-    if _traj_horizon is not None:
-        cache_key_material += ("+bootstraptraj_h" + str(_traj_horizon)
-                               + _bootstrap_trajectory_suffix_key() + "_v1")
-    # par.19.1/par.19.2 (Arme v35-b11/b12): lambda-Mittel ueber den echten Pfad;
-    # steht auch im BLOCK-Schluessel (`file_cache_key._bootstrap_trajectory_lambda_key`).
-    from file_cache_key import _bootstrap_trajectory_lambda_key
-    _traj_lambda = _bootstrap_trajectory_lambda_key()
-    if _traj_lambda is not None:
-        cache_key_material += "+bootstraptrajlambda_" + _traj_lambda + "_v1"
     # par.14 (Arm v35-b04): Margen-Bootstrap, Skala b im Marker; steht auch im
     # BLOCK-Schluessel (`file_cache_key._bootstrap_margin_scale_key`).
     from file_cache_key import _bootstrap_margin_scale_key
@@ -1118,11 +1072,9 @@ class MosaicDataset(Dataset):
         # einen Wert bekommen (None = Tupel-Form von `__getitem__` unveraendert).
         init_field_slots(self)
         # Schalter EINMAL je Bau gelesen, dieselbe Quelle wie die Cache-Schluessel:
-        # E2 (Endmarge), Ast M (Margin-Verteilung),
+        # Ast M (Margin-Verteilung),
         # S1 des Netz-Tilings
         # (Zell-Ziel auf S0-Platzierungsschritten), par.5d (Wertmaske Wuerfelphase).
-        from file_cache_key import _final_margin_key
-        final_margin_active = _final_margin_key()
         from file_cache_key import _margin_dist_key
         margin_dist_active = _margin_dist_key()
         from retired_arms import require_aggr_own_q_eps_unset
@@ -1173,7 +1125,6 @@ class MosaicDataset(Dataset):
             print(f"📦 Lade HDF5-Cache ({len(files)} Dateien)...")
             t0 = time.time()
             load_window_cache(self, cache_path_h5,
-                              final_margin_active=final_margin_active,
                               margin_dist_active=margin_dist_active,
                               value_weights_active=value_weights_active)
             print(f"Datensatz geladen: {len(self.states)} Züge. "
@@ -1184,11 +1135,11 @@ class MosaicDataset(Dataset):
             t0 = time.time()
             # Bauschleife und Packen: `corpus_build`. TD_LAMBDA wird hier zur
             # Aufrufzeit aus diesem Modul gelesen (ein Patch darauf wirkt).
-            arrays, self.trajectory_bootstrap_counts = build_record_arrays(
+            arrays, self.margin_bootstrap_counts = build_record_arrays(
                 files, encoder=self.encoder, value_target_variant=value_target_variant,
                 policy_carrier_set=_wk.policy_carrier_set, carrier_prefixes=_wk.carrier_prefixes,
                 block_mode=cache_path_override is not None, td_lambda=TD_LAMBDA,
-                final_margin_active=final_margin_active, margin_dist_active=margin_dist_active,
+                margin_dist_active=margin_dist_active,
                 value_weights_active=value_weights_active,
                 tiling_cell_policy=tiling_cell_policy, chip_policy=chip_policy)
             self.bitpacked = pack_storage_arrays(arrays, _wk.cache_nopack)
@@ -1486,11 +1437,7 @@ class MosaicDataset(Dataset):
                 # Q-Werte + Verfuegbarkeits-/pol_w-Maske fuer den paarweisen
                 # Policy-Ranking-Loss in train.py (`--ranking-loss-weight`).
                 self.ranking_action_ids[idx], self.ranking_child_q[idx], self.ranking_mask[idx])
-        # E2-Arm: NUR mit aktivem Feld als letztes Element angehaengt; ohne den
-        # Knopf (`final_margin is None`) bleibt die Tupel-Form die bisherige.
-        if self.final_margin is not None:
-            base = base + (self.final_margin[idx],)
-        # Ast M: NUR mit aktivem Feld, hinter `final_margin`, vor `value_weights`.
+        # Ast M: NUR mit aktivem Feld, vor `value_weights`.
         if getattr(self, 'margin_eff_final', None) is not None:
             base = base + (self.margin_eff_final[idx], self.margin_now[idx])
         # M1b: NUR nach `prepare_margin_side_mix`, hinter `margin_now`, vor `value_weights`.
@@ -1503,7 +1450,7 @@ class MosaicDataset(Dataset):
         if getattr(self, 'margin_form_teacher_ref', None) is not None:
             base = base + (self.margin_form_teacher_ref[idx],)
         # par.5d: Wertgewicht NUR mit aktivem Feld, als allerletztes Element
-        # (hinter `final_margin`); train.py trennt es zuerst ab.
+        # (hinter den Margin-Feldern); train.py trennt es zuerst ab.
         if self.value_weights is not None:
             base = base + (self.value_weights[idx],)
         if getattr(self, 'line_parts', None) is not None:  # g4-b19 (engine/py/line_parts.py), ganz hinten
@@ -1549,9 +1496,6 @@ class MosaicDataset(Dataset):
             return default_collate([field[int(i)] for i in idx.tolist()])
 
         base = tuple(take(getattr(self, name)) for name in self._BATCH_FIELDS)
-        # E2-Arm: wie in `__getitem__`, nur mit aktivem Feld, als letztes Element.
-        if self.final_margin is not None:
-            base = base + (take(self.final_margin),)
         # Ast M: wie in `__getitem__`.
         if getattr(self, 'margin_eff_final', None) is not None:
             base = base + (take(self.margin_eff_final), take(self.margin_now))

@@ -27,6 +27,13 @@ Rezept-Felder `conjunction_head` und `moon_target_source` (Letzteres auch als CL
 nicht `1`): ein gesetzter Knopf wuerde sonst still ignoriert und lieferte einen anderen Cache
 als der Lauf, der ihn einst setzte.
 
+Fuenfte Tabelle (2026-12-28): `RETIRED_TRAINING_ARM_OPTIONS`, die zurueckgebauten Trainings-Arme
+Selbstregelnde Verlustgewichte, Mondkopf, weiches Form-Ziel und Margin-Rundenbloecke als
+train.py-Schalter (die Bloecke selbst bleiben als Modell-Bauform fuer das Nachtraining,
+`tools/probes/round_block_probe.py`). Ebenfalls `retired_env_error`: die Knoepfe der entfernten
+Cache-Arme (rohe Endmarge, Angebots-Bedarfs-Block, Trajektorien-Bootstrap) und der entfernte
+Python-Merkmalsbauer (`MOSAIC_FEATURES_FROM_RUST` nur noch leer oder `1`).
+
 Rueckholen: aus der Git-Historie (Commit vor dem Rueckbau-Commit E3 bzw. E7;
 `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 9 bzw. 10).
 """
@@ -51,6 +58,10 @@ RETIRED_D3_OPTIONS = ("tiling_module_stage", "tiling_module_spec")
 # dest-Namen bzw. Rezept-Felder der zurueckgebauten Parameter aus Schritt 10, Rest (2026-12-21).
 RETIRED_STEP10_OPTIONS = ("conjunction_head", "moon_target_source")
 
+# dest-Namen der zurueckgebauten Trainings-Arme (2026-12-28).
+RETIRED_TRAINING_ARM_OPTIONS = ("loss_weighting", "moon_head", "moon_loss_weight", "margin_form_sigma",
+                                "margin_form_sigma_by_round", "margin_round_blocks")
+
 # Marker-Puffer im state_dict eines Tuerme-Checkpoints (frueher `neural_net.TOWERS_MARKER_KEY`).
 TOWERS_MARKER_KEY = "towers_marker"
 
@@ -71,6 +82,18 @@ _SUFFIX_D3 = ("Tiling-Modul D3 zurueckgebaut (E7, 2026-12-21), Verdikt "
 _SUFFIX_STEP10 = ("zurueckgebaut (E7, Schritt 10, 2026-12-21): conjunction_head war immer False, "
                   "moon_target_source=played hat nie getragen (PREREG_moon_stack_order.md); "
                   "Rueckholen aus der Git-Historie (dead_arm_removal_plan.md Schritt 10).")
+
+_SUFFIX_TRAINING_ARM = ("Trainings-Arm zurueckgebaut (2026-12-28, Nutzer-Entscheid); Rueckholen aus der "
+                        "Git-Historie.")
+
+# Cache-Arme, deren Knopf auf "1" stand (`retired_env_error`).
+_RETIRED_ENV_FLAGS = ("MOSAIC_CACHE_FINAL_MARGIN", "MOSAIC_SUPPLY_DEMAND_FEATURES")
+_RETIRED_ENV_FEATURES = "MOSAIC_FEATURES_FROM_RUST"
+# Parameter des Trajektorien-Bootstraps; `file_cache_key` prueft dieselbe Liste.
+RETIRED_BOOTSTRAP_ENV = ("MOSAIC_BOOTSTRAP_HORIZON_ROUNDS", "MOSAIC_BOOTSTRAP_TRAJ_LAMBDA",
+                         "MOSAIC_BOOTSTRAP_TRAJ_OPPONENT", "MOSAIC_BOOTSTRAP_TRAJ_MIX",
+                         "MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE")
+RETIRED_BOOTSTRAP_SOURCES = ("trajectory", "trajectory_lambda")
 
 # Zurueckgebaute Umgebungsknoepfe (`retired_env_error`).
 _RETIRED_ENV_MOON = "MOSAIC_MOON_TARGET_SOURCE"
@@ -97,14 +120,15 @@ def _retired_options_found(options, argv, recipe) -> list:
 
 def retired_towers_option_error(argv=None, recipe=None) -> str | None:
     """Fehlertext, wenn die Kommandozeile `argv` (Liste der Argumente) oder ein Rezept
-    (`common` und alle `classes`) eine entfernte Option setzt (Tuerme-, Plan-T-, D3- oder
-    Schritt-10-Tabelle, je mit eigenem Hinweis); sonst None. Aufruf VOR dem Parser-Lauf, damit die
+    (`common` und alle `classes`) eine entfernte Option setzt (Tuerme-, Plan-T-, D3-,
+    Schritt-10- oder Trainings-Arm-Tabelle, je mit eigenem Hinweis); sonst None. Aufruf VOR dem Parser-Lauf, damit die
     Meldung den Hinweis traegt."""
     parts = []
     for options, suffix in ((RETIRED_TOWERS_OPTIONS, _SUFFIX),
                             (RETIRED_G3_PLAN_T_OPTIONS, _SUFFIX_G3_PLAN_T),
                             (RETIRED_D3_OPTIONS, _SUFFIX_D3),
-                            (RETIRED_STEP10_OPTIONS, _SUFFIX_STEP10)):
+                            (RETIRED_STEP10_OPTIONS, _SUFFIX_STEP10),
+                            (RETIRED_TRAINING_ARM_OPTIONS, _SUFFIX_TRAINING_ARM)):
         found = _retired_options_found(options, argv, recipe)
         if found:
             parts.append(f"Option(en) {', '.join(found)}: {suffix}")
@@ -129,6 +153,21 @@ def retired_env_error(environ=None) -> str | None:
         parts.append(f"{_RETIRED_ENV_DICE}=1: Ausloeser-Maske der Klasse W zurueckgebaut (E7, "
                      "Schritt 10, 2026-12-21), Verdikt PREREG_asymmetric_selfplay.md; Rueckholen "
                      "aus der Git-Historie (dead_arm_removal_plan.md Schritt 10).")
+    for name in _RETIRED_ENV_FLAGS:
+        if env.get(name) == "1":
+            parts.append(f"{name}=1: Cache-Arm zurueckgebaut (2026-12-28); die Variable entfernen.")
+    features = env.get(_RETIRED_ENV_FEATURES)
+    if features not in (None, "", "1"):
+        parts.append(f"{_RETIRED_ENV_FEATURES}={features!r}: der Python-Merkmalsbauer ist zurueckgebaut "
+                     "(2026-12-28), der Rust-Weg ist der einzige; Variable entfernen oder auf 1.")
+    source = (env.get("MOSAIC_BOOTSTRAP_SOURCE") or "").strip().lower()
+    if source in RETIRED_BOOTSTRAP_SOURCES:
+        parts.append(f"MOSAIC_BOOTSTRAP_SOURCE={source!r}: Trajektorien-Bootstrap zurueckgebaut "
+                     "(2026-12-28).")
+    stale = [name for name in RETIRED_BOOTSTRAP_ENV if (env.get(name) or "").strip()]
+    if stale:
+        parts.append(f"{', '.join(stale)}: Parameter des zurueckgebauten Trajektorien-Bootstraps "
+                     "(2026-12-28); Variable(n) entfernen.")
     return " ".join(parts) if parts else None
 
 

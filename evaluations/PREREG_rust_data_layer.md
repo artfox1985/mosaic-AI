@@ -397,3 +397,11 @@ Alt-Records weiter eine gespeicherte gegen eine neu gerechnete Groesse und ist i
 Flachvektor fuer dieselbe Klasse blind (par.9a). Wer es fuer eine Abnahme braucht, fahre es
 auf FRISCHEN Zustaenden; die Beschraenkung des Tors bleibt der offene Nutzer-Entscheid aus
 par.9.
+
+## Rueckbau 2026-12-28
+
+Entfernt: der Python-Zwilling des Merkmalsbauers (`engine/py/neural_net.py`). Der Rust-Weg ist der einzige;
+`MOSAIC_FEATURES_FROM_RUST` darf nur noch leer oder `1` sein, beide Cache-Schluessel tragen fest
+`featsrc_rust` (Laeufe, die den Schalter nicht setzten, bekommen neue Cache-Namen). Der in par.9b gebaute
+Unterschied `featsrc_record` und ein Paritaets-Vergleich gegen den Python-Weg sind aus dem Baum nicht mehr
+fahrbar.

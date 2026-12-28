@@ -96,10 +96,8 @@
 //! | Flach-Breite | Inhalt |
 //! |---|---|
 //! | 888 + 2 = 890 | Basis + dieser Block |
-//! | 936 + 2 = 938 | Basis + E4 + dieser Block |
 //! | 918 + 2 = 920 | Basis + Chip-Gedaechtnis + dieser Block |
-//! | 966 + 2 = 968 | Basis + E4 + Chip-Gedaechtnis + dieser Block |
-//! | 1187/1235/1217/1265 + 2 | dasselbe mit Zwischenstufen-Block |
+//! | 1187/1217 + 2 | dasselbe mit Zwischenstufen-Block |
 //!
 //! Wie bei Ast C entscheidet die ENGINE an der Flach-Breite des Modells
 //! ([`margin_booked_wanted`], `pending_stage::flat_blocks`), nicht an einem
@@ -122,29 +120,25 @@ pub const MARGIN_BOOKED_VALUES: usize = 2;
 /// (`features.rs` Spielerblock, `score / 100`; Python `config.FLAT_SCORE_SCALE`).
 pub const MARGIN_BOOKED_SCALE: f32 = 100.0;
 
-/// Die acht Flach-Breiten mit diesem Block (Tabelle im Modulkopf): jede
+/// Die vier Flach-Breiten mit diesem Block (Tabelle im Modulkopf): jede
 /// Bestandsbreite plus 2.
-pub const MARGIN_BOOKED_WIDTHS: [usize; 8] = [
+pub const MARGIN_BOOKED_WIDTHS: [usize; 4] = [
     crate::features::INPUT_SIZE + MARGIN_BOOKED_VALUES,
-    crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE + MARGIN_BOOKED_VALUES,
     crate::chip_memory::CHIP_MEMORY_WIDTHS[0] + MARGIN_BOOKED_VALUES,
-    crate::chip_memory::CHIP_MEMORY_WIDTHS[1] + MARGIN_BOOKED_VALUES,
     crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE + MARGIN_BOOKED_VALUES,
-    crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE + MARGIN_BOOKED_VALUES,
-    crate::chip_memory::CHIP_MEMORY_WIDTHS[2] + MARGIN_BOOKED_VALUES,
-    crate::chip_memory::CHIP_MEMORY_WIDTHS[3] + MARGIN_BOOKED_VALUES,
+    crate::chip_memory::CHIP_MEMORY_WIDTHS[1] + MARGIN_BOOKED_VALUES,
 ];
 
 const _: () = assert!(MARGIN_BOOKED_VALUES == 2, "Layout im Modulkopf nachziehen");
 
-/// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den acht
+/// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den vier
 /// exakten Breiten aus [`MARGIN_BOOKED_WIDTHS`] (kein `>=`).
 pub fn margin_booked_wanted(flat_width: usize) -> bool {
     MARGIN_BOOKED_WIDTHS.contains(&flat_width)
 }
 
-/// Wie [`margin_booked_wanted`], fuer die MODELL-Breite: erkennt zusaetzlich die vier
-/// Breiten der S4-Variante ohne Loeser-Werte (798, 846, 828, 876;
+/// Wie [`margin_booked_wanted`], fuer die MODELL-Breite: erkennt zusaetzlich die
+/// Breiten der S4-Variante ohne Loeser-Werte (798, 828, 1097, 1127;
 /// `features::solver_free_legacy_width`). Die Buchungsspalten sind in beiden Faellen die
 /// letzten zwei Werte der Modellbreite. Aufrufer: Margin-Kopf (`entity_infer.rs`) und
 /// Eingangs-Umrechnung (`input_rescale.rs`), die an der Modellbreite entscheiden.
@@ -298,8 +292,8 @@ mod tests {
 
     #[test]
     fn widths_and_layout() {
-        assert_eq!(MARGIN_BOOKED_WIDTHS, [890, 938, 920, 968, 1189, 1237, 1219, 1267]);
-        for w in [888usize, 936, 918, 966, 1187, 1235, 1217, 1265, 884, 889, 891, 919, 921] {
+        assert_eq!(MARGIN_BOOKED_WIDTHS, [890, 920, 1189, 1219]);
+        for w in [888usize, 918, 1187, 1217, 884, 889, 891, 919, 921] {
             assert!(!margin_booked_wanted(w), "Breite {w}");
         }
         // Keine Breite mit Buchung ist zugleich eine Chip-Breite oder eine

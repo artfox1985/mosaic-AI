@@ -57,7 +57,9 @@ FILES = [
 # Punkt 5): der Block war auf 18 Zeilen Verlauf angewachsen -- dieselbe Bauform, die
 # CLAUDE.md beim Prereg-Statuskopf abgeschafft hat ("Der Kopf ist ein STATUS, keine
 # Chronik"), und die den eigentlichen Satz darueber zu ueberdecken drohte.
-KEY_WITH_SWITCH_OFF = "484772bf96fb"
+# 484772bf96fb -> 2e2186944d1a am 2026-12-28: `featsrc_rust` statt `featsrc_record`, seit der
+# Python-Merkmalsbauer entfernt ist (der Wert, den MOSAIC_FEATURES_FROM_RUST=1 davor lieferte).
+KEY_WITH_SWITCH_OFF = "2e2186944d1a"
 
 
 class WindowCacheKeyPlanesAblationTest(unittest.TestCase):

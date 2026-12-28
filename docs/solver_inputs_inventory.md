@@ -51,7 +51,7 @@ Geprueft durch Grep nach `tiling_solver`, `solve_`, `project_max_tiling` in den 
   ausser den zwei oben; die Hilfen `provocation::remaining_colors`, `completability::cell_is_completable` (frueher `column_build`),
   `plate_builder::achievable_column_fill` enthalten keine Loeser-Referenz (`column_build.rs`, heute `completability.rs`, verweist nur
   an Zeile 71 und 844, beides Tiling-WAHL, nicht Merkmale; `provocation.rs` gar nicht).
-- E4 (`supply_demand.rs`), Chip-Gedaechtnis (`chip_memory.rs`), Rundenabrechnung (`margin_booked.rs`):
+- Chip-Gedaechtnis (`chip_memory.rs`), Rundenabrechnung (`margin_booked.rs`; E4 `supply_demand.rs` am 2026-12-28 entfernt):
   keine Loeser-Referenz im Produktivcode; in `chip_memory.rs:203/227` und `margin_booked.rs:241/265`
   steht `resolve_tiling_step` nur in `mod tests`. Die Abrechnung rechnet ueber
   `round_end::find_unplaceable_rows` (Regelmechanik).
@@ -72,7 +72,7 @@ Werten von `models/g3-b01s1.spec.json` (geprueft: `tiling_value_select` 1, `r5_n
 | `self_play.rs:8384/8399`, `referee.rs:208/735` | Aufrufer der Tiling-Wahl in Self-Play und Arena | ja, wie oben | ja |
 | `round5.rs:444/448/2021/2024` | Runde 5: exakter Loeser mit Endwertung (`solve_round_final_score_endaware`) | ja | `r5_net_solver` 0, also **Runde 5 ohne Netz-Loeser**; ob dann `round5.rs` spielt, **ungeprueft**. Gehoert zum Auftrag SR5, nicht zu diesem |
 | `net_mcts.rs:3522` `round_estimate_points` (K4) | Rundenschaetzer am Blattwert | `solve_round_final_score` | nein: `round_est_c` fehlt in der Spec, Default 0, Zweig "wird gar nicht betreten" (`knob_registry.rs`, Eintrag `MOSAIC_ROUND_EST_C`; Code-Zweig nicht selbst gelesen, ungeprueft) |
-| `self_play.rs:1665` | Ziel des Mondreihenfolge-Kopfs: beste Reihenfolge nach `solve_round_final_score` | ja | Kopf aus (`moon_head` False im Manifest `manifest_train_g3-b01s1_p_*.json`, cli_args), Self-Play-Seite ungeprueft |
+| `self_play.rs:1665` | Ziel des Mondreihenfolge-Kopfs: beste Reihenfolge nach `solve_round_final_score` | ja | Kopf zurueckgebaut (2026-12-28); das Record-Ziel `moon_order_target` wird weiter berechnet (`self_play/game_loop.rs`, `self_play/moon_order.rs`) |
 | `mcts.rs:81`, `plate_builder.rs:666`, `plate_builder_v3.rs`, `column_build.rs:844` (heute `completability.rs`) | Heuristik-Pfade (Elo-Anker, Plattenbauer, Spaltenbauer) | ja | Heuristik, nicht Netz; `heuristik_variante` "hv1" steht in der Spec, was daran der Netz-Spielpfad nutzt, ist ungeprueft |
 | `serialize.rs:268` | Record-/UI-Feld `estimated_score` (`state_to_json`) | `solve_round_final_score` | ja, sobald ein Record oder die Oberflaeche geschrieben wird (Kosten je Schritt, ungeprueft ob im Self-Play-Hotpath). Die Variante laesst das Feld stehen, der Python-Encoder liest es nicht mehr |
 | `lib.rs:2259` (Zustandsansicht `tiling_potenzial`), `lib.rs:2633` (`top_k_tilings`), `py.rs:1370/1405/1412` | Oberflaeche und Python-Exporte | ja | Anzeige, kein Netz-Eingang |

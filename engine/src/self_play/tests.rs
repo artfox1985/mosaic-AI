@@ -921,7 +921,7 @@ fn action_to_id_direct_matches_json_path_across_random_games() {
 ///
 /// Die `champion.txt`-Aufloesung selbst ist am 2026-08-28 nach
 /// `net.rs::test_champion_model_path` gehoben worden (sie wird jetzt von
-/// mehreren Modulen gebraucht: Sammel-Faden-Tests, Wurzel-Batching,
+/// mehreren Modulen gebraucht: Wurzel-Batching,
 /// Netz-Paritaets-Fixture) -- hier bleibt nur noch die Ladeprobe.
 fn load_test_net_for_gating() -> String {
     let path = crate::net::test_champion_model_path();

@@ -38,7 +38,6 @@ import chip_memory_features as cmf  # noqa: E402
 RUST_MODULE = ROOT / "engine" / "src" / "chip_memory.rs"
 RUST_FEATURES = ROOT / "engine" / "src" / "features.rs"
 KNOB = "MOSAIC_CHIP_MEMORY_FEATURES"
-E4_KNOB = "MOSAIC_SUPPLY_DEMAND_FEATURES"
 # Reihenfolge von `tile.rs` TileColor::NORMAL, Strings wie `TileColor::value`.
 NORMAL_COLORS = ("blau", "gelb", "rot", "schwarz", "türkis")
 
@@ -52,15 +51,14 @@ class MirrorsMatchRust(unittest.TestCase):
         self.assertEqual(2 * kinds, cmf.CHIP_MEMORY_VALUES)
         self.assertEqual(int(re.search(r"pub const INPUT_SIZE: usize = (\d+)", feats).group(1)),
                          cmf.BASE_WIDTH)
-        self.assertEqual(cmf.CHIP_MEMORY_PY_WIDTHS, (918, 966, 1217, 1265))  # seit g4 auch mit Zwischenstufen-Block
+        self.assertEqual(cmf.CHIP_MEMORY_PY_WIDTHS, (918, 1217))  # seit g4 auch mit Zwischenstufen-Block
         # Die Engine kennt dieselben Breiten (plus die Zwischenstufen-Breiten, seit g4 auch in Python).
         self.assertIn("INPUT_SIZE + CHIP_MEMORY_VALUES", src)
-        self.assertIn("SUPPLY_DEMAND_INPUT_SIZE + CHIP_MEMORY_VALUES", src)
 
 
 class KnobSemantics(unittest.TestCase):
     def setUp(self):
-        self._saved = {k: os.environ.get(k) for k in (KNOB, E4_KNOB)}
+        self._saved = {k: os.environ.get(k) for k in (KNOB,)}
 
     def tearDown(self):
         for k, v in self._saved.items():
@@ -77,22 +75,18 @@ class KnobSemantics(unittest.TestCase):
                 self.assertFalse(cmf.chip_memory_features_active(), repr(off))
             os.environ[KNOB] = "1"
             self.assertTrue(cmf.chip_memory_features_active())
-        for e4, chip, want in ((None, None, 888), ("1", None, 936), (None, "1", 918), ("1", "1", 966)):
-            with self.subTest(case="expected_width_combines_both_knobs", e4=e4, chip=chip):
-                os.environ.pop(E4_KNOB, None)
+        for chip, want in ((None, 888), ("1", 918)):
+            with self.subTest(case="expected_width", chip=chip):
                 os.environ.pop(KNOB, None)
-                if e4:
-                    os.environ[E4_KNOB] = e4
                 if chip:
                     os.environ[KNOB] = chip
-                self.assertEqual(cmf.expected_input_size(), want, (e4, chip))
+                self.assertEqual(cmf.expected_input_size(), want)
 
     def test_key_guard_fires_when_knob_and_config_disagree(self):
         import config
         if config.INPUT_SIZE != 888:
             self.skipTest("Prozess wurde mit gesetztem Knopf gestartet")
         os.environ.pop(KNOB, None)
-        os.environ.pop(E4_KNOB, None)
         self.assertFalse(cmf.chip_memory_key())
         os.environ[KNOB] = "1"
         with self.assertRaises(RuntimeError):
@@ -123,14 +117,14 @@ class AppendSwitch(unittest.TestCase):
     def test_other_widths_are_left_alone_and_wheel_not_called(self):
         fake = _FakeWheel(cmf.CHIP_MEMORY_VALUES)
         sys.modules["mosaic_rust"] = fake
-        for width in (888, 936):
+        for width in (888, 1187):
             base = [0.0] * width
             self.assertIs(cmf.append_chip_memory(base, {}, width), base)
         self.assertEqual(fake.calls, 0, "ohne Chip-Breite darf der Export nicht einmal laufen")
 
     def test_chip_widths_append_exactly_the_block(self):
         sys.modules["mosaic_rust"] = _FakeWheel(cmf.CHIP_MEMORY_VALUES)
-        for before, width in ((888, 918), (936, 966)):
+        for before, width in ((888, 918), (1187, 1217)):
             base = [0.25] * before
             out = cmf.append_chip_memory(base, {}, width)
             self.assertEqual(len(out), width)
@@ -140,11 +134,11 @@ class AppendSwitch(unittest.TestCase):
     def test_hard_errors(self):
         # (Fall, Fake-Wheel, Aufruf); jeder Fall muss RuntimeError werfen
         cases = [
-            # 966 ohne vorher angehaengten E4-Block: der Chip-Block saesse auf 888.
-            ("wrong_length_before_966", _FakeWheel(cmf.CHIP_MEMORY_VALUES),
-             lambda: cmf.append_chip_memory([0.0] * 888, {}, 966)),
+            # 1217 ohne vorher angehaengten Zwischenstufen-Block: der Chip-Block saesse auf 888.
+            ("wrong_length_before_1217", _FakeWheel(cmf.CHIP_MEMORY_VALUES),
+             lambda: cmf.append_chip_memory([0.0] * 888, {}, 1217)),
             ("wrong_length_before_918", _FakeWheel(cmf.CHIP_MEMORY_VALUES),
-             lambda: cmf.append_chip_memory([0.0] * 936, {}, 918)),
+             lambda: cmf.append_chip_memory([0.0] * 1187, {}, 918)),
             ("missing_export", types.ModuleType("mosaic_rust"),
              lambda: cmf.chip_memory_values({})),
             ("wrong_block_length", _FakeWheel(cmf.CHIP_MEMORY_VALUES - 1),
@@ -158,8 +152,8 @@ class AppendSwitch(unittest.TestCase):
 
 
 class CropRefusesBrokenBlocks(unittest.TestCase):
-    """`neural_net.crop_features_to_model` schneidet vorn ab; mit E4 und Chips
-    zusammen (966) bekaeme ein 918er-Netz sonst still Basis + 30 E4-Werte."""
+    """`neural_net.crop_features_to_model` schneidet vorn ab; mit Zwischenstufen-Block und Chips
+    zusammen (1217) bekaeme ein 918er-Netz sonst still Basis + 30 Block-Werte."""
 
     @classmethod
     def setUpClass(cls):
@@ -179,16 +173,15 @@ class CropRefusesBrokenBlocks(unittest.TestCase):
 
     def test_crops(self):
         # Alte Schnitte funktionieren weiter: Vorderschnitt, keine Umordnung.
-        for delivered, model_width in ((936, 888), (918, 888), (966, 888), (888, 888),
-                                       (888, 794), (966, 794), (936, 936), (918, 918),
-                                       (966, 966), (966, 936)):
+        for delivered, model_width in ((918, 888), (888, 888), (888, 794), (918, 794), (918, 918),
+                                       (1187, 888), (1217, 888), (1217, 1187), (1217, 1217)):
             with self.subTest(case="legacy_crop", delivered=delivered, model_width=model_width):
                 out = self._crop(delivered, model_width)
                 self.assertEqual(out.shape[1], model_width, (delivered, model_width))
                 self.assertEqual(out[0, -1].item(), model_width - 1, "Vorderschnitt, keine Umordnung")
         # Falsche oder angeschnittene Bloecke, und ein breiteres Modell als geliefert, sind Fehler.
-        for delivered, model_width in ((966, 918), (936, 918), (936, 900), (918, 900),
-                                       (966, 950), (1000, 918), (888, 918)):
+        for delivered, model_width in ((1217, 918), (1187, 918), (1187, 900), (918, 900),
+                                       (1217, 950), (1000, 918), (888, 918)):
             with self.subTest(case="refused", delivered=delivered, model_width=model_width):
                 with self.assertRaises(RuntimeError):
                     self._crop(delivered, model_width)
@@ -236,21 +229,16 @@ class ParityOnRealStates(unittest.TestCase):
             for g, w in zip(got, want):
                 self.assertAlmostEqual(g, w, places=6)
 
-    def test_both_builders_append_blocks_in_engine_order(self):
+    def test_builder_appends_the_block(self):
         nn = self.nn
-        for builder in (nn.state_to_tensor_rust, nn.state_to_tensor_python):
-            for s in self.states[::7]:
-                with mock.patch.object(nn, "INPUT_SIZE", 888):
-                    base = builder(s).tolist()
-                with mock.patch.object(nn, "INPUT_SIZE", 918):
-                    v918 = builder(s).tolist()
-                with mock.patch.object(nn, "INPUT_SIZE", 966):
-                    v966 = builder(s).tolist()
-                chips = self.nn.torch.tensor(self.mr.chip_memory_values_from_json(json.dumps(s))).tolist()
-                e4 = self.nn.torch.tensor(self.mr.supply_demand_values_from_json(json.dumps(s))).tolist()
-                self.assertEqual(len(base), 888)
-                self.assertEqual(v918, base + chips, builder.__name__)
-                self.assertEqual(v966, base + e4 + chips, builder.__name__)
+        for s in self.states[::7]:
+            with mock.patch.object(nn, "INPUT_SIZE", 888):
+                base = nn.state_to_tensor(s).tolist()
+            with mock.patch.object(nn, "INPUT_SIZE", 918):
+                v918 = nn.state_to_tensor(s).tolist()
+            chips = nn.torch.tensor(self.mr.chip_memory_values_from_json(json.dumps(s))).tolist()
+            self.assertEqual(len(base), 888)
+            self.assertEqual(v918, base + chips)
 
 
 if __name__ == "__main__":

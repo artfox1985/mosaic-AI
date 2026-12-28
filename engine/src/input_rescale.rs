@@ -211,7 +211,7 @@ mod tests {
             assert!((flat[w - 1] - (-1.0)).abs() < 1e-6, "Breite {w}: {}", flat[w - 1]);
         }
         // Ohne Buchungs-Breite bleibt der Flachvektor unberuehrt.
-        for w in [888usize, 936, 918, 966] {
+        for w in [888usize, 918] {
             let flat: Vec<f32> = (0..w).map(|i| i as f32 * 1e-3).collect();
             let mut f = flat.clone();
             rescale_entity_flat(&mut f, w, InputScaling::RescaleV1);
@@ -223,7 +223,7 @@ mod tests {
             let mut t = tok.clone();
             rescale_entity_tokens(&mut t, c, InputScaling::Legacy);
             assert!(t.iter().zip(tok.iter()).all(|(a, b)| a.to_bits() == b.to_bits()));
-            for w in [888usize, 890, 920, 968] {
+            for w in [888usize, 890, 920] {
                 let flat: Vec<f32> = (0..w).map(|i| -((i % 13) as f32) / 100.0).collect();
                 let mut f = flat.clone();
                 rescale_entity_flat(&mut f, w, InputScaling::Legacy);

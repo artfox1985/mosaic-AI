@@ -213,9 +213,8 @@ pub fn advance_one_chance<R: Rng + ?Sized>(
 }
 
 // ── Stufe 1, PREREG_deterministic_labels.md §2: Not-Deckel-Feuerraten ───────
-// Reine Beobachtung (Diagnose, KEIN Verhaltenseingriff), gleiches Muster wie
-// `net_batcher.rs::BatcherStats` (`Relaxed` reicht, kein weiterer Zustand
-// haengt kausal an diesen Zahlen). Global statt thread-lokal, weil
+// Reine Beobachtung (Diagnose, KEIN Verhaltenseingriff): `Relaxed` reicht,
+// kein weiterer Zustand haengt kausal an diesen Zahlen. Global statt thread-lokal, weil
 // Self-Play viele Partien PARALLEL ueber rayon-Worker laufen laesst -- die
 // Feuerrate soll ueber den GESAMTEN Lauf aggregiert werden, nicht je Thread.
 // Jede "_checks"-Zaehlung ist EIN Erreichen der jeweiligen Pruefstelle, jede
@@ -258,8 +257,7 @@ pub struct NotDeckelStats {
 }
 
 /// Global fuer die Dauer des Prozesses (ein Self-Play-Lauf = ein Prozess,
-/// siehe `self_play.py::_worker_run_chunk`) -- `reset()` VOR einer frischen
-/// Messung, `snapshot_json()` danach.
+/// siehe `self_play.py::_worker_run_chunk`).
 pub static NOT_DECKEL_STATS: NotDeckelStats = NotDeckelStats {
     sample_transition_checks: AtomicU64::new(0),
     sample_transition_deadline_fires: AtomicU64::new(0),
@@ -276,50 +274,6 @@ pub static NOT_DECKEL_STATS: NotDeckelStats = NotDeckelStats {
     simulate_round_deadline_fires: AtomicU64::new(0),
     simulate_round_guard_fires: AtomicU64::new(0),
 };
-
-impl NotDeckelStats {
-    /// Setzt ALLE Zaehler auf 0 -- fuer eine frische, unkontaminierte Messung
-    /// (z.B. nach dem Wheel-Import, vor dem eigentlichen Probe-Lauf).
-    pub fn reset(&self) {
-        self.sample_transition_checks.store(0, Ordering::Relaxed);
-        self.sample_transition_deadline_fires.store(0, Ordering::Relaxed);
-        self.sample_transition_zero_result.store(0, Ordering::Relaxed);
-        self.drafting_loop_checks.store(0, Ordering::Relaxed);
-        self.drafting_loop_deadline_fires.store(0, Ordering::Relaxed);
-        self.gamma_full_checks.store(0, Ordering::Relaxed);
-        self.gamma_full_deadline_fires.store(0, Ordering::Relaxed);
-        self.negamax_entry_checks.store(0, Ordering::Relaxed);
-        self.negamax_entry_deadline_fires.store(0, Ordering::Relaxed);
-        self.negamax_loop_checks.store(0, Ordering::Relaxed);
-        self.negamax_loop_deadline_fires.store(0, Ordering::Relaxed);
-        self.simulate_round_checks.store(0, Ordering::Relaxed);
-        self.simulate_round_deadline_fires.store(0, Ordering::Relaxed);
-        self.simulate_round_guard_fires.store(0, Ordering::Relaxed);
-    }
-
-    /// JSON-Schnappschuss (Muster `batcher_diagnostics`) -- Rohzahlen, Raten
-    /// rechnet die Python-Seite (vermeidet Div-durch-0-Sonderfaelle hier).
-    pub fn snapshot_json(&self) -> serde_json::Value {
-        use serde_json::json;
-        let g = |c: &AtomicU64| c.load(Ordering::Relaxed);
-        json!({
-            "sample_transition_checks": g(&self.sample_transition_checks),
-            "sample_transition_deadline_fires": g(&self.sample_transition_deadline_fires),
-            "sample_transition_zero_result": g(&self.sample_transition_zero_result),
-            "drafting_loop_checks": g(&self.drafting_loop_checks),
-            "drafting_loop_deadline_fires": g(&self.drafting_loop_deadline_fires),
-            "gamma_full_checks": g(&self.gamma_full_checks),
-            "gamma_full_deadline_fires": g(&self.gamma_full_deadline_fires),
-            "negamax_entry_checks": g(&self.negamax_entry_checks),
-            "negamax_entry_deadline_fires": g(&self.negamax_entry_deadline_fires),
-            "negamax_loop_checks": g(&self.negamax_loop_checks),
-            "negamax_loop_deadline_fires": g(&self.negamax_loop_deadline_fires),
-            "simulate_round_checks": g(&self.simulate_round_checks),
-            "simulate_round_deadline_fires": g(&self.simulate_round_deadline_fires),
-            "simulate_round_guard_fires": g(&self.simulate_round_guard_fires),
-        })
-    }
-}
 
 pub fn sample_round_transition_value<R: Rng + ?Sized>(
     pre: &PreChanceState,

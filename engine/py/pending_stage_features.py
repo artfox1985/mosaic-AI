@@ -12,13 +12,13 @@ Der Knopf `MOSAIC_PENDING_STAGE_FEATURES` wirkt NUR in Python (Cache-Bau,
 Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 299 und laesst
 `neural_net.state_to_tensor` den Block anhaengen. Die Engine braucht ihn nicht:
 sie erkennt den Block an der Flach-Breite (`pending_stage::pending_stage_wanted`,
-Restbreite exakt 1187 oder 1235).
+Restbreite exakt 1187).
 
 Reihenfolge (Engine `pending_stage::flat_blocks` / `features::append_flat_blocks`):
-Basis 888, E4 48 (optional), DIESER BLOCK 299, Chip-Gedaechtnis 30 (optional),
+Basis 888, DIESER BLOCK 299, Chip-Gedaechtnis 30 (optional),
 offene Rundenabrechnung 2 (optional). Der Block sitzt also VOR Chip-Gedaechtnis
-und Buchung, nicht hinten. Breiten: 1187, 1235; mit Chip-Gedaechtnis 1217, 1265;
-je mit Buchung +2: 1189, 1237, 1219, 1267.
+und Buchung, nicht hinten. Breiten: 1187; mit Chip-Gedaechtnis 1217;
+je mit Buchung +2: 1189, 1219.
 
 Ausserhalb einer offenen Zwischenstufe sind alle 299 Werte 0. Die Stapel-Stufe
 (gezogene Platten nach dem Aufhoeren, bekannte gezogene Platten davor) leitet der
@@ -38,14 +38,13 @@ KNOB = "MOSAIC_PENDING_STAGE_FEATURES"
 # `tools/tests/test_pending_stage_features.py` haelt ihn gegen den Rust-Quelltext.
 PENDING_STAGE_VALUES = 299
 # Restbreiten (ohne Chip-Gedaechtnis und Buchung), an denen die Engine den Block
-# verlangt: Basis + Block, Basis + E4 + Block (Spiegel von
-# `PENDING_STAGE_ONLY_INPUT_SIZE` / `PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE`).
-PENDING_STAGE_REST_WIDTHS = (888 + PENDING_STAGE_VALUES, 888 + 48 + PENDING_STAGE_VALUES)
+# verlangt: Basis + Block (Spiegel von `PENDING_STAGE_ONLY_INPUT_SIZE`).
+PENDING_STAGE_REST_WIDTHS = (888 + PENDING_STAGE_VALUES,)
 # Chip-Gedaechtnis (30) und Buchung (2) hinter dem Block, Spiegel von
 # `chip_memory_features.CHIP_MEMORY_VALUES` / `margin_booked_features.MARGIN_BOOKED_VALUES`
 # (dort gegen Rust gehalten; der Test hier haelt sie gegen diese Spiegel).
 _TAILS = (0, 30, 2, 32)
-# Alle acht Flach-Breiten mit diesem Block, die der Python-Encoder baut.
+# Alle Flach-Breiten mit diesem Block, die der Python-Encoder baut.
 PENDING_STAGE_PY_WIDTHS = tuple(sorted(r + t for r in PENDING_STAGE_REST_WIDTHS for t in _TAILS))
 
 
@@ -65,8 +64,8 @@ def is_pending_stage_width(width: int) -> bool:
 
 def width_without_pending_stage(width: int) -> int:
     """Flach-Breite ohne diesen Block: an einer Block-Breite 299 weniger, sonst
-    unveraendert. Die davorliegenden Bloecke (E4) entscheiden an dieser Breite
-    wie die Engine (`pending_stage::flat_blocks`, Restbreite)."""
+    unveraendert. Die Schaltstellen davor entscheiden an dieser Breite wie die
+    Engine (`pending_stage::flat_blocks`, Restbreite)."""
     return width - PENDING_STAGE_VALUES if is_pending_stage_width(width) else width
 
 
@@ -75,7 +74,7 @@ def pending_stage_config_error() -> str | None:
     Python-Encoder keine Breite baut.
 
     * `MOSAIC_NO_SOLVER_INPUTS` ist seit 2026-12-22 kombinierbar:
-      `features.rs::SOLVER_FREE_BASE_WIDTHS` kennt auch 1187 und 1235 (Breite
+      `features.rs::SOLVER_FREE_BASE_WIDTHS` kennt auch 1187 (Breite
       = Bestandsbreite minus 92, der Block steht hinter den gestrichenen Stellen).
     * `MOSAIC_CHIP_STAGE_FEATURES`: `chip_stage_base_width` wuerde die Breite
       (Block + 36) erkennen, aber der PYTHON-Encoder kennt sie nicht
@@ -119,7 +118,7 @@ def pending_stage_key() -> bool:
 def pending_stage_values(data) -> list:
     """Die 299 Werte fuer EIN Zustands-Dict (`serialize::state_to_json`), aus dem
     Wheel. Ein fehlender Export ist ein HARTER Fehler, kein stiller Nullblock
-    (Muster E4 / Ast C): ein Nullblock unter dem Cache-Schluessel waere ein
+    (Muster Ast C): ein Nullblock unter dem Cache-Schluessel waere ein
     stiller Cache-Unfall."""
     import mosaic_rust
     if not hasattr(mosaic_rust, "pending_stage_values_from_json"):
@@ -139,15 +138,14 @@ def pending_stage_values(data) -> list:
 
 def append_pending_stage(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Block-Breite ist
-    (1187/1235, mit Chip-Gedaechtnis 1217/1265, je mit Buchung 1189/1237/1219/1267);
-    sonst unveraendert zurueck.
+    (1187, mit Chip-Gedaechtnis 1217, je mit Buchung 1189/1219); sonst
+    unveraendert zurueck.
 
-    Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
-    `append_supply_demand` und VOR `append_chip_memory`. Entschieden wird an der
-    Restbreite OHNE Buchung und OHNE Chip-Gedaechtnis (1187 oder 1235), wie
-    `pending_stage::flat_blocks`. Die Laenge vorher wird GEPRUEFT: sie muss
-    genau `Restbreite - 299` sein (888 bzw. 936 mit E4), sonst saesse der Block
-    an falscher Stelle.
+    Gemeinsame Schaltstelle, aufgerufen direkt auf der Basis und VOR
+    `append_chip_memory`. Entschieden wird an der Restbreite OHNE Buchung und
+    OHNE Chip-Gedaechtnis (1187), wie `pending_stage::flat_blocks`. Die Laenge
+    vorher wird GEPRUEFT: sie muss genau `Restbreite - 299` sein (888), sonst
+    saesse der Block an falscher Stelle.
     """
     if not is_pending_stage_width(input_size):
         return features
@@ -170,35 +168,18 @@ def widen_with_pending_stage(old_weight, new_width: int, widen_rest):
     """Warmstart der ersten Flach-Schicht, wenn der Zwischenstufen-Block NEU ist
     (z.B. 920 -> 1219). Gibt (Gewicht, Einfuegestelle) zurueck.
 
-    Der Block sitzt hinter Basis und E4 (888 bzw. 936) und VOR Chip-Gedaechtnis und
-    Buchung. Darum: erst die alte Breite mit `widen_rest` (die bisherige Logik,
+    Der Block sitzt hinter der Basis (888) und VOR Chip-Gedaechtnis und Buchung.
+    Darum: erst die alte Breite mit `widen_rest` (die bisherige Logik,
     `train.widen_flat_input_weight`) auf die Breite der neuen OHNE Block bringen,
     dann die 299 Nullspalten an der Blockstelle einfuegen. Die alten Spalten
     wandern dadurch mit ihren Werten (Chip-Gedaechtnis und Buchung stehen danach
-    ab Spalte 1187 bzw. 1235). Ein alter Eingang MIT Block, der anders gebaut ist
-    (E4 neu), bricht ab: dort liefe die Verbreiterung an falscher Stelle."""
+    ab Spalte 1187)."""
     import torch
     rest_width = width_without_pending_stage(new_width)
-    # E4 steht in der Restbreite, wenn sie nach Abzug von Buchung und Chip-Gedaechtnis 936 ist.
-    base = rest_width - _tail_of(rest_width)
-    e4 = base == 888 + 48
-    at = 888 + (48 if e4 else 0)
+    at = 888
     if old_weight.shape[1] > rest_width:
         raise SystemExit(f"ABBRUCH: Warmstart {old_weight.shape[1]} -> {new_width}: der alte Eingang ist "
                          "breiter als der neue ohne Zwischenstufen-Block")
-    old_e4 = (old_weight.shape[1] - _tail_of(old_weight.shape[1])) == 888 + 48
-    if old_e4 != e4:
-        raise SystemExit(f"ABBRUCH: Warmstart {old_weight.shape[1]} -> {new_width} wechselt den E4-Block "
-                         "zusammen mit dem Zwischenstufen-Block; additive Verbreiterung ist dafuer nicht gebaut")
     w, _ = widen_rest(old_weight, rest_width)
     pad = torch.zeros(w.shape[0], PENDING_STAGE_VALUES, dtype=w.dtype, device=w.device)
     return torch.cat([w[:, :at], pad, w[:, at:]], dim=1), at
-
-
-def _tail_of(width: int) -> int:
-    """Summe der hinten liegenden Bloecke (Chip-Gedaechtnis 30, Buchung 2) einer Bestandsbreite
-    OHNE Zwischenstufen-Block: 0, 2, 30 oder 32 (Basis 888 bzw. E4 936)."""
-    for base in (888, 888 + 48):
-        if width - base in _TAILS:
-            return width - base
-    return 0

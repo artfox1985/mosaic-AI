@@ -107,7 +107,7 @@ BUILTIN_ENV_V35 = {
 BUILTIN_RECIPE_V35 = {
     "value_target_variant": "nortv", "encoder": "2d",
     "value_target_lambda": 0.7, "value_head": "wdl",
-    "exclude_round5": False, "moon_loss_weight": 0.0,
+    "exclude_round5": False,
     "value_weight": None, "points_weight": None,
 }
 
@@ -122,6 +122,8 @@ REMOVED_TRAIN_KNOBS = {
     "points_dist_bins": (None, 0),
     "moon_target_source": ("label",),
     "conjunction_head": (False,),
+    "moon_head": (False,), "loss_weighting": ("fixed",), "margin_round_blocks": ("none",),
+    "margin_form_sigma": (None,), "margin_form_sigma_by_round": (None,),
 }
 
 
@@ -436,7 +438,7 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                 vw = None
                 if has_vw:
                     vw, batch = batch[-1], batch[:-1]
-                # Ast M: M* und m_now haengen hinter final_margin, vor dem Wertgewicht.
+                # Ast M: M* und m_now haengen vor dem Wertgewicht.
                 b_m_eff = b_m_now = None
                 if getattr(ds, "margin_eff_final", None) is not None:
                     b_m_eff, b_m_now = batch[-2], batch[-1]
@@ -738,7 +740,6 @@ def model_arch(model, encoder, ckpt_state) -> dict:
             "num_actions": int(ckpt_state[pk].shape[0]) if pk in ckpt_state else None,
             "value_head_variant": getattr(model, "value_head_variant", None),
             "opp_points_head": bool(getattr(model, "has_opp_points_head", False)),
-            "moon_head": bool(getattr(model, "has_moon_head", False)),
             "points_dist_bins": int(getattr(model, "points_dist_bins", 0) or 0),
             # g2-b13 Weg B: Eingangsfassung des gebauten Modells (aus dem Checkpoint-Marker).
             "input_rescale": "v1" if getattr(model, "input_rescale_v1", False) else "none",
@@ -914,9 +915,6 @@ def main() -> int:
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                       value_target_variant=recipe["value_target_variant"],
                                       encoder=data_encoder)
-    if ds.final_margin is not None:
-        raise SystemExit("ABBRUCH: Val-Datensatz traegt final_margin (MOSAIC_CACHE_FINAL_MARGIN) "
-                         "ohne Margen-Rezept -- das Batch-Tupel passt dann nicht.")
     if args.margin_fields and getattr(ds, "margin_eff_final", None) is None:
         raise SystemExit("ABBRUCH: --margin-fields, aber der Val-Datensatz traegt kein "
                          "margin_eff_final.")
@@ -946,7 +944,6 @@ def main() -> int:
         exclude_round5=bool(recipe["exclude_round5"]),
         value_weight=float(eff(recipe["value_weight"], VALUE_WEIGHT)),
         points_weight=float(eff(recipe["points_weight"], POINTS_WEIGHT)),
-        moon_loss_weight=float(recipe["moon_loss_weight"] or 0.0),
         mse_loss=nn.MSELoss())
 
     # 6. Bootstrap-Ziehungen je Liste EINMAL, fuer alle Checkpoints dieselben (gepaart)

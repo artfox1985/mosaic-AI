@@ -7,11 +7,11 @@ par.6c "Bau vor dem g2-Training: offene Rundenabrechnung in den verbuchten Stand
 Muster: `test_chip_memory_features.py`, `test_chip_memory_cache_keys.py`.
 
 Geprueft (ohne Wheel, synthetisch):
-  1. Spiegelkonstanten (2 Werte, Skala 100, die acht Breiten) gegen den Rust-Quelltext,
+  1. Spiegelkonstanten (2 Werte, Skala 100, die vier Breiten) gegen den Rust-Quelltext,
   2. Knopf "exakt 1" und die gemeinsame Breitenrechnung aller drei Anhang-Knoepfe
-     (888/890/918/920/936/938/966/968),
-  3. die Kette der Schaltstellen E4 -> Chip -> Buchung an jeder Breite: richtige
-     Laenge, Block an richtiger Stelle, Chip-Block auch bei 920/968,
+     (888/890/918/920),
+  3. die Kette der Schaltstellen Zwischenstufen -> Chip -> Buchung an jeder Breite: richtige
+     Laenge, Block an richtiger Stelle, Chip-Block auch bei 920,
   4. Vorderschnitt-Grenzen (`_check_flat_crop_keeps_blocks`),
   5. `margin_now_from_flat` im Modell mit und ohne Block (wie `entity_infer.rs`),
   6. `corpus_dataset.margin_now_of_step` mit und ohne Knopf,
@@ -45,13 +45,11 @@ try:
     import mosaic_rust  # noqa: E402,F401
 except ImportError:
     pass
-import supply_demand_features as sdf  # noqa: E402
 
 RUST_MODULE = ROOT / "engine" / "src" / "margin_booked.rs"
 KNOB = "MOSAIC_MARGIN_NOW_BOOKED"
 CHIP_KNOB = "MOSAIC_CHIP_MEMORY_FEATURES"
-E4_KNOB = "MOSAIC_SUPPLY_DEMAND_FEATURES"
-ALL_KNOBS = (KNOB, CHIP_KNOB, E4_KNOB)
+ALL_KNOBS = (KNOB, CHIP_KNOB)
 
 
 class _EnvGuard(unittest.TestCase):
@@ -78,11 +76,7 @@ class _FakeWheel(types.ModuleType):
     def __init__(self, deductions=(-3, -2)):
         super().__init__("mosaic_rust")
         self.deductions = list(deductions)
-        self.calls = {"sd": 0, "chip": 0, "booked": 0, "ded": 0}
-
-    def supply_demand_values_from_json(self, s):
-        self.calls["sd"] += 1
-        return [0.25] * sdf.SUPPLY_DEMAND_VALUES
+        self.calls = {"chip": 0, "booked": 0, "ded": 0}
 
     def chip_memory_values_from_json(self, s):
         self.calls["chip"] += 1
@@ -106,13 +100,13 @@ class MirrorsMatchRust(unittest.TestCase):
         self.assertIsNotNone(m, "Breiten-Test in margin_booked.rs nicht gefunden")
         rust_widths = tuple(int(x) for x in m.group(1).split(","))
         self.assertEqual(rust_widths, mbf.MARGIN_BOOKED_WIDTHS)
-        # seit g4 baut Python alle acht (Zwischenstufen-Block), Reihenfolge wie Rust
+        # Python baut dieselben (mit Zwischenstufen-Block), Reihenfolge wie Rust
         self.assertEqual(mbf.MARGIN_BOOKED_PY_WIDTHS, rust_widths)
         import config
         self.assertEqual(mbf.MARGIN_BOOKED_SCALE, config.FLAT_SCORE_SCALE)
         # Keine Buchungs-Breite ist eine Bestandsbreite.
         for w in mbf.MARGIN_BOOKED_WIDTHS:
-            self.assertNotIn(w, (888, 936, 918, 966, 1187, 1235, 1217, 1265))
+            self.assertNotIn(w, (888, 918, 1187, 1217))
 
 
 class KnobSemantics(_EnvGuard):
@@ -125,24 +119,21 @@ class KnobSemantics(_EnvGuard):
             os.environ[KNOB] = "1"
             self.assertTrue(mbf.margin_booked_active())
             os.environ.pop(KNOB)
-        with self.subTest(case="expected_width_for_all_eight_combinations"):
-            for e4 in (False, True):
-                for chip in (False, True):
-                    for booked in (False, True):
-                        for k in ALL_KNOBS:
-                            os.environ.pop(k, None)
-                        if e4:
-                            os.environ[E4_KNOB] = "1"
-                        if chip:
-                            os.environ[CHIP_KNOB] = "1"
-                        if booked:
-                            os.environ[KNOB] = "1"
-                        want = 888 + 48 * e4 + 30 * chip + 2 * booked
-                        self.assertEqual(cmf.expected_input_size(), want, (e4, chip, booked))
+        with self.subTest(case="expected_width_for_all_combinations"):
+            for chip in (False, True):
+                for booked in (False, True):
+                    for k in ALL_KNOBS:
+                        os.environ.pop(k, None)
+                    if chip:
+                        os.environ[CHIP_KNOB] = "1"
+                    if booked:
+                        os.environ[KNOB] = "1"
+                    want = 888 + 30 * chip + 2 * booked
+                    self.assertEqual(cmf.expected_input_size(), want, (chip, booked))
         with self.subTest(case="width_without_booking"):
-            for w in (890, 938, 920, 968, 1189, 1237, 1219, 1267):
+            for w in (890, 920, 1189, 1219):
                 self.assertEqual(mbf.width_without_margin_booked(w), w - 2, w)
-            for w in (888, 936, 918, 966, 889, 891):
+            for w in (888, 918, 889, 891):
                 self.assertEqual(mbf.width_without_margin_booked(w), w, w)
 
     def test_key_guard_fires_when_knob_and_config_disagree(self):
@@ -160,34 +151,29 @@ class AppendChain(_EnvGuard):
 
     def _chain(self, width):
         base = [0.0] * 888
-        v = sdf.append_supply_demand(base, {}, width)
-        v = cmf.append_chip_memory(v, {}, width)
+        v = cmf.append_chip_memory(base, {}, width)
         return mbf.append_margin_booked(v, {}, width)
 
     def test_every_python_width_builds_its_layout(self):
         sys.modules["mosaic_rust"] = _FakeWheel()
-        for e4 in (False, True):
-            for chip in (False, True):
-                for booked in (False, True):
-                    w = 888 + 48 * e4 + 30 * chip + 2 * booked
-                    v = self._chain(w)
-                    self.assertEqual(len(v), w, w)
-                    pos = 888
-                    if e4:
-                        self.assertEqual(v[pos:pos + 48], [0.25] * 48, w)
-                        pos += 48
-                    if chip:
-                        self.assertEqual(v[pos:pos + 30], [0.5] * 30, w)
-                        pos += 30
-                    if booked:
-                        self.assertEqual(v[pos:pos + 2], [-0.03, -0.02], w)
-                        pos += 2
-                    self.assertEqual(pos, w)
+        for chip in (False, True):
+            for booked in (False, True):
+                w = 888 + 30 * chip + 2 * booked
+                v = self._chain(w)
+                self.assertEqual(len(v), w, w)
+                pos = 888
+                if chip:
+                    self.assertEqual(v[pos:pos + 30], [0.5] * 30, w)
+                    pos += 30
+                if booked:
+                    self.assertEqual(v[pos:pos + 2], [-0.03, -0.02], w)
+                    pos += 2
+                self.assertEqual(pos, w)
 
     def test_other_widths_do_not_call_the_export(self):
         fake = _FakeWheel()
         sys.modules["mosaic_rust"] = fake
-        for w in (888, 918, 936, 966):
+        for w in (888, 918):
             base = [0.0] * w
             self.assertIs(mbf.append_margin_booked(base, {}, w), base)
         self.assertEqual(fake.calls["booked"], 0)
@@ -260,7 +246,7 @@ class ModelReadout(unittest.TestCase):
                  ("without_block_918", 918, 918, (-0.06, -0.02), -12.0),
                  ("block_890_adds_both_columns", 890, 890, (-0.06, -0.02), -16.0),
                  ("block_920", 920, 920, (-0.12, 0.0), -24.0),
-                 ("block_968", 968, 968, (0.0, -0.05), -7.0),
+                 ("block_1219", 1219, 1219, (0.0, -0.05), -7.0),
                  # fp16 wie im Cache: die Rundung haelt.
                  ("block_890_fp16", 890, 890, (x16, 0.0), -18.0)]
         for name, width, model_width, booked, want in cases:
@@ -270,10 +256,10 @@ class ModelReadout(unittest.TestCase):
     def test_crop_boundaries(self):
         check = self.nn._check_flat_crop_keeps_blocks
         for delivered, ok in ((890, (888, 890)), (920, (888, 918, 920)),
-                              (938, (888, 936, 938)), (968, (888, 936, 966, 968))):
+                              (1189, (888, 1187, 1189)), (1219, (888, 1187, 1217, 1219))):
             for w in ok:
                 check(delivered, w)
-        for delivered, bad in ((920, 890), (968, 938), (968, 920), (938, 890)):
+        for delivered, bad in ((920, 890), (1219, 1189), (1219, 920), (1189, 890)):
             with self.assertRaises(RuntimeError, msg=(delivered, bad)):
                 check(delivered, bad)
 
@@ -404,15 +390,15 @@ class WithWheel(_EnvGuard):
                 if int(step["player"]) != int(step["state"]["current_player"]):
                     continue  # Sitzwechsel-Zeilen: Ego des Vektors ist nicht der Zieher
                 with mock.patch.object(nn, "INPUT_SIZE", 890):
-                    x = nn.state_to_tensor_rust(step["state"]).unsqueeze(0)
+                    x = nn.state_to_tensor(step["state"]).unsqueeze(0)
                 self.assertEqual(x.shape[1], 890)
                 m_graph = float(nn.Mosaic2DNet.margin_now_from_flat(fake, x.half().float()).item())
                 self.assertEqual(m_graph, corpus_dataset.margin_now_of_step(step))
             os.environ.pop(KNOB, None)
-        with self.subTest(case="both_builders_append_the_block_last"):
+        with self.subTest(case="builder_appends_the_block_last"):
             import neural_net as nn
             from unittest import mock
-            for builder in (nn.state_to_tensor_rust, nn.state_to_tensor_python):
+            for builder in (nn.state_to_tensor,):
                 for step in self.steps[::9]:
                     s = step["state"]
                     booked = torch_list(mbf.margin_booked_values(s))

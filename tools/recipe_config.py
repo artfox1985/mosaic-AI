@@ -594,8 +594,8 @@ def apply_env(env_dict: dict, allow_existing: bool = False, reserved: dict | Non
     behaelt den Wert fuer den ganzen Prozess; ein spaeter gesetzter Wert steht
     zwar in der Umgebung (und im Manifest!), wirkt aber nicht. Dasselbe gilt
     fuer Python-Module, die `MOSAIC_*` beim IMPORT lesen, z.B. `config.py:28`
-    (`MOSAIC_DATA_DIR`) und `engine/py/neural_net.py:9`/`:115`
-    (`MOSAIC_IGNORE_POLICY_TARGET_VALID`, `MOSAIC_FEATURES_FROM_RUST`).
+    (`MOSAIC_DATA_DIR`) und `engine/py/neural_net.py`
+    (`MOSAIC_IGNORE_POLICY_TARGET_VALID`).
     Kindprozesse (multiprocessing) erben die Umgebung zum Startzeitpunkt.
 
     Regeln:

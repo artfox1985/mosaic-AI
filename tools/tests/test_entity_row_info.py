@@ -54,7 +54,7 @@ class ColumnLayoutTests(unittest.TestCase):
             self.assertEqual(eri.pattern_row_base(FREE_W), (90, 141))
         with self.subTest(case="free_layout_matches_free_indices_for_all_widths"):
             # Die loeserfreie Lage ist die Position der vollen Spalte in `free_indices` (nicht hart kodiert).
-            for full_w in (888, 890, 918, 920, 936, 938, 966, 968):
+            for full_w in (888, 890, 918, 920):
                 free = tm.free_indices(full_w)
                 full_cols = eri.row_columns(full_w)
                 free_cols = eri.row_columns(full_w - nn_.SOLVER_INPUT_VALUES)

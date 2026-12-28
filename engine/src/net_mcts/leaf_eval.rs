@@ -174,114 +174,6 @@ pub(super) fn blended_leaf_win_prob_with(
     (1.0 - w) * wr + w * u_pts
 }
 
-/// Verschraenkung (Weg V, `net_batcher.rs`): versucht `feats`s EINZELNE Zeile
-/// ueber den fuer `net` registrierten Sammel-Faden auszuwerten (4-Tupel,
-/// gleicher Vertrag wie `Net::eval`) statt ueber `Net::eval` direkt. `None`
-/// faellt auf den bestehenden synchronen Pfad zurueck (kein registrierter
-/// Sammel-Faden fuer dieses Netz -- Knopf aus ODER `ensure_batcher_for` nie
-/// aufgerufen -- oder ein Fehler im Rundlauf). Braucht keinen
-/// `points_utility_w()`-Wächter wie [`try_batched_pair_ex`] unten: `Net::eval`
-/// kennt `opp_points` von vornherein nicht, der Vertrag ist also IMMER
-/// deckungsgleich mit dem, was der Sammel-Faden liefert.
-pub(super) fn try_batched_single_eval(
-    net: &Net,
-    feats: &[f32],
-) -> Option<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
-    let batcher = crate::net_batcher::lookup(net)?;
-    let mut rows = batcher.eval_rows(&[feats]).ok()?;
-    // Der Sammel-Faden liefert seit dem Ownership-Verbraucher Teil 1 sechs
-    // Spalten; dieser Aufrufer (`drafting_action_priors`) braucht nur den
-    // `Net::eval`-4-Tupel-Vertrag und verwirft die beiden Aux-Koepfe --
-    // dort gibt es keinen Blattwert, in den ein Shift eingehen koennte.
-    let (policy, value, moon, points, _opp, _own) = rows.remove(0);
-    Some((policy, value, moon, points))
-}
-
-/// Verschraenkung (Weg V, `net_batcher.rs`): versucht `feats_a`/`feats_b`
-/// (Mover-/geflippte Perspektive) ueber den fuer `net` registrierten
-/// Sammel-Faden auszuwerten (zwei Zeilen desselben logischen Aufrufs, siehe
-/// `Batcher::eval_rows`) statt ueber `Net::eval_pair_ex` direkt -- NUR
-/// sicher, wenn der `opp_points`-Kopf ohnehin unbeobachtet bleibt
-/// (`points_utility_w()==0.0`, Task #28 Default), weil der Sammel-Faden
-/// intern `Net::eval_batch` aufruft (4-Tupel, KEIN `opp_points`). Liefert in
-/// diesem Fall `opp_points`/`o_opp_points` als LEERE Vecs zurueck -- exakt
-/// die etablierte "kein Kopf"-Konvention (`eval_ex`-Doku), mit der
-/// `blended_leaf_win_prob` bei `w==0.0` ohnehin nie in Beruehrung kommt
-/// (frueher Ausstieg VOR jedem `opp_points`-Zugriff, siehe dortiger Code).
-/// `None` (Knopf aus, `w>0`, kein registrierter Sammel-Faden, oder ein
-/// Fehler im Rundlauf) faellt auf den bestehenden synchronen Pfad zurueck --
-/// der Aufrufer bleibt dadurch UNVERAENDERT lauffaehig, egal was hier passiert.
-///
-/// Ownership-Verbraucher Teil 1: der Sammel-Faden liefert seit der
-/// Verdrahtung SECHS Spalten je Zeile, `ownership` kommt also auch ueber
-/// diesen Pfad durch (frueher waere hier still ein leerer Kopf entstanden).
-/// Der Misch-Waechter bleibt in der Absicht unangetastet (seit 2026-10-03 auf
-/// das `w` der suchenden Seite umgestellt, siehe unten) -- siehe
-/// `net_batcher.rs`-Modulkommentar "Was NICHT Teil dieser Datei ist".
-///
-/// Review-Befund #11 (`evaluations/review/code_review_2026-09-26_verification.md`,
-/// 2026-10-01 behoben): bis dahin gab diese Funktion `opp_points` als LEERE
-/// Vecs zurueck, obwohl der Sammel-Faden die Spalte fuellt
-/// (`net_batcher.rs::collector_loop` ruft `eval_batch_ex`; der Test
-/// `batcher_eval_rows_matches_direct_eval_batch` prueft sie gegen den
-/// Direktaufruf). `make_node` liest daraus `opp_points_forecast` (K1-Marge,
-/// Denial-Stichentscheid) -- unter Verschraenkung sah die Suche also still
-/// "kein Kopf", ohne Verschraenkung den Kopf. Jetzt reicht
-/// [`split_batched_pair`] alle sechs Spalten durch. Bei Knopf aus (Default)
-/// wird diese Stelle nie erreicht (`lookup` liefert `None`): byte-identisch.
-///
-/// Zweite Haelfte von Review #11: der Waechter prueft `blend_w`, den Wert, mit
-/// dem die Suche am Blatt mischt (`points_utility_w()`). Die SearchConfig-freien Aufrufer
-/// ([`net_leaf_eval_with`]) mischen immer prozessweit und reichen genau
-/// diesen Wert.
-#[allow(clippy::type_complexity)]
-pub(super) fn try_batched_pair_ex(
-    net: &Net,
-    feats_a: &[f32],
-    feats_b: &[f32],
-    blend_w: f64,
-) -> Option<(
-    (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>),
-    (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>),
-)> {
-    if !batched_pair_allowed(blend_w) {
-        return None;
-    }
-    let batcher = crate::net_batcher::lookup(net)?;
-    let rows = batcher.eval_rows(&[feats_a, feats_b]).ok()?;
-    split_batched_pair(rows)
-}
-
-/// Waechter von [`try_batched_pair_ex`] als reine Funktion: der Sammel-Faden
-/// wird nur benutzt, wenn die suchende Seite am Blatt NICHT mischt
-/// (`blend_w == 0`). Strenger als noetig (der Faden reicht `opp_points` seit
-/// Review #11 durch), aber unveraendert in der Absicht: Task #28 unter
-/// Verschraenkung ist nie gemessen (`net_batcher.rs`-Modulkommentar).
-pub(super) fn batched_pair_allowed(blend_w: f64) -> bool {
-    blend_w == 0.0
-}
-
-/// Zerlegt die Antwort des Sammel-Faden fuer EIN Mover-/Gegner-Paar in die
-/// beiden 6-Tupel, ALLE Spalten unveraendert (Review #11). `None`, wenn nicht
-/// genau zwei Zeilen kamen -- der Aufrufer faellt dann auf den synchronen Pfad
-/// zurueck (defensiv; `Batcher::eval_rows` liefert bei `Ok` je Eingabezeile
-/// genau eine Antwort, `net_batcher.rs::eval_rows`).
-#[allow(clippy::type_complexity)]
-pub(super) fn split_batched_pair(
-    rows: Vec<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)>,
-) -> Option<(
-    (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>),
-    (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>),
-)> {
-    if rows.len() != 2 {
-        return None;
-    }
-    let mut it = rows.into_iter();
-    let a = it.next()?;
-    let b = it.next()?;
-    Some((a, b))
-}
-
 /// par.12b Stufe 2, Arm S: nullsummen-konsistente Mittelung der zwei Paesse.
 /// `mover` = Wert des Ziehenden aus dem Mover-Pass, `other` = Wert des
 /// Nicht-Ziehenden aus dem geflippten Pass; Rueckgabe `(m, 1 - m)` mit
@@ -365,26 +257,19 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
         flipped.current_player = 1 - state.current_player;
         let other_feats = crate::features::features_for_net_other_view(net, &flipped);
         // Task #81: Batch=2 (`eval_pair` buendelt Mover+Gegner-Pass). Task #28:
-        // `eval_pair_ex` (siehe Kommentar oben zu `eval_ex`). Weg V
-        // (Verschraenkung, `net_batcher.rs`): `try_batched_pair_ex` versucht
-        // ZUERST den registrierten Sammel-Faden -- `None` (Knopf aus ist der
-        // Default) faellt byte-identisch auf den bisherigen synchronen
-        // `eval_pair_ex`-Aufruf zurueck.
+        // `eval_pair_ex` (siehe Kommentar oben zu `eval_ex`).
         let (
             (_logits, value, _moon, points, opp_points, _ownership),
             (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
-        ) = match try_batched_pair_ex(net, &feats, &other_feats, points_utility_w()) {
-            Some(pair) => pair,
-            None => crate::profiling::timed_net_eval(2, || {
-                net.eval_pair_ex(&feats, &other_feats).unwrap_or_else(|_| {
-                    note_net_eval_failure(); // A1
-                    (
-                        (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-                        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-                    )
-                })
-            }),
-        };
+        ) = crate::profiling::timed_net_eval(2, || {
+            net.eval_pair_ex(&feats, &other_feats).unwrap_or_else(|_| {
+                note_net_eval_failure(); // A1
+                (
+                    (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+                    (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+                )
+            })
+        });
         (
             blended_leaf_win_prob(&value, &points, &opp_points),
             blended_leaf_win_prob(&o_value, &o_points, &o_opp_points),
@@ -431,19 +316,13 @@ fn drafting_action_priors_with(net: &Net, state: &GameState, skip_cutoff: bool) 
     let feats = crate::profiling::timed(crate::profiling::note_features_ns, || {
         crate::features::features_for_net(net, state)
     });
-    // Task #81: Batch=1. Weg V (Verschraenkung, `net_batcher.rs`):
-    // `try_batched_single_eval` versucht ZUERST den registrierten
-    // Sammel-Faden -- `None` (Knopf aus ist der Default) faellt
-    // byte-identisch auf den bisherigen synchronen `eval`-Aufruf zurueck.
-    let (logits, _value, moon, _points) = match try_batched_single_eval(net, &feats) {
-        Some(row) => row,
-        None => crate::profiling::timed_net_eval(1, || {
-            net.eval(&feats).unwrap_or_else(|_| {
-                note_net_eval_failure(); // A1
-                (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new())
-            })
-        }),
-    };
+    // Task #81: Batch=1.
+    let (logits, _value, moon, _points) = crate::profiling::timed_net_eval(1, || {
+        net.eval(&feats).unwrap_or_else(|_| {
+            note_net_eval_failure(); // A1
+            (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new())
+        })
+    });
     let mut moon_scores = [0f32; 5];
     for (i, s) in moon.iter().take(5).enumerate() {
         moon_scores[i] = *s;

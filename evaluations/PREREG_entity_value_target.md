@@ -1338,3 +1338,11 @@ g2-Training"): M4 (Blattwert P(Sieg) gegen E[u], nach dem Start der Erzeugung, N
 als zerlegte Kreuzentropie gegen `root_win_p` statt `root_q`, sobald `root_win_p` P(Sieg) ist), M6 (Abbau der
 Punkte-Koepfe), lambda auf den g2-Daten (0,3 gegen 0,5), A1-Bloecke auf dem g2-Checkpoint, die zwei Kopf-Tests
 (Epochen entkoppeln, kleinerer Kopf). Ergebnisse dazu kommen in eine neue Prereg, nicht mehr hierher.
+
+## Rueckbau 2026-12-28
+
+Entfernt aus `train.py`: die selbstregelnden Verlustgewichte (`--loss-weighting`,
+`engine/py/loss_weighting.py`), `--margin-form-sigma` und `--margin-form-sigma-by-round` sowie
+`--margin-round-blocks`. Die Arme `selfregheads` und `selfregrounds` sowie Trainingskommandos mit diesen
+Optionen sind aus dem Baum nicht mehr fahrbar. Es bleiben alle `--margin-form-teacher*` (das Champion-Rezept
+traegt die Schluessel) und der Block-Weg des Champions ueber `tools/probes/round_block_probe.py`.

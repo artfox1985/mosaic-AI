@@ -553,3 +553,10 @@ Farbenreiche 0,14 / 0,18.
 Reihen" (-1,56 Punkte, wo aktiv), bei weniger Strafleiste; E4 liegt in allen Groessen nahe am
 Grundarm, leicht vorne bei Punkten und vollen Reihen. Beides passt zu den Verdikten (E2 z -0,36, E4
 z +0,96), keine Groesse kehrt sie um.
+
+## Rueckbau 2026-12-28
+
+Entfernt: E2 (Cache-Feld `final_margin`, Knopf `MOSAIC_CACHE_FINAL_MARGIN`) und E4 (Angebots-Bedarfs-Block,
+`engine/src/supply_demand.rs`, `MOSAIC_SUPPLY_DEMAND_FEATURES`); beide gemessen und nicht getragen (par.10).
+Die Arme `v34-b02` (E2) und `v34-b03` (E4) sind aus dem Baum nicht mehr baubar, die Engine legt fuer ein
+936er-Netz keinen Angebots-Bedarfs-Block mehr an. Der Grundarm `v34-b01` ist nicht betroffen.

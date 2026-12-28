@@ -116,7 +116,7 @@ class DicePhaseValueMask(unittest.TestCase):
         n = 3
         for name in corpus_dataset.MosaicDataset._BATCH_FIELDS:
             setattr(ds, name, torch.arange(n, dtype=torch.float32))
-        ds.final_margin, ds.value_weights, ds.encoder = None, None, "flat"
+        ds.value_weights, ds.encoder = None, "flat"
         base_item, base_batch = ds[1], ds.get_batch([0, 2])
         self.assertEqual(len(base_item), len(corpus_dataset.MosaicDataset._BATCH_FIELDS))
         ds.value_weights = torch.tensor([1.0, 0.0, 1.0])
@@ -124,9 +124,10 @@ class DicePhaseValueMask(unittest.TestCase):
         self.assertEqual(len(item), len(base_item) + 1)
         self.assertEqual(float(item[-1]), 0.0)
         self.assertEqual(batch[-1].tolist(), [1.0, 1.0])
-        ds.final_margin = torch.tensor([5.0, -3.0, 0.0])
+        ds.margin_eff_final = torch.tensor([5.0, -3.0, 0.0])
+        ds.margin_now = torch.tensor([2.0, 7.0, 0.0])
         item = ds[1]
-        self.assertEqual((float(item[-2]), float(item[-1])), (-3.0, 0.0), "Wertgewicht HINTER der Endmarge")
+        self.assertEqual([float(x) for x in item[-3:]], [-3.0, 7.0, 0.0], "Wertgewicht HINTER den Margin-Feldern")
 
     def test_masked_value_loss_ignores_dice_phase_records(self):
         """Rechnerisch: mit Gewicht 0 traegt ein Record nichts zum Wertverlust bei

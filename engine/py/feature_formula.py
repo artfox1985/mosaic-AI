@@ -4,8 +4,7 @@
 Spiegel von `engine/src/feature_formula.rs`. Formel 1 ist der Bestand. Formel 2 aendert genau zwei Eingabestellen:
 (B1) Flach-Abschnitt 11 und Planes-Kanal 76 rechnen mit `provocation::still_reachable_colors` statt
 `remaining_colors`; (B2) der Sichtwert P.14 (`tiled_max_row`) ist ausserhalb des Tilings -1. Gebaut wird beides in
-Rust (`state_features_from_json` / `state_planes_from_json` mit `formula=2`); der Python-Zwilling kennt Formel 2
-nicht, darum nur mit `MOSAIC_FEATURES_FROM_RUST=1`.
+Rust (`state_features_from_json` / `state_planes_from_json` mit `formula=2`).
 
 Der Knopf `MOSAIC_FEATURE_FORMULA` (Default 1, erlaubt 1 und 2) steht in BEIDEN Cache-Schluesseln
 (`formula_cache_suffix`, unter Formel 1 leer, also byte-gleiche Schluessel) und kommt aus der Umgebung, nie als
@@ -50,28 +49,12 @@ def formula_kwargs() -> dict:
     return {"formula": 2} if feature_formula() == 2 else {}
 
 
-def feature_formula_config_error(features_from_rust: bool | None = None) -> str | None:
-    """Vorab-Pruefung fuer train.py (VOR dem Datenaufbau). `None` = in Ordnung.
-
-    Formel 2 braucht den Rust-Bauer (`MOSAIC_FEATURES_FROM_RUST=1`): der Python-Zwilling LIEST `col_f_max` und
-    `cell_reachable_mask` aus dem Record und kennt Formel 2 nicht."""
+def feature_formula_config_error() -> str | None:
+    """Vorab-Pruefung fuer train.py (VOR dem Datenaufbau). `None` = in Ordnung."""
     raw = _raw()
     if raw not in ALLOWED:
         return f"{KNOB}={raw!r} unbekannt (erlaubt: {', '.join(ALLOWED)})."
-    if raw == "1":
-        return None
-    if features_from_rust is None:
-        features_from_rust = os.environ.get("MOSAIC_FEATURES_FROM_RUST") == "1"
-    if not features_from_rust:
-        return (f"{KNOB}=2 gilt nur mit MOSAIC_FEATURES_FROM_RUST=1 (der Python-Zwilling kennt Formel 2 nicht; "
-                f"er liest col_f_max/cell_reachable_mask aus dem Record).")
     return None
-
-
-def check_python_twin_allowed() -> None:
-    """Der Python-Zwilling baut nur Formel 1; unter Formel 2 ohne Rust-Bauer ein lauter Fehler statt Formel-1-Daten."""
-    if feature_formula() == 2:
-        raise RuntimeError(f"{KNOB}=2 braucht MOSAIC_FEATURES_FROM_RUST=1 (Python-Zwilling kennt nur Formel 1)")
 
 
 def is_formula2_state(state: dict) -> bool:

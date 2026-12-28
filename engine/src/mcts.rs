@@ -596,49 +596,6 @@ fn build_tree<R: Rng + ?Sized>(
     Some(nodes)
 }
 
-/// Vollständiger Texttrace einer geloggten MCTS-Suche (für die Debug-Logdatei).
-pub fn search_log_text<R: Rng + ?Sized>(
-    state: &GameState,
-    simulations: u32,
-    c: f64,
-    rng: &mut R,
-) -> String {
-    let mut lines: Vec<String> = Vec::new();
-    let nodes = build_tree(state, simulations, c, rng, Some(&mut lines), HeuristicVariant::Hv1);
-
-    let mut out = String::new();
-    let n_actions = drafting_actions(state).len();
-    out.push_str("MCTS-Debug-Log\n");
-    out.push_str(&format!(
-        "Simulationen={simulations}  #Aktionen={n_actions}  Wurzelspieler={}  c={c}\n",
-        state.players[state.current_player].name
-    ));
-    out.push_str(&format!("Spieler: P0={}  P1={}\n", state.players[0].name, state.players[1].name));
-    match &nodes {
-        Some(nodes) => {
-            if let Some(best) = best_root_child(nodes) {
-                let label = nodes[best]
-                    .action
-                    .as_ref()
-                    .map(|sm| label_search_move(sm, Some(state)).1)
-                    .unwrap_or_default();
-                out.push_str(&format!(
-                    "Gewaehlter Zug: {label}  (Wurzel-N={}, Knoten={})\n",
-                    nodes[0].visits,
-                    nodes.len()
-                ));
-            }
-        }
-        None => out.push_str("(Zustand nicht in der Drafting-Phase — kein MCTS)\n"),
-    }
-    out.push_str("==================================================\n");
-    for l in lines {
-        out.push_str(&l);
-        out.push('\n');
-    }
-    out
-}
-
 /// Meistbesuchtes Wurzelkind (Tiebreak: Mittelwert Q).
 fn best_root_child(nodes: &[Node]) -> Option<usize> {
     nodes[0].children.iter().copied().max_by(|&a, &b| {
@@ -839,23 +796,9 @@ pub fn search_move_json(sm: &SearchMove, state: Option<&GameState>) -> Value {
     json!({ "type": typ, "description": desc, "category": cat, "move": mv })
 }
 
-/// Wurzelkind-Statistik nach einer Suche: `(Drafting-Action, Besuche, Q)` je
-/// Kind. Basis für die Self-Play-Policy-Targets (`crate::self_play`). Leer
-/// außerhalb der Drafting-Phase.
-pub fn root_child_stats<R: Rng + ?Sized>(
-    state: &GameState,
-    simulations: u32,
-    c: f64,
-    rng: &mut R,
-) -> Vec<(Action, u32, f64)> {
-    root_child_stats_with_variant(state, simulations, c, rng, HeuristicVariant::Hv1)
-}
-
-/// Wie [`root_child_stats`], mit ausdruecklicher Heuristik-Variante.
-///
-/// Die Bestandssignatur oben bleibt unveraendert und laeuft weiter ueber `hv1`
-/// -- das haelt alle Aufrufer (inklusive `engine/examples/` und
-/// `engine/benches/`, dem bekannten Push-Blocker) unberuehrt.
+/// Wurzelkind-Statistik nach einer Suche mit ausdruecklicher Heuristik-Variante:
+/// (Drafting-Action, Besuche, Q) je Kind. Basis fuer die Self-Play-Policy-Targets
+/// (`crate::self_play`). Leer ausserhalb der Drafting-Phase.
 pub fn root_child_stats_with_variant<R: Rng + ?Sized>(
     state: &GameState,
     simulations: u32,
@@ -1434,24 +1377,6 @@ mod tests {
         assert!(dynamic_sims(300, 64) > 300); // 300 + 8*25 = 500
         assert_eq!(dynamic_sims(300, 64), 500);
         assert!(dynamic_sims(100, 100_000) <= 500); // clamp auf base*5
-    }
-
-    #[test]
-    fn search_log_text_contains_all_phases() {
-        let s = drafting_state(7);
-        let mut rng = StdRng::seed_from_u64(8);
-        // Mit dem erzwungenen Gegnerzug "kostet" jeder Wurzelkandidat jetzt
-        // effektiv 2 statt 1 Sim (eigener Zug + erzwungene Antwort), bevor die
-        // Wurzel weiterbreitert oder selektiert -- 300 statt 50 Sims, damit
-        // die Wurzel ihr Widening-Budget innerhalb des Tests sicher ausschöpft.
-        let log = search_log_text(&s, 300, DEFAULT_C, &mut rng);
-        assert!(log.contains("=== Sim 1/300 ==="));
-        assert!(log.contains("EXPAND"));
-        assert!(log.contains("EVAL"));
-        assert!(log.contains("BACKPROP"));
-        assert!(log.contains("FORCE-REPLY"), "erzwungener Gegnerzug sollte im Log auftauchen");
-        // Bei genug Sims wird auch selektiert (Abstieg).
-        assert!(log.contains("SELECT"));
     }
 
     // ── A4 Heuristik-Anker-Verhaltenstest (`evaluations/DESIGN_conventions_

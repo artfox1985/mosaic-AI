@@ -89,13 +89,5 @@ def apply_row_mask(dataset, path) -> str | None:
     value_w[drop] = 0
     dataset.value_weights = value_w
 
-    # Der Mondverlust traegt kein Zeilengewicht (train_losses.add_moon_term), er zaehlt Zeilen mit
-    # Ziel >= 0; ohne Ziel faellt die Zeile auch dort heraus (nur Netze mit Mondkopf).
-    moon = getattr(dataset, "moon_order_targets", None)
-    if moon is not None:
-        moon = moon.clone()
-        moon[drop] = -1
-        dataset.moon_order_targets = moon
-
     return (f"Zeilenmaske {os.path.basename(str(path))}: {n_drop:,} von {len(dataset):,} "
             f"Trainingszeilen auf Gewicht 0 (davon {n_drop_policy:,} mit Policy-Gewicht > 0)")

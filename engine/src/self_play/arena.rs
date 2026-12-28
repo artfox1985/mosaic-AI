@@ -391,11 +391,6 @@ pub fn run_net_arena_match(
     search_config: crate::net_mcts::SearchConfig,
 ) -> Result<String, String> {
     let net = Net::load_auto(model_path).map_err(|e| e.to_string())?;
-    let net = std::sync::Arc::new(net);
-    // Weg V (Verschraenkung, `net_batcher.rs`): siehe Kommentar in
-    // `run_net_self_play` -- No-Op, wenn `MOSAIC_INTERLEAVE_ENABLED` nicht
-    // gesetzt ist.
-    crate::net_batcher::ensure_batcher_for(&net);
     let n_games = seeds.as_ref().map(|s| s.len()).unwrap_or(n_games);
 
     let play = |i: usize| -> Value {
@@ -428,10 +423,6 @@ pub fn run_net_arena_match(
             Err(_) => (0..n_games).map(play).collect(),
         },
     };
-    // Review #15: Gegenstueck zu `ensure_batcher_for` oben -- sonst haelt ein
-    // Prozess, der diesen Einstieg wiederholt ruft, je Aufruf ein Modell fest.
-    // No-Op bei Knopf aus.
-    crate::net_batcher::release_batcher_for(&net);
     Ok(serde_json::to_string(&Value::Array(all)).unwrap_or_else(|_| "[]".to_string()))
 }
 

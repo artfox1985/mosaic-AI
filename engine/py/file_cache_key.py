@@ -15,34 +15,6 @@ sehen wie die Bauschleife. Nebenbei vermeidet es den Ringschluss --
 """
 
 
-def _features_from_rust_key() -> bool:
-    """Liest `MOSAIC_FEATURES_FROM_RUST` fuer BEIDE Cache-Schluessel.
-
-    `PREREG_rust_data_layer.md` par.9a, Nutzer-Entscheid 2026-09-17 (Weg (1)).
-    Der Schalter entscheidet, WELCHER Bauer den Inhalt der gecachten Planes und
-    des Flachvektors liefert: gesetzt = `features.rs` rechnet frisch, ungesetzt
-    = der Python-Zwilling LIEST die gespeicherten Felder aus dem Record
-    (`neural_net.py` Z.781 fuer `cell_reachable_mask`).
-
-    WARUM ER JETZT IM SCHLUESSEL STEHT: bis zum 2026-09-17 stand er bewusst in
-    KEINEM (`docs/knobs.md`), Begruendung "beide Bauer sind bit-identisch".
-    Das gilt auf ALT-Records seit dem 2026-09-12 nicht mehr: der A2-Phantom-Fix
-    hat `provocation::remaining_colors` geaendert, und die Records von davor
-    tragen die alte Zahl, waehrend Rust die neue rechnet (par.9a: 2 von 300
-    Zustaenden, Planes-Kanal 76). Weil Bloecke MEMOISIERT werden
-    (`build_cache_incremental.py` Z.134-137), erbte ein Arm sonst die Semantik
-    dessen, der den Block zuerst gebaut hat -- unabhaengig von der eigenen
-    Schalterstellung. Innerhalb von v29 stand der Schalter uneinheitlich.
-
-    Aus der Umgebung GELESEN, kein Parameter: Holschuld an einer Stelle statt
-    Bringschuld an sieben (`tools/tests/test_cache_key_knobs_are_env_coupled.py`,
-    Vorfall `moon_target_source` vom 2026-09-16). Dieselbe Semantik wie
-    `neural_net.py` Z.98 -- exakt "1", nichts sonst.
-    """
-    import os
-    return os.environ.get("MOSAIC_FEATURES_FROM_RUST") == "1"
-
-
 def _special_planes_off_key() -> bool:
     """Liest `MOSAIC_SPECIAL_PLANES_OFF` fuer den Cache-Schluessel.
 
@@ -56,29 +28,6 @@ def _special_planes_off_key() -> bool:
     return bool(v) and v != "0"
 
 
-def _final_margin_key() -> bool:
-    """Liest `MOSAIC_CACHE_FINAL_MARGIN` fuer BEIDE Cache-Schluessel.
-
-    E2-Arm (`PREREG_evaluator_pretests.md` par.4/par.8a, `PREREG_v34_window.md`
-    par.3): die Margen-Schwellen brauchen die rohe Endmarge je Zustand,
-    `scores_unclamped[p] - scores_unclamped[1-p]` aus Sicht des Ziehers. Kein
-    Bestandsfeld traegt sie: `endgame_margin` ist trotz des Namens der exakte
-    R5-Wurzelwert (`root_q`, corpus_dataset.py Bauschleife, Schema 18), und
-    `values`/`points_forecast`/`opp_points_forecast` sind tanh-gestaucht UND mit
-    `bootstrap_value` TD-geblendet, also nicht eindeutig rueckrechenbar.
-
-    Gesetzt = die Bauschleife schreibt das Zusatzfeld `final_margin`. Das
-    aendert den BLOCK-Inhalt, darum steht der Knopf hier UND im
-    Fenster-Schluessel (`feedback_feature_knob_belongs_in_both_cache_keys`).
-    Nur angehaengt, wenn gesetzt: alle vorhandenen Bloecke und Monolithen
-    behalten ihren Schluessel. Aus der Umgebung gelesen, kein Parameter
-    (Holschuld, `test_cache_key_knobs_are_env_coupled.py`). Exakt "1", nichts
-    sonst; train.py setzt ihn selbst aus `--margin-thresholds`.
-    """
-    import os
-    return os.environ.get("MOSAIC_CACHE_FINAL_MARGIN") == "1"
-
-
 def _margin_dist_key() -> bool:
     """Liest `MOSAIC_CACHE_MARGIN_DIST` fuer BEIDE Cache-Schluessel.
 
@@ -88,10 +37,10 @@ def _margin_dist_key() -> bool:
     `corpus_dataset.effective_margin_of_step`) und die verbuchte Margin m_now
     (Differenz der angezeigten Punktestaende im Record-Zustand,
     `corpus_dataset.margin_now_of_step`). Kein Bestandsfeld traegt sie:
-    `final_margin` (E2) ist UNgeklemmt und laesst Gleichstaende bei 0.
+    die rohe Endmarge ist UNgeklemmt und laesst Gleichstaende bei 0.
 
     Gesetzt = die Bauschleife schreibt die Zusatzfelder `margin_eff_final` und
-    `margin_now`. Muster `_final_margin_key`: nur ANGEHAENGT, wenn gesetzt, alle
+    `margin_now`. Nur ANGEHAENGT, wenn gesetzt, alle
     vorhandenen Bloecke und Monolithen behalten ihren Schluessel; aus der Umgebung
     gelesen, exakt "1"; train.py setzt ihn selbst aus `--value-head margin`.
     """
@@ -99,28 +48,12 @@ def _margin_dist_key() -> bool:
     return os.environ.get("MOSAIC_CACHE_MARGIN_DIST") == "1"
 
 
-def _supply_demand_key() -> bool:
-    """Liest `MOSAIC_SUPPLY_DEMAND_FEATURES` fuer BEIDE Cache-Schluessel (E4-Arm).
-
-    `PREREG_v34_window.md` par.3: mit dem Knopf traegt jeder Block 936 statt 888
-    Flachwerte (Angebots-Bedarfs-Block, `engine/src/supply_demand.rs`). Die Breite
-    steht schon als `str(INPUT_SIZE)` im Schluessel; der Marker steht trotzdem da,
-    weil er die FORMEL versioniert (`_v1`) und weil die Breite beim Import von
-    `config` gebunden wird, der Knopf aber hier zur Aufrufzeit. Die Gleichlauf-
-    Pruefung in `supply_demand_features.supply_demand_key` bricht ab, wenn beide
-    auseinanderlaufen (`feedback_feature_knob_belongs_in_both_cache_keys`).
-    Nur ANGEHAENGT, wenn gesetzt: alle vorhandenen Bloecke behalten ihren Schluessel.
-    """
-    from supply_demand_features import supply_demand_key
-    return supply_demand_key()
-
-
 def _chip_memory_key() -> bool:
     """Liest `MOSAIC_CHIP_MEMORY_FEATURES` fuer BEIDE Cache-Schluessel (Ast C).
 
     `PREREG_entity_search_generations.md` par.4m: mit dem Knopf traegt jeder
     Block 30 Flachwerte mehr (Chip-Gedaechtnis, `engine/src/chip_memory.rs`).
-    Muster `_supply_demand_key`: Marker versioniert die FORMEL (`_v1`), die
+    Der Marker versioniert die FORMEL (`_v1`), die
     Gleichlauf-Pruefung `chip_memory_features.chip_memory_key` bricht ab, wenn
     Knopf und `config.INPUT_SIZE` auseinanderlaufen. Nur ANGEHAENGT, wenn
     gesetzt: alle vorhandenen Bloecke behalten ihren Schluessel.
@@ -239,11 +172,7 @@ def _mask_dice_phase_value_key() -> bool:
     return os.environ.get("MOSAIC_MASK_DICE_PHASE_VALUE") == "1"
 
 
-BOOTSTRAP_HORIZON_ROUNDS_ALLOWED = (1, 2, 3)
-BOOTSTRAP_SOURCES = ("trajectory", "trajectory_lambda", "margin")
-# par.19.1 (Arm v35-b11): Default von MOSAIC_BOOTSTRAP_TRAJ_LAMBDA, wenn die
-# Quelle trajectory_lambda ohne eigenes lambda gesetzt ist.
-BOOTSTRAP_TRAJ_LAMBDA_DEFAULT = "0.5"
+BOOTSTRAP_SOURCES = ("margin",)
 # par.19.4 (Arm v35-b14): Bestandswert des TD-Blends (bis 2026-10-08 die
 # Konstante `neural_net.TD_LAMBDA = 0.5`). Ohne MOSAIC_TD_LAMBDA genau dieser
 # Wert -- `str(0.5)` steht seit jeher in beiden Schluesseln, der Bestand
@@ -278,129 +207,40 @@ def _parse_number(raw: str, name: str, *, low: float, high: float | None,
     return _canonical_number(value)
 
 
-def _bootstrap_source_config():
-    """Liest und prueft `MOSAIC_BOOTSTRAP_SOURCE` mit ALLEN seinen Parametern.
+def _bootstrap_margin_scale_key() -> str | None:
+    """Skala b des Margen-Bootstraps fuer BEIDE Cache-Schluessel.
 
-    EINE Pruefstelle fuer alle Quellen, damit die Schluessel-Leser darunter
-    (`_bootstrap_trajectory_horizon_key`, `_bootstrap_trajectory_suffix_key`,
-    `_bootstrap_trajectory_lambda_key`, `_bootstrap_margin_scale_key`) und die
-    Bauschleife (`_bootstrap_variant_config`) nie verschiedene Lesarten
-    derselben Umgebung haben. Rueckgabe:
+    `PREREG_v35_window.md` par.14 (Arm v35-b04): Bootstrap im WDL-Wertziel ist
+    sigmoid(Endmarge / b) mit der realisierten Endmarge aus Sicht des Ziehers
+    (`margin_bootstrap.margin_bootstrap_value`). Aendert `values_wdl` im
+    BLOCK, also beide Schluessel. Dieselbe Funktion liest die Bauschleife.
 
-    - `None`: Bestand (alles ungesetzt oder leer), kein Marker.
-    - `("trajectory", k, extras)`: par.12a, Arm v35-b03; k in 1..3, Pflicht.
-      `extras` = {"mix": str|None, "conf_scale": str|None}: par.19.3 (b13,
-      `MOSAIC_BOOTSTRAP_TRAJ_MIX`, Zahl in [0, 1]) und par.19.5 (b15,
-      `MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE`, Zahl > 0); hoechstens einer gesetzt.
-    - `("trajectory_lambda", lambda, extras)`: par.19.1, Arm v35-b11; lambda aus
-      `MOSAIC_BOOTSTRAP_TRAJ_LAMBDA` (Zahl in [0, 1], Default "0.5"),
-      `extras` = {"opponent": bool} aus `MOSAIC_BOOTSTRAP_TRAJ_OPPONENT`
-      (par.19.2, b12; "1" an, "0" oder leer aus).
-    - `("margin", b, {})`: par.14, Arm v35-b04; b = Skala in Punkten, endliche
-      Zahl > 0, Pflicht.
-
-    Zahlen stehen KANONISCH im Tupel (`_canonical_number`), damit "20" und
-    "20.0" denselben Schluessel bekommen und zwei Werte zwei.
-
-    Harte Fehler statt stillem Default: unbekannte Quelle, fehlender oder
-    ungueltiger Pflichtparameter, und jeder Parameter, der zur gesetzten Quelle
-    nicht gehoert oder ohne Quelle gesetzt ist (ein verwaister Parameter waere
-    ein Knopf, der unbemerkt nichts tut). MIX und CONF_SCALE zusammen sind
-    ebenfalls ein Fehler: ihre Kombination ist nicht registriert.
+    Rueckgabe: `None` = Bestand (Netz-Rollout `bootstrap_value`), sonst b als
+    kanonischer String (Marker `bootstrapmargin_b<b>_v1`; "20" und "20.0" sind
+    derselbe Schluessel). Harte Fehler statt stillem Default: unbekannte oder
+    zurueckgebaute Quelle, fehlende oder ungueltige Skala, Skala ohne Quelle und
+    jeder Parameter des zurueckgebauten Trajektorien-Bootstraps.
     """
     import os
+    from retired_towers import RETIRED_BOOTSTRAP_ENV
     source = (os.environ.get("MOSAIC_BOOTSTRAP_SOURCE") or "").strip().lower()
-    raw_horizon = (os.environ.get("MOSAIC_BOOTSTRAP_HORIZON_ROUNDS") or "").strip()
     raw_scale = (os.environ.get("MOSAIC_BOOTSTRAP_MARGIN_SCALE") or "").strip()
-    raw_lambda = (os.environ.get("MOSAIC_BOOTSTRAP_TRAJ_LAMBDA") or "").strip()
-    raw_opponent = (os.environ.get("MOSAIC_BOOTSTRAP_TRAJ_OPPONENT") or "").strip()
-    raw_mix = (os.environ.get("MOSAIC_BOOTSTRAP_TRAJ_MIX") or "").strip()
-    raw_conf = (os.environ.get("MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE") or "").strip()
-    if raw_opponent not in ("", "0", "1"):
-        raise ValueError(
-            f"MOSAIC_BOOTSTRAP_TRAJ_OPPONENT={raw_opponent!r} ungueltig -- erlaubt '1' (an), '0' oder leer (aus).")
-    opponent = raw_opponent == "1"
-    # Welche Parameter zu welcher Quelle gehoeren (Name, gesetzt?, Quelle).
-    params = (
-        ("MOSAIC_BOOTSTRAP_HORIZON_ROUNDS", raw_horizon, "trajectory"),
-        ("MOSAIC_BOOTSTRAP_TRAJ_MIX", raw_mix, "trajectory"),
-        ("MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE", raw_conf, "trajectory"),
-        ("MOSAIC_BOOTSTRAP_TRAJ_LAMBDA", raw_lambda, "trajectory_lambda"),
-        ("MOSAIC_BOOTSTRAP_TRAJ_OPPONENT", "1" if opponent else "", "trajectory_lambda"),
-        ("MOSAIC_BOOTSTRAP_MARGIN_SCALE", raw_scale, "margin"),
-    )
+    for name in RETIRED_BOOTSTRAP_ENV:
+        if (os.environ.get(name) or "").strip():
+            raise ValueError(f"{name} ist gesetzt, aber der Trajektorien-Bootstrap ist zurueckgebaut.")
     if not source:
-        for name, raw, owner in params:
-            if raw:
-                raise ValueError(
-                    f"{name}={raw!r} ist gesetzt, aber MOSAIC_BOOTSTRAP_SOURCE nicht -- ohne "
-                    f"'{owner}' waere der Parameter wirkungslos.")
+        if raw_scale:
+            raise ValueError(
+                f"MOSAIC_BOOTSTRAP_MARGIN_SCALE={raw_scale!r} ist gesetzt, aber "
+                "MOSAIC_BOOTSTRAP_SOURCE nicht -- ohne 'margin' waere der Parameter wirkungslos.")
         return None
     if source not in BOOTSTRAP_SOURCES:
         raise ValueError(
             f"MOSAIC_BOOTSTRAP_SOURCE={source!r} unbekannt -- erlaubt sind {BOOTSTRAP_SOURCES} "
             "(ungesetzt = Bestand, Netz-Rollout bootstrap_value).")
-    for name, raw, owner in params:
-        if raw and owner != source:
-            raise ValueError(
-                f"{name}={raw!r} gehoert zur Quelle '{owner}', nicht zu '{source}' -- dort waere "
-                "er wirkungslos.")
-    if source == "trajectory":
-        try:
-            horizon = int(raw_horizon)
-        except ValueError:
-            horizon = None
-        if horizon not in BOOTSTRAP_HORIZON_ROUNDS_ALLOWED:
-            raise ValueError(
-                f"MOSAIC_BOOTSTRAP_HORIZON_ROUNDS={raw_horizon!r} ungueltig -- bei "
-                f"MOSAIC_BOOTSTRAP_SOURCE=trajectory Pflicht, erlaubt {BOOTSTRAP_HORIZON_ROUNDS_ALLOWED}.")
-        if raw_mix and raw_conf:
-            raise ValueError(
-                "MOSAIC_BOOTSTRAP_TRAJ_MIX und MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE sind beide gesetzt -- "
-                "die Kombination ist nicht registriert (PREREG_v35_window.md par.19.3/par.19.5).")
-        mix = (_parse_number(raw_mix, "MOSAIC_BOOTSTRAP_TRAJ_MIX", low=0.0, high=1.0,
-                             low_inclusive=True, rule="endliche Zahl in [0, 1]")
-               if raw_mix else None)
-        conf = (_parse_number(raw_conf, "MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE", low=0.0, high=None,
-                              low_inclusive=False, rule="endliche Zahl > 0 (Q-Abstand)")
-                if raw_conf else None)
-        return ("trajectory", horizon, {"mix": mix, "conf_scale": conf})
-    if source == "trajectory_lambda":
-        traj_lambda = _parse_number(raw_lambda or BOOTSTRAP_TRAJ_LAMBDA_DEFAULT,
-                                    "MOSAIC_BOOTSTRAP_TRAJ_LAMBDA", low=0.0, high=1.0,
-                                    low_inclusive=True, rule="endliche Zahl in [0, 1]")
-        return ("trajectory_lambda", traj_lambda, {"opponent": opponent})
-    # source == "margin"
-    scale = _parse_number(raw_scale, "MOSAIC_BOOTSTRAP_MARGIN_SCALE", low=0.0, high=None,
-                          low_inclusive=False,
-                          rule="bei MOSAIC_BOOTSTRAP_SOURCE=margin Pflicht, endliche Zahl > 0 (Punkte)")
-    return ("margin", scale, {})
-
-
-def _bootstrap_variant_config() -> dict | None:
-    """Die Varianten-Parameter fuer die BAUSCHLEIFE (corpus_dataset.py), aus
-    derselben Pruefstelle wie die Schluessel (`_bootstrap_source_config`).
-
-    None ohne Quelle, sonst {"source", "horizon", "mix", "conf_scale",
-    "traj_lambda", "opponent", "margin_scale"} mit None fuer alles, was zur
-    Quelle nicht gehoert; Zahlen als float (die Marker tragen den kanonischen
-    String)."""
-    config = _bootstrap_source_config()
-    if config is None:
-        return None
-    source, param, extras = config
-    out = {"source": source, "horizon": None, "mix": None, "conf_scale": None,
-           "traj_lambda": None, "opponent": False, "margin_scale": None}
-    if source == "trajectory":
-        out["horizon"] = param
-        out["mix"] = None if extras["mix"] is None else float(extras["mix"])
-        out["conf_scale"] = None if extras["conf_scale"] is None else float(extras["conf_scale"])
-    elif source == "trajectory_lambda":
-        out["traj_lambda"] = float(param)
-        out["opponent"] = bool(extras["opponent"])
-    else:
-        out["margin_scale"] = float(param)
-    return out
+    return _parse_number(raw_scale, "MOSAIC_BOOTSTRAP_MARGIN_SCALE", low=0.0, high=None,
+                         low_inclusive=False,
+                         rule="bei MOSAIC_BOOTSTRAP_SOURCE=margin Pflicht, endliche Zahl > 0 (Punkte)")
 
 
 def td_lambda_from_env() -> float:
@@ -434,79 +274,6 @@ def td_lambda_marker(td_lambda: float) -> str | None:
     if float(td_lambda) == TD_LAMBDA_DEFAULT:
         return None
     return "tdlambda" + _canonical_number(td_lambda)
-
-
-def _bootstrap_trajectory_horizon_key() -> int | None:
-    """Obergrenze k des Trajektorien-Bootstraps fuer BEIDE Cache-Schluessel.
-
-    `PREREG_v35_window.md` par.12a (Nutzer-Entscheid 2026-10-05, Arm v35-b03):
-    die Quelle des TD-Bootstraps im WDL-Wertziel wird vom gespeicherten
-    Netz-Rollout (`bootstrap_value`) auf den Suchwert `root_q` des ersten
-    spaeteren Records derselben Seite mindestens k Runden spaeter umgestellt
-    (`trajectory_bootstrap.trajectory_bootstrap_lookup`). Das aendert
-    `values_wdl` im BLOCK, also beide Schluessel
-    (`feedback_feature_knob_belongs_in_both_cache_keys`).
-
-    Rueckgabe: `None` = nicht diese Quelle (Bestand oder 'margin'), sonst k.
-    Pruefung und harte Fehler: `_bootstrap_source_config`.
-    """
-    config = _bootstrap_source_config()
-    return config[1] if config is not None and config[0] == "trajectory" else None
-
-
-def _bootstrap_margin_scale_key() -> str | None:
-    """Skala b des Margen-Bootstraps fuer BEIDE Cache-Schluessel.
-
-    `PREREG_v35_window.md` par.14 (Arm v35-b04): Bootstrap im WDL-Wertziel ist
-    sigmoid(Endmarge / b) mit der realisierten Endmarge aus Sicht des Ziehers
-    (`trajectory_bootstrap.margin_bootstrap_value`). Aendert `values_wdl` im
-    BLOCK, also beide Schluessel.
-
-    Rueckgabe: `None` = nicht diese Quelle, sonst b als kanonischer String
-    (Marker `bootstrapmargin_b<b>_v1`). Pruefung: `_bootstrap_source_config`.
-    """
-    config = _bootstrap_source_config()
-    return config[1] if config is not None and config[0] == "margin" else None
-
-
-def _bootstrap_trajectory_suffix_key() -> str:
-    """Marker-Zusatz der Quelle 'trajectory' fuer BEIDE Cache-Schluessel.
-
-    `PREREG_v35_window.md` par.19.3 (Arm v35-b13, `MOSAIC_BOOTSTRAP_TRAJ_MIX`)
-    und par.19.5 (Arm v35-b15, `MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE`): beide
-    aendern `values_wdl` im BLOCK. Der Zusatz steht im Marker
-    `bootstraptraj_h<k><zusatz>_v1` VOR "_v1": "" (b03/b05/b06, Marker
-    unveraendert), "_mix<m>" oder "_conf<s>" (kanonische Zahl). Ausserhalb
-    der Quelle 'trajectory' immer "". Pruefung: `_bootstrap_source_config`.
-    """
-    config = _bootstrap_source_config()
-    if config is None or config[0] != "trajectory":
-        return ""
-    extras = config[2]
-    if extras["mix"] is not None:
-        return "_mix" + extras["mix"]
-    if extras["conf_scale"] is not None:
-        return "_conf" + extras["conf_scale"]
-    return ""
-
-
-def _bootstrap_trajectory_lambda_key() -> str | None:
-    """Marker-Teil der Quelle 'trajectory_lambda' fuer BEIDE Cache-Schluessel.
-
-    `PREREG_v35_window.md` par.19.1 (Arm v35-b11): Bootstrap im WDL-Wertziel
-    ist das lambda-gewichtete Mittel der Suchwerte aller spaeteren eigenen
-    Stuetzstellen (`trajectory_bootstrap.trajectory_lambda_values`), par.19.2
-    (Arm v35-b12) zusaetzlich die Gegnerstellungen gespiegelt. Aendert
-    `values_wdl` im BLOCK, also beide Schluessel.
-
-    Rueckgabe: None = nicht diese Quelle, sonst "l<lambda>" bzw.
-    "l<lambda>_opp1" (Marker `bootstraptrajlambda_l<lambda>[_opp1]_v1`).
-    Pruefung: `_bootstrap_source_config`.
-    """
-    config = _bootstrap_source_config()
-    if config is None or config[0] != "trajectory_lambda":
-        return None
-    return "l" + config[1] + ("_opp1" if config[2]["opponent"] else "")
 
 
 def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: str, encoder: str,
@@ -642,27 +409,19 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     #
     # Warum BEIDE Teile: die VERSION trennt alte von neuer Formel (ein Block aus
     # der Zeit vor dem A2-Phantom-Fix traegt andere `cell_reachable_mask`- und
-    # `col_f_max`-Werte), die QUELLE trennt die beiden Bauer, die auf Alt-Records
-    # seit dem 2026-09-12 nicht mehr bit-identisch sind (`_features_from_rust_key`).
+    # `col_f_max`-Werte), die QUELLE trennte, solange es ihn gab,
+    # den zurueckgebauten Python-Merkmalsbauer ab (der Teil bleibt im Material).
     # Beides gehoert in BEIDE Schluessel: der Block traegt die Planes, das Fenster
     # den Monolithen (`feedback_feature_knob_belongs_in_both_cache_keys`).
     material += "|featfmt_" + str(FEATURE_FORMULA_VERSION)
-    material += "|featsrc_rust" if _features_from_rust_key() else "|featsrc_record"
+    # Einziger Merkmalsbauer ist Rust; der Teil bleibt wortgleich, damit die Schluessel gleich bleiben.
+    material += "|featsrc_rust"
     # Formel 2 (par.4i-h-11): Zusatz nur unter Formel 2, unter Formel 1 bleibt der Schluessel byte-gleich.
     from feature_formula import formula_cache_suffix
     material += formula_cache_suffix()
-    # E2-Arm: Zusatzfeld `final_margin` im Block (`_final_margin_key`). Nur
-    # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
-    if _final_margin_key():
-        material += "|finalmargin_v1"
-    # Ast M (par.4j, M0): Zusatzfelder `margin_eff_final`/`margin_now` im Block
-    # (`_margin_dist_key`). Nur ANGEHAENGT, wenn gesetzt.
+    # Ast M: Zusatzfelder `margin_eff_final`/`margin_now` im Block. Nur ANGEHAENGT, wenn gesetzt.
     if _margin_dist_key():
         material += "|margindist_v1"
-    # E4-Arm: Angebots-Bedarfs-Block im Flachvektor (`_supply_demand_key`). Nur
-    # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
-    if _supply_demand_key():
-        material += "|supplydemand_v1"
     # Ast C (par.4m): Chip-Gedaechtnis im Flachvektor (`_chip_memory_key`). Nur
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _chip_memory_key():
@@ -700,20 +459,6 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # par.5d: Wertmaske der Wuerfelphase (Zusatzfeld `value_weights` im Block).
     if _mask_dice_phase_value_key():
         material += "|maskdicephasevalue_v1"
-    # par.12a (Arm v35-b03): Bootstrap-Quelle im WDL-Ziel aus der echten
-    # Trajektorie. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen
-    # Blocks bleibt.
-    # par.19.3/par.19.5 (Arme v35-b13/b15): Zusatz `_mix<m>` bzw. `_conf<s>`
-    # vor "_v1"; ohne diese Knoepfe leer, der b03-Marker bleibt.
-    _traj_horizon = _bootstrap_trajectory_horizon_key()
-    if _traj_horizon is not None:
-        material += ("|bootstraptraj_h" + str(_traj_horizon)
-                     + _bootstrap_trajectory_suffix_key() + "_v1")
-    # par.19.1/par.19.2 (Arme v35-b11/b12): lambda-Mittel ueber den echten Pfad.
-    # Nur ANGEHAENGT, wenn gesetzt.
-    _traj_lambda = _bootstrap_trajectory_lambda_key()
-    if _traj_lambda is not None:
-        material += "|bootstraptrajlambda_" + _traj_lambda + "_v1"
     # par.14 (Arm v35-b04): Margen-Bootstrap, Skala b im Marker. Nur ANGEHAENGT,
     # wenn gesetzt.
     _margin_scale = _bootstrap_margin_scale_key()

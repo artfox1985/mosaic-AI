@@ -26,8 +26,7 @@ doch braucht, traegt ihn samt Begruendung in ALTBESTAND_MIT_SACHDEFAULT ein --
 dann steht wenigstens im Baum, warum.
 
 SCHWESTERTEST (2026-09-17): `test_cache_key_feature_formula_version.py`. Er
-deckt den Weg (a) fuer `MOSAIC_FEATURES_FROM_RUST` ab -- gar kein Parameter, die
-Schluesselfunktion liest die Umgebung selbst -- und dazu die Merkmals-
+deckt die Merkmals-QUELLE (fester Marker) ab und dazu die Merkmals-
 FORMELVERSION (`config.FEATURE_FORMULA_VERSION`). Eine kuratierte Liste der
 env-gekoppelten Knoepfe fuehrt dieser Test bewusst nicht; gepruefte Knoepfe
 stehen jeweils im Test, der sie einfuehrt.
@@ -96,7 +95,7 @@ class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
                          "Chip-Knopf als Parameter: Bringschuld statt Holschuld")
         files = ["selfplay_test_a.pkl", "selfplay_test_b.pkl"]
         kw = dict(value_target_variant="nortv", encoder="2d")
-        knobs = ("MOSAIC_CHIP_MEMORY_FEATURES", "MOSAIC_SUPPLY_DEMAND_FEATURES")
+        knobs = ("MOSAIC_CHIP_MEMORY_FEATURES",)
         previous = {k: os.environ.get(k) for k in knobs}
         try:
             for k in knobs:

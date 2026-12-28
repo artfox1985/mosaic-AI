@@ -62,10 +62,10 @@ class Block(unittest.TestCase):
                               csf.HAND_OFFSET), (6, 36, 6, 21))
             self.assertEqual(csf.KIND_NORM, 2.0)
         with self.subTest(case="widths"):
-            self.assertEqual(csf.CHIP_STAGE_PY_WIDTHS, (924, 972, 954, 1002))
+            self.assertEqual(csf.CHIP_STAGE_PY_WIDTHS, (924, 954))
             for w in csf.CHIP_STAGE_PY_WIDTHS:
                 self.assertEqual(csf.width_without_chip_stage(w), w - 36)
-            for w in (888, 936, 918, 966, 890, 938, 920, 968):
+            for w in (888, 918, 890, 920):
                 self.assertEqual(csf.width_without_chip_stage(w), w)
 
     def test_values(self):

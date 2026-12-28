@@ -19,7 +19,7 @@ engine/py/neural_net.py), gelernt gegen das harte Form-Ziel.
    (mu = 0, s = PARAM_START_SD * sqrt(3) / pi). Der Umbau zieht keine Zufallszahlen aus dem
    globalen RNG (eigener `fork_rng`), die Zufallsfolge danach bleibt die des Bestands.
 2. Weiches Form-Ziel (`soft_form`): Breite sigma der Runde des Blocks (vier Werte R1-R4), je
-   Zeile nachgeschlagen wie `_margin_form_sigma_rows` in train.py, dann `form_sigma` an
+   Zeile ueber ihre Runde nachgeschlagen, dann `form_sigma` an
    `margin_dist.margin_round_block_loss` (dort `soft_form_target`, g2-b47). Das weiche Ziel ist
    nur ueber die zerlegte Kreuzentropie (`side_mix`) definiert; die A1-Sonde gibt `side_mix`
    immer mit.
@@ -228,8 +228,8 @@ def block_sigmas_from_recipe(recipe_path, recipe_class):
 
 
 def block_form_sigma_rows(rounds, sigmas):
-    """Breite je Zeile [N] float32 aus der Runde der Zeile (1..4; Bauform `_margin_form_sigma_rows`
-    in train.py, Kappung auf den Tabellenrand). Zeilen der Runde 5 tragen in den Bloecken nichts
+    """Breite je Zeile [N] float32 aus der Runde der Zeile (1..4, Kappung auf den
+    Tabellenrand). Zeilen der Runde 5 tragen in den Bloecken nichts
     bei (`margin_round_block_loss`), ihr Wert ist gleichgueltig."""
     import torch
     table = torch.tensor([float(s) for s in sigmas], dtype=torch.float32)

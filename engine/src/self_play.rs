@@ -491,11 +491,6 @@ pub fn run_net_self_play(
         }
     };
     let net = std::sync::Arc::new(Net::load_auto(model_path).map_err(|e| e.to_string())?);
-    // Weg V (Verschraenkung, `net_batcher.rs`): registriert EINMAL je Lauf
-    // einen Sammel-Faden fuer dieses `Arc<Net>`, FALLS
-    // `MOSAIC_INTERLEAVE_ENABLED=1` gesetzt ist -- No-Op sonst (Default),
-    // `net_leaf_eval`/`make_node` bleiben dann unveraendert synchron.
-    crate::net_batcher::ensure_batcher_for(&net);
     let progress_file = open_progress_file(progress_path);
     let move_counter = Arc::new(AtomicU64::new(0));
     let games_counter = Arc::new(AtomicU64::new(0));
@@ -773,8 +768,8 @@ pub fn run_net_self_play(
     // Review #23c: EINE Summenzeile je Aufruf, nur wenn etwas abgebrochen ist
     // (sonst bleibt stderr wie bisher). Bewusst KEIN Diagnose-Record im
     // Rueckgabe-Array: `self_play.py` filtert nur die ihm bekannten
-    // Diagnose-Records heraus (`perspective_divergence_diagnostics`,
-    // `batcher_diagnostics`), ein neuer wuerde als Pseudo-Partie gruppiert.
+    // Diagnose-Records heraus (`perspective_divergence_diagnostics`), ein neuer
+    // wuerde als Pseudo-Partie gruppiert.
     // Der Weg ins Manifest braucht deshalb zuerst den Python-Konsumenten.
     if let Some(line) = abort_counts.summary_line(prefix) {
         eprintln!("{line}");
@@ -800,22 +795,6 @@ pub fn run_net_self_play(
         "perspective_divergence_diagnostics": true,
         "by_round": crate::net_mcts::perspective_divergence_snapshot(),
     }));
-    // Verschraenkungs-Messung (PREREG_gpu_inference_path.md §19): "berichte den
-    // TATSAECHLICH erreichten mittleren Batch" -- Knopf aus (Default) heisst
-    // `lookup` findet nichts, dieses Objekt wird dann gar nicht angehaengt
-    // (kein Einfluss auf Bestandsverhalten/Trainingsdaten-Auswertung, gleiche
-    // additive Konvention wie `perspective_divergence_diagnostics` oben).
-    if let Some(batcher) = crate::net_batcher::lookup(&net) {
-        flat.push(json!({
-            "batcher_diagnostics": true,
-            "batches": batcher.stats.batches.load(Ordering::Relaxed),
-            "rows": batcher.stats.rows.load(Ordering::Relaxed),
-            "mean_batch": batcher.stats.mean_batch(),
-            "max_batch_seen": batcher.stats.max_batch_seen.load(Ordering::Relaxed),
-        }));
-    }
-    // Review #15: erst NACH dem Auslesen der Batcher-Statistik abmelden.
-    crate::net_batcher::release_batcher_for(&net);
     Ok(serde_json::to_string(&Value::Array(flat)).unwrap_or_else(|_| "[]".to_string()))
 }
 

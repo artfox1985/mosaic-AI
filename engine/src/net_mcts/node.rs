@@ -468,30 +468,22 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
             let mut flipped = state.clone();
             flipped.current_player = 1 - state.current_player;
             let other_feats = crate::features::features_for_net_other_view(net, &flipped);
-            // Task #81: Batch=2 (`eval_pair`). Weg V (Verschraenkung,
-            // `net_batcher.rs`): `try_batched_pair_ex` versucht ZUERST den
-            // registrierten Sammel-Faden -- `None` (Knopf aus ist der
-            // Default) faellt byte-identisch auf den bisherigen synchronen
-            // `eval_pair_ex`-Aufruf zurueck. Dies ist der DOMINANTE
+            // Task #81: Batch=2 (`eval_pair`). Dies ist der DOMINANTE
             // Netz-Aufrufpfad (`same_net=true`, `need_other_pass=true` bei
             // `USE_GUMBEL_SEARCH=true`/`single_pass_other_val=false`, dem heutigen
-            // Produktions-Stand) -- die eigentliche Ziel-Stelle der
-            // Verschraenkung.
+            // Produktions-Stand).
             let (
                 (logits, value, moon, points, opp_points, _ownership),
                 (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
-            ) = match try_batched_pair_ex(net, &feats, &other_feats, points_utility_w()) {
-                Some(pair) => pair,
-                None => crate::profiling::timed_net_eval(2, || {
-                    net.eval_pair_ex(&feats, &other_feats).unwrap_or_else(|_| {
-                        note_net_eval_failure(); // A1
-                        (
-                            (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-                            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-                        )
-                    })
-                }),
-            };
+            ) = crate::profiling::timed_net_eval(2, || {
+                net.eval_pair_ex(&feats, &other_feats).unwrap_or_else(|_| {
+                    note_net_eval_failure(); // A1
+                    (
+                        (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+                        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+                    )
+                })
+            });
             (logits, value, moon, points, opp_points, Some((o_value, o_points, o_opp_points)))
         } else {
             // Task #81: Batch=1.

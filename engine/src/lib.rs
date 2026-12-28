@@ -33,7 +33,6 @@ pub mod margin_booked;
 pub mod mcts;
 pub mod moves;
 pub mod net;
-pub mod net_batcher;
 pub mod net_mcts;
 pub mod pending_stage;
 pub mod profiling;
@@ -56,7 +55,6 @@ mod stack_stop_tests;
 pub mod completability;
 pub mod state;
 pub mod supply;
-pub mod supply_demand;
 mod perspective_invariance;
 pub mod tie_mirror;
 pub mod tiling_dup_stats;
@@ -2271,40 +2269,11 @@ fn tiling_projection_values_from_json(state_json: String) -> PyResult<Vec<f32>> 
     Ok(f)
 }
 
-/// E4-Encoder-Abschnitt (Angebots-Bedarfs-Block, `supply_demand.rs`) als
-/// EIGENER Block: 48 Werte, die ein E4-Modell (Flach-Breite 936) hinter dem
-/// 888er-Basisvektor erwartet.
-///
-/// Warum einzeln: wie bei Abschnitt 17 darf der Python-Zwilling die Regel
-/// "wie viele Steine nimmt ein Zug, wohin laufen sie" nicht nachbauen
-/// (`PREREG_evaluator_pretests.md` par.5a). Der Zwilling ruft GENAU DIESE
-/// Funktion, und sie ist bitgleich zu dem, was die Suche ueber
-/// `features::features_for_layout` anhaengt (Test
-/// `features_for_layout_appends_supply_demand_only_for_e4_width`).
-///
-/// Rein additiv: kein Spielpfad liest diesen Export, er setzt keinen Knopf.
-/// `state_features_from_json` bleibt bei 888 Werten (Basisvertrag).
-#[pyfunction]
-fn supply_demand_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
-    use pyo3::exceptions::PyValueError;
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let f = crate::supply_demand::supply_demand_values_from_json(&parsed);
-    if f.len() != crate::supply_demand::SUPPLY_DEMAND_VALUES {
-        return Err(PyValueError::new_err(format!(
-            "Angebots-Bedarfs-Block lieferte {} Werte, erwartet {}",
-            f.len(),
-            crate::supply_demand::SUPPLY_DEMAND_VALUES
-        )));
-    }
-    Ok(f)
-}
-
 /// Ast C (Chip-Gedaechtnis, `chip_memory.rs`,
 /// `PREREG_entity_search_generations.md` par.4m) als EIGENER Block: 30 Werte
 /// (15 Chip-Arten noch verdeckt, 15 ausgegeben von beiden Spielern zusammen,
 /// je Art auf den vollen Vorrat normiert), die ein Modell mit Chip-Breite
-/// (918, 966, 1217, 1265) ganz hinten im Flachvektor erwartet.
+/// (918, 1217) ganz hinten im Flachvektor erwartet.
 ///
 /// Liest die Record-Felder `hidden_bonus_chip_kinds` und `spent_bonus_chips`
 /// (seit 3d3e0fcf); fehlt `hidden_bonus_chip_kinds`, ist der Record aelter
@@ -2326,8 +2295,8 @@ fn chip_memory_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
 /// Zwischenstufen-Block (`pending_stage.rs`, `PREREG_entity_input_sight_gaps.md`
 /// par.7a, Knopf `MOSAIC_PENDING_STAGE_FEATURES`) als EIGENER Block: 299 Werte
 /// (schwebende erste Stufe von Rotation, Rueckgabe-Kopf, Mondreihenfolge und
-/// die Stapel-Stufe), die ein Modell mit Block-Breite (1187, 1235, mit
-/// Chip-Gedaechtnis 1217, 1265, jeweils auch + 2) hinter Basis bzw. E4 erwartet.
+/// die Stapel-Stufe), die ein Modell mit Block-Breite (1187, mit
+/// Chip-Gedaechtnis 1217, jeweils auch + 2) hinter der Basis erwartet.
 /// Liest das Record-Feld `pending_stage`. Bitgleich zum Suchpfad
 /// (`features::append_flat_blocks`), Test
 /// `pending_stage::tests::json_path_matches_search_path`.
@@ -2346,7 +2315,7 @@ fn pending_stage_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
 /// `PREREG_entity_search_generations.md` par.6c, Knopf `MOSAIC_MARGIN_NOW_BOOKED`)
 /// als EIGENER Block: 2 Werte `[d_ego / 100, d_opp / 100]` (gebuchter Abzug der
 /// naechsten Abrechnung, Ego = `current_player`), die ein Modell mit
-/// Buchungs-Breite (890, 938, 920, 968 und die Zwischenstufen-Breiten + 2) ganz
+/// Buchungs-Breite (890, 920 und die Zwischenstufen-Breiten + 2) ganz
 /// hinten im Flachvektor erwartet. Bitgleich zum Suchpfad
 /// (`features::append_flat_blocks`), Test
 /// `margin_booked::tests::json_path_matches_direct_path`.
@@ -2383,9 +2352,7 @@ fn pending_settlement_deductions_from_json(state_json: String) -> PyResult<Vec<i
 ///
 /// Anders als beim Flachvektor gibt es in Rust KEINEN JSON-Pfad fuer die
 /// Planes: der Zustand wird ueber `json_to_state` rekonstruiert und dann
-/// `state_to_planes_direct` gerufen. Das ist exakt die Route, die
-/// `examples/planes_parity.rs` seit Task #11 Phase 2 fuer den Vergleich gegen
-/// Python benutzt; der feste Seed 0 ist dort begruendet -- die RNG treibt in
+/// `state_to_planes_direct` gerufen. Der Seed ist fest 0: die RNG treibt in
 /// `json_to_state` nur das Neumischen verdeckter Bestaende, und die Planes
 /// lesen davon nichts (nur `dome_grid` und `scoring_tile_ids`).
 ///
@@ -2431,38 +2398,6 @@ fn scoring_tiles_json() -> String {
         .collect();
     let pairs: Vec<_> = MUTUALLY_EXCLUSIVE_PAIRS.iter().map(|&(a, b)| json!([a, b])).collect();
     json!({ "tiles": tiles, "exclusive_pairs": pairs }).to_string()
-}
-
-/// PREREG_deterministic_labels.md §2 Stufe 1 (Feuerraten-Messung, reine
-/// Diagnose): Rohzahlen der Not-Deckel-Zaehler aus `round_transition.rs`/
-/// `round_transition_deep.rs` seit dem letzten `reset_not_deckel_diagnostics`
-/// (oder Prozessstart), Muster wie `net_batcher.rs`s `BatcherStats`. Global
-/// ueber den GANZEN Prozess (alle rayon-Self-Play-Worker), da diese
-/// Zaehler prozessweite `static`s sind -- fuer eine saubere Messung VOR dem
-/// eigentlichen Probe-Lauf zuruecksetzen.
-#[pyfunction]
-fn not_deckel_diagnostics_json() -> String {
-    crate::round_transition::NOT_DECKEL_STATS.snapshot_json().to_string()
-}
-
-/// Setzt alle Stufe-1-Not-Deckel-Zaehler auf 0 -- rein additiv, betrifft
-/// keinen Suchpfad (siehe `not_deckel_diagnostics_json`-Doku).
-/// Knotenbudget-Statistik von `tiling_solver::top_k_tilings`
-/// (PREREG_heuristic_v2_long_rows.md par.17). Prozessweit; vor einer Messung
-/// per `reset_tiling_budget_stats` zuruecksetzen.
-#[pyfunction]
-fn tiling_budget_stats_json() -> String {
-    crate::tiling_solver::TILING_BUDGET_STATS.snapshot_json().to_string()
-}
-
-#[pyfunction]
-fn reset_tiling_budget_stats() {
-    crate::tiling_solver::TILING_BUDGET_STATS.reset();
-}
-
-#[pyfunction]
-fn reset_not_deckel_diagnostics() {
-    crate::round_transition::NOT_DECKEL_STATS.reset();
 }
 
 /// Python-Modul `mosaic_rust`.
@@ -2840,111 +2775,6 @@ fn autoplay_to_next_round_and_resample_json(
     Ok(out.to_string())
 }
 
-/// `PREREG_bootstrap_horizon.md`, "Stufe 0" (2026-08-23, Nutzer-Freigabe
-/// "im kleinen testen/debuggen"): reine Label-Diagnose ohne Training, ohne
-/// Aenderung an Records/Cache/Selbstspiel-Pfad. Berechnet fuer EINEN
-/// uebergebenen Zustand BEIDE Value-Label-Varianten und gibt zusaetzlich
-/// die Rechenzeit je Variante zurueck:
-///
-/// - **Bestand** (a): `round_transition_deep::bootstrap_value_after_rounds`
-///   mit dem produktiven `BOOTSTRAP_HORIZON_ROUNDS`-Wert (Horizont 2,
-///   Abschluss per `net_leaf_eval`) -- exakt derselbe Aufruf wie
-///   `self_play.rs`s Bootstrap-Label-Pfad (`play_net_self_play_game`).
-/// - **Anker** (b): `self_play::sample_round_transition_for_round` --
-///   exakt derselbe Aufruf wie `self_play.rs`s "rtv"
-///   (`round_transition_value`)-Label-Pfad: rekursive
-///   `continue_through_round{2,3,4}`-Kette bis zum Runde-5-Freebie
-///   (`round5::exact_round5_outcome`, exakt); fuer `round_before==4`
-///   (Uebergang 4->5) ist das bereits der Freebie selbst, kein Netz-
-///   Rollout noetig.
-///
-/// KEINE Python-Reimplementation der Label-Logik -- beide Zweige rufen die
-/// echten, in `self_play.rs`/`round_transition_deep.rs` produktiv
-/// genutzten Funktionen unveraendert auf (nur `sample_round_transition_for_round`
-/// wurde dafuer von privat auf `pub(crate)` gehoben, siehe dortiger
-/// Kommentar -- keine Verhaltensaenderung).
-///
-/// `state_json` muss ein Zustand in Phase `Tiling` sein (irgendein Schritt
-/// INNERHALB der Rundenend-Tiling-Phase genuegt -- `resolve_to_pre_chance`
-/// loest den Rest deterministisch auf, siehe dortige Doku/Tests: das
-/// Ergebnis haengt nicht vom genauen Tiling-Unterschritt ab). `round_before`
-/// wird aus `state.round_number` gelesen (1..=4 sinnvoll -- Runde 5 hat
-/// keinen weiteren Rundenuebergang, siehe Aufrufer-Bedingung in
-/// `self_play.rs`).
-///
-/// Rueckgabe (JSON-Objekt):
-/// ```json
-/// {
-///   "round_before": <u32>,
-///   "bootstrap_value": [p0, p1],
-///   "bootstrap_time_ms": <f64>,
-///   "bootstrap_horizon": <u32>,
-///   "anchor_value": [p0, p1],
-///   "anchor_time_ms": <f64>
-/// }
-/// ```
-/// `pN` = Gewinnwahrscheinlichkeit aus Sicht von Spieler N (wie
-/// `net_leaf_eval`/`exact_round5_outcome`, [0,1]-Skala).
-///
-/// `horizon` (2026-08-24, `PREREG_bootstrap_horizon.md` Stufe 1): der
-/// Bootstrap-Horizont dieses Aufrufs. Ohne Angabe gilt
-/// `BOOTSTRAP_HORIZON_ROUNDS`, das Bestandsverhalten der Stufe-0-Sonde ist
-/// damit unveraendert. Mit Angabe laesst sich derselbe Zustand bei
-/// verschiedenen Horizonten timen -- genau das Paar, das das Stufe-1-Gate
-/// braucht, und ohne Eingriff in den Self-Play-Pfad (kein Paritaets-Risiko).
-#[pyfunction]
-#[pyo3(signature = (state_json, model_path, seed=None, horizon=None))]
-fn bootstrap_horizon_stage0_probe_json(
-    state_json: String,
-    model_path: String,
-    seed: Option<u64>,
-    horizon: Option<u32>,
-) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-    use std::time::Instant;
-
-    let seed = seed.unwrap_or_else(rand::random);
-    let mut rng = StdRng::seed_from_u64(seed);
-
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-    let round_before = state.round_number;
-
-    let pre = crate::round_transition::resolve_to_pre_chance(&state).ok_or_else(|| {
-        PyValueError::new_err(
-            "Zustand ist nicht in Phase::Tiling (oder Rundenende-Aufloesung fehlgeschlagen) -- \
-             resolve_to_pre_chance lieferte None",
-        )
-    })?;
-
-    let net = crate::net::Net::load_auto(&model_path)
-        .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
-
-    let horizon = horizon.unwrap_or(crate::round_transition_deep::BOOTSTRAP_HORIZON_ROUNDS);
-    let t0 = Instant::now();
-    let bootstrap_value =
-        crate::round_transition_deep::bootstrap_value_after_rounds(&pre, &net, horizon, &mut rng);
-    let bootstrap_time_ms = t0.elapsed().as_secs_f64() * 1000.0;
-
-    let t1 = Instant::now();
-    let anchor_value =
-        crate::self_play::sample_round_transition_for_round(round_before, &pre, &net, &mut rng);
-    let anchor_time_ms = t1.elapsed().as_secs_f64() * 1000.0;
-
-    let out = json!({
-        "round_before": round_before,
-        "bootstrap_value": bootstrap_value,
-        "bootstrap_time_ms": bootstrap_time_ms,
-        "bootstrap_horizon": horizon,
-        "anchor_value": anchor_value,
-        "anchor_time_ms": anchor_time_ms,
-    });
-    Ok(out.to_string())
-}
-
 #[pymodule]
 fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
@@ -2956,16 +2786,11 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tiling_projection_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(round5_enumeration_compare_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_s0_compare_batch_json, m)?)?;
-    m.add_function(wrap_pyfunction!(supply_demand_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(margin_booked_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(pending_stage_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(pending_settlement_deductions_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_planes_from_json, m)?)?;
-    m.add_function(wrap_pyfunction!(not_deckel_diagnostics_json, m)?)?;
-    m.add_function(wrap_pyfunction!(reset_not_deckel_diagnostics, m)?)?;
-    m.add_function(wrap_pyfunction!(tiling_budget_stats_json, m)?)?;
-    m.add_function(wrap_pyfunction!(reset_tiling_budget_stats, m)?)?;
     m.add_function(wrap_pyfunction!(onnx_eval, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(net_vs_net_arena_match, m)?)?;
@@ -2986,7 +2811,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(net_heads_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_round5_and_resample_json, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_next_round_and_resample_json, m)?)?;
-    m.add_function(wrap_pyfunction!(bootstrap_horizon_stage0_probe_json, m)?)?;
     m.add_function(wrap_pyfunction!(end_scoring_from_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(stone_move_outcomes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(plate_completability_json, m)?)?;

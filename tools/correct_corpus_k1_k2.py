@@ -240,8 +240,7 @@ def split_choose_record(rec: dict, known: list[bool], counterfactual: bool = Fal
 
     # A ohne `root_q`/`root_child_q`: beide stammen aus einer Suche, die die Vorderseiten
     # kannte (Koordinator 2026-11-30). Fehlt `root_q`, setzt corpus_dataset.py die
-    # root_q-Maske auf 0 (Zweig `rq = step.get("root_q")`), und trajectory_bootstrap.py
-    # nimmt den Record nicht als Anker (`record.get("root_q") is not None`).
+    # root_q-Maske auf 0 (Zweig `rq = step.get("root_q")`).
     # `bootstrap_value` bleibt: er ist je RUNDE aus den Rundenuebergangs-Bewertungen
     # gesetzt (self_play.rs, `bootstrap_source.get(round)`), nicht aus dieser Suche.
     a = {k: v for k, v in rec.items()

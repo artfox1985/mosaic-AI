@@ -7,11 +7,11 @@ Rust-Inferenz.
 Erzeugt models/alphazero_<version>.onnx mit ZWEI Graph-Eingaengen (`planes`
 [batch,C,6,6], `state` [batch,F]) und dynamischer Batch-Achse. Die Ausgaenge
 und ihre Reihenfolge nennt `model.output_names()` (neural_net.py): policy,
-value, [moon], points, [points_dist], [value_wdl_logits], [opp_points].
+value, points, [points_dist], [value_wdl_logits], [opp_points].
 
 K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): die Engine liest
-ALLE Ausgaenge per NAME (`net.rs::detect_core_outputs`); `moon` fehlt bei neuen
-Netzen (kein Mondkopf), `ownership` und `endgame_margin` gibt es nicht mehr --
+ALLE Ausgaenge per NAME (`net.rs::detect_core_outputs`); `moon`, `ownership` und
+`endgame_margin` gibt es nicht mehr --
 Alt-Checkpoints mit diesen Gewichten exportieren ohne sie (Hinweis beim Laden,
 `neural_net.drop_retired_head_keys`). Der flache Zweig (`MosaicNet`) ist
 entfernt; ein Flach-Checkpoint bricht mit Meldung ab.
@@ -373,8 +373,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
     with open(ref, "w") as f:
         f.write("# input_planes\n" + " ".join(f"{z:.6f}" for z in xp.flatten().tolist()) + "\n")
         f.write("# input_state\n" + " ".join(f"{z:.6f}" for z in xf[0].tolist()) + "\n")
-        # K7: `moon` nur, wenn der Kopf existiert (Reihenfolge wie bisher).
-        for name in ("policy", "value", "moon", "points"):
+        for name in ("policy", "value", "points"):
             if name in heads:
                 f.write(f"# {name}\n" + " ".join(f"{z:.6f}" for z in heads[name][0].tolist()) + "\n")
     print(f"📎 Referenz für Rust-Parität: {ref}")

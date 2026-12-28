@@ -17,8 +17,8 @@ pub(super) fn drafting_policy<R: Rng + ?Sized>(
     variant: crate::mcts::HeuristicVariant,
 ) -> (Action, Vec<Value>, bool) {
     let sims = dynamic_sims(base_sims, actions.len());
-    // `Hv1` laeuft ueber dieselbe Suche wie zuvor (`root_child_stats`
-    // delegiert mit `Hv1`) -- der Anker bleibt unberuehrt.
+    // `Hv1` laeuft ueber dieselbe Suche wie zuvor -- der Anker bleibt
+    // unberuehrt.
     let stats = root_child_stats_with_variant(state, sims, c, rng, variant); // Vec<(Action, visits, q)>
 
     if stats.is_empty() {

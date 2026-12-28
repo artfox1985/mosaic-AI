@@ -308,3 +308,9 @@ Keiner traegt nach der Leseregel (z >= +1,96 oder >= 52,5 %). Die Vortest-Signal
 keine messbare Staerke uebersetzt. **E4b** (Quellen getrennt, 96 Werte) war an "nur wenn E4 traegt"
 gebunden und entfaellt. **Gesamtstand:** E1 an (Kostengewinn bei gleicher Staerke, par.8d), E2 und E4
 ohne Wirkung, E3 im Vortest tot (par.8a). Die Prereg ist geschlossen.
+
+## Rueckbau 2026-12-28
+
+Entfernt: der E2-Cache-Weg (`final_margin`, `MOSAIC_CACHE_FINAL_MARGIN`) und der E4-Block
+(`supply_demand`, `MOSAIC_SUPPLY_DEMAND_FEATURES`); die zugehoerigen Arme sind aus dem Baum nicht mehr fahrbar.
+Die Vortest- und Arm-Ergebnisse bleiben. E1 ist von diesem Rueckbau nicht betroffen.

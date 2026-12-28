@@ -463,7 +463,6 @@ class TrainLoop(nth.EpochRun, unittest.TestCase):
         import train
         return train.LossSetup(
             exclude_round5=False, value_weight=0.2, points_weight=0.5,
-            moon_loss_weight=1.0,
             mse_loss=torch.nn.MSELoss(), margin_dist=(self.K_MIN, self.K_MAX, True),
             margin_form_teacher=teacher)
 
@@ -519,32 +518,31 @@ class TrainChecks(unittest.TestCase):
             import train
             lam = "0.3,0.3,0.3,0.3,0.3"
             e = train.margin_form_teacher_error
-            self.assertIsNone(e(None, None, "same", "margin", None, None))
-            self.assertIsNotNone(e(None, 0.5, "same", "margin", lam, None))
-            self.assertIsNotNone(e(None, None, "next_round", "margin", lam, None))
-            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None))
-            self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "next_round", "margin", lam, None))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", None, "same", "margin", lam, None))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 1.5, "same", "margin", lam, None))
+            self.assertIsNone(e(None, None, "same", "margin", None))
+            self.assertIsNotNone(e(None, 0.5, "same", "margin", lam))
+            self.assertIsNotNone(e(None, None, "next_round", "margin", lam))
+            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam))
+            self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "next_round", "margin", lam))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", None, "same", "margin", lam))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", 1.5, "same", "margin", lam))
             # Lehrer-Ausgang: Default main; round_blocks nur mit Lehrer; unbekannt = Fehler.
-            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "next_round", "margin", lam, None, "round_blocks"))
-            self.assertIsNotNone(e(None, None, "same", "margin", None, None, "round_blocks"))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "leaf"))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "wdl", lam, None))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", None, None))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, (1.0,) * 5))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "other", "margin", lam, None))
+            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "next_round", "margin", lam, "round_blocks"))
+            self.assertIsNotNone(e(None, None, "same", "margin", None, "round_blocks"))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, "leaf"))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "wdl", lam))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", None))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "other", "margin", lam))
         with self.subTest(case="teacher_scope_error"):
             # par.5b (ENTSCHEID 2026-12-08): --margin-form-teacher-scope full nur mit Lehrer.
             import train
             lam = "0.3,0.3,0.3,0.3,0.3"
             e = train.margin_form_teacher_error
-            self.assertIsNone(e(None, None, "same", "margin", None, None, "main", "form"))
-            self.assertIsNotNone(e(None, None, "same", "margin", lam, None, "main", "full"))
-            self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "same", "margin", lam, None, "main", "full"))
-            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "round_blocks", "full"))
-            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "main", "form"))
-            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "main", "side"))
+            self.assertIsNone(e(None, None, "same", "margin", None, "main", "form"))
+            self.assertIsNotNone(e(None, None, "same", "margin", lam, "main", "full"))
+            self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "same", "margin", lam, "main", "full"))
+            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, "round_blocks", "full"))
+            self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, "main", "form"))
+            self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, "main", "side"))
             self.assertEqual(train.LossSetup.__dataclass_fields__["margin_form_teacher_scope"].default, "form")
         with self.subTest(case="teacher_scope_parser"):
             import train

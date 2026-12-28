@@ -189,3 +189,8 @@ Die Ursachensuche nach par.1 entfaellt. Grundlage:
 - Rueckbau: kein Knopf in einer Ausfuehrungsdatei zu entfernen; `--board-calls` bleibt in `tools/paired_gating.py`
   mit Bestandswert `sequential` in den Ketten (bleibt: der Schalter ist der dokumentierte Weg zum Vergleich), der
   Schalter `--parallel-blocks` kam nie nach `main` (par.6).
+
+## Rueckbau 2026-12-28
+
+Der in par.7 behandelte Weg, Blattanfragen ueber Partien zu buendeln (`net_batcher.rs`, `MOSAIC_INTERLEAVE_*`),
+ist aus der Engine entfernt. Die Messungen bleiben.

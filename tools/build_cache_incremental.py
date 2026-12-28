@@ -127,43 +127,20 @@ def _block_path(data_dir, basename, kwargs):
     return os.path.join(data_dir, f".filecache_{key}.h5")
 
 
-def _variant_label(variant) -> str | None:
-    """Kopfzeilen-Zusatz der Bootstrap-Zaehlung: die gesetzten Varianten-Knoepfe
-    (par.19), None ohne Variante (dann die bisherige Kopfzeile)."""
-    if not variant:
+def _bootstrap_source_report(margin_scale) -> dict | None:
+    """Feld `bootstrap_source` des Artefakts: Quelle plus Parameter (None ohne Quelle)."""
+    if margin_scale is None:
         return None
-    parts = [f"{k}={v}" for k, v in variant.items()
-             if k not in ("source", "horizon", "margin_scale") and v not in (None, False)]
-    if variant["source"] == "trajectory" and not parts:
-        return None
-    return f"Quelle {variant['source']}" + (", " + ", ".join(parts) if parts else "")
-
-
-def _bootstrap_source_report(variant, margin_scale) -> dict | None:
-    """Feld `bootstrap_source` des Artefakts: Quelle plus Parameter. Fuer b03
-    (trajectory ohne Zusatz) und b04 (margin) dieselbe Form wie bisher."""
-    if variant is None:
-        return None
-    if variant["source"] == "margin":
-        return {"source": "margin", "margin_scale": margin_scale}
-    out = {"source": variant["source"]}
-    if variant["horizon"] is not None:
-        out["horizon_rounds"] = variant["horizon"]
-    for key in ("mix", "conf_scale", "traj_lambda"):
-        if variant[key] is not None:
-            out[key] = variant[key]
-    if variant["opponent"]:
-        out["opponent"] = True
-    return out
+    return {"source": "margin", "margin_scale": margin_scale}
 
 
 def _build_one_file(args):
     """Laeuft im Worker: baut GENAU EINE Datei in ihren Block-Cache.
 
-    Gibt (basename, pfad, n_zustaende, gebaut?, trajektorien_zaehlung)
+    Gibt (basename, pfad, n_zustaende, gebaut?, bootstrap_zaehlung)
     zurueck -- die Arrays bleiben auf der Platte (bei 2.400 Dateien waeren es
-    sonst >11 GB durch die Pipe). Die Zaehlung (par.12a,
-    `MosaicDataset.trajectory_bootstrap_counts`) ist None, wenn der Block schon
+    sonst >11 GB durch die Pipe). Die Zaehlung (par.14,
+    `MosaicDataset.margin_bootstrap_counts`) ist None, wenn der Block schon
     lag oder MOSAIC_BOOTSTRAP_SOURCE nicht gesetzt ist.
     """
     data_dir, path_pkl, kwargs, block_file = args
@@ -180,7 +157,7 @@ def _build_one_file(args):
     import corpus_dataset
     ds = corpus_dataset.MosaicDataset(data_dir, files=[path_pkl],
                                   cache_path_override=block_file, **kwargs)
-    return basename, block_file, len(ds), True, ds.trajectory_bootstrap_counts
+    return basename, block_file, len(ds), True, ds.margin_bootstrap_counts
 
 
 def _files(data_dir, limit=None, explicit=None):
@@ -306,19 +283,12 @@ def main():
 
     t0 = time.time()
     t_cpu0 = time.process_time()
-    # par.12a: Bootstrap-Quellen je Runde, summiert ueber alle NEU gebauten
+    # par.14: Zaehlung des Margen-Bootstraps je Runde, summiert ueber alle NEU gebauten
     # Bloecke dieses Laufs (schon liegende Bloecke tragen nichts bei).
-    # par.14: dieselbe Zaehlung fuer den Margen-Bootstrap (Arm v35-b04).
-    from trajectory_bootstrap import (add_trajectory_counts, format_margin_counts,
-                                      format_trajectory_counts)
-    # par.19 (Arme v35-b11 bis b15): Varianten derselben Zaehlung; die
-    # Kopfzeile nennt Quelle und Knoepfe.
-    from file_cache_key import (_bootstrap_margin_scale_key, _bootstrap_trajectory_horizon_key,
-                                _bootstrap_variant_config)
-    traj_horizon = _bootstrap_trajectory_horizon_key()
+    from margin_bootstrap import add_margin_counts, format_margin_counts
+    from file_cache_key import _bootstrap_margin_scale_key
     margin_scale = _bootstrap_margin_scale_key()
-    bootstrap_variant = _bootstrap_variant_config()
-    traj_counts_total = {}
+    margin_counts_total = {}
     all_entries = []
     built_total = 0
     empty = 0
@@ -331,7 +301,7 @@ def main():
         all_entries = file_list
         built_total += sum(1 for e in results if e[3])
         for e in results:
-            add_trajectory_counts(traj_counts_total, e[4])
+            add_margin_counts(margin_counts_total, e[4])
         if not a.watch:
             break
         empty = empty + 1 if n_open == 0 else 0
@@ -342,16 +312,8 @@ def main():
 
     wall = time.time() - t0
     cpu = time.process_time() - t_cpu0
-    if traj_horizon is not None:
-        for line in format_trajectory_counts(traj_counts_total, traj_horizon,
-                                             label=_variant_label(bootstrap_variant)):
-            print(line, flush=True)
-    elif bootstrap_variant is not None and bootstrap_variant["source"] == "trajectory_lambda":
-        for line in format_trajectory_counts(traj_counts_total, None,
-                                             label=_variant_label(bootstrap_variant)):
-            print(line, flush=True)
-    elif margin_scale is not None:
-        for line in format_margin_counts(traj_counts_total, margin_scale):
+    if margin_scale is not None:
+        for line in format_margin_counts(margin_counts_total, margin_scale):
             print(line, flush=True)
 
     # --- Zusammensetzen (optional): sortierte Dateireihenfolge = serielle
@@ -409,15 +371,12 @@ def main():
         "file_list": a.file_list,
         "cache_key": window_key.key if window_key is not None else None,
         "cache_key_full": window_key.key_full if window_key is not None else None,
-        # par.12a/par.14: nur NEU gebaute Bloecke; None ohne
-        # MOSAIC_BOOTSTRAP_SOURCE. Quelle und Parameter stehen daneben, weil
-        # dieses Artefakt die Umgebung sonst nicht festhaelt.
-        # par.19: Varianten-Knoepfe nur, wenn gesetzt (b03/b04 behalten die
-        # bisherige Form).
-        "bootstrap_source": _bootstrap_source_report(bootstrap_variant, margin_scale),
-        "trajectory_bootstrap_counts": (
-            {str(rd): c for rd, c in sorted(traj_counts_total.items())}
-            if bootstrap_variant is not None else None),
+        # par.14: nur NEU gebaute Bloecke; None ohne MOSAIC_BOOTSTRAP_SOURCE. Quelle und
+        # Skala stehen daneben, weil dieses Artefakt die Umgebung sonst nicht festhaelt.
+        "bootstrap_source": _bootstrap_source_report(margin_scale),
+        "margin_bootstrap_counts": (
+            {str(rd): c for rd, c in sorted(margin_counts_total.items())}
+            if margin_scale is not None else None),
         # Pflichtfelder nach CLAUDE.md "Laufzeiten messen, nicht schaetzen".
         # `threads` ist hier die Worker-Zahl des Pools; `cpu_s` misst NUR den
         # Elternprozess (die Worker sind eigene Prozesse), taugt also als

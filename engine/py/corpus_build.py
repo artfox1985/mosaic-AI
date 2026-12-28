@@ -62,36 +62,26 @@ from neural_net import (
     state_to_planes,
     state_to_tensor,
 )
-from trajectory_bootstrap import (
-    confidence_bootstrap_value,
-    format_margin_counts,
-    format_trajectory_counts,
-    margin_bootstrap_value,
-    mixed_bootstrap_value,
-    trajectory_bootstrap_values,
-    trajectory_confidence_values,
-    trajectory_lambda_values,
-)
+from margin_bootstrap import format_margin_counts, margin_bootstrap_value
 
 
 def build_record_arrays(files, *, encoder, value_target_variant,
                         policy_carrier_set, carrier_prefixes, block_mode, td_lambda,
-                        final_margin_active, margin_dist_active,
-                        value_weights_active,
+                        margin_dist_active, value_weights_active,
                         tiling_cell_policy, chip_policy=False):
-    """Liest `files` und baut die Zielarrays; Rueckgabe `(arrays, traj_counts)`.
+    """Liest `files` und baut die Zielarrays; Rueckgabe `(arrays, margin_counts)`.
 
     `arrays`: dict Feldname -> numpy-Array (Schluessel = Dataset-Name im Cache,
     gleich dem Attributnamen am `MosaicDataset`): states, policies, values,
     masks, moon_order_targets, policy_weights, points_forecast, rounds, root_q,
     root_q_mask, opp_points_forecast, opp_points_mask, values_wdl, wdl_outcome,
     ranking_action_ids, ranking_child_q, ranking_mask; dazu die Knopf-Felder
-    final_margin, margin_eff_final, margin_now, value_weights und planes
+    margin_eff_final, margin_now, value_weights und planes
     (je None, wenn nicht aktiv).
     `masks` und `planes` sind hier noch UNGEPACKT (siehe `pack_storage_arrays`).
 
     `block_mode`: baut diese Instanz EINEN Datei-Block (`cache_path_override`),
-    dann tragen die Records `pol_w` ohne Traeger-Maske. `traj_counts`: Zaehlung
+    dann tragen die Records `pol_w` ohne Traeger-Maske. `margin_counts`: Zaehlung
     der Bootstrap-Quellen je Runde oder None (ohne gesetzte Quelle).
     """
     _CIDX = {'blau':0,'gelb':1,'rot':2,'schwarz':3,'türkis':4}
@@ -104,50 +94,30 @@ def build_record_arrays(files, *, encoder, value_target_variant,
         print(f"🔧 Arm K aktiv: MOSAIC_BOOTSTRAP_COHERENCE={bootstrap_coherence} "
               f"-- Bootstrap-Paare werden vor dem TD-Blend auf Summe 1 normiert.",
               flush=True)
-    # par.12a (Arm v35-b03) und par.19 (Arme v35-b11 bis b15):
-    # Bootstrap-Quelle im WDL-Ziel, EINMAL je Bau aufgeloest, aus
-    # derselben Pruefstelle wie beide Cache-Schluessel
-    # (`file_cache_key._bootstrap_variant_config`). None = Bestand
-    # (Netz-Rollout `bootstrap_value`).
-    from file_cache_key import (TD_LAMBDA_DEFAULT, _bootstrap_margin_scale_key,
-                                _bootstrap_variant_config)
-    bootstrap_variant = _bootstrap_variant_config()
-    _bv_cfg = bootstrap_variant or {}
-    # Obergrenze k der Quelle 'trajectory' (b03/b05/b06, b13, b15), sonst None.
-    bootstrap_horizon = _bv_cfg.get("horizon")
-    # par.19.3 (b13): Mischanteil der Trajektorie gegen den Rollout.
-    bootstrap_traj_mix = _bv_cfg.get("mix")
-    # par.19.5 (b15): Skala s des Konfidenzgewichts.
-    bootstrap_traj_conf_scale = _bv_cfg.get("conf_scale")
-    # par.19.1/par.19.2 (b11/b12): lambda des Pfad-Mittels, Gegnerstellungen.
-    bootstrap_traj_lambda = _bv_cfg.get("traj_lambda")
-    bootstrap_traj_opponent = bool(_bv_cfg.get("opponent"))
-    # par.14 (Arm v35-b04): Margen-Bootstrap, Skala b in Punkten
+    # par.14 (Arm v35-b04): Margen-Bootstrap im WDL-Ziel, EINMAL je Bau
+    # aufgeloest, aus derselben Pruefstelle wie beide Cache-Schluessel.
+    # None = Bestand (Netz-Rollout `bootstrap_value`). Skala b in Punkten
     # (kanonischer String fuer Marker und Log, float fuer die Formel).
+    from file_cache_key import TD_LAMBDA_DEFAULT, _bootstrap_margin_scale_key
     bootstrap_margin_scale_str = _bootstrap_margin_scale_key()
-    bootstrap_margin_scale = _bv_cfg.get("margin_scale")
-    # Zaehlung je Runde: [aus der Quelle (spaeterer Record, Pfad-Mittel
-    # bzw. Marge), aus dem Ausgang, ohne bootstrap_value (Bestand:
-    # Ausgang ohne Blend)] -- nur vollstaendige Partien, nur mit
+    bootstrap_margin_scale = (None if bootstrap_margin_scale_str is None
+                              else float(bootstrap_margin_scale_str))
+    # Zaehlung je Runde: [aus der Marge, aus dem Ausgang, ohne bootstrap_value
+    # (Bestand: Ausgang ohne Blend)] -- nur vollstaendige Partien, nur mit
     # gesetzter Quelle.
-    traj_counts = {} if bootstrap_variant is not None else None
-    if bootstrap_variant is not None:
-        # Arm K normiert ein Bootstrap-PAAR beider Seiten; keine der
-        # Quellen liefert ein Paar. Die Kombination hat keine Bedeutung
-        # -- harter Abbruch statt einer still gewaehlten Lesart.
+    margin_counts = {} if bootstrap_margin_scale is not None else None
+    if bootstrap_margin_scale is not None:
+        # Arm K normiert ein Bootstrap-PAAR beider Seiten; die Marge liefert
+        # keines. Die Kombination hat keine Bedeutung -- harter Abbruch statt
+        # einer still gewaehlten Lesart.
         if bootstrap_coherence != "off":
             raise ValueError(
-                f"MOSAIC_BOOTSTRAP_SOURCE={bootstrap_variant['source']} ist mit "
+                f"MOSAIC_BOOTSTRAP_SOURCE=margin ist mit "
                 f"MOSAIC_BOOTSTRAP_COHERENCE={bootstrap_coherence} nicht kombinierbar "
                 "(die Quelle liefert kein Bootstrap-Paar zum Normieren).")
-        # Log nennt Quelle und Knoepfe statt eines Arm-Namens (dieselbe
-        # Quelle kann mehrere Arme tragen).
-        _bv_knobs = ", ".join(
-            f"{k}={v}" for k, v in _bv_cfg.items()
-            if k != "source" and v not in (None, False))
-        print(f"🔧 Bootstrap-Quelle aktiv: MOSAIC_BOOTSTRAP_SOURCE={bootstrap_variant['source']} "
-              f"({_bv_knobs}), TD_LAMBDA={td_lambda} -- WDL-Bootstrap aus dieser Quelle, "
-              f"ohne Stuetzstelle der Ausgang.", flush=True)
+        print(f"🔧 Bootstrap-Quelle aktiv: MOSAIC_BOOTSTRAP_SOURCE=margin "
+              f"(margin_scale={bootstrap_margin_scale}), TD_LAMBDA={td_lambda} -- WDL-Bootstrap aus "
+              f"dieser Quelle, ohne Stuetzstelle der Ausgang.", flush=True)
     elif td_lambda != TD_LAMBDA_DEFAULT:
         # par.19.4 (b14a) ohne Quellenwechsel waere zulaessig; die
         # Zeile macht den Knopf im Log sichtbar.
@@ -165,10 +135,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
     ranking_mask_l = []  # Schema 19: 1.0 = Geschwister-Set vorhanden UND pol_w>0
     value_wdl_l = []    # Task #34: Gewinnwahrscheinlichkeit [0,1] (siehe WDL_CACHE_FIELDS)
     wdl_outcome_l = []  # Task #34: roher Spielausgang 0.0/1.0, -1.0 = unbekannt
-    # E2-Arm: rohe Endmarge (Punkte, Sicht des Ziehers), NaN = unbekannt.
-    # Nur bei gesetztem Knopf gesammelt; sonst None, kein Speicher, keine
-    # Rechenzeit, Block-Inhalt byte-identisch.
-    final_margin_l = [] if final_margin_active else None
     # Ast M: M* (geklemmt, Gleichstand +-1, NaN = unbekannt) und m_now, nur mit Knopf.
     margin_eff_final_l = [] if margin_dist_active else None
     margin_now_l = [] if margin_dist_active else None
@@ -216,22 +182,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
             # Cache-Schluessel, MOSAIC_DATA_EXCLUDE und alle Globs an
             # ihm haengen.
             game_data = _load_records_fh(file)
-            # par.12a: Trajektorien-Bootstrap je Record, ein Vorlauf je
-            # Datei (gruppiert nach game_id, Dateireihenfolge).
-            # par.19.5 (b15): statt des Werts das Paar (root_q_spaeter, w).
-            # par.19.1/19.2 (b11/b12): das lambda-Mittel ueber den Pfad.
-            if bootstrap_horizon is None:
-                traj_bootstrap = None
-            elif bootstrap_traj_conf_scale is not None:
-                traj_bootstrap = trajectory_confidence_values(
-                    game_data, bootstrap_horizon, bootstrap_traj_conf_scale)
-            else:
-                traj_bootstrap = trajectory_bootstrap_values(game_data, bootstrap_horizon)
-            traj_lambda_bootstrap = (
-                None if bootstrap_traj_lambda is None
-                else trajectory_lambda_values(game_data, bootstrap_traj_lambda,
-                                              opponent=bootstrap_traj_opponent))
-            for record_index, step in enumerate(game_data):
+            for step in game_data:
                 states_l.append(state_to_tensor(step["state"]).numpy())
                 if planes_l is not None:
                     planes_l.append(state_to_planes(step["state"]).numpy().astype(np.uint8))
@@ -398,63 +349,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                     if game_completed:
                         wdl_outcome_val = 1.0 if int(step["winner"]) == p else 0.0
                         value_wdl = wdl_outcome_val
-                        if bv is not None and bootstrap_horizon is not None:
-                            # par.12a (Arm v35-b03): QUELLE des
-                            # Bootstraps ist die echte Trajektorie --
-                            # root_q ([0,1], Record-Raum) des ersten
-                            # spaeteren Records derselben Seite
-                            # mindestens k Runden spaeter; ohne solchen
-                            # Record (Partieende naeher als k Runden)
-                            # der Ausgang selbst, dann ist value_wdl =
-                            # Ausgang. Gleiche Records wie im Bestand
-                            # (`bv is not None`), gleiche λ-Formel;
-                            # Entstauchung und Arm K betreffen nur den
-                            # gespeicherten Rollout und entfallen hier.
-                            _traj_value = traj_bootstrap[record_index]
-                            _traj_round = int(step["state"].get("round") or 0)
-                            _traj_slot = traj_counts.setdefault(_traj_round, [0, 0, 0])
-                            if _traj_value is None:
-                                bvp = wdl_outcome_val
-                                _traj_slot[1] += 1
-                            elif bootstrap_traj_conf_scale is not None:
-                                # par.19.5 (b15): w x root_q_spaeter
-                                # + (1 - w) x Ausgang, w aus dem
-                                # Q-Abstand des spaeteren Records.
-                                _later_q, _conf_w = _traj_value
-                                bvp = confidence_bootstrap_value(_later_q, _conf_w,
-                                                                 wdl_outcome_val)
-                                _traj_slot[0] += 1
-                            else:
-                                bvp = _traj_value
-                                _traj_slot[0] += 1
-                            if bootstrap_traj_mix is not None:
-                                # par.19.3 (b13): mix x (b03-Wert, ohne
-                                # Treffer der Ausgang) + (1 - mix) x
-                                # Rollout, der Rollout genau wie im
-                                # Bestandszweig unten (roh, Blockliste
-                                # entstaucht; Arm K ist oben verboten).
-                                _rollout = float(bv[p])
-                                if not bootstrap_native:
-                                    _rollout = _destretch_prob(_rollout)
-                                bvp = mixed_bootstrap_value(bvp, _rollout, bootstrap_traj_mix)
-                            value_wdl = td_lambda * bvp + (1.0 - td_lambda) * wdl_outcome_val
-                        elif bv is not None and bootstrap_traj_lambda is not None:
-                            # par.19.1/par.19.2 (b11/b12): lambda-Mittel
-                            # der Suchwerte aller spaeteren Stuetzstellen
-                            # (b12: beider Seiten, gespiegelt); ohne
-                            # Stuetzstelle der Ausgang. Gleiche Records
-                            # und gleiche λ-Formel wie im Bestand.
-                            _traj_value = traj_lambda_bootstrap[record_index]
-                            _traj_slot = traj_counts.setdefault(
-                                int(step["state"].get("round") or 0), [0, 0, 0])
-                            if _traj_value is None:
-                                bvp = wdl_outcome_val
-                                _traj_slot[1] += 1
-                            else:
-                                bvp = _traj_value
-                                _traj_slot[0] += 1
-                            value_wdl = td_lambda * bvp + (1.0 - td_lambda) * wdl_outcome_val
-                        elif bv is not None and bootstrap_margin_scale is not None:
+                        if bv is not None and bootstrap_margin_scale is not None:
                             # par.14 (Arm v35-b04): QUELLE ist die
                             # realisierte Endmarge des Ziehers,
                             # sigmoid(Marge / b). Hier ist der Ausgang
@@ -463,7 +358,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                             # und gleiche λ-Formel wie im Bestand.
                             bvp = margin_bootstrap_value(final_margin_of_step(step),
                                                          bootstrap_margin_scale)
-                            traj_counts.setdefault(
+                            margin_counts.setdefault(
                                 int(step["state"].get("round") or 0), [0, 0, 0])[0] += 1
                             value_wdl = td_lambda * bvp + (1.0 - td_lambda) * wdl_outcome_val
                         elif bv is not None:
@@ -493,12 +388,12 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                                 if _bsum > 0.0:
                                     bvp = bvp / _bsum
                             value_wdl = td_lambda * bvp + (1.0 - td_lambda) * wdl_outcome_val
-                        elif traj_counts is not None:
+                        elif margin_counts is not None:
                             # Zaehlung: Record ohne bootstrap_value,
                             # im Bestand wie im Arm unveraendert der
                             # Ausgang ohne Blend.
-                            _traj_round = int(step["state"].get("round") or 0)
-                            traj_counts.setdefault(_traj_round, [0, 0, 0])[2] += 1
+                            _record_round = int(step["state"].get("round") or 0)
+                            margin_counts.setdefault(_record_round, [0, 0, 0])[2] += 1
                         value_wdl = min(1.0, max(0.0, value_wdl))
                     else:
                         wdl_outcome_val = -1.0
@@ -527,12 +422,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                 opp_points_mask_l.append(opp_points_mask)
                 value_wdl_l.append([value_wdl])
                 wdl_outcome_l.append([wdl_outcome_val])
-                # E2-Arm: Endmarge nur aus ECHTEN Ausgaengen, sonst NaN
-                # (`final_margin_of_step`, dieselbe Bedingung wie
-                # `wdl_outcome_val` oben). Gleichstand (Marge 0)
-                # entscheidet beim Verlust `wdl_outcome` (`winner`).
-                if final_margin_l is not None:
-                    final_margin_l.append(final_margin_of_step(step))
                 # Ast M: dieselbe Iteration, Listen bleiben synchron.
                 if margin_eff_final_l is not None:
                     margin_eff_final_l.append(effective_margin_of_step(step))
@@ -763,24 +652,17 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                         opp_points=opp_points_l, opp_points_mask=opp_points_mask_l,
                         root_q=root_q_l, root_q_mask=root_q_mask_l, value_wdl=value_wdl_l,
                         wdl_outcome=wdl_outcome_l, ranking_ids=ranking_ids_l, ranking_q=ranking_q_l,
-                        ranking_mask=ranking_mask_l, final_margin=final_margin_l,
+                        ranking_mask=ranking_mask_l,
                         margin_eff_final=margin_eff_final_l, margin_now=margin_now_l,
                         value_weights=value_weights_l), step["state"])
 
-    # par.12a: Zusammenfassung der Bootstrap-Quellen je Bauaufruf (ueber
+    # par.14: Zusammenfassung der Bootstrap-Quellen je Bauaufruf (ueber
     # alle Dateien dieses Baus). Im Block-Modus (eine Datei je Bau)
     # bleibt es beim Attribut: `tools/build_cache_incremental.py`
     # summiert die Bloecke und druckt EINE Zusammenfassung je Lauf,
     # statt je Datei sechs Zeilen in den Fortschritt zu streuen.
-    if traj_counts is not None and not block_mode:
-        _lines = (format_margin_counts(traj_counts, bootstrap_margin_scale_str)
-                  if bootstrap_margin_scale is not None
-                  else format_trajectory_counts(traj_counts, bootstrap_horizon,
-                                                label=", ".join(
-                                                    f"{k}={v}" for k, v in _bv_cfg.items()
-                                                    if k not in ("source", "horizon", "margin_scale")
-                                                    and v not in (None, False)) or None))
-        for _line in _lines:
+    if margin_counts is not None and not block_mode:
+        for _line in format_margin_counts(margin_counts, bootstrap_margin_scale_str):
             print(_line, flush=True)
 
     # RAM-Fix (2026-07-31): jede *_l-Liste wird SOFORT nach ihrer
@@ -823,10 +705,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
     ranking_ids_np  = np.array(ranking_ids_l,  dtype=np.int16);   del ranking_ids_l
     ranking_q_np    = np.array(ranking_q_l,    dtype=np.float16); del ranking_q_l
     ranking_mask_np = np.array(ranking_mask_l, dtype=np.float32); del ranking_mask_l
-    # E2-Arm: 1-D float32 (ganze Punktzahlen, exakt darstellbar), NaN = unbekannt.
-    final_margin_np = None
-    if final_margin_l is not None:
-        final_margin_np = np.array(final_margin_l, dtype=np.float32); del final_margin_l
     # Ast M: 1-D float32, ganze Punkte (exakt darstellbar), M* NaN = unbekannt.
     margin_eff_final_np = margin_now_np = None
     if margin_eff_final_l is not None:
@@ -849,11 +727,10 @@ def build_record_arrays(files, *, encoder, value_target_variant,
         "values_wdl": value_wdl_np, "wdl_outcome": wdl_outcome_np,
         "ranking_action_ids": ranking_ids_np, "ranking_child_q": ranking_q_np,
         "ranking_mask": ranking_mask_np,
-        "final_margin": final_margin_np,
         "margin_eff_final": margin_eff_final_np, "margin_now": margin_now_np,
         "value_weights": value_weights_np, "planes": planes_np,
     }
-    return arrays, traj_counts
+    return arrays, margin_counts
 
 
 def pack_storage_arrays(arrays, cache_nopack):

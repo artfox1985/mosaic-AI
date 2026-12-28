@@ -35,7 +35,7 @@ BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d",
                 bootstrap_native=True)
 # Knoepfe, die die Schluessel sonst mitfaerben bzw. die Aussage der Tests veraendern.
 NEUTRAL = ("MOSAIC_CARRIER_MANIFEST", "MOSAIC_SPECIAL_PLANES_OFF",
-           "MOSAIC_DATA_EXCLUDE", "MOSAIC_FEATURES_FROM_RUST", ff.KNOB)
+           "MOSAIC_DATA_EXCLUDE", ff.KNOB)
 
 
 class _Env:
@@ -82,26 +82,15 @@ class KnobAndConfigErrorTests(unittest.TestCase):
 
     def test_unknown_value_is_an_error_everywhere(self):
         for bad in ("0", "3", "v2", "two"):
-            with _Env(MOSAIC_FEATURE_FORMULA=bad, MOSAIC_FEATURES_FROM_RUST="1"):
+            with _Env(MOSAIC_FEATURE_FORMULA=bad):
                 self.assertIn("unbekannt", ff.feature_formula_config_error() or "")
                 with self.assertRaises(ValueError):
                     ff.feature_formula()
 
-    def test_formula_2_needs_the_rust_builder(self):
+    def test_formula_2_is_allowed(self):
         with _Env(MOSAIC_FEATURE_FORMULA="2"):
-            err = ff.feature_formula_config_error()
-            self.assertIn("MOSAIC_FEATURES_FROM_RUST=1", err or "")
-        with _Env(MOSAIC_FEATURE_FORMULA="2", MOSAIC_FEATURES_FROM_RUST="1"):
             self.assertIsNone(ff.feature_formula_config_error())
             self.assertEqual(ff.formula_kwargs(), {"formula": 2})
-
-    def test_python_twin_refuses_formula_2(self):
-        with _Env(MOSAIC_FEATURE_FORMULA="2"):
-            with mock.patch.object(nn_, "_FEATURES_FROM_RUST", False):
-                with self.assertRaises(RuntimeError):
-                    nn_.state_to_tensor({})
-                with self.assertRaises(RuntimeError):
-                    nn_.state_to_planes({})
 
 
 class CacheKeyTests(unittest.TestCase):
@@ -116,21 +105,20 @@ class CacheKeyTests(unittest.TestCase):
     def test_keys_under_formula_1_are_unchanged(self):
         """Unter Formel 1 (ungesetzt oder "1") ist der Schluessel der Bestand; der Zusatz steht nur unter Formel 2,
         und nur ER unterscheidet die Schluessel."""
-        for rust in ({}, {"MOSAIC_FEATURES_FROM_RUST": "1"}):
-            with _Env(**rust):
-                block0, win0 = _block_key(), _window()
-            with _Env(MOSAIC_FEATURE_FORMULA="1", **rust):
-                block1, win1 = _block_key(), _window()
-            with _Env(MOSAIC_FEATURE_FORMULA="2", **rust):
-                block2, win2 = _block_key(), _window()
-            self.assertEqual(block0, block1)
-            self.assertEqual((win0.key, win0.material), (win1.key, win1.material))
-            self.assertNotEqual(block0, block2, "Formel 2 faerbt den BLOCK-Schluessel nicht")
-            self.assertNotEqual(win0.key, win2.key, "Formel 2 faerbt den FENSTER-Schluessel nicht")
-            self.assertNotIn("ff2", win0.material)
-            self.assertIn("+ff2", win2.material)
-            # Der Zusatz ist das EINZIGE, was sich im Fenster-Material aendert.
-            self.assertEqual(win2.material.replace("+ff2", "", 1), win0.material)
+        with _Env():
+            block0, win0 = _block_key(), _window()
+        with _Env(MOSAIC_FEATURE_FORMULA="1"):
+            block1, win1 = _block_key(), _window()
+        with _Env(MOSAIC_FEATURE_FORMULA="2"):
+            block2, win2 = _block_key(), _window()
+        self.assertEqual(block0, block1)
+        self.assertEqual((win0.key, win0.material), (win1.key, win1.material))
+        self.assertNotEqual(block0, block2, "Formel 2 faerbt den BLOCK-Schluessel nicht")
+        self.assertNotEqual(win0.key, win2.key, "Formel 2 faerbt den FENSTER-Schluessel nicht")
+        self.assertNotIn("ff2", win0.material)
+        self.assertIn("+ff2", win2.material)
+        # Der Zusatz ist das EINZIGE, was sich im Fenster-Material aendert.
+        self.assertEqual(win2.material.replace("+ff2", "", 1), win0.material)
 
 
 class WarmstartTests(unittest.TestCase):
@@ -226,12 +214,12 @@ class RustCallTests(unittest.TestCase):
 
     def test_formula_argument_only_under_formula_2(self):
         for env, want in (({}, {}), ({"MOSAIC_FEATURE_FORMULA": "1"}, {}),
-                          ({"MOSAIC_FEATURE_FORMULA": "2", "MOSAIC_FEATURES_FROM_RUST": "1"}, {"formula": 2})):
+                          ({"MOSAIC_FEATURE_FORMULA": "2"}, {"formula": 2})):
             calls = []
             with _Env(**env), mock.patch.dict(sys.modules, {"mosaic_rust": self._fake_wheel(calls)}):
-                nn_.state_to_planes_rust({})
+                nn_.state_to_planes({})
                 try:
-                    nn_.state_to_tensor_rust({})
+                    nn_.state_to_tensor({})
                 except Exception:
                     pass  # die Anhaenge hinter dem Basisvektor sind hier nicht der Gegenstand
             self.assertIn(("planes", want), calls, env)

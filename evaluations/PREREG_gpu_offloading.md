@@ -236,3 +236,8 @@ Index kostet Arbeit, nicht nur Klarheit.**
 
 **Artefakt:** `evaluations/artifacts/interleave_batch_probe.json` (enthaelt nur
 die Teil-1-Daten).
+
+## Rueckbau 2026-12-28
+
+Weg V (Verschraenkung, `net_batcher.rs`, `MOSAIC_INTERLEAVE_*`) ist aus der Engine entfernt und aus dem Baum
+nicht mehr fahrbar. Die Messergebnisse und das Verdikt bleiben.

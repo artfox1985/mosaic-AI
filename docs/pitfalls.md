@@ -532,7 +532,8 @@ Zusatz; `tools/analyze_game_log.py` traegt dafuer zwei datierte Toleranzen
   dem 2026-09-17 `+featfmt_<config.FEATURE_FORMULA_VERSION>` und
   `+featsrc_rust`/`+featsrc_record`
   (`tools/tests/test_cache_key_feature_formula_version.py`,
-  `PREREG_rust_data_layer.md` par.9b). **Die Lehre ueber den Einzelfall hinaus:**
+  `PREREG_rust_data_layer.md` par.9b; seit dem Rueckbau 2026-12-28 gibt es nur
+  noch den Rust-Bauer und `+featsrc_rust`). **Die Lehre ueber den Einzelfall hinaus:**
   ein Knopf im Schluessel reicht nicht, wenn sich die FORMEL unter einem
   gespeicherten Feld bewegen kann -- wer eine solche Formel anfasst, zieht die
   Formelversion hoch, sonst adressieren zwei Semantiken denselben Namen.

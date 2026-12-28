@@ -47,20 +47,10 @@ MODELS_DIR.mkdir(parents=True, exist_ok=True)
 # par.17): diese Zeile im SELBEN Zug auf 794 setzen, in dem das neue Wheel
 # installiert wird -- vorher nicht, nachher nicht.
 #
-# E4-Arm (Angebots-Bedarfs-Block, PREREG_v34_window.md par.3, Bau 2026-10-01): mit
-# MOSAIC_SUPPLY_DEMAND_FEATURES=1 haengt der Python-Encoder 48 Werte hinter den
-# 888er-Basisvektor (engine/src/supply_demand.rs, engine/py/supply_demand_features.py).
-# Der Basisvertrag (features.rs::INPUT_SIZE, Vertragshash 6ef829e564c58bd5) bleibt 888;
-# die Engine erkennt ein E4-Modell an seiner Flach-Breite (936), nicht an diesem Knopf.
-# Ohne Knopf steht hier wie bisher 888. Dieselbe Semantik wie
-# supply_demand_features.supply_demand_features_active (exakt "1"); die Gleichlauf-
-# Pruefung supply_demand_features.supply_demand_key bricht ab, wenn beide auseinanderlaufen.
-# Der Knopf muss VOR dem Prozessstart gesetzt sein: die Breite wird HIER beim Import gebunden.
-_SUPPLY_DEMAND_EXTRA = 48 if os.environ.get("MOSAIC_SUPPLY_DEMAND_FEATURES") == "1" else 0
 # Ast C (Chip-Gedaechtnis, PREREG_entity_search_generations.md par.4m, Bau 2026-12-02): mit
 # MOSAIC_CHIP_MEMORY_FEATURES=1 haengt der Python-Encoder 30 Werte GANZ HINTEN an, hinter
-# Basis und (falls an) E4 (engine/src/chip_memory.rs, engine/py/chip_memory_features.py).
-# Breiten: 888 + 30 = 918, mit E4 936 + 30 = 966. Der Basisvertrag bleibt 888; die Engine
+# der Basis (engine/src/chip_memory.rs, engine/py/chip_memory_features.py).
+# Breite: 888 + 30 = 918. Der Basisvertrag bleibt 888; die Engine
 # erkennt ein Chip-Modell an seiner Flach-Breite (chip_memory.rs::chip_memory_wanted), nicht
 # an diesem Knopf. Dieselbe Semantik wie chip_memory_features.chip_memory_features_active
 # (exakt "1"); die Gleichlauf-Pruefung chip_memory_features.chip_memory_key bricht ab, wenn
@@ -68,25 +58,25 @@ _SUPPLY_DEMAND_EXTRA = 48 if os.environ.get("MOSAIC_SUPPLY_DEMAND_FEATURES") == 
 _CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" else 0
 # Offene Rundenabrechnung (PREREG_entity_search_generations.md par.6c, Bau 2026-12-02): mit
 # MOSAIC_MARGIN_NOW_BOOKED=1 haengt der Python-Encoder 2 Werte GANZ HINTEN an, hinter Basis,
-# E4 und Chip-Gedaechtnis (engine/src/margin_booked.rs, engine/py/margin_booked_features.py).
-# Breiten: 890, 938, 920, 968. Die Engine erkennt das Modell an der Flach-Breite
+# Chip-Gedaechtnis (engine/src/margin_booked.rs, engine/py/margin_booked_features.py).
+# Breiten: 890, 920. Die Engine erkennt das Modell an der Flach-Breite
 # (margin_booked.rs::margin_booked_wanted). Dieselbe Semantik wie
 # margin_booked_features.margin_booked_active (exakt "1"); Gleichlauf-Pruefung
 # margin_booked_features.margin_booked_key. Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" else 0
 # g4, Zwischenstufen-Block "pending stage" (PREREG_entity_input_sight_gaps.md par.7a, engine/src/pending_stage.rs,
 # engine/py/pending_stage_features.py): mit MOSAIC_PENDING_STAGE_FEATURES=1 haengt der Python-Encoder 299 Werte
-# hinter Basis und (falls an) E4 an, VOR Chip-Gedaechtnis und Buchung (Reihenfolge wie pending_stage::flat_blocks).
-# Breiten: 888 + 299 = 1187, mit E4 1235, mit Chip-Gedaechtnis 1217 / 1265, je mit Buchung +2 (1189, 1237, 1219, 1267).
+# hinter der Basis an, VOR Chip-Gedaechtnis und Buchung (Reihenfolge wie pending_stage::flat_blocks).
+# Breiten: 888 + 299 = 1187, mit Chip-Gedaechtnis 1217, je mit Buchung +2 (1189, 1219).
 # Die Engine erkennt den Block an der Flach-Breite (pending_stage::pending_stage_wanted), nicht an diesem Knopf.
-# Kombinierbar mit MOSAIC_NO_SOLVER_INPUTS (dann je 92 weniger: 1095, 1143, 1125, 1173, 1097, 1145, 1127, 1175);
+# Kombinierbar mit MOSAIC_NO_SOLVER_INPUTS (dann je 92 weniger: 1095, 1125, 1097, 1127);
 # nicht kombinierbar mit MOSAIC_CHIP_STAGE_FEATURES
 # (pending_stage_features.pending_stage_config_error). Gleichlauf-Pruefung pending_stage_features.pending_stage_key.
 # Auch dieser Knopf muss VOR dem Prozessstart stehen (Bindung beim Import). Exakt "1", nichts sonst.
 _PENDING_STAGE_EXTRA = 299 if os.environ.get("MOSAIC_PENDING_STAGE_FEATURES") == "1" else 0
 # S3 des Netz-Tilings, Eingangsblock "offene Chip-Stufe" (PREREG_entity_net_tiling.md par.4i-h-7, engine/src/chip_stage.rs,
 # engine/py/chip_stage_features.py): mit MOSAIC_CHIP_STAGE_FEATURES=1 haengt der Python-Encoder 36 Werte GANZ HINTEN an
-# (888 -> 924, mit E4 972, mit Chip-Gedaechtnis 954, beides 1002). Nicht kombinierbar mit MOSAIC_MARGIN_NOW_BOOKED
+# (888 -> 924, mit Chip-Gedaechtnis 954). Nicht kombinierbar mit MOSAIC_MARGIN_NOW_BOOKED
 # (chip_stage_features.chip_stage_config_error). Die Engine erkennt das Modell an der Flach-Breite
 # (chip_stage.rs chip_stage_base_width). Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _CHIP_STAGE_EXTRA = 36 if os.environ.get("MOSAIC_CHIP_STAGE_FEATURES") == "1" else 0
@@ -94,14 +84,14 @@ _CHIP_STAGE_EXTRA = 36 if os.environ.get("MOSAIC_CHIP_STAGE_FEATURES") == "1" el
 # mit MOSAIC_NO_SOLVER_INPUTS=1 LASSEN die Encoder die 92 Werte weg, die aus dem Tiling-Loeser
 # stammen (`estimated_score` je Spieler, Indizes 89 und 141 des Bestandsvektors, plus die 90
 # Werte der Tiling-Projektion ab 794; Spiegel von features.rs::SOLVER_INPUT_VALUES). Alles
-# dahinter rutscht nach vorn, die Reihenfolge der uebrigen Werte bleibt. Breiten: 796, 844, 826,
-# 874, 798, 846, 828, 876. Die Engine erkennt ein Modell dieser Variante an der Flach-Breite
+# dahinter rutscht nach vorn, die Reihenfolge der uebrigen Werte bleibt. Breiten: 796, 826,
+# 798, 828. Die Engine erkennt ein Modell dieser Variante an der Flach-Breite
 # (features.rs::solver_free_legacy_width), nicht an diesem Knopf. Auch dieser Knopf muss VOR dem
 # Prozessstart stehen (Bindung beim Import). Exakt "1", nichts sonst.
 NO_SOLVER_INPUTS = os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1"
 SOLVER_INPUT_VALUES = 92
 _SOLVER_INPUT_DELTA = -SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0
-INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _PENDING_STAGE_EXTRA + _CHIP_STAGE_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
+INPUT_SIZE = 888 + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _PENDING_STAGE_EXTRA + _CHIP_STAGE_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
                         # +11 Kuppelstapel-Wissen aus `dome_pool_view` (Praefixlaenge; eigene Bloecke Laenge/Spezial/Wild;
                         #  Typenfolge der obersten 4 Positionen des obersten eigenen Blocks; fremde Bloecke Laenge/Spezial/Wild)
                         #  -- Variante B, PREREG_dome_stack_information_sets.md par.7/par.15f, PREREG_v28_window.md par.6, 2026-09-11: 744 -> 755
@@ -110,7 +100,7 @@ INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EX
                         #  Bonuschip-Farbmaske je Fabrik ergänzt: +5*4=+20; 673 -> 664 -> 684;
                         #  wild_remaining_frac ergänzt (Wild-Anteil der verdeckten Kuppelstapel-Restplatten): 707 -> 708)
 # Breite DESSELBEN Layouts mit den Loeser-Werten (= INPUT_SIZE ohne den Knopf). Die Block-Schaltstellen
-# des Encoders (E4, Chip-Gedaechtnis, Rundenabrechnung, Abschnitte 16-18) entscheiden an dieser Breite.
+# des Encoders (Chip-Gedaechtnis, Rundenabrechnung, Abschnitte 16-18) entscheiden an dieser Breite.
 LEGACY_INPUT_SIZE = INPUT_SIZE - _SOLVER_INPUT_DELTA
 # S3 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-h-7): 451 -> 467 (451..465 Chip-Arten, 466 Abschluss der
 # Chip-Auswahl, engine/py/chip_policy_target.py), NUR mit dem Knopf MOSAIC_CHIP_POLICY=1 in der Umgebung bei Prozessstart.

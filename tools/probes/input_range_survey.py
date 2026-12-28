@@ -71,12 +71,11 @@ QUANTILES = (0.01, 0.5, 0.99)
 
 # ── Bauform des Flachvektors (alle Breiten aus dem Code gelesen) ───────────────
 BASE_WIDTH = 888            # features.rs:18 INPUT_SIZE
-SUPPLY_DEMAND_VALUES = 48   # supply_demand.rs:100 (2 x 6 x 4), Offset 888 (supply_demand.rs:110)
 CHIP_MEMORY_VALUES = 30     # chip_memory.rs:83 (2 x 15 Chip-Arten)
 PENDING_STAGE_VALUES = 299  # pending_stage.rs (Test gegen engine/py/pending_stage_features.py)
 MARGIN_BOOKED_VALUES = 2    # margin_booked.rs:116
-# Reihenfolge der Anhaenge: Basis, E4, Chip-Gedaechtnis, Buchung
-# (neural_net.py:162-168 state_to_tensor_rust; chip_memory.rs:48, margin_booked.rs:87).
+# Reihenfolge der Anhaenge: Basis, Zwischenstufe, Chip-Gedaechtnis, Buchung
+# (neural_net.py state_to_tensor; chip_memory.rs:48, margin_booked.rs:87).
 
 # ── Bauform der Ebenen (aus dem Code gelesen) ──────────────────────────────────
 NUM_PLANES_CHANNELS = 79           # features.rs:1697, neural_net.py:819
@@ -311,23 +310,6 @@ def _base_columns() -> list[tuple[str, str, str]]:
     return cols
 
 
-def _supply_demand_columns() -> list[tuple[str, str, str]]:
-    """E4, supply_demand.rs:235-262: je Spieler Block A, B, C, D zu je 6 Reihen."""
-    cols = []
-    s = "E4 Angebot-Bedarf"
-    for p in PLAYERS:
-        for r in range(6):
-            cols.append((s, f"{p}_row{r}_max_no_overflow", "/Kapazitaet der Reihe"))
-        for r in range(6):
-            cols.append((s, f"{p}_row{r}_fill_exact", "0/1"))
-        for r in range(6):
-            cols.append((s, f"{p}_row{r}_fill_possible", "0/1"))
-        for r in range(6):
-            cols.append((s, f"{p}_row{r}_min_overflow", "min(x,4)/4"))
-    assert len(cols) == SUPPLY_DEMAND_VALUES
-    return cols
-
-
 def _chip_kind_names() -> list[str]:
     """Chip-Arten 0..14, features.rs:2293-2320: 5 Einzelfarben, dann die Paare
     (a, b), a < b, lexikographisch."""
@@ -385,7 +367,7 @@ def solver_free_column_map(width: int) -> tuple[list[tuple[str, str, str]], list
 def flat_column_map(width: int) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Spaltenliste [(Abschnitt, Kurzname, Normierung)] fuer eine Flach-Breite.
 
-    Unterstuetzt: 888 + {0, 48 (E4)} + {0, 299 (Zwischenstufe)} + {0, 30 (Chip)} + {0, 2 (Buchung)}, dazu dieselben
+    Unterstuetzt: 888 + {0, 299 (Zwischenstufe)} + {0, 30 (Chip)} + {0, 2 (Buchung)}, dazu dieselben
     Breiten ohne die 92 Loeser-Werte (`solver_free_column_map`; g3-b31 828, g4 1127). Jede andere Breite bekommt den
     Basisvertrag und dahinter "unklar"-Spalten, statt zu raten. Zweiter Rueckgabewert: Hinweise dazu.
     """
@@ -396,22 +378,19 @@ def flat_column_map(width: int) -> tuple[list[tuple[str, str, str]], list[str]]:
     notes: list[str] = []
     extra = width - BASE_WIDTH
     combo = None
-    for e4 in (0, 1):
-        for pending in (0, 1):
-            for chip in (0, 1):
-                for booked in (0, 1):
-                    if (e4 * SUPPLY_DEMAND_VALUES + pending * PENDING_STAGE_VALUES + chip * CHIP_MEMORY_VALUES
-                            + booked * MARGIN_BOOKED_VALUES) == extra:
-                        combo = (e4, pending, chip, booked)
+    for pending in (0, 1):
+        for chip in (0, 1):
+            for booked in (0, 1):
+                if (pending * PENDING_STAGE_VALUES + chip * CHIP_MEMORY_VALUES
+                        + booked * MARGIN_BOOKED_VALUES) == extra:
+                    combo = (pending, chip, booked)
     if combo is None:
         if width < BASE_WIDTH:
             raise ValueError(f"Breite {width} < Basisvertrag {BASE_WIDTH}: nicht zuordenbar")
         notes.append(f"Breite {width} ist keine bekannte Kombination; Spalten ab {BASE_WIDTH} als 'unklar'")
         cols += [("?? unklar", f"col_{i}", "unklar") for i in range(BASE_WIDTH, width)]
     else:
-        e4, pending, chip, booked = combo
-        if e4:
-            cols += _supply_demand_columns()
+        pending, chip, booked = combo
         if pending:
             cols += _pending_stage_columns()
         if chip:

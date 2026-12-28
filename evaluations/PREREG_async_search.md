@@ -975,3 +975,10 @@ nachgetragen am 2026-08-21 (Datum aus dem Zeile-1-Statuskopf uebernommen,
 
 Nutzer-Entscheid 2026-09-12 ("lass das mal weg, damit haben wir uns lang genug beschaeftigt"): der Vorbehalt "bis ein groesseres Netz die Kennlinie verschiebt" entfaellt; Suchgeschwindigkeit ueber GPU-Pfad oder asynchrone Suche ist kein Hebel des Projekts mehr, in keinem Programm nach v29. Der Code-Verbleib bleibt wie in den Abschlussabschnitten beschrieben.
 
+## Rueckbau 2026-12-28
+
+Entfernt: `engine/src/net_batcher.rs` (Sammel-Faden) und die Knoepfe `MOSAIC_INTERLEAVE_ENABLED`,
+`_BATCH_MAX`, `_FILL_TIMEOUT_US` samt der Verschraenkung mehrerer Suchfaeden. Die Sonden und Zellen dieser
+Prereg, die den Sammel-Faden brauchen, sind aus dem Baum nicht mehr fahrbar; der Code liegt in der
+Git-Historie, die Async-Stufen wie in Abschnitt 13 beschrieben unter den Archiv-Tags. Die Messergebnisse und
+das Verdikt bleiben.

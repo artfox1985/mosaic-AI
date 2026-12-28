@@ -421,18 +421,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             # gezählt (verfälscht `done` und das per_file-Chunking). Hier
             # rausfiltern, bevor gruppiert/gepickelt wird.
             steps = [s for s in steps if "perspective_divergence_diagnostics" not in s]
-            # GPU-Inferenzpfad-Messung (PREREG §19): gleiches additives Muster --
-            # `batcher_diagnostics` ist nur angehängt, wenn `MOSAIC_INTERLEAVE_
-            # ENABLED=1` einen Sammel-Faden fuer dieses Netz registriert hat
-            # (siehe self_play.rs::run_net_self_play), sonst fehlt der Record
-            # komplett und diese Zeile ist ein No-Op. Ausgabe hier statt stillem
-            # Verwerfen, weil die Abnahme-Messung genau diese Zahl braucht
-            # ("berichte den TATSAECHLICH erreichten mittleren Batch").
-            for s in steps:
-                if s.get("batcher_diagnostics"):
-                    print(f"  📊 [Batcher] batches={s.get('batches')} rows={s.get('rows')} "
-                          f"mean_batch={s.get('mean_batch'):.2f} max_batch_seen={s.get('max_batch_seen')}")
-            steps = [s for s in steps if "batcher_diagnostics" not in s]
             # Blatt-Stichprobe (par.7f): EIN Diagnoseobjekt je Chunk mit allen
             # Blatt-Records, nur bei --leaf-sample-k > 0 vorhanden. Kein
             # Spielschritt -- vor dem Gruppieren heraus, sonst zaehlte es als
@@ -562,8 +550,6 @@ if __name__ == "__main__":
     parser.add_argument("--seed-positions", dest="seed_positions", default=None,
                         help="JSONL kuratierter Startstellungen (PREREG_start_position_seeding.md); "
                              "nur --mode network.")
-    parser.add_argument("--depth", type=int, default=0,
-                        help="(Kompatibilität; ignoriert — Rust bewertet Blätter exakt per Tiling-Solver)")
     parser.add_argument("--pcr-full-prob", dest="pcr_full_prob", type=float, default=None,
                         help="Task #14 PCR: Anteil Voll-Suche pro Zug (z.B. 0.25); "
                              "None/weggelassen = AUS (Bestandsverhalten). Nur --mode network.")

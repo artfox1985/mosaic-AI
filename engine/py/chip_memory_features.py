@@ -4,22 +4,21 @@
 `evaluations/PREREG_entity_search_generations.md` par.4m. Die Regel steckt
 AUSSCHLIESSLICH in der Engine (`engine/src/chip_memory.rs`); dieses Modul holt
 den Block aus dem Wheel (`mosaic_rust.chip_memory_values_from_json`) und haelt
-den Knopf, der ihn im Python-Encoder einschaltet. Muster:
-`supply_demand_features.py` (E4).
+den Knopf, der ihn im Python-Encoder einschaltet.
 
 Der Knopf `MOSAIC_CHIP_MEMORY_FEATURES` wirkt NUR in Python (Cache-Bau,
-Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 30 (888 -> 918, mit E4
-936 -> 966, mit Zwischenstufen-Block 1187 -> 1217, 1235 -> 1265) und laesst `neural_net.state_to_tensor` den Block anhaengen. Die
+Training, Python-Sonden): er hebt `config.INPUT_SIZE` um 30 (888 -> 918,
+mit Zwischenstufen-Block 1187 -> 1217) und laesst `neural_net.state_to_tensor` den Block anhaengen. Die
 Engine braucht ihn nicht: sie erkennt ein Chip-Modell an seiner Flach-Breite
-(`chip_memory.rs::chip_memory_wanted`, exakt 918 / 966 / 1217 / 1265).
+(`chip_memory.rs::chip_memory_wanted`, 918 / 1217).
 
-Reihenfolge wie die Engine (`pending_stage::flat_blocks`): hinter Basis, E4 und
+Reihenfolge wie die Engine (`pending_stage::flat_blocks`): hinter Basis und
 (falls an) dem Zwischenstufen-Block (`pending_stage_features.py`, 299 Werte), vor
-der offenen Rundenabrechnung. Breiten: 918, 966; mit Zwischenstufen-Block 1217,
-1265 (Knopf `MOSAIC_PENDING_STAGE_FEATURES`).
+der offenen Rundenabrechnung. Breiten: 918; mit Zwischenstufen-Block 1217
+(Knopf `MOSAIC_PENDING_STAGE_FEATURES`).
 
 Importarm (kein torch, kein neural_net), aus denselben Gruenden wie
-`supply_demand_features.py`.
+`file_cache_key.py`.
 """
 from __future__ import annotations
 
@@ -32,17 +31,12 @@ from pending_stage_features import PENDING_STAGE_VALUES
 # `tools/tests/test_chip_memory_features.py` haelt den Spiegel gegen den
 # Rust-Quelltext.
 CHIP_MEMORY_VALUES = 30
-# Basisbreite (`features.rs::INPUT_SIZE`) und E4-Block, Spiegel von
-# `supply_demand_features` (dort gegen Rust geprueft).
+# Basisbreite (`features.rs::INPUT_SIZE`).
 BASE_WIDTH = 888
-SUPPLY_DEMAND_WIDTH = 48
-# Die vier Flach-Breiten mit diesem Block, die der Python-Encoder bauen kann (Reihenfolge wie
-# `chip_memory.rs::CHIP_MEMORY_WIDTHS`): Basis, Basis + E4, je mit Zwischenstufen-Block.
+# Die Flach-Breiten mit diesem Block, die der Python-Encoder bauen kann: Basis, ohne und mit
+# Zwischenstufen-Block.
 LEN_BASE_WITH_CHIP_MEMORY = BASE_WIDTH + CHIP_MEMORY_VALUES
-LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY = BASE_WIDTH + SUPPLY_DEMAND_WIDTH + CHIP_MEMORY_VALUES
-CHIP_MEMORY_PY_WIDTHS = (LEN_BASE_WITH_CHIP_MEMORY, LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY,
-                         LEN_BASE_WITH_CHIP_MEMORY + PENDING_STAGE_VALUES,
-                         LEN_SUPPLY_DEMAND_WITH_CHIP_MEMORY + PENDING_STAGE_VALUES)
+CHIP_MEMORY_PY_WIDTHS = (LEN_BASE_WITH_CHIP_MEMORY, LEN_BASE_WITH_CHIP_MEMORY + PENDING_STAGE_VALUES)
 
 
 def chip_memory_features_active() -> bool:
@@ -55,18 +49,15 @@ def chip_memory_features_active() -> bool:
 
 
 def expected_input_size() -> int:
-    """Die Breite, die `config.INPUT_SIZE` nach beiden Knoepfen haben MUSS.
+    """Die Breite, die `config.INPUT_SIZE` nach allen Knoepfen haben MUSS.
 
-    Gemeinsame Rechnung fuer alle Gleichlauf-Pruefungen (E4, Ast C, die
+    Gemeinsame Rechnung fuer alle Gleichlauf-Pruefungen (Ast C, die
     offene Rundenabrechnung `margin_booked_features` und der Zwischenstufen-Block): jede pruefte sonst nur
     ihren eigenen Knopf und hielte die Breite der anderen fuer einen Fehler.
     """
-    from supply_demand_features import supply_demand_features_active
     from margin_booked_features import margin_booked_active, MARGIN_BOOKED_VALUES
     from pending_stage_features import pending_stage_features_active
     width = BASE_WIDTH
-    if supply_demand_features_active():
-        width += SUPPLY_DEMAND_WIDTH
     if chip_memory_features_active():
         width += CHIP_MEMORY_VALUES
     if pending_stage_features_active():
@@ -105,8 +96,7 @@ def chip_memory_key() -> bool:
 def chip_memory_values(data) -> list:
     """Die 30 Werte fuer EIN Zustands-Dict (`serialize::state_to_json`).
 
-    Ein fehlender Export ist ein HARTER Fehler, kein stiller Nullblock (Muster
-    E4). Einen Record ohne `hidden_bonus_chip_kinds` (aelter als 3d3e0fcf) lehnt
+    Ein fehlender Export ist ein HARTER Fehler, kein stiller Nullblock. Einen Record ohne `hidden_bonus_chip_kinds` (aelter als 3d3e0fcf) lehnt
     das Wheel selbst mit ValueError ab (`chip_memory.rs`, Bau-Eintrag par.4m).
     """
     import mosaic_rust
@@ -127,15 +117,14 @@ def chip_memory_values(data) -> list:
 
 def append_chip_memory(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Chip-Breite ist
-    (918, 966, 1217 oder 1265, oder dieselben mit der offenen Rundenabrechnung
-    dahinter, 920/968/1219/1267: entschieden wird an der Breite OHNE deren 2
+    (918 oder 1217, oder dieselben mit der offenen Rundenabrechnung
+    dahinter, 920/1219: entschieden wird an der Breite OHNE deren 2
     Werte, wie `pending_stage::flat_blocks`); sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
     `append_pending_stage`. Die Laenge vorher wird GEPRUEFT: sie muss genau
-    `input_size - 30` sein (888 bzw. 936 mit E4, mit Zwischenstufen-Block 1187
-    bzw. 1235), sonst saesse der Block an
-    falscher Stelle.
+    `input_size - 30` sein (888, mit Zwischenstufen-Block 1187), sonst saesse der
+    Block an falscher Stelle.
     """
     from margin_booked_features import width_without_margin_booked
     input_size = width_without_margin_booked(input_size)

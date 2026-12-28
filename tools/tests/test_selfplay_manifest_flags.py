@@ -36,7 +36,6 @@ EXCEPTIONS = {
     "rtv": "Schluessel 'record_rtv' (Flagname und Manifest-Name weichen ab)",
     "value-only": "Sammelschalter; wirkt ueber pcr_full_prob, das im Manifest steht",
     "no-root-noise": "Negation von add_root_noise (Schluessel 'add_root_noise')",
-    "depth": "laut eigener Hilfe 'Kompatibilitaet; ignoriert' -- keine Verhaltenswirkung",
 }
 
 # Flags, die eine MOSAIC_*-Variable im Worker setzen muessen. Der Wert ist der

@@ -22,12 +22,10 @@
 //! | Flach-Breite | Inhalt |
 //! |---|---|
 //! | 888 | Basis (Bestand) |
-//! | 936 | Basis + Angebots-Bedarfs-Block (E4, `supply_demand.rs`) |
 //! | 888 + 299 = 1187 | Basis + dieser Block |
-//! | 936 + 299 = 1235 | Basis + E4 + dieser Block |
 //!
-//! Dahinter koennen Chip-Gedaechtnis (+30: 1217, 1265) und offene
-//! Rundenabrechnung (+2: 1189, 1237, 1219, 1267) stehen; g4 ist 1219.
+//! Dahinter koennen Chip-Gedaechtnis (+30: 1217) und offene
+//! Rundenabrechnung (+2: 1189, 1219) stehen; g4 ist 1219.
 //!
 //! Bis 2026-12-20 war der Block 902 Werte breit (Breiten 1790/1838 und ihre
 //! Anhaenge; davor 151, 516 und 880 Werte). Er stammte aus der entfernten
@@ -38,8 +36,7 @@
 //! still falsch (Test `widths_and_layout`).
 //!
 //! Jedes Bestandsmodell bekommt Wert fuer Wert denselben Puffer wie vorher; der
-//! Block wird fuer es nicht einmal gerechnet. Weil 1187 >= 936 ist, nimmt
-//! `supply_demand::supply_demand_wanted` die Breite 1187 ausdruecklich aus.
+//! Block wird fuer es nicht einmal gerechnet.
 //!
 //! # Layout (feste Breite [`PENDING_STAGE_VALUES`] = 299)
 //!
@@ -162,9 +159,6 @@ pub const PENDING_STAGE_VALUES: usize = KNOWN_DRAWN_MASK_OFFSET + NUM_DOME_TILE_
 
 /// Flach-Breite eines Modells mit Basis + diesem Block (888 + 299 = 1187).
 pub const PENDING_STAGE_ONLY_INPUT_SIZE: usize = crate::features::INPUT_SIZE + PENDING_STAGE_VALUES;
-/// Flach-Breite eines Modells mit Basis + E4 + diesem Block (936 + 299 = 1235).
-pub const PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE: usize =
-    crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE + PENDING_STAGE_VALUES;
 
 const _: () = assert!(STACK_DRAWN_PLATES_OFFSET == 151, "Layout im Modulkopf nachziehen");
 const _: () = assert!(STACK_DRAWN_MASK_OFFSET == 263, "Layout im Modulkopf nachziehen");
@@ -210,9 +204,8 @@ impl EnvStage {
 /// Welche Zusatzbloecke eine Flach-Breite verlangt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlatBlocks {
-    pub supply_demand: bool,
     pub pending_stage: bool,
-    /// Ast C, Chip-Gedaechtnis (`chip_memory.rs`, 30 Werte, hinter E4 und
+    /// Ast C, Chip-Gedaechtnis (`chip_memory.rs`, 30 Werte, hinter dem
     /// Zwischenstufen-Block).
     pub chip_memory: bool,
     /// Offene Rundenabrechnung (`margin_booked.rs`, 2 Werte, GANZ hinten,
@@ -224,35 +217,26 @@ impl FlatBlocks {
     /// Laenge des Puffers, den der Bauer fuer diese Bloecke liefert.
     pub fn built_width(self) -> usize {
         crate::features::INPUT_SIZE
-            + if self.supply_demand { crate::supply_demand::SUPPLY_DEMAND_VALUES } else { 0 }
             + if self.pending_stage { PENDING_STAGE_VALUES } else { 0 }
             + if self.chip_memory { crate::chip_memory::CHIP_MEMORY_VALUES } else { 0 }
             + if self.margin_booked { crate::margin_booked::MARGIN_BOOKED_VALUES } else { 0 }
     }
 }
 
-/// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den zwei
-/// exakten Breiten 1187 und 1235 (kein `>=`: ein angeschnittener Block waere
-/// eine erfundene Sicht).
+/// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an der exakten
+/// Breite 1187 (kein `>=`: ein angeschnittener Block waere eine erfundene
+/// Sicht).
 pub fn pending_stage_wanted(flat_width: usize) -> bool {
-    flat_width == PENDING_STAGE_ONLY_INPUT_SIZE || flat_width == PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE
+    flat_width == PENDING_STAGE_ONLY_INPUT_SIZE
 }
 
-/// Zusatzbloecke einer Modell-Flachbreite (Reihenfolge im Puffer: Basis, E4,
+/// Zusatzbloecke einer Modell-Flachbreite (Reihenfolge im Puffer: Basis,
 /// dieser Block, Chip-Gedaechtnis, offene Rundenabrechnung).
 ///
 /// Erkannt wird von HINTEN: erst die Rundenabrechnung (`margin_booked.rs`, 2
-/// Werte an den acht Breiten `margin_booked::MARGIN_BOOKED_WIDTHS`), dann an der
-/// Restbreite das Chip-Gedaechtnis, dann E4 und dieser Block. Ohne den ersten
-/// Schritt hielte `supply_demand_wanted` (">= 936") etwa 938 fuer ein E4-Modell
-/// und lieferte 936 statt 938 Werte. Fuer jede Breite ohne Buchung ist das
-/// Ergebnis unveraendert.
-///
-/// Ast C (`chip_memory.rs`): an den vier Breiten mit Chip-Gedaechtnis wird
-/// dessen Breite (30) erst abgezogen und die uebrigen Bloecke an der Restbreite
-/// bestimmt. Ohne diesen Schritt hielte `supply_demand_wanted` (">= 936")
-/// etwa 1217 (Basis + dieser Block + Chips) faelschlich fuer ein E4-Modell.
-/// Fuer jede Breite ohne Chip-Gedaechtnis ist das Ergebnis unveraendert.
+/// Werte an den vier Breiten `margin_booked::MARGIN_BOOKED_WIDTHS`), dann an der
+/// Restbreite das Chip-Gedaechtnis (`chip_memory.rs`, 30 Werte), dann dieser
+/// Block.
 pub fn flat_blocks(flat_width: usize) -> FlatBlocks {
     let margin_booked = crate::margin_booked::margin_booked_wanted(flat_width);
     let without_booking =
@@ -260,7 +244,6 @@ pub fn flat_blocks(flat_width: usize) -> FlatBlocks {
     let chip_memory = crate::chip_memory::chip_memory_wanted(without_booking);
     let rest = if chip_memory { without_booking - crate::chip_memory::CHIP_MEMORY_VALUES } else { without_booking };
     FlatBlocks {
-        supply_demand: crate::supply_demand::supply_demand_wanted(rest),
         pending_stage: pending_stage_wanted(rest),
         chip_memory,
         margin_booked,
@@ -476,7 +459,6 @@ mod tests {
     fn widths_and_layout() {
         assert_eq!(PENDING_STAGE_VALUES, 299);
         assert_eq!(PENDING_STAGE_ONLY_INPUT_SIZE, 1187);
-        assert_eq!(PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, 1235);
         assert_eq!(FLAG_STACK_CHOICE_AFTER_STOP, 0);
         assert_eq!(MOON_TOP_DOWN_OFFSET, 136);
         assert_eq!(STACK_DRAWN_PLATES_OFFSET, 151);
@@ -484,34 +466,28 @@ mod tests {
         assert_eq!(STACK_DRAWN_MASK_OFFSET, 263);
         assert_eq!(KNOWN_DRAWN_MASK_OFFSET, 281);
         assert_eq!(REST_PLATE_POSITIONS, crate::self_play::RETURN_ORDER_MAX_PERMUTED);
-        let none = FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: false, margin_booked: false };
+        let none = FlatBlocks { pending_stage: false, chip_memory: false, margin_booked: false };
         assert_eq!(flat_blocks(crate::features::INPUT_SIZE), none);
         assert_eq!(flat_blocks(884), none);
-        assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: false, margin_booked: false });
-        assert_eq!(flat_blocks(1187), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: false, margin_booked: false });
-        assert_eq!(flat_blocks(1235), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: false, margin_booked: false });
-        for w in [888usize, 936, 1187, 1235] {
+        assert_eq!(flat_blocks(1187), FlatBlocks { pending_stage: true, chip_memory: false, margin_booked: false });
+        for w in [888usize, 1187] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
-        // Ast C: die vier Breiten mit Chip-Gedaechtnis (chip_memory.rs).
-        assert_eq!(flat_blocks(918), FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: true, margin_booked: false });
-        assert_eq!(flat_blocks(966), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: true, margin_booked: false });
-        assert_eq!(flat_blocks(1217), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: true, margin_booked: false });
-        assert_eq!(flat_blocks(1265), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: true, margin_booked: false });
-        for w in [918usize, 966, 1217, 1265] {
+        // Ast C: die zwei Breiten mit Chip-Gedaechtnis (chip_memory.rs).
+        assert_eq!(flat_blocks(918), FlatBlocks { pending_stage: false, chip_memory: true, margin_booked: false });
+        assert_eq!(flat_blocks(1217), FlatBlocks { pending_stage: true, chip_memory: true, margin_booked: false });
+        for w in [918usize, 1217] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
-        // Offene Rundenabrechnung (margin_booked.rs): jede der acht Breiten oben
+        // Offene Rundenabrechnung (margin_booked.rs): jede der vier Breiten oben
         // plus 2 traegt dieselben Bloecke plus die Buchung ganz hinten.
-        for w in [888usize, 936, 1187, 1235, 918, 966, 1217, 1265] {
+        for w in [888usize, 1187, 918, 1217] {
             let base = flat_blocks(w);
             assert!(!base.margin_booked, "Breite {w}");
             let wb = w + crate::margin_booked::MARGIN_BOOKED_VALUES;
             assert_eq!(flat_blocks(wb), FlatBlocks { margin_booked: true, ..base }, "Breite {wb}");
             assert_eq!(flat_blocks(wb).built_width(), wb);
         }
-        assert_eq!(flat_blocks(938), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: false, margin_booked: true });
-        assert_eq!(flat_blocks(968), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: true, margin_booked: true });
         // Die alten Block-Breiten (151er-, 516er-, 880er- und 902er-Block) sind
         // keine Block-Breiten mehr: der Bauer liefert fuer sie eine andere
         // Laenge, das Laden eines solchen Modells scheitert laut.
@@ -751,19 +727,18 @@ mod tests {
             game.apply_drafting(&a).expect("Aktion aus drafting_actions");
         }
         let open = open.expect("keine offene Stufe in der ersten Draftingphase");
-        for w in [1187usize, 1235, 1217, 1265, 1189, 1237, 1219, 1267] {
+        for w in [1187usize, 1217, 1189, 1219] {
             let full = crate::features::features_for_layout(crate::net::InputLayout::Flat(w), &open);
             assert_eq!(full.len(), w);
             let mut cleared = full.clone();
             clear_block_for_other_view(&mut cleared, w);
-            let start = crate::features::INPUT_SIZE
-                + if flat_blocks(w).supply_demand { crate::supply_demand::SUPPLY_DEMAND_VALUES } else { 0 };
+            let start = crate::features::INPUT_SIZE;
             assert!(full[start..start + PENDING_STAGE_VALUES].iter().any(|x| *x != 0.0), "Breite {w}: Testannahme");
             assert!(cleared[start..start + PENDING_STAGE_VALUES].iter().all(|x| *x == 0.0), "Breite {w}");
             assert_eq!(cleared[..start], full[..start], "Breite {w}: davor");
             assert_eq!(cleared[start + PENDING_STAGE_VALUES..], full[start + PENDING_STAGE_VALUES..], "Breite {w}: dahinter");
         }
-        for w in [888usize, 936, 918, 966, 890, 938, 920, 968, 796, 828, 924, 954] {
+        for w in [888usize, 918, 890, 920, 796, 828, 924, 954] {
             let full = crate::features::features_for_layout(crate::net::InputLayout::Flat(w), &open);
             let mut cleared = full.clone();
             clear_block_for_other_view(&mut cleared, w);

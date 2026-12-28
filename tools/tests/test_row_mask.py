@@ -95,8 +95,6 @@ class ApplyTests(unittest.TestCase):
                 reference = _losses(plain, kept, pred_p, pred_v)
                 torch.testing.assert_close(full[0], reference[0])
                 torch.testing.assert_close(full[1], reference[1])
-                self.assertTrue((masked.moon_order_targets[1] == -1).all())
-                self.assertTrue((masked.moon_order_targets[0] == 0).all())
                 # Wertgewicht der Wuerfelphase (Zeile 3 = 0) bleibt erhalten.
                 if has_value_w:
                     self.assertEqual(float(masked.value_weights[3]), 0.0)

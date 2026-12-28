@@ -630,7 +630,7 @@ pub const TILING_PROJECTION_VALUES: usize =
 //
 // Folge: der Vektor ist [`SOLVER_INPUT_VALUES`] = 92 Werte kuerzer, alles
 // dahinter rutscht nach vorn (Reihenfolge der uebrigen Werte unveraendert).
-// Wie E4, Chip-Gedaechtnis und Rundenabrechnung entscheidet die ENGINE an der
+// Wie beim Chip-Gedaechtnis und der Rundenabrechnung entscheidet die ENGINE an der
 // Flach-Breite des geladenen Modells (`solver_free_legacy_width`), nicht an
 // einem Knopf; der Knopf `MOSAIC_NO_SOLVER_INPUTS` gilt nur im Python-Encoder
 // (Cache-Bau, Training, Sonden).
@@ -665,15 +665,13 @@ const fn solver_input_indices() -> [usize; SOLVER_INPUT_VALUES] {
 }
 
 /// Basisbreiten (vor Chip-Gedaechtnis und Rundenabrechnung), fuer die die
-/// Variante gebaut ist: 888, E4 (936) und die zwei Breiten mit Zwischenstufen-Block
-/// (`pending_stage.rs`, 1187/1235, g4). Die Block-Entscheidung laeuft an der
+/// Variante gebaut ist: 888 und die Breite mit Zwischenstufen-Block
+/// (`pending_stage.rs`, 1187, g4). Die Block-Entscheidung laeuft an der
 /// Bestandsbreite (`features_for_layout`), der Block steht im Puffer HINTER den
 /// gestrichenen Loeser-Stellen (< 888), seine Lage verschiebt sich nur um 92.
-const SOLVER_FREE_BASE_WIDTHS: [usize; 4] = [
+const SOLVER_FREE_BASE_WIDTHS: [usize; 2] = [
     INPUT_SIZE,
-    crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE,
     crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE,
-    crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
 ];
 
 /// Ist `flat_width` die Flach-Breite eines Modells OHNE Loeser-Werte? Dann die
@@ -1846,9 +1844,8 @@ fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool, formula
 
 // ── 2D-Encoder: Planes-Direktpfad (Task #11 Phase 2) ─────────────────────────
 //
-// Rust-Zwilling von `neural_net.py::state_to_planes` -- MUSS Kanal für Kanal
-// IDENTISCH sein (siehe Paritätstest `examples/planes_parity.rs`, Toleranz
-// 0). Layout `[C,H,W] = [NUM_PLANES_CHANNELS,6,6]`, C-Major/NCHW-kontiguierlich
+// Einziger Bauer der Planes; `neural_net.py::state_to_planes` ruft ihn auf.
+// Layout `[C,H,W] = [NUM_PLANES_CHANNELS,6,6]`, C-Major/NCHW-kontiguierlich
 // (Kanal c, Zeile r, Spalte w liegt bei Index `c*36 + r*6 + w`) -- exakt die
 // Form, in der PyTorch beim ONNX-Export linearisiert, und die
 // `net.rs::InputLayout::Planes`/`PlanesPlusFlat` erwarten.
@@ -2243,17 +2240,9 @@ pub fn features_for_net_other_view(net: &crate::net::Net, flipped: &GameState) -
 /// `tests::features_for_layout_*` unten). `features_for_net` ist nur noch
 /// ein dünner Wrapper, der `net.layout()` einsetzt.
 ///
-/// E4 (`supply_demand.rs`, Trainings-Arm E4 aus `PREREG_v34_window.md` par.3):
-/// verlangt das MODELL eine Flach-Breite von mindestens
-/// `supply_demand::SUPPLY_DEMAND_INPUT_SIZE` (936), haengt der
-/// Angebots-Bedarfs-Block (48 Werte) hinter den 888er-Basisvektor. Die
-/// Entscheidung faellt an der Eingabeform des geladenen Netzes, nicht an einem
-/// Knopf: jedes heutige Modell (888) bekommt Wert fuer Wert denselben Puffer
-/// wie vorher, und der Block wird fuer es nicht einmal gerechnet.
-///
 /// Zwischenstufen-Block (`pending_stage.rs`, PREREG_ppo_entity_training.md
-/// par.8a Punkt 1c): bei Flach-Breite 1187 bzw. 1235 haengt er hinter Basis
-/// (bzw. Basis + E4). Im Suchpfad ohne die Stufen, die nur `BatchEnv` kennt
+/// par.8a Punkt 1c): bei Flach-Breite 1187 haengt er hinter der Basis.
+/// Im Suchpfad ohne die Stufen, die nur `BatchEnv` kennt
 /// (`EnvStage::default()`): die Suche entscheidet die Startsetzung in EINEM
 /// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"
 /// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0),
@@ -2328,7 +2317,7 @@ pub(crate) fn features_for_layout_with_chip_stage_formula(
 }
 
 /// Haengt die Zusatzbloecke an, die eine Modell-Flachbreite verlangt
-/// (`pending_stage::flat_blocks`): erst E4 (`supply_demand.rs`), dann den
+/// (`pending_stage::flat_blocks`): erst den
 /// Zwischenstufen-Block, dann das Chip-Gedaechtnis (`chip_memory.rs`), zuletzt
 /// die offene Rundenabrechnung (`margin_booked.rs`). Gemeinsame Stelle fuer Suchpfad
 /// ([`features_for_layout`], `EnvStage::default()`) und `BatchEnv` (dort mit
@@ -2340,19 +2329,16 @@ pub fn append_flat_blocks(
     stage: crate::pending_stage::EnvStage,
 ) {
     let blocks = crate::pending_stage::flat_blocks(flat_width);
-    if blocks.supply_demand {
-        f.extend(crate::supply_demand::supply_demand_values_direct(state));
-    }
     if blocks.pending_stage {
         f.extend(crate::pending_stage::pending_stage_values(state, stage));
     }
     // Ast C (`chip_memory.rs`, PREREG_entity_search_generations.md par.4m):
-    // ganz hinten, nur an den vier Breiten mit Chip-Gedaechtnis.
+    // ganz hinten, nur an den zwei Breiten mit Chip-Gedaechtnis.
     if blocks.chip_memory {
         f.extend(crate::chip_memory::chip_memory_values_direct(state));
     }
     // Offene Rundenabrechnung (`margin_booked.rs`, PREREG_entity_search_generations.md
-    // par.6c): GANZ hinten, hinter dem Chip-Gedaechtnis, nur an den acht
+    // par.6c): GANZ hinten, hinter dem Chip-Gedaechtnis, nur an den vier
     // Buchungs-Breiten.
     if blocks.margin_booked {
         f.extend(crate::margin_booked::margin_booked_values_direct(state));
@@ -3905,108 +3891,26 @@ mod tests {
         }
     }
 
-    // ── E4: Angebots-Bedarfs-Block hinter dem Basisvektor (supply_demand.rs) ──
-    //
-    // Die Entscheidung faellt an der MODELL-Breite. Geprueft wird beides: ein
-    // 888er-Modell sieht exakt den Bestandspuffer (der Test darueber
-    // deckt Flat(INPUT_SIZE) und PlanesPlusFlat{flat: INPUT_SIZE} ab), ein
-    // 936er-Modell sieht Bestandspuffer plus Block, und der Block ist Wert fuer
-    // Wert der Export, den der Python-Zwilling aus dem Wheel holt.
-
-    #[test]
-    fn features_for_layout_appends_supply_demand_only_for_e4_width() {
-        use crate::supply_demand::{
-            supply_demand_values_direct, supply_demand_values_from_json, SUPPLY_DEMAND_INPUT_SIZE,
-            SUPPLY_DEMAND_VALUES,
-        };
-        let e4_flat = crate::net::InputLayout::Flat(SUPPLY_DEMAND_INPUT_SIZE);
-        let e4_2d = crate::net::InputLayout::PlanesPlusFlat {
-            c: NUM_PLANES_CHANNELS,
-            h: 6,
-            w: 6,
-            flat: SUPPLY_DEMAND_INPUT_SIZE,
-        };
-        // Altbreiten aus der Leiter: der Block darf fuer sie nie entstehen.
-        let legacy_widths = [LEN_BEFORE_SIGHT_APPENDIX, LEN_BEFORE_ORDERED_DESIGNS, INPUT_SIZE];
-        for seed in 0..3u64 {
-            for (i, s) in random_drafting_states(seed, 20).into_iter().enumerate() {
-                let ctx = format!("seed={seed} step={i}");
-                let base = state_to_features_direct(&s);
-                let block = supply_demand_values_direct(&s);
-                assert_eq!(block.len(), SUPPLY_DEMAND_VALUES, "{ctx}: Blocklaenge");
-
-                let flat = features_for_layout(e4_flat, &s);
-                assert_eq!(flat.len(), SUPPLY_DEMAND_INPUT_SIZE, "{ctx}: Flat-E4-Laenge");
-                assert_eq!(&flat[..INPUT_SIZE], base.as_slice(), "{ctx}: Basisvektor veraendert");
-                assert_eq!(&flat[INPUT_SIZE..], block.as_slice(), "{ctx}: Block an falscher Stelle");
-
-                let two_d = features_for_layout(e4_2d, &s);
-                let planes = state_to_planes_direct(&s);
-                assert_eq!(two_d.len(), NUM_PLANES_VALUES + SUPPLY_DEMAND_INPUT_SIZE, "{ctx}: 2D-E4-Laenge");
-                assert_eq!(&two_d[..NUM_PLANES_VALUES], planes.as_slice(), "{ctx}: Planes veraendert");
-                assert_eq!(
-                    &two_d[NUM_PLANES_VALUES..NUM_PLANES_VALUES + INPUT_SIZE],
-                    base.as_slice(),
-                    "{ctx}: Flachteil vor dem Block veraendert"
-                );
-                assert_eq!(&two_d[NUM_PLANES_VALUES + INPUT_SIZE..], block.as_slice(), "{ctx}: 2D-Block");
-
-                // Der Schnitt, den `net.rs::build_inputs` fuer ein 936er-2D-Modell macht.
-                let (_, flat_part) = crate::net::split_planes_flat_batch_src(
-                    &[two_d.as_slice()],
-                    NUM_PLANES_VALUES,
-                    NUM_PLANES_VALUES,
-                    SUPPLY_DEMAND_INPUT_SIZE,
-                );
-                assert_eq!(&flat_part[INPUT_SIZE..], block.as_slice(), "{ctx}: Netz-Schnitt verfehlt den Block");
-
-                // Trainingspfad: der Export, den der Python-Zwilling anhaengt.
-                let via_json = supply_demand_values_from_json(&state_to_json(&s, true));
-                assert_eq!(via_json, block, "{ctx}: Export weicht vom Suchpfad ab");
-
-                for w in legacy_widths {
-                    assert_eq!(
-                        features_for_layout(crate::net::InputLayout::Flat(w), &s),
-                        base,
-                        "{ctx}: Altbreite {w} bekommt nicht mehr den Bestandspuffer"
-                    );
-                }
-            }
-        }
-    }
-
     /// Ast C (`chip_memory.rs`, PREREG_entity_search_generations.md par.4m),
-    /// "Knopf aus = bitgleich": jede bisherige Flach-Breite (888, 936, 1187,
-    /// 1235, flach und 2D) bekommt Wert fuer Wert den Puffer, den der Bauer
+    /// "Knopf aus = bitgleich": jede bisherige Flach-Breite (888, 1187,
+    /// flach und 2D) bekommt Wert fuer Wert den Puffer, den der Bauer
     /// VOR Ast C gebaut hat (hier unabhaengig von `flat_blocks` aus den
     /// Einzelbloecken zusammengesetzt). Und jede Chip-Breite W + 30 bekommt
     /// genau den Puffer von W plus den Chip-Block ganz hinten.
     #[test]
     fn flat_blocks_without_chip_memory_or_margin_booked_are_unchanged() {
         use crate::chip_memory::{chip_memory_values_direct, CHIP_MEMORY_VALUES};
-        use crate::pending_stage::{
-            pending_stage_values, EnvStage, PENDING_STAGE_ONLY_INPUT_SIZE,
-            PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
-        };
-        use crate::supply_demand::{supply_demand_values_direct, SUPPLY_DEMAND_INPUT_SIZE};
-        // (Breite, E4, Zwischenstufen-Block) laut Breitentabelle in pending_stage.rs.
-        let old_widths = [
-            (INPUT_SIZE, false, false),
-            (SUPPLY_DEMAND_INPUT_SIZE, true, false),
-            (PENDING_STAGE_ONLY_INPUT_SIZE, false, true),
-            (PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, true, true),
-        ];
+        use crate::pending_stage::{pending_stage_values, EnvStage, PENDING_STAGE_ONLY_INPUT_SIZE};
+        // (Breite, Zwischenstufen-Block) laut Breitentabelle in pending_stage.rs.
+        let old_widths = [(INPUT_SIZE, false), (PENDING_STAGE_ONLY_INPUT_SIZE, true)];
         let mut checked = 0usize;
         for seed in 0..3u64 {
             for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
                 let ctx = format!("seed={seed} step={i}");
                 let chips = chip_memory_values_direct(&s);
                 assert_eq!(chips.len(), CHIP_MEMORY_VALUES, "{ctx}: Chip-Blocklaenge");
-                for (w, sd, ps) in old_widths {
+                for (w, ps) in old_widths {
                     let mut tail = Vec::new();
-                    if sd {
-                        tail.extend(supply_demand_values_direct(&s));
-                    }
                     if ps {
                         tail.extend(pending_stage_values(&s, EnvStage::from_state(&s)));
                     }
@@ -4036,18 +3940,18 @@ mod tests {
                 }
             }
         }
-        assert!(checked > 100, "zu wenige Faelle: {checked}");
+        assert!(checked > 50, "zu wenige Faelle: {checked}");
 
         // Zusammengelegt aus flat_blocks_without_margin_booked_are_unchanged.
         // Offene Rundenabrechnung (`margin_booked.rs`, par.6c), "ohne Block
-        // bitgleich": jede Bestandsbreite (Basis, E4, Zwischenstufe, Chip-
+        // bitgleich": jede Bestandsbreite (Basis, Zwischenstufe, Chip-
         // Gedaechtnis, flach und 2D) bekommt denselben Puffer wie vor dem Einbau
         // (die Bestandsbreiten zaehlen hier dieselben Bloecke wie bisher; ihr
         // Inhalt ist durch den Teil oben festgenagelt), und jede Buchungs-Breite
         // W + 2 bekommt genau den Puffer von W plus die zwei Werte ganz hinten.
         {
             use crate::margin_booked::{margin_booked_values_direct, MARGIN_BOOKED_VALUES};
-            let widths = [888usize, 936, 1187, 1235, 918, 966, 1217, 1265];
+            let widths = [888usize, 1187, 918, 1217];
             let mut checked = 0usize;
             for seed in 0..3u64 {
                 for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
@@ -4537,18 +4441,12 @@ mod tests {
 
         // Zusammengelegt aus features_for_layout_solver_free_widths_match_legacy_minus_solver_values.
         // Dispatch ueber die Modell-Breite: Variante plus alle Bloecke hinten
-        // (E4, Chip-Gedaechtnis, Rundenabrechnung) = Bestandspuffer an derselben
+        // (Chip-Gedaechtnis, Rundenabrechnung) = Bestandspuffer an derselben
         // Layout-Breite minus die 92 Werte; flach und 2D.
         {
-            use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
             for seed in 0..3u64 {
                 for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
-                    for base in [
-                        INPUT_SIZE,
-                        SUPPLY_DEMAND_INPUT_SIZE,
-                        crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE,
-                        crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
-                    ] {
+                    for base in [INPUT_SIZE, crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE] {
                         for extra in [0usize, 30, 2, 32] {
                             let legacy_w = base + extra;
                             let free_w = solver_free_width_of(legacy_w);
@@ -4602,14 +4500,8 @@ mod tests {
     /// wird auf genau ihre Bestandsbreite abgebildet.
     #[test]
     fn solver_free_widths_are_disjoint_from_legacy_widths() {
-        use crate::pending_stage::{PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE};
-        use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
-        let bases = [
-            INPUT_SIZE,
-            SUPPLY_DEMAND_INPUT_SIZE,
-            PENDING_STAGE_ONLY_INPUT_SIZE,
-            PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
-        ];
+        use crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE;
+        let bases = [INPUT_SIZE, PENDING_STAGE_ONLY_INPUT_SIZE];
         let mut legacy = vec![LEN_BEFORE_SIGHT_APPENDIX, LEN_BEFORE_ORDERED_DESIGNS];
         for b in bases {
             for t in [0, 30] {

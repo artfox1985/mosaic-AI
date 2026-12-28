@@ -97,12 +97,9 @@ impl InputLayout {
 /// URSPRUENGLICH exakt `net_mcts::GUMBEL_TOP_M` (16) gespiegelt, weil das
 /// damals der EINZIGE Aufrufer mit N>2 war (`m_prime <= GUMBEL_TOP_M`).
 ///
-/// Angehoben auf **128** (Verschraenkungs-Auftrag "dann leg los",
-/// 2026-08-12, `net_batcher.rs`): der Sammel-Faden buendelt jetzt Zeilen
-/// VIELER GLEICHZEITIGER Suchen zu einem `eval_batch`-Aufruf, dessen
-/// Ober-Grenze nicht mehr an `GUMBEL_TOP_M` haengt, sondern an der
-/// tatsaechlich erreichbaren Fadenzahl. Begruendung fuer GENAU 128, nicht
-/// mehr, nicht weniger:
+/// Angehoben auf **128** (2026-08-12, damals fuer die inzwischen entfernte
+/// Verschraenkung mehrerer Suchen; die Ober-Grenze haengt seither nicht mehr
+/// an `GUMBEL_TOP_M`). Begruendung fuer GENAU 128, nicht mehr, nicht weniger:
 /// - `evaluations/interleave_batch_probe.json::verdict` nennt 128 explizit
 ///   als den Punkt, an dem die (separat zu bewertende) GPU-Gewinnzone
 ///   beginnt -- der natuerliche Ziel-Deckel fuer DIESEN Kanal.
@@ -126,11 +123,10 @@ impl InputLayout {
 ///
 /// ABSICHTLICH als eigene lokale Konstante dupliziert statt aus
 /// `net_mcts::GUMBEL_TOP_M` importiert (unveraendert bei 16): `net.rs` ist
-/// die tiefere Schicht (net_mcts.rs haengt von net.rs/net_batcher.rs ab,
+/// die tiefere Schicht (net_mcts.rs haengt von net.rs ab,
 /// nicht umgekehrt), ein Re-Import wuerde diese Schichtung umkehren. Jedes
 /// `net_mcts`-`m_prime` bleibt per Konstruktion `<= GUMBEL_TOP_M=16 <=
-/// EVAL_BATCH_MAX_N` -- unbetroffen von der Anhebung. `eval_batch`/der
-/// Sammel-Faden (`net_batcher.rs::configured_batch_max`) fallen fuer
+/// EVAL_BATCH_MAX_N` -- unbetroffen von der Anhebung. `eval_batch` faellt fuer
 /// N > `EVAL_BATCH_MAX_N` weiterhin auf einen klaren Fehler zurueck (kein
 /// stiller Bug).
 pub const EVAL_BATCH_MAX_N: usize = 128;
@@ -321,7 +317,7 @@ impl Net {
     /// Gesamtlaenge des `&[f32]`-Merkmalspuffers je Position, den
     /// `eval`/`eval_pair`/`eval_batch` erwarten (= `layout().flat_len()`,
     /// hier nur oeffentlich gemacht -- Aufrufer ausserhalb von `net.rs`
-    /// (`lib.rs`, `net_batcher.rs`-Tests) brauchen diese Groesse, ohne
+    /// (`lib.rs`) brauchen diese Groesse, ohne
     /// `InputLayout::flat_len` selbst oeffentlich machen zu muessen). Rein
     /// additiv, keine bestehende Aufrufstelle betroffen.
     pub fn input_size(&self) -> usize {
@@ -1449,23 +1445,9 @@ pub(crate) fn split_batch_n_or_empty_rows(flat: Vec<f32>, n: usize) -> Vec<Vec<f
 /// major mit Batch als führender Achse (Standard-ONNX-Layout). Reine
 /// Arithmetik ohne tract-Aufruf, daher direkt testbar (`tests::split_planes_flat_*`)
 /// -- von `Net::build_inputs` für den eigentlichen Tensor-Bau genutzt.
-// Nur noch von den Tests aufgerufen (Z. 1174/1182), und das mit Absicht:
-// diese Fassung ist die REFERENZ, gegen die `split_planes_flat_batch_src`
-// geprueft wird -- sie haelt den Befund vom 2026-08-25 fest (die
-// Modell-Laenge als Offset in den Puffer des BAUERS verschiebt den
-// Flat-Block, sobald der Bauer breiter wird). Wer sie loescht, loescht
-// die Gegenprobe.
-#[allow(dead_code)]
-pub(crate) fn split_planes_flat_batch(samples: &[&[f32]], planes_len: usize, flat_len: usize) -> (Vec<f32>, Vec<f32>) {
-    // Bedeutung UNVERAENDERT: Quell- und Zielbreite des Planes-Blocks sind
-    // gleich. Die Kompatibilitaets-Variante ist `..._src` und wird nur dort
-    // benutzt, wo ein echter Feature-Puffer auf ein Modell trifft.
-    split_planes_flat_batch_src(samples, planes_len, planes_len, flat_len)
-}
-
-/// Wie [`split_planes_flat_batch`], aber mit AUSDRUECKLICHER Quell-Laenge des
-/// Planes-Blocks -- die Laenge, die der FEATURE-BAUER erzeugt, nicht die, die
-/// das Modell erwartet.
+///
+/// Mit AUSDRUECKLICHER Quell-Laenge des Planes-Blocks: die Laenge, die der
+/// FEATURE-BAUER erzeugt, nicht die, die das Modell erwartet.
 ///
 /// **Warum das getrennt sein muss** (Befund 2026-08-25, vor dem Bau der
 /// Erreichbarkeits-Ebenen): die alte Fassung schnitt den Flat-Block mit
@@ -1605,7 +1587,7 @@ pub(crate) fn tract_named_outputs_for_test(path: &str, feats: &[&[f32]]) -> Trac
 /// Modellnamen HART verdrahtet, faellt beim naechsten Aufraeumen von
 /// `models/` aus -- genau das ist am 2026-08-28 passiert (Aufraeumen der
 /// flachen `models/alphazero_*.onnx`). Wer ein Netz nur als MECHANIK-
-/// Traeger braucht (Batcher, Wurzel-Batching, Paritaets-Fixture), nimmt
+/// Traeger braucht (Wurzel-Batching, Paritaets-Fixture), nimmt
 /// diesen Einstieg und wird damit automatisch mit-rotiert.
 ///
 /// Herkunft der Logik: aus `self_play.rs::tests::load_test_net_for_gating`
@@ -1701,13 +1683,13 @@ mod tests {
         let sample_a: Vec<f32> = vec![1.0, 2.0, 3.0, 100.0, 200.0];
         let sample_b: Vec<f32> = vec![4.0, 5.0, 6.0, 300.0, 400.0];
         let (planes_buf, flat_buf) =
-            split_planes_flat_batch(&[&sample_a, &sample_b], 3, 2);
+            split_planes_flat_batch_src(&[&sample_a, &sample_b], 3, 3, 2);
         assert_eq!(planes_buf, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
         assert_eq!(flat_buf, vec![100.0, 200.0, 300.0, 400.0]);
 
         // Einzelnes Sample: Roundtrip.
         let sample: Vec<f32> = (0..79).map(|i| i as f32).collect(); // 76 planes + 3 flat
-        let (planes_buf, flat_buf) = split_planes_flat_batch(&[&sample], 76, 3);
+        let (planes_buf, flat_buf) = split_planes_flat_batch_src(&[&sample], 76, 76, 3);
         assert_eq!(planes_buf.len(), 76);
         assert_eq!(flat_buf.len(), 3);
         assert_eq!(planes_buf, sample[..76].to_vec());

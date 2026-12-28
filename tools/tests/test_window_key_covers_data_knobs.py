@@ -48,18 +48,13 @@ DATA_KNOBS = {
     "_special_planes_off_key": "Ablation der Spezialfeld-Kanaele 77/78 (v29-b02)",
     "policy_carrier_set": "welche Dateien Policy tragen -- anderer Traegersatz, andere Ziele",
     "LEGACY_STRETCHED_PREFIXES": "entstauchte gegen native Bootstrap-Ziele",
-    "_final_margin_key": "Zusatzfeld final_margin (Endmarge) fuer den E2-Arm (v34)",
     "_margin_dist_key": "Zusatzfelder margin_eff_final/margin_now fuer Ast M (par.4j, M0)",
-    "_supply_demand_key": "Angebots-Bedarfs-Block (48 Flachwerte) fuer den E4-Arm (v34)",
     "_chip_memory_key": "Chip-Gedaechtnis (30 Flachwerte) fuer Ast C (par.4m)",
     "_pending_stage_key": "Zwischenstufen-Block (299 Flachwerte) fuer g4 (PREREG_entity_input_sight_gaps.md par.7a)",
     "_margin_booked_key": "offene Rundenabrechnung (2 Flachwerte, margin_now mit Buchung), par.6c",
     "_tiling_cell_policy_key": "S1 Netz-Tiling: Zell-Ziel, Zell-Maske und policy_weights 1 auf S0-Platzierungen",
     "_mask_dice_phase_value_key": "W-Wertmaske: Zusatzfeld value_weights, 0 auf dice_phase-Records (par.5d)",
-    "_bootstrap_trajectory_horizon_key": "Bootstrap-Quelle im WDL-Ziel aus der echten Trajektorie (v35 par.12a)",
     "_bootstrap_margin_scale_key": "Bootstrap-Quelle im WDL-Ziel aus der Endmarge, sigmoid(Marge/b) (v35 par.14)",
-    "_bootstrap_trajectory_suffix_key": "Mix mit dem Rollout (b13) bzw. Konfidenzgewicht (b15) im WDL-Ziel (v35 par.19.3/19.5)",
-    "_bootstrap_trajectory_lambda_key": "lambda-Mittel ueber den echten Pfad im WDL-Ziel, b11/b12 (v35 par.19.1/19.2)",
     "td_lambda_marker": "MOSAIC_TD_LAMBDA: Gewicht des TD-Blends (b14, v35 par.19.4); Wert steht zusaetzlich als TD_LAMBDA",
 }
 
@@ -69,18 +64,13 @@ DATA_KNOBS = {
 # Fenster-Schluessel taeuscht dabei einen frischen Datensatz vor.
 BOTH_KEYS = {
     "_special_planes_off_key": "Planes-Kanaele 77/78 stecken je Datei im Block",
-    "_final_margin_key": "final_margin steckt je Datei im Block (E2-Arm, v34)",
     "_margin_dist_key": "margin_eff_final/margin_now stecken je Datei im Block (Ast M, par.4j)",
-    "_supply_demand_key": "der Flachvektor steckt je Datei im Block (E4-Arm, v34)",
     "_chip_memory_key": "der Flachvektor steckt je Datei im Block (Ast C, par.4m)",
     "_pending_stage_key": "der Flachvektor steckt je Datei im Block (g4, par.7a)",
     "_margin_booked_key": "Flachvektor und margin_now stecken je Datei im Block (par.6c)",
     "_tiling_cell_policy_key": "policies, masks und policy_weights stecken je Datei im Block (S1, par.4i-b)",
     "_mask_dice_phase_value_key": "value_weights stecken je Datei im Block (Klasse W, par.5d)",
-    "_bootstrap_trajectory_horizon_key": "values_wdl stecken je Datei im Block (v35 par.12a)",
     "_bootstrap_margin_scale_key": "values_wdl stecken je Datei im Block (v35 par.14)",
-    "_bootstrap_trajectory_suffix_key": "values_wdl stecken je Datei im Block (v35 par.19.3/19.5)",
-    "_bootstrap_trajectory_lambda_key": "values_wdl stecken je Datei im Block (v35 par.19.1/19.2)",
     "td_lambda_marker": "values, points_forecast und values_wdl stecken je Datei im Block (v35 par.19.4)",
 }
 
@@ -89,7 +79,6 @@ NOT_IN_KEY = {
     "MOSAIC_RETURN_ORDER_MODE": "Such-/GUI-Knopf; veraendert Zuege, nicht die Kodierung",
     "MOSAIC_TAU_TIEBREAK_Q": "Erzeugungsknopf (par.5e1); veraendert die gespielten Zuege, nicht "
                              "die Kodierung oder die Ziele eines Records",
-    "moon_loss_weight": "GEWICHT im Loss, kein Datenfeld -- b05 laeuft bewusst auf b03s Monolith",
 }
 
 

@@ -31,7 +31,6 @@ import torch
 import torch.nn as nn
 
 ROW_INFO_CHANNELS = 16                      # je Spieler 8
-PER_PLAYER_CHANNELS = ROW_INFO_CHANNELS // 2
 N_ROWS = 6                                  # Musterreihen = Brettzeilen
 ROW_STRIDE = 6                              # Fuellstand + 5 Farben je Reihe im Flachvektor
 ROW_OFFSET_IN_BLOCK = 3                     # score, estimated_score, marker

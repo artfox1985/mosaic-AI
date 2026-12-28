@@ -42,26 +42,24 @@
 //! # Additivitaet
 //!
 //! Kein Teil des 888er-Basisvertrags (`features::INPUT_SIZE`, Vertragshash
-//! unveraendert), keine Planes-Kanaele. Wie E4 und der Zwischenstufen-Block
+//! unveraendert), keine Planes-Kanaele. Wie beim Zwischenstufen-Block
 //! entscheidet die ENGINE an der Flach-Breite des geladenen Modells, nicht an
 //! einem Knopf ([`chip_memory_wanted`], `pending_stage::flat_blocks`). Der
 //! Knopf `MOSAIC_CHIP_MEMORY_FEATURES` wirkt nur in Python (Cache-Bau,
-//! Training, `config.INPUT_SIZE`), Muster `MOSAIC_SUPPLY_DEMAND_FEATURES`.
-//! Der Block haengt GANZ HINTEN, hinter Basis, E4 und Zwischenstufen-Block:
+//! Training, `config.INPUT_SIZE`).
+//! Der Block haengt GANZ HINTEN, hinter Basis und Zwischenstufen-Block:
 //!
 //! | Flach-Breite | Inhalt |
 //! |---|---|
 //! | 888 + 30 = 918 | Basis + dieser Block |
-//! | 936 + 30 = 966 | Basis + E4 + dieser Block |
 //! | 1187 + 30 = 1217 | Basis + Zwischenstufen-Block + dieser Block |
-//! | 1235 + 30 = 1265 | Basis + E4 + Zwischenstufen-Block + dieser Block |
 //!
-//! Jede bisherige Breite (888, 936, 1187, 1235) bekommt Wert fuer Wert
+//! Jede bisherige Breite (888, 1187) bekommt Wert fuer Wert
 //! denselben Puffer wie vorher, und der Block wird fuer sie nicht gerechnet
 //! (Test `features::tests::flat_blocks_without_chip_memory_or_margin_booked_are_unchanged`).
 //!
 //! Nachtrag par.6c: hinter diesem Block kann noch die offene Rundenabrechnung
-//! stehen (2 Werte, `margin_booked.rs`, Breiten 920/968/1219/1267); erkannt wird
+//! stehen (2 Werte, `margin_booked.rs`, Breiten 920/1219); erkannt wird
 //! sie VOR diesem Block (`pending_stage::flat_blocks`).
 //!
 //! # Record-Pfad
@@ -88,17 +86,15 @@ pub const HIDDEN_KINDS_OFFSET: usize = 0;
 /// Erste Stelle des Blocks "ausgegeben, beide Spieler" (Index 15).
 pub const SPENT_KINDS_OFFSET: usize = BONUS_CHIP_KINDS;
 
-/// Die vier Flach-Breiten mit diesem Block (Tabelle im Modulkopf).
-pub const CHIP_MEMORY_WIDTHS: [usize; 4] = [
+/// Die zwei Flach-Breiten mit diesem Block (Tabelle im Modulkopf).
+pub const CHIP_MEMORY_WIDTHS: [usize; 2] = [
     INPUT_SIZE + CHIP_MEMORY_VALUES,
-    crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE + CHIP_MEMORY_VALUES,
     crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE + CHIP_MEMORY_VALUES,
-    crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE + CHIP_MEMORY_VALUES,
 ];
 
 const _: () = assert!(CHIP_MEMORY_VALUES == 30, "Layout im Modulkopf nachziehen");
 
-/// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den vier
+/// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den zwei
 /// exakten Breiten aus [`CHIP_MEMORY_WIDTHS`] (kein `>=`: ein angeschnittener
 /// Block waere eine erfundene Sicht).
 pub fn chip_memory_wanted(flat_width: usize) -> bool {
@@ -252,8 +248,8 @@ mod tests {
     #[test]
     fn widths_and_layout() {
         assert_eq!(CHIP_MEMORY_VALUES, 30);
-        assert_eq!(CHIP_MEMORY_WIDTHS, [918, 966, 1217, 1265]);
-        for w in [888usize, 936, 1187, 1235, 884, 917, 919] {
+        assert_eq!(CHIP_MEMORY_WIDTHS, [918, 1217]);
+        for w in [888usize, 1187, 884, 917, 919] {
             assert!(!chip_memory_wanted(w), "Breite {w}");
         }
         let full = full_pool_kind_counts();

@@ -1227,3 +1227,9 @@ die Entity-Linie ueber PPO (`PREREG_ppo_entity_training.md` par.4, Mass in P1 pa
 ## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
 
 tract 0.23 ist gemergt: `engine/Cargo.toml` fuehrt `tract-onnx = "=0.23.10"` (Entscheid und Merge 2026-11-30, `PREREG_entity_search_generations.md` par.5, par.10.11). Die Aussagen "tract 0.23 nur auf Branch" und "auf main (tract 0.21)" (par.7b Folge, par.9) sind damit ueberholt.
+
+## Rueckbau 2026-12-28
+
+Entfernt: der Python-Zwilling des Merkmalsbauers samt `engine/examples/planes_parity.rs` (Merkmale kommen nur
+noch aus Rust, `MOSAIC_FEATURES_FROM_RUST` nur noch leer oder `1`) und der E4-Block (`supply_demand`). Die
+Planes-Paritaetspruefung Python gegen Rust ist damit nicht mehr fahrbar.

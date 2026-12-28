@@ -12,7 +12,7 @@ use rand::SeedableRng;
 use serde_json::{json, Value};
 
 use crate::game::{apply_start_placement, drafting_actions, Game, TilingMove};
-use crate::mcts::{dynamic_sims, search_log_header, search_log_text, search_move_json, search_with_tree, SearchMove};
+use crate::mcts::{dynamic_sims, search_log_header, search_move_json, search_with_tree, SearchMove};
 use crate::moves::{Action, DrawFromStackMove, Move, PlaceAction, PlaceDomeTileMove, TakeAction, TakeBonusChipMove, TakeSource};
 use crate::net::Net;
 use crate::net_mcts;
@@ -211,14 +211,6 @@ impl PyGame {
             .map_err(|e| PyValueError::new_err(format!("Spec konnte nicht geladen werden: {e}")))?;
         self.search_config = cfg;
         Ok(())
-    }
-
-    /// Setzt die Suchkonfiguration auf die Umgebungswerte zurueck (Stufe
-    /// "Frei" bzw. Partiestart ohne Stufe). Gegenstueck zu
-    /// [`PyGame::load_search_spec`]; ohne diesen Weg bliebe eine einmal
-    /// geladene Stufen-Spec fuer die Lebensdauer der Partie kleben.
-    fn reset_search_spec(&mut self) {
-        self.search_config = net_mcts::SearchConfig::from_env();
     }
 
     /// Was die Suche gerade benutzt -- fuer den Log-Kopf der Partie und fuer
@@ -934,20 +926,6 @@ impl PyGame {
             None,
         );
         analysis.to_string()
-    }
-
-    /// Vollständiger MCTS-Schleifen-Trace (Selection/Expansion/Bewertung/Backprop
-    /// je Simulation) als Text — für /api/ai/debug_log. Volle dynamische Sim-Zahl
-    /// (`simulations` = Basis). Wendet KEINEN Zug an; nur in der Drafting-Phase.
-    #[pyo3(signature = (simulations=300))]
-    fn ai_debug_log(&self, simulations: u32) -> String {
-        if self.game.state.phase != Phase::Drafting {
-            return "(Zustand nicht in der Drafting-Phase — kein MCTS-Log)".to_string();
-        }
-        let n = drafting_actions(&self.game.state).len();
-        let sims = dynamic_sims(simulations, n);
-        let mut rng = self.debug_rng();
-        search_log_text(&self.game.state, sims, AI_C, &mut rng)
     }
 
     /// Platziert die Startkachel der KI per einfacher Farb-Häufigkeits-Heuristik
@@ -1788,7 +1766,6 @@ mod tests {
             // Nur in `probed`: Debug-Aufrufe zwischenschalten — wie ein
             // Nutzer, der während der Partie den KI-Debugger öffnet.
             let _ = probed.ai_debug_json(20);
-            let _ = probed.ai_debug_log(20);
 
             let r1 = plain.ai_step_json(20, false).unwrap();
             let r2 = probed.ai_step_json(20, false).unwrap();

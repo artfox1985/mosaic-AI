@@ -140,17 +140,17 @@ mod tests {
         // --- frueher eigener Test `existing_widths_are_untouched_and_new_widths_unique` ---
         {
             let known: Vec<usize> = (0..4000).filter(|&w| is_known_width(w)).collect();
-            assert!(known.contains(&888) && known.contains(&936) && known.contains(&918) && known.contains(&796));
+            assert!(known.contains(&888) && known.contains(&918) && known.contains(&796));
             for &w in &known {
                 assert_eq!(chip_stage_base_width(w), None, "Bestandsbreite {w}");
                 // Die Breite mit Block darf keine Bestandsbreite sein (sonst verdeckt).
                 assert!(!known.contains(&(w + CHIP_STAGE_VALUES)), "{w} + 36 ist selbst eine Bestandsbreite");
             }
-            for (base, w) in [(888usize, 924usize), (936, 972), (918, 954), (966, 1002), (796, 832), (844, 880)] {
+            for (base, w) in [(888usize, 924usize), (918, 954), (796, 832)] {
                 assert_eq!(chip_stage_base_width(w), Some(base), "{w}");
             }
             // Mit offener Rundenabrechnung (890 + 36, 920 + 36, ...): nicht erkannt.
-            for b in [890usize, 938, 920, 968, 798, 846, 828, 876] {
+            for b in [890usize, 920, 798, 828] {
                 assert_eq!(chip_stage_base_width(b + CHIP_STAGE_VALUES), None, "{b}");
             }
             assert_eq!(chip_stage_base_width(10), None);
@@ -206,11 +206,11 @@ mod tests {
         assert_eq!(with.len(), 924);
         assert_eq!(&with[..888], &base[..], "Basis Wert fuer Wert gleich");
         assert_eq!(&with[888..], &chip_stage_values(&s, None)[..]);
-        // E4 darunter: 936 + 36.
-        let e4 = crate::features::features_for_layout(Flat(936), &s);
-        let e4s = crate::features::features_for_layout(Flat(972), &s);
-        assert_eq!(&e4s[..936], &e4[..]);
-        assert_eq!(&e4s[936..], &chip_stage_values(&s, None)[..]);
+        // Chip-Gedaechtnis darunter: 918 + 36.
+        let mem = crate::features::features_for_layout(Flat(918), &s);
+        let mem_s = crate::features::features_for_layout(Flat(954), &s);
+        assert_eq!(&mem_s[..918], &mem[..]);
+        assert_eq!(&mem_s[918..], &chip_stage_values(&s, None)[..]);
         // Mit Stufe.
         let st = crate::features::features_for_layout_with_chip_stage(
             Flat(924), &s, Some(ChipStageView { pi: 1, row: 2, taken: &[2] }));

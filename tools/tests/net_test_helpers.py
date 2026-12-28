@@ -65,7 +65,6 @@ class EpochRun:
         import train
         return train.LossSetup(
             exclude_round5=False, value_weight=0.0, points_weight=points_weight,
-            moon_loss_weight=1.0,
             mse_loss=torch.nn.MSELoss(), margin_dist=(self.K_MIN, self.K_MAX, True))
 
     def _run(self, setup, opt_cls=torch.optim.Adam, lr=1e-3):

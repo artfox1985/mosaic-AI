@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "engine" / "py"))
 sys.path.insert(0, str(REPO))
 
 KNOB = "MOSAIC_NO_SOLVER_INPUTS"
-OTHER_KNOBS = ("MOSAIC_SUPPLY_DEMAND_FEATURES", "MOSAIC_CHIP_MEMORY_FEATURES", "MOSAIC_MARGIN_NOW_BOOKED")
+OTHER_KNOBS = ("MOSAIC_CHIP_MEMORY_FEATURES", "MOSAIC_MARGIN_NOW_BOOKED")
 PRELUDE = (
     "import sys, json\n"
     f"sys.path.insert(0, {str(REPO / 'engine' / 'py')!r})\n"
@@ -66,10 +66,10 @@ class ConfigWidths(unittest.TestCase):
         with self.subTest(case="with_knob_width_is_smaller_by_the_removed_values"):
             self.assertEqual(run_py(self.CODE, **{KNOB: "1"}), [796, 888, True, 139, 88])
         with self.subTest(case="with_all_other_blocks"):
-            env = {KNOB: "1", "MOSAIC_SUPPLY_DEMAND_FEATURES": "1", "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+            env = {KNOB: "1", "MOSAIC_CHIP_MEMORY_FEATURES": "1",
                    "MOSAIC_MARGIN_NOW_BOOKED": "1"}
             got = run_py(self.CODE, **env)
-            self.assertEqual(got[:3], [876, 968, True])  # 888 + 48 + 30 + 2 = 968, minus 92
+            self.assertEqual(got[:3], [828, 920, True])  # 888 + 30 + 2 = 920, minus 92
 
     def test_widths_mirror_rust(self):
         import re
@@ -111,7 +111,7 @@ class EncoderTwin(unittest.TestCase):
                 self.assertEqual([x for j, x in enumerate(a) if j not in drop], b, f"Zustand {i}")
         with self.subTest(case="with_pending_stage_block_1187_minus_92"):
             # Seit 2026-12-22: der Zwischenstufen-Block (299) ist mit der Variante kombinierbar.
-            env = {"MOSAIC_PENDING_STAGE_FEATURES": "1", "MOSAIC_FEATURES_FROM_RUST": "1"}
+            env = {"MOSAIC_PENDING_STAGE_FEATURES": "1"}
             full = run_py(self.CODE, **env)
             free = run_py(self.CODE, **env, **{KNOB: "1"})
             self.assertEqual(len(full), len(free))
@@ -212,19 +212,19 @@ class ModelWidthReaders(unittest.TestCase):
     def test_width_tables(self):
         import neural_net as nn
         import margin_booked_features as mbf
-        free = [796, 844, 826, 874, 798, 846, 828, 876]
-        legacy = [888, 936, 918, 966, 890, 938, 920, 968, 1187, 1235, 1217, 1265, 1189, 1237, 1219, 1267]
+        free = [796, 826, 798, 828]
+        legacy = [888, 918, 890, 920, 1187, 1217, 1189, 1219]
         for w in free:
             self.assertTrue(nn.is_solver_free_width(w), w)
         for w in legacy + [794, 884, 755]:
             self.assertFalse(nn.is_solver_free_width(w), w)
-        self.assertEqual(tuple(mbf.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1189, 1237, 1219, 1267))
-        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876, 1097, 1145, 1127, 1175))
+        self.assertEqual(tuple(mbf.MARGIN_BOOKED_WIDTHS), (890, 920, 1189, 1219))
+        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 828, 1097, 1127))
         self.assertEqual(mbf._SOLVER_INPUT_VALUES, 92)
-        for w in (798, 846, 828, 876, 890, 968):
+        for w in (798, 828, 1127, 890, 1219):
             self.assertTrue(mbf.is_margin_booked_width(w), w)
             self.assertEqual(mbf.width_without_margin_booked(w), w - 2)
-        for w in (796, 888, 844, 936):
+        for w in (796, 888, 826, 1217):
             self.assertFalse(mbf.is_margin_booked_width(w), w)
 
     def test_margin_now_reads_the_opponent_score_one_slot_earlier_on_free_widths(self):
@@ -255,13 +255,13 @@ class CropGuard(unittest.TestCase):
         chk = nn._check_flat_crop_keeps_blocks
         chk(796, 796)
         chk(888, 888)
-        chk(876, 844)   # innerhalb der Variante
-        chk(876, 796)
-        for delivered, model in ((888, 796), (796, 888), (876, 794), (968, 876), (876, 936), (796, 755)):
+        chk(828, 826)   # innerhalb der Variante
+        chk(828, 796)
+        for delivered, model in ((888, 796), (796, 888), (828, 794), (920, 828), (828, 918), (796, 755)):
             with self.subTest(delivered=delivered, model=model):
                 with self.assertRaises(RuntimeError):
                     chk(delivered, model)
-        chk(936, 888)   # Bestand unveraendert
+        chk(918, 888)   # Bestand unveraendert
         chk(888, 794)   # Bestand unveraendert (Alt-Modell)
 
 

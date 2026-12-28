@@ -60,13 +60,9 @@ def init_field_slots(ds):
     ds._planes_eager_tensor = None
     ds._planes_dataset_name = None  # 'planes' oder 'planes_packed' (RAM-Optimierung v21)
     ds.bitpacked = False  # True, sobald masks/planes gepackt geladen/gebaut werden (unten)
-    # E2-Arm (`file_cache_key._final_margin_key`): rohe Endmarge je Zustand,
-    # NaN = unbekannt. None = Feld nicht aktiv; dann bleibt die Tupel-FORM
-    # von `__getitem__`/`get_batch` exakt die bisherige.
-    ds.final_margin = None
     # Ast M (`file_cache_key._margin_dist_key`): effektive Endmargin M* und
     # verbuchte Margin m_now je Zustand. None = nicht aktiv; Tupel-Form dann
-    # unveraendert (Muster `final_margin`).
+    # unveraendert.
     ds.margin_eff_final = None
     ds.margin_now = None
     # M1b (PREREG_entity_value_target.md par.4j): (lambda, p_root) je Zeile [N, 2],
@@ -84,13 +80,12 @@ def init_field_slots(ds):
     # Tupel-Form unveraendert.
     ds.margin_form_teacher_ref = None
     # par.5d: Wertmaske der Wuerfelphase. None = Feld nicht aktiv; dann
-    # bleiben Tupel-Form und Block-Inhalt exakt die bisherigen (Muster
-    # `final_margin`).
+    # bleiben Tupel-Form und Block-Inhalt exakt die bisherigen.
     ds.value_weights = None
-    # par.12a: Zaehlung der Bootstrap-Quellen je Runde ({runde: [spaeterer
-    # Record, Ausgang, ohne bootstrap_value]}); nur gesetzt, wenn dieser
-    # Aufruf mit MOSAIC_BOOTSTRAP_SOURCE=trajectory tatsaechlich BAUT.
-    ds.trajectory_bootstrap_counts = None
+    # par.14: Zaehlung der Bootstrap-Quellen je Runde ({runde: [Marge,
+    # Ausgang, ohne bootstrap_value]}); nur gesetzt, wenn dieser
+    # Aufruf mit MOSAIC_BOOTSTRAP_SOURCE=margin tatsaechlich BAUT.
+    ds.margin_bootstrap_counts = None
 
 
 def resolve_cache_path(data_dir, cache_key, wk, files, *, cache_path_override, cache_file):
@@ -236,19 +231,12 @@ def _read(hf, name):
     return torch.from_numpy(hf[name][:])
 
 
-def _load_knob_fields(ds, hf, cache_path_h5, *, final_margin_active, margin_dist_active,
+def _load_knob_fields(ds, hf, cache_path_h5, *, margin_dist_active,
                       value_weights_active):
     """Knopf-Felder: nur bei gesetztem Knopf gelesen. Fehlt das Feld trotz
     Knopf, ist der Schluessel falsch gebildet worden -- harter Abbruch statt
     eines stillen Laufs ohne das Feld."""
     # E2-Arm.
-    if final_margin_active:
-        if 'final_margin' not in hf:
-            raise RuntimeError(
-                f"HDF5-Cache {cache_path_h5}: MOSAIC_CACHE_FINAL_MARGIN=1, aber kein "
-                f"Feld 'final_margin' -- der Cache wurde ohne den Knopf gebaut. "
-                f"Bloecke und Monolith mit gesetztem Knopf neu bauen.")
-        ds.final_margin = torch.from_numpy(hf['final_margin'][:])
     # Ast M: gleiche Regel wie E2 darueber.
     if margin_dist_active:
         if 'margin_eff_final' not in hf or 'margin_now' not in hf:
@@ -268,7 +256,7 @@ def _load_knob_fields(ds, hf, cache_path_h5, *, final_margin_active, margin_dist
         ds.value_weights = torch.from_numpy(hf['value_weights'][:])
 
 
-def load_window_cache(ds, cache_path_h5, *, final_margin_active, margin_dist_active,
+def load_window_cache(ds, cache_path_h5, *, margin_dist_active,
                       value_weights_active):
     """Liest den HDF5-Cache in die Tensor-Attribute von `ds` (states, policies,
     values, masks, ..., je nach Knopf die Zusatzfelder) und setzt
@@ -303,7 +291,6 @@ def load_window_cache(ds, cache_path_h5, *, final_margin_active, margin_dist_act
                 for name, value in fallback(ds).items():
                     setattr(ds, name, value)
         _load_knob_fields(ds, hf, cache_path_h5,
-                          final_margin_active=final_margin_active,
                           margin_dist_active=margin_dist_active,
                           value_weights_active=value_weights_active)
         if ds.encoder == "2d":
@@ -348,7 +335,6 @@ _CORE_FIELDS = (
 # einer Gruppe entstehen immer gemeinsam). Reihenfolge = Erstellungsreihenfolge,
 # `planes` kommt danach (eigener Name, eigenes Attribut).
 _OPTIONAL_GROUPS = (
-    ("final_margin",),
     ("margin_eff_final", "margin_now"),
     ("value_weights",),
 )

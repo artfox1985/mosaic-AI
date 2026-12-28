@@ -380,21 +380,13 @@ mod tests {
     /// angehaengten Bloecken, flach und 2D, mit und ohne Loeser-Werte.
     #[test]
     fn formula_2_diff_set_holds_at_every_width() {
-        let bases = [INPUT_SIZE, crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE];
         let mut widths: Vec<usize> = Vec::new();
-        for b in bases {
-            for extra in [0usize, 30, 2, 32, 36] {
-                widths.push(b + extra);
-            }
+        for extra in [0usize, 30, 2, 32, 36] {
+            widths.push(INPUT_SIZE + extra);
         }
-        // Zwischenstufen-Breiten (1187, 1235) mit Chip-Gedaechtnis und Buchung.
-        for b in [
-            crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE,
-            crate::pending_stage::PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
-        ] {
-            for extra in [0usize, 30, 2, 32] {
-                widths.push(b + extra);
-            }
+        // Zwischenstufen-Breite (1187) mit Chip-Gedaechtnis und Buchung.
+        for extra in [0usize, 30, 2, 32] {
+            widths.push(crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE + extra);
         }
         let legacy_widths = widths.clone();
         for w in legacy_widths {

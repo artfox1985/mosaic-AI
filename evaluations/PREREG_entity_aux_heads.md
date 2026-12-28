@@ -243,3 +243,9 @@ Rueckbau (CLAUDE.md, "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): in den 
 (`--points-weight` ist Bestand). Rezeptklasse b21, `-Cell b21`, `-SourceCell b21`, Stufenname in
 `g3_b09_stage2_rule.py` und die beiden Ketten `entity_g3_b21.ps1` / `entity_g3_b23_arena.ps1` BLEIBEN als Bauform
 dieses Belegs (Wiederholbarkeit); Netze g3-b21sN / g3-b23sN bleiben bis zum naechsten Generationswechsel.
+
+## Rueckbau 2026-12-28
+
+Entfernt: die Kendall-Gewichtung (`--loss-weighting`, `engine/py/loss_weighting.py`). Arme und Vorschlaege
+dieser Datei, die gelernte Hilfskopf-Gewichte brauchen, sind aus dem Baum nicht mehr fahrbar; die feste
+Gewichtung (bisheriger Default) ist die einzige. Die Koepfe selbst bleiben.

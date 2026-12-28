@@ -110,7 +110,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20269300)
     ap.add_argument("--native", action="store_true", help="MOSAIC_ENTITY_NATIVE=1")
     ap.add_argument("--out-dir", default="evaluations/artifacts")
-    # Zusaetzliche Umgebung KEY=WERT (z.B. MOSAIC_INTERLEAVE_ENABLED=1), mehrfach.
+    # Zusaetzliche Umgebung KEY=WERT (z.B. MOSAIC_FEATURE_FORMULA=2), mehrfach.
     ap.add_argument("--env", action="append", default=[])
     # Rohe Records (JSON-Zeilen) fuer Zugidentitaets-Vergleiche vorher/nachher.
     ap.add_argument("--dump-records", default="")

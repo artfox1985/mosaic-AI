@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Engine 2.0.1 (patch): same game, same network contract, same moves; less code.
+
+- Removed the batched-inference interleaving of several search threads (`MOSAIC_INTERLEAVE_*`) and engine bindings
+  without callers.
+- Removed two measured and rejected input experiments: the supply/demand block and the `final_margin` cache field.
+- Removed the Python twin of the feature builder; features always come from the engine. Runs that did not set
+  `MOSAIC_FEATURES_FROM_RUST=1` get new cache names.
+- Removed the trajectory bootstrap, the Kendall loss weighting, the moon head and the margin-form switches of
+  `train.py` that the champion recipe does not use, and `self_play.py --depth`. Removed options and environment names
+  are rejected with a message (`engine/py/retired_towers.py`).
+
 ## v2.0-alpha-g4 (2026-12-28) -- champion `g4-b20s2` ("Sumsi"), engine 2.0.0
 
 Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"): the game itself changed since

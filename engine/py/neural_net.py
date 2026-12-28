@@ -22,13 +22,10 @@ from torch.utils.data import Dataset
 # Re-Export, damit Aufrufer weiter `neural_net.per_file_cache_key` sehen.
 from file_cache_key import per_file_cache_key  # noqa: F401
 from file_cache_key import td_lambda_from_env as _td_lambda_from_env
-# E4-Arm: gemeinsame Schaltstelle fuer beide Bauer (Rust und Zwilling), damit sie
-# nicht auseinanderlaufen. Die Regel selbst steckt in engine/src/supply_demand.rs.
-from supply_demand_features import append_supply_demand
-# g4 (PREREG_entity_input_sight_gaps.md par.7a): Zwischenstufen-Block, 299 Werte, hinter Basis und E4,
+# g4 (PREREG_entity_input_sight_gaps.md par.7a): Zwischenstufen-Block, 299 Werte, hinter der Basis,
 # VOR dem Chip-Gedaechtnis (Reihenfolge `pending_stage::flat_blocks`). Regel in engine/src/pending_stage.rs.
 from pending_stage_features import append_pending_stage, width_without_pending_stage, PENDING_STAGE_VALUES
-# Ast C (par.4m): Chip-Gedaechtnis, direkt nach E4 bzw. dem Zwischenstufen-Block (Reihenfolge der
+# Ast C (par.4m): Chip-Gedaechtnis, direkt nach der Basis bzw. dem Zwischenstufen-Block (Reihenfolge der
 # Engine, features.rs). Regel in engine/src/chip_memory.rs.
 from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
 # Offene Rundenabrechnung (par.6c): 2 Werte GANZ HINTEN, hinter dem Chip-Gedaechtnis.
@@ -41,116 +38,39 @@ from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTH
 from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
 from retired_towers import retired_towers_checkpoint_error  # E3 (2026-12-20): Tuerme-Netz zurueckgebaut
 from line_parts import fold_line_parts_state  # g4-b19: Linien-Teile beim Laden in den Bestandskopf falten
-from feature_formula import check_python_twin_allowed, formula_kwargs  # Formel 2 (par.4i-h-11)
+from feature_formula import formula_kwargs  # Formel 2 (par.4i-h-11)
 from config import (INPUT_SIZE, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES, NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_OPP_SCORE_INDEX_LEGACY,
                     FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K,
                     FLAT_ROUND_INDEX, FLAT_ROUND_SCALE, MARGIN_ROUND_BLOCKS)
 
 
-def _special_planes_off() -> bool:
-    """Ablations-Schalter der Spezialfeld-Kanaele 77/78 (v29-b02).
-
-    Spiegelbild von `engine/src/features.rs::special_planes_off`. Wird bei
-    JEDEM Aufruf gelesen (nicht gecacht): der Cache-Bau startet Arbeiter als
-    frische Prozesse, und ein gecachter Wert aus dem Elternprozess koennte je
-    nach Startreihenfolge falsch sein. Der Schalter steht ausserdem IM
-    Cache-Schluessel (`file_cache_key.py`), damit Bloecke mit und ohne
-    Kanaele sich nicht gegenseitig ueberschreiben -- ohne das haette b02
-    stillschweigend denselben Eingang wie b01.
-    """
-    import os
-    v = os.environ.get("MOSAIC_SPECIAL_PLANES_OFF", "")
-    return bool(v) and v != "0"
-
 COLOR_MAP = {"blau": 0, "gelb": 1, "rot": 2, "schwarz": 3, "türkis": 4, None: -1, "special": 5}
-PHASE_MAP = {"drafting": 0, "tiling": 1, "end": 2, "final": 3}
-
-# Platzierte-Farbe-ID je Dome-Feld: 0=leer, 1-5=Farbe, 6=Special.
-FILLED_ID_MAP = {None: 0, "blau": 1, "gelb": 2, "rot": 3, "schwarz": 4, "türkis": 5, "special": 6}
-# Normalisierung der aktuellen Punkte je der 8 Wertungsplatten (grobe Skalen).
-SCORE_NORM = [18.0, 42.0, 20.0, 12.0, 20.0, 22.0, 12.0, 24.0]
-
-# Normierung des Kuppelstapel-Wissens (Abschnitt 15). Spiegel von
-# `dome.rs::NUM_DOME_TILE_DESIGNS` (18 Platten insgesamt) und
-# `dome.rs::NUM_SPECIAL_DOME_TILES` (9 Spezial, 9 Wild); dort steht ein Test,
-# der die Zahlen gegen den Katalog haelt.
-DOME_TILE_COUNT = 18.0
-DOME_SPECIAL_TILE_COUNT = 9.0
-
-# Normierung des Sicht-Anbaus (Abschnitt 16, Sicht-Arm v29-b03). Spiegel von
-# `features.rs::SIGHT_*`; die Zahlen stehen in
-# `PREREG_stack_top_feature.md` par.15 Nachtrag 02:35.
-# Die sechs Phasen des Spiels (`state.rs::Phase`), in genau dieser Reihenfolge.
-PHASE_ORDER = ("start_placement", "drafting", "tiling", "scoring", "end", "final")
-# Vektorlaenge MIT Abschnitt 16 (= `features.rs::INPUT_SIZE`, sobald das Wheel
-# von Abschnitt 16 installiert ist). Spiegel von `features.rs::SIGHT_VALUES`:
-# 755 + 39.
+# Die Merkmale baut ausschliesslich Rust (`features.rs`); hier stehen nur die Breiten, aus denen
+# `SOLVER_INPUT_INDICES` folgt. Vektorlaenge MIT Abschnitt 16 (Sicht-Anbau, `features.rs::SIGHT_VALUES`).
 LEN_WITH_SIGHT_APPENDIX = 794
-# Vektorlaenge MIT Abschnitt 17 (Tiling-Projektion, Variante C, Arm v29-b07;
-# = `features.rs::INPUT_SIZE`, sobald das Wheel von Abschnitt 17 installiert
-# ist). 794 + 90, mit `TILING_PROJECTION_VALUES` = 2 x (36 Zellen + 9 Slots) --
-# Spiegel von `features.rs::TILING_PROJECTION_VALUES`
-# (PREREG_round_transition_search_sampling.md par.18).
+# Abschnitt 17 (Tiling-Projektion): 2 x (36 Zellen + 9 Slots), Spiegel von
+# `features.rs::TILING_PROJECTION_VALUES`.
 TILING_PROJECTION_VALUES = 2 * (36 + 9)
 LEN_WITH_TILING_PROJECTION = LEN_WITH_SIGHT_APPENDIX + TILING_PROJECTION_VALUES
-# Vektorlaenge MIT Abschnitt 18 (geordnete eigene Designs, R2/Merkmal P.16;
-# PREREG_dome_return_order.md par.12.6). 884 + 4, Spiegel von
-# `features.rs::ORDERED_DESIGN_VALUES` (= DOME_POOL_TOP_TYPES, dieselben vier
-# Positionen wie die Typfolge aus Abschnitt 15).
-ORDERED_DESIGN_VALUES = 4
-LEN_WITH_ORDERED_DESIGNS = LEN_WITH_TILING_PROJECTION + ORDERED_DESIGN_VALUES
-# Normierung der Design-Nummer in Abschnitt 18: `tile_id / 17` (Prereg
-# wortgleich; 17 = groesste tile_id bei 18 Designs). Spiegel von
-# `features.rs::ORDERED_DESIGN_NORM`.
-ORDERED_DESIGN_NORM = 17.0
-# Hoechststand einer Farbe im Turm (`tower.rs`); die Prereg normiert /13.
-TOWER_COLOR_NORM = 13.0
-# Obergrenze fuer den BESTAND gehaltener Bonuschips: `BONUS_CHIPS_PER_ROUND`
-# (2, board.rs:240) mal fuenf Runden. Eingesetzte Chips werden entfernt
-# (round_end.rs:649), das Feld zaehlt also den Bestand, nicht alle je
-# erhaltenen. Die Prereg par.15 hatte /4 angesetzt; unbelegt und am
-# 2026-09-13 korrigiert. Spiegel von `features.rs::SIGHT_BONUS_CHIP_NORM`.
-BONUS_CHIP_NORM = 10.0
-# Zahl der Musterreihen (`tiled_max_row` laeuft -1..5, normiert (x+1)/6).
-PATTERN_LINE_COUNT = 6.0
-# Obergrenze fuer die Zahl eigener Bloecke im Kuppelstapel (Prereg: /6).
-OWN_BLOCK_COUNT_NORM = 6.0
-# Zahl der einzeln kodierten Positionen des obersten eigenen Blocks
-# (= `features.rs::DOME_POOL_TOP_TYPES`).
-DOME_POOL_TOP_TYPES = 4
-
-# Teil A der Rust-Datenschicht (PREREG_rust_data_layer.md par.2): mit "1"
-# beziehen `state_to_tensor` und `state_to_planes` ihre Werte aus dem
-# Rust-Bauer statt aus dem Python-Zwilling. DEFAULT AUS, bis das
-# Bit-Identitaets-Tor (tools/probes/feature_parity_rust_python.py) bestanden
-# ist. Einmal beim Import gelesen, damit derselbe Prozess nicht auf halber
-# Strecke den Bauer wechselt.
-#
-# Der Schalter gehoert AUSDRUECKLICH NICHT in den Cache-Schluessel
-# (engine/py/file_cache_key.py): sind beide Fassungen bit-identisch, MUSS
-# derselbe Schluessel herauskommen, sonst waeren alle bestehenden Caches
-# wertlos (par.2, "Hartes Tor", Punkt 3).
-_FEATURES_FROM_RUST = os.environ.get("MOSAIC_FEATURES_FROM_RUST") == "1"
 
 
 # S4-Eingangsvariante (`MOSAIC_NO_SOLVER_INPUTS=1`, PREREG_entity_net_tiling.md par.4i-f):
 # Stellen der Loeser-Werte im Vektor MIT ihnen (Spiegel von
 # `features.rs::solver_value_indices` im Test): `estimated_score` je Spieler
 # (Spielerblock ab 88, Offset 1, Block 52 lang) und die 90 Werte der
-# Tiling-Projektion ab 794. Der Encoder baut den Vektor in der Bestandsbreite
-# (`_legacy_size()`: alle Block-Schaltstellen entscheiden daran) und laesst
-# diese Stellen am Ende weg. Die Loeser-Werte werden dabei GAR NICHT gerechnet.
+# Tiling-Projektion ab 794. Die Block-Schaltstellen entscheiden an der Bestandsbreite
+# (`_legacy_size()`), die Loeser-Werte fallen am Ende weg.
 SOLVER_INPUT_INDICES = (89, 88 + 52 + 1) + tuple(range(LEN_WITH_SIGHT_APPENDIX, LEN_WITH_TILING_PROJECTION))
 assert len(SOLVER_INPUT_INDICES) == SOLVER_INPUT_VALUES
 
 
 def is_solver_free_width(width: int) -> bool:
     """Python-Spiegel von `features.rs::solver_free_legacy_width`: ist `width` die Flach-Breite eines
-    Modells OHNE Loeser-Werte (Basis 888, E4 936 oder mit Zwischenstufen-Block 1187/1235, je mit/ohne
+    Modells OHNE Loeser-Werte (Basis 888 oder mit Zwischenstufen-Block 1187, je mit/ohne
     Chip-Gedaechtnis und Buchung)?"""
     legacy = int(width) + SOLVER_INPUT_VALUES
-    bases = (888, 936, 888 + PENDING_STAGE_VALUES, 936 + PENDING_STAGE_VALUES)
+    bases = (888, 888 + PENDING_STAGE_VALUES)
     return any(legacy == base + t + b for base in bases for t in (0, 30) for b in (0, 2))
 
 
@@ -169,27 +89,9 @@ def drop_solver_values(vec):
     return [x for i, x in enumerate(vec) if i not in drop]
 
 
-def _padn(lst, n):
-    """Liste auf genau n Einträge bringen (0-gepolstert) — robust gegen alte Daten."""
-    lst = list(lst or [])
-    return (lst + [0] * n)[:n]
-
 def state_to_tensor(data):
-    """Flacher Merkmalsvektor aus dem Serializer-Dict.
-
-    Weiche zwischen dem Python-Zwilling und dem Rust-Bauer
-    (`MOSAIC_FEATURES_FROM_RUST=1`, PREREG_rust_data_layer.md par.2 Teil A).
-    Beide Fassungen bleiben aufrufbar, damit das Paritaets-Werkzeug sie
-    GEGENEINANDER rechnen kann, ohne den Schalter zu setzen.
-    """
-    if _FEATURES_FROM_RUST:
-        return state_to_tensor_rust(data)
-    check_python_twin_allowed()
-    return state_to_tensor_python(data)
-
-
-def state_to_tensor_rust(data):
-    """Flacher Merkmalsvektor aus dem Rust-Bauer (`features::state_to_features`).
+    """Flacher Merkmalsvektor aus dem Serializer-Dict, gebaut vom Rust-Bauer
+    (`features::state_to_features`).
 
     EINE Wahrheit: derselbe Code, den die Engine im Spielpfad benutzt. Der
     Umweg ueber JSON ist der Preis dafuer; die Werte sind f32 auf beiden
@@ -197,22 +99,17 @@ def state_to_tensor_rust(data):
     """
     import mosaic_rust
     _v = mosaic_rust.state_features_from_json(json.dumps(data), **formula_kwargs())  # Formel 2: formula=2, sonst unveraendert
-    # E4-Arm: bei INPUT_SIZE 936 (MOSAIC_SUPPLY_DEMAND_FEATURES=1) die 48 Werte des
-    # Angebots-Bedarfs-Blocks anhaengen -- derselbe Export, den der Zwilling ruft,
-    # und bitgleich zu dem, was die Suche fuer ein 936er-Modell anhaengt
-    # (features.rs::features_for_layout). Bei 888 ein No-Op ohne Wheel-Aufruf.
     _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
-    _v = append_supply_demand(_v, data, width_without_pending_stage(_w0))  # E4 entscheidet an der Restbreite
-    # g4: Zwischenstufen-Block (299) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
+    # g4: Zwischenstufen-Block (299) hinter der Basis, vor dem Chip-Gedaechtnis; sonst ein No-Op.
     _v = append_pending_stage(_v, data, _w0)
-    # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
-    # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
+    # Ast C (par.4m): bei einer Chip-Breite (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
+    # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer diese Modelle.
     _v = append_chip_memory(_v, data, _w0)
-    # par.6c: bei INPUT_SIZE 890/938/920/968 (MOSAIC_MARGIN_NOW_BOOKED=1) die 2 Werte
+    # par.6c: bei einer Buchungs-Breite (MOSAIC_MARGIN_NOW_BOOKED=1) die 2 Werte
     # der offenen Rundenabrechnung ganz hinten, wie features.rs fuer diese Breiten.
     _v = append_margin_booked(_v, data, _w0)
     _v = append_chip_stage(_v, data, _legacy_size())  # S3: ganz hinten (nicht mit Buchung kombinierbar)
-    # SCHARFSCHALTUNG, dieselbe Schaltstelle wie im Python-Zwilling: liefert
+    # SCHARFSCHALTUNG: liefert
     # das Wheel mehr Werte als `config.INPUT_SIZE` deklariert, wird auf die
     # deklarierte Breite GEKUERZT -- nie aufgefuellt. Das ist genau, was
     # `net.rs::build_inputs` im Spielpfad tut (Flat-Zweig Z.425,
@@ -232,643 +129,18 @@ def state_to_tensor_rust(data):
     return torch.tensor(_v, dtype=torch.float32)
 
 
-def state_to_planes_rust(data):
-    """Planes [C,6,6] aus dem Rust-Bauer (`features::state_to_planes_direct`).
+def state_to_planes(data) -> torch.Tensor:
+    """Planes [C,6,6] aus dem Serializer-Dict, gebaut vom Rust-Bauer
+    (`features::state_to_planes_direct`), Gegenstueck zu `state_to_tensor`.
 
     Anders als beim Flachvektor gibt es in Rust keinen JSON-Pfad fuer die
     Planes: der Export rekonstruiert den Zustand ueber `json_to_state` und
-    ruft dann den Direktpfad -- genau die Route, die `examples/planes_parity.rs`
-    seit Task #11 Phase 2 fuer den Vergleich gegen Python benutzt.
+    ruft dann den Direktpfad.
     """
     import mosaic_rust
     flat, shape = mosaic_rust.state_planes_from_json(json.dumps(data), **formula_kwargs())
     return torch.tensor(flat, dtype=torch.float32).reshape(*shape)
 
-
-def state_to_tensor_python(data):
-    """Flacher Merkmalsvektor (Python-Zwilling); mit `MOSAIC_NO_SOLVER_INPUTS=1`
-    ohne die Loeser-Werte (`drop_solver_values`)."""
-    full = _state_to_tensor_python_full(data)
-    return drop_solver_values(full) if NO_SOLVER_INPUTS else full
-
-
-def _state_to_tensor_python_full(data):
-    """Macht aus deinem Serializer-Dict ein flaches Zahlen-Array für PyTorch.
-
-    Baut in `_legacy_size()`; mit dem Knopf stehen an den Stellen der
-    Loeser-Werte Nullen als Platzhalter (kein Loeseraufruf), die der Wrapper
-    streicht."""
-    features = []
-    
-    # 1. Globale Infos
-    features.append(data.get("round", 0) / 6.0)
-    features.append(PHASE_MAP.get(data.get("phase", "drafting"), 0) / 3.0)
-    # Beutel-Restbestand (max. 65 Fliesen zu Spielbeginn) — Signal, wie knapp
-    # Farben werden könnten.
-    features.append(data.get("bag_count", 0) / 65.0)
-    # Beutel+Turm je Farbe (was insgesamt noch "im Umlauf" ist) -- ergänzt das
-    # bisher ungenutzte Gesamt-bag_count um eine Farbaufschlüsselung. Der
-    # Beutel ist für die KI nicht direkt sichtbar, seine Zusammensetzung ist
-    # aber deterministisch aus dem Rest rückrechenbar (feste Gesamtzahl je
-    # Farbe minus alles sichtbar Platzierte) -- direktes Auslesen liefert
-    # dieselbe Zahl, nur günstiger. /13 = TILES_PER_COLOR.
-    bag_colors = data.get("bag_colors", [0] * 5)
-    tower_colors = data.get("tower_colors", [0] * 5)
-    for i in range(5):
-        bc = bag_colors[i] if i < len(bag_colors) else 0
-        tc = tower_colors[i] if i < len(tower_colors) else 0
-        features.append((bc + tc) / 13.0)
-    # Kuppelstapel-Maske (18, tile_id-Reihenfolge): 1, falls das Design noch
-    # verdeckt im Stapel liegt -- welche Designs schon verbraucht/ausgelegt
-    # sind, verrät dem Netz, was noch "lauert".
-    dome_mask = data.get("dome_pool_mask", [0] * 18)
-    for i in range(18):
-        features.append(float(dome_mask[i]) if i < len(dome_mask) else 0.0)
-    # Wild-Anteil der noch verdeckten Stapelplatten -- explizites Aggregat
-    # ergänzend zur rohen Maske oben (siehe Rust serialize.rs
-    # `dome_wild_remaining_frac` für die Begründung). 0.5 = neutral, falls
-    # das Feld fehlt (alte JSON-Snapshots ohne dieses Feld).
-    features.append(float(data.get("dome_wild_remaining_frac", 0.5)))
-
-    # 2. Wertungsplatten (Welche 3 von 8 sind aktiv?)
-    scoring_ids = data.get("scoring_tile_ids", [])
-    features.extend([1.0 if i in scoring_ids else 0.0 for i in range(8)])
-    
-    # 3. Kleine Manufakturen (Steine zählen + BONUS CHIPS)
-    for f in data.get("factories", []):
-        counts = [0] * 5
-        for c_str in f.get("sun", []):
-            if c_str in COLOR_MAP and COLOR_MAP[c_str] != -1:
-                counts[COLOR_MAP[c_str]] += 1
-        features.extend([c / 5.0 for c in counts])
-        
-        # Hat die Fabrik einen Bonus-Chip + ist er bereits aufgedeckt?
-        has_chip = 1.0 if f.get("bonus_chip") is not None else 0.0
-        features.append(has_chip)
-        chip_revealed = 1.0 if f.get("chip_revealed", False) else 0.0
-        features.append(chip_revealed)
-
-        # Farben des Bonus-Chips (5-dim Maske) — NUR wenn aufgedeckt (sonst
-        # wäre das versteckte Information, die kein Spieler kennt). Zeigt dem
-        # Netz, ob der Chip 1- oder 2-farbig (= flexibler einsetzbar) ist.
-        chip_colors_mask = [0.0] * 5
-        if chip_revealed:
-            bc = f.get("bonus_chip") or {}
-            for c_name in bc.get("colors", []):
-                c_id = COLOR_MAP.get(c_name, -1)
-                if 0 <= c_id < 5:
-                    chip_colors_mask[c_id] = 1.0
-        features.extend(chip_colors_mask)
-
-    # 4. Große Manufaktur
-    lf = data.get("large_factory", {})
-    lf_sun = [0] * 5
-    for c_str in lf.get("sun", []):
-        if c_str in COLOR_MAP and COLOR_MAP[c_str] != -1:
-            lf_sun[COLOR_MAP[c_str]] += 1
-    features.extend([c / 10.0 for c in lf_sun])
-    
-    # 5. Spieler (Ego-Perspektive)
-    curr_pi = data.get("current_player", 0)
-    enemy_pi = 1 - curr_pi
-    players = data.get("players", [])
-    
-    if len(players) == 2:
-        me = players[curr_pi]
-        enemy = players[enemy_pi]
-        
-        for p in [me, enemy]:
-            features.append(p.get("score", 0) / 100.0)
-            features.append(0.0 if NO_SOLVER_INPUTS else p.get("estimated_score", 0) / 100.0)
-            features.append(1.0 if p.get("marker", False) else 0.0)
-
-            # Musterreihen
-            for row in p.get("pattern_lines", []):
-                capacity = row.get("capacity", 1)
-                features.append(len(row.get("tiles", [])) / capacity)
-                color_id = COLOR_MAP.get(row.get("color"), -1)
-                features.extend([1.0 if i == color_id else 0.0 for i in range(5)])
-                
-            # Straffläche
-            features.append(len(p.get("floor", [])) / 4.0)   # MAX_BROKEN=4 (nicht 7)
-
-            # Spielerplättchen (wie viele bereits genutzt: 0/1/2)
-            features.append(p.get("tokens_used", 0) / 2.0)
-
-            # Bonusplättchen diese Runde bereits genommen (0/1/2)
-            features.append(p.get("chips_taken", 0) / 2.0)
-
-            # Bonus-Chips: welche Farben sind verfügbar (5-dim Count-Vektor)
-            chip_color_counts = [0.0] * 5
-            for chip in p.get("bonus_chips", []):
-                for c_name in chip.get("colors", []):
-                    c_id = COLOR_MAP.get(c_name, -1)
-                    if 0 <= c_id < 5:
-                        chip_color_counts[c_id] += 1.0
-            features.extend([c / 4.0 for c in chip_color_counts])  # max 2 chips × 2 farben = 4
-
-            # Chip-Abschließbarkeit pro Musterreihe (Reihen 2-6 = Indizes 1-5).
-            # Reihe 1 (Index 0) ausgenommen: sie hat nur 1 Feld, Chip-Mehrfeld-
-            # Logik irrelevant. Ein Flag je Reihe, ob sie sich per Bonuschips
-            # abschließen lässt (2 gleiche ODER 3 beliebige je fehlendem Feld;
-            # deckt auch Mehrfeld-Füllung ab). Quelle: chippable_tiling_rows,
-            # bereits in der Engine via can_complete_row_with_chips berechnet.
-            pi_real = curr_pi if p is me else enemy_pi
-            chippable_rows = {
-                entry.get("ri")
-                for entry in data.get("chippable_tiling_rows", [])
-                if entry.get("pi") == pi_real
-            }
-            for ri in range(1, 6):   # Reihen-Index 1..5 (Reihe 2..6)
-                features.append(1.0 if ri in chippable_rows else 0.0)
-            
-        # 6. Kuppelzustand (pro Spieler: 9 Slots × 17 Features = 153 Features × 2 = 306)
-        COLOR_ID_MAP = {"blau": 1, "gelb": 2, "rot": 3, "schwarz": 4, "türkis": 5}
-        TYPE_MAP     = {"NORMAL": 0.0, "WILD": 0.5, "SPECIAL": 1.0}
-
-        for p in [me, enemy]:
-            dome = p.get("dome_grid", [])
-            for sr in range(3):
-                for sc in range(3):
-                    row = dome[sr] if sr < len(dome) else []
-                    slot = row[sc] if sc < len(row) else None
-
-                    if slot is None:
-                        # Slot leer — 17 Nullen
-                        features.extend([0.0] * 17)
-                    else:
-                        features.append(1.0)  # slot existiert
-                        for space in slot.get("spaces", [{}, {}, {}, {}]):
-                            # placed-color id: 0=leer, 1-5=Farbe, 6=special
-                            # (behält belegt/leer UND die platzierte Farbe)
-                            filled = space.get("filled")
-                            features.append(FILLED_ID_MAP.get(filled, 0) / 6.0)
-                            # required_color normalisiert (0=kein, 1-5=farbe)
-                            req = space.get("color")
-                            features.append(COLOR_ID_MAP.get(req, 0) / 5.0)
-                            # space type: NORMAL=0.0, WILD=0.5, SPECIAL=1.0
-                            sp_type = space.get("type", "NORMAL")
-                            features.append(TYPE_MAP.get(sp_type, 0.0))
-                            # locked: nur relevant für SPECIAL (0=offen, 1=gesperrt)
-                            locked = space.get("locked", False)
-                            features.append(1.0 if locked else 0.0)
-
-        # 6b. Berechnete Endwertungs-/Geometrie-Features (pro Spieler, 37 je Spieler)
-        # Damit das Netz lernt, WIE Endpunkte entstehen (Quelle: Rust
-        # scoring::player_scoring_features). Endkriterien sind harte geometrische
-        # Prädikate, die ein flaches MLP aus der Roh-Kodierung kaum lernt.
-        for p in [me, enemy]:
-            pts = _padn(p.get("scoring_tile_points"), 8)
-            for i in range(8):
-                features.append(pts[i] / SCORE_NORM[i])
-            geo = p.get("score_geo", {})
-            features.extend(v / 6.0 for v in _padn(geo.get("row_fill"), 6))
-            features.extend(v / 6.0 for v in _padn(geo.get("col_fill"), 6))
-            features.extend(v / 6.0 for v in _padn(geo.get("diag_fill"), 2))
-            features.extend(v / 5.0 for v in _padn(geo.get("row_colors"), 6))
-            features.append(geo.get("border_fill", 0) / 20.0)
-            features.extend(v / 4.0 for v in _padn(geo.get("corner_fill"), 4))
-            features.append(geo.get("wild_filled", 0) / 8.0)
-            features.append(geo.get("wild_total", 0) / 8.0)
-            features.append(geo.get("special_empty", 0) / 8.0)
-            features.append(geo.get("special_total", 0) / 8.0)
-
-        # 6c. Linien-Geometrie (offensives Linien-Bauen, 23 je Spieler).
-        # Punkte = zusammenhängende orthogonale Läufe → diese Struktur explizit
-        # machen, damit das flache MLP Linien-Strategie repräsentieren kann
-        # (Quelle: Rust scoring::player_line_features).
-        for p in [me, enemy]:
-            lg = p.get("line_geo", {})
-            features.extend(v / 6.0 for v in _padn(lg.get("h_hist"), 5))   # Läufe len 2-6
-            features.extend(v / 6.0 for v in _padn(lg.get("v_hist"), 5))
-            features.append(lg.get("cluster_sq", 0) / 150.0)               # Σ länge²
-            features.extend(v / 12.0 for v in _padn(lg.get("row_potential"), 6))
-            features.extend(v / 12.0 for v in _padn(lg.get("col_potential"), 6))
-
-    # 7. Mondseite kleine Fabriken (pro Fabrik: 3 Positionen × 5 Farben = 15 Features)
-    # Position 0 = oben (abholbar), Position 1 = darunter, Position 2 = ganz unten
-    for f in data.get("factories", []):
-        moon_features = [0.0] * 15
-        stacks = f.get("moon", [])
-        if stacks:
-            stack = stacks[0]  # max 1 Stapel pro kleiner Fabrik
-            for pos, stone in enumerate(reversed(stack)):
-                if pos >= 3:
-                    break
-                c_id = COLOR_MAP.get(stone, -1)
-                if c_id >= 0:
-                    moon_features[pos * 5 + c_id] = 1.0
-        features.extend(moon_features)
-
-    # 8. GF Moon-Pool (flach — Farb-Counts, keine Reihenfolge relevant)
-    pool = data.get("large_factory", {}).get("moon", [])
-    pool_counts = [0] * 5
-    for c_str in pool:
-        c_id = COLOR_MAP.get(c_str, -1)
-        if c_id >= 0:
-            pool_counts[c_id] += 1
-    features.extend([c / 10.0 for c in pool_counts])
-
-    # 9. Kuppel-Display (max 3 Platten × 4 Spaces × 2 Features = 24)
-    # Pro Space: is_filled (1) + required_color normalisiert (1)
-    DOME_COLOR_MAP = {"blau": 1, "gelb": 2, "rot": 3, "schwarz": 4, "türkis": 5}
-    dome_display = data.get("dome_display", [])
-    for slot_idx in range(3):
-        if slot_idx < len(dome_display):
-            plate = dome_display[slot_idx]
-            spaces = plate.get("spaces", []) if plate else []
-            for space_idx in range(4):
-                if space_idx < len(spaces):
-                    space = spaces[space_idx]
-                    filled = space.get("filled")
-                    features.append(1.0 if filled is not None else 0.0)
-                    req = space.get("color")
-                    features.append(DOME_COLOR_MAP.get(req, 0) / 5.0)
-                else:
-                    features.extend([0.0, 0.0])
-        else:
-            features.extend([0.0] * 8)  # leerer Slot: 4 Spaces × 2 Features
-
-    # 10. Kuppel-Stapel (Anzahl verbleibende Platten)
-    features.append(data.get("dome_stack_count", 0) / 20.0)
-
-    # 11. Erreichbare Spaltenfuellung des ziehenden Spielers (6) -- ans Ende
-    # des flachen Blocks, spiegelbildlich zu features.rs Abschnitt 11.
-    # GELESEN, nicht gerechnet: die Formel steht einmal in
-    # plate_builder::achievable_column_fill und wird in
-    # serialize::serialize_player ausgewertet. 0.0 als Rueckfall fuer alte
-    # Schnappschuesse ohne das Feld (gleiches Muster wie
-    # dome_wild_remaining_frac).
-    _pi = data.get("current_player", 0)
-    _spieler = data.get("players", [])
-    _f_max = (_spieler[_pi].get("col_f_max", []) if _pi < len(_spieler) else [])
-    for _c in range(6):
-        features.append(float(_f_max[_c]) / 6.0 if _c < len(_f_max) else 0.0)
-
-    # 12. Plattentyp-Sicht (PREREG_stack_top_feature.md par.6/par.10, v24-b04,
-    # 2026-09-05), spiegelbildlich zu features.rs Abschnitt 12: acht Werte ANS
-    # ENDE, Indizes 0..713 unveraendert. [top_is_special, top_is_wild] aus
-    # `dome_stack_top_type` (offen sichtbare Rueckseite der obersten
-    # Stapelplatte; leer oder altes JSON ohne Feld: 0/0), dann je Auslage-Slot
-    # [has_special, has_wild] aus den `type`-Feldern der Platte (die
-    # Farbkodierung in Abschnitt 9 kann WILD und SPECIAL nicht trennen).
-    _top = data.get("dome_stack_top_type")
-    features.append(1.0 if _top == "special" else 0.0)
-    features.append(1.0 if _top == "wild" else 0.0)
-    for _slot_idx in range(3):
-        _has_special = 0.0
-        _has_wild = 0.0
-        if _slot_idx < len(dome_display) and dome_display[_slot_idx]:
-            for _sp in dome_display[_slot_idx].get("spaces", []) or []:
-                _t = _sp.get("type")
-                if _t == "SPECIAL":
-                    _has_special = 1.0
-                elif _t == "WILD":
-                    _has_wild = 1.0
-        features.append(_has_special)
-        features.append(_has_wild)
-
-    # 13. Strafleisten-Farben (Nutzer 2026-09-05): je Spieler in Zugreihenfolge
-    # (Spieler am Zug zuerst, wie Abschnitt 5) fuenf Farbzaehler der Strafleiste
-    # /4 -- diese Fliesen wandern am Rundenende in den Turm und fehlen bis dahin
-    # im Beutel+Turm-Zaehler.
-    # 14. Phantom-Anteil je Musterreihe (Nutzer 2026-09-05): phantom_count /
-    # capacity fuer die sechs Reihen je Spieler in Zugreihenfolge; Phantome
-    # zaehlen im Fuellgrad (Abschnitt 5) mit, kehren aber nicht in den Turm
-    # zurueck (round_end.rs).
-    _cur = min(int(data.get("current_player", 0)), 1)
-    _order = [_cur, 1 - _cur]
-    for _pi in _order:
-        _counts = [0.0] * 5
-        _pl = _spieler[_pi] if _pi < len(_spieler) else {}
-        for _t in _pl.get("floor", []) or []:
-            _cid = COLOR_ID_MAP.get(_t, 0) - 1
-            if 0 <= _cid < 5:
-                _counts[_cid] += 1.0
-        features.extend(c / 4.0 for c in _counts)
-    for _pi in _order:
-        _pl = _spieler[_pi] if _pi < len(_spieler) else {}
-        _rows = _pl.get("pattern_lines", []) or []
-        for _r in range(6):
-            if _r < len(_rows):
-                _cap = max(float(_rows[_r].get("capacity", 1) or 1), 1.0)
-                features.append(float(_rows[_r].get("phantom_count", 0) or 0) / _cap)
-            else:
-                features.append(0.0)
-
-    # 15. Kuppelstapel-Wissen (Variante B, PREREG_dome_stack_information_sets.md
-    # par.7/par.15f, PREREG_v28_window.md par.6), spiegelbildlich zu features.rs
-    # Abschnitt 15: elf Werte ANS ENDE, Indizes 0..743 unveraendert. Quelle ist
-    # das Record-Feld `dome_pool_view` (serialize.rs, Sicht des Spielers am Zug).
-    # FEHLT das Feld -- Alt-Records v25 bis v27 --, sind alle elf 0: der
-    # Alt-Record sieht das Merkmal ausgeschaltet, nicht eine erfundene Sicht.
-    #   744    Laenge des unbekannten Praefix          / 18
-    #   745    Laenge aller EIGENEN Bloecke            / 18
-    #   746    Spezial-Zaehler der eigenen Bloecke     / 9
-    #   747    Wild-Zaehler der eigenen Bloecke        / 9
-    #   748-751 Typ der obersten 4 Positionen des OBERSTEN eigenen Blocks
-    #           (+1 Spezial, -1 Wild, 0 = keine Position)
-    #   752    Laenge aller FREMDEN Bloecke            / 18
-    #   753    Spezial-Zaehler der fremden Bloecke     / 9
-    #   754    Wild-Zaehler der fremden Bloecke        / 9
-    # 18 = NUM_DOME_TILE_DESIGNS, 9 = NUM_SPECIAL_DOME_TILES (dome.rs).
-    _view = data.get("dome_pool_view")
-    if not isinstance(_view, dict):
-        _view = {}
-    features.append(float(_view.get("unknown_prefix", 0) or 0) / DOME_TILE_COUNT)
-    _own_len = _own_special = _own_wild = 0.0
-    _foreign_len = _foreign_special = _foreign_wild = 0.0
-    _top_types = [0.0] * DOME_POOL_TOP_TYPES
-    _own_seen = False
-    for _b in _view.get("blocks", []) or []:
-        _len = float(_b.get("len", 0) or 0)
-        _special = float(_b.get("special", 0) or 0)
-        _wild = float(_b.get("wild", 0) or 0)
-        if _b.get("own"):
-            _own_len += _len
-            _own_special += _special
-            _own_wild += _wild
-            if not _own_seen:
-                _own_seen = True
-                _types = _b.get("types") or []
-                for _i in range(DOME_POOL_TOP_TYPES):
-                    _t = _types[_i] if _i < len(_types) else None
-                    _top_types[_i] = 1.0 if _t == "special" else (-1.0 if _t == "wild" else 0.0)
-        else:
-            _foreign_len += _len
-            _foreign_special += _special
-            _foreign_wild += _wild
-    features.append(_own_len / DOME_TILE_COUNT)
-    features.append(_own_special / DOME_SPECIAL_TILE_COUNT)
-    features.append(_own_wild / DOME_SPECIAL_TILE_COUNT)
-    features.extend(_top_types)
-    features.append(_foreign_len / DOME_TILE_COUNT)
-    features.append(_foreign_special / DOME_SPECIAL_TILE_COUNT)
-    features.append(_foreign_wild / DOME_SPECIAL_TILE_COUNT)
-
-    # SCHARFSCHALTUNG: Abschnitt 16 haengt an `config.INPUT_SIZE` -- derselben
-    # Stelle, aus der `file_cache_key.py` den Blockschluessel bildet. Steht dort
-    # noch 755 (installiertes Wheel ohne Abschnitt 16), liefert der Zwilling den
-    # alten Vektor und kann keine 755er-Bloecke unter einem 794er-Schluessel
-    # erzeugen (Unfall vom 2026-09-11). Der Wheel-Bau setzt beides in EINEM Zug.
-    if _legacy_size() < LEN_WITH_SIGHT_APPENDIX:
-        return torch.tensor(features, dtype=torch.float32)
-
-    # 16. Sicht-Anbau (Sicht-Arm v29-b03, PREREG_stack_top_feature.md par.13/15,
-    # PREREG_v29_window.md par.6c), spiegelbildlich zu features.rs Abschnitt 16:
-    # 39 Werte ANS ENDE, Indizes 0..754 unveraendert. Alle Quellen sind
-    # Record-Felder; fehlt eines -- Alt-Records --, bleibt der zugehoerige Wert
-    # 0, dieselbe Toleranz wie in Abschnitt 15 (Merkmal aus, keine erfundene
-    # Sicht). Kriterium des Arms ist SICHTGLEICHHEIT, nicht Elo (par.1).
-    #   755-757 P.3 Ziehserie: Zahl gezogener Platten /18, davon Wild /18,
-    #           davon Spezial /18. Die 18 Design-Bits der Ziehserie bleiben
-    #           DRAUSSEN (par.16: die Vorderseiten sind erst nach dem Aufhoeren
-    #           bekannt), deshalb INPUT_SIZE 794 und nicht 812.
-    #   758-763 P.7 Phase als One-Hot ueber die sechs Phasen (PHASE_ORDER)
-    #   764-768 P.9 Turm je Farbe /13
-    #   769-770 P.11 gehaltene Bonuschips /10, Spieler am Zug zuerst
-    #   771-788 P.12 18 Bits: Design liegt in einem EIGENEN Block (Quelle
-    #           `dome_pool_view.blocks[].designs`, sortierte Multimenge, steht
-    #           nur am eigenen Block). Regel: gezogen wird mit der Rueckseite
-    #           nach oben, erst wer aufhoert, dreht seine Platten um -- fremde
-    #           Designs hat der Betrachter nie gesehen.
-    #   789-790 P.13 Tiefe des ersten eigenen Blocks /18, Zahl eigener Bloecke /6
-    #   791-792 P.14 (tiled_max_row + 1)/6, Spieler am Zug zuerst
-    #   793     P.15 Startspieler der naechsten Runde ist der Spieler am Zug
-
-    # P.3 -- Ziehserie. `pending_stack_draw` traegt die bereits gezogenen
-    # Platten als Objekte; `bonus > 0` ist der Spezial-Typ (dome.rs:
-    # `is_special_type`).
-    _draw = data.get("pending_stack_draw") or []
-    if not isinstance(_draw, list):
-        _draw = []
-    _drawn_special = sum(1 for _t in _draw if float((_t or {}).get("bonus", 0) or 0) > 0)
-    features.append(len(_draw) / DOME_TILE_COUNT)
-    features.append((len(_draw) - _drawn_special) / DOME_TILE_COUNT)
-    features.append(_drawn_special / DOME_TILE_COUNT)
-
-    # P.7 -- Phase als One-Hot. Ein unbekannter String laesst alle sechs auf 0.
-    #
-    # KORREKTUR 2026-09-14, Zwilling zu features.rs: waehrend der Startsetzung steht
-    # `phase` auf "drafting" (Phase::StartPlacement wird in der Engine nie
-    # zugewiesen). Der Sichtpunkt wird deshalb aus `players[i].start_placed`
-    # abgeleitet -- solange das bei irgendeinem Spieler False ist, steht eine
-    # Startsetzung aus. Fehlt das Feld (Alt-Snappschuesse), bleibt alles wie bisher.
-    _phase = data.get("phase")
-    _players = data.get("players") or []
-    if isinstance(_players, list) and any(
-        isinstance(_p, dict) and _p.get("start_placed") is False for _p in _players
-    ):
-        _phase = "start_placement"
-    for _name in PHASE_ORDER:
-        features.append(1.0 if _phase == _name else 0.0)
-
-    # P.9 -- Turm je Farbe.
-    _tower = data.get("tower_colors") or []
-    if not isinstance(_tower, list):
-        _tower = []
-    for _i in range(5):
-        _v = _tower[_i] if _i < len(_tower) else 0
-        features.append(float(_v or 0) / TOWER_COLOR_NORM)
-
-    # Spieler am Zug zuerst, dann der Gegner -- dieselbe Reihenfolge wie in
-    # allen spielerbezogenen Abschnitten davor (features.rs: `order`).
-    _players = data.get("players") or []
-    _curr = int(data.get("current_player", 0) or 0)
-    _order = [_curr, 1 - _curr] if len(_players) == 2 else list(range(len(_players)))
-
-    # P.11 -- gehaltene Bonuschips je Spieler.
-    for _pi in _order:
-        _p = _players[_pi] if _pi < len(_players) else {}
-        features.append(float((_p or {}).get("unused_chip_count", 0) or 0) / BONUS_CHIP_NORM)
-
-    # P.12 -- Design liegt in einem EIGENEN Block. Quelle ist das additive
-    # Feld `designs` (serialize.rs), das nur am eigenen Block steht: die
-    # Vorderseite sieht allein, wer aufgehoert hat zu ziehen. Alt-Records ohne
-    # das Feld lassen alle 18 Bits auf 0.
-    _known = [0.0] * int(DOME_TILE_COUNT)
-    for _b in _view.get("blocks", []) or []:
-        if not _b.get("own"):
-            continue
-        for _d in (_b.get("designs") or []):
-            _di = int(_d)
-            if 0 <= _di < len(_known):
-                _known[_di] = 1.0
-    features.extend(_known)
-
-    # P.13 -- Blockstruktur: Tiefe des ersten eigenen Blocks (Zahl der Platten
-    # VOR ihm in den bekannten Bloecken) und Zahl eigener Bloecke.
-    _depth_first_own = 0.0
-    _own_blocks = 0
-    _seen_own = False
-    # Die Tiefe zaehlt AB DEM STAPELANFANG, also einschliesslich des unbekannten
-    # Praefix -- so wie features.rs es tut. Bei 0 zu beginnen waere die Tiefe
-    # innerhalb der bekannten Bloecke und wich am 2026-09-14 im Paritaetstor ab
-    # (Index 789, Rust 7/18 gegen Python 0).
-    _running = float(_view.get("unknown_prefix", 0) or 0)
-    for _b in _view.get("blocks", []) or []:
-        if _b.get("own"):
-            _own_blocks += 1
-            if not _seen_own:
-                _seen_own = True
-                _depth_first_own = _running
-        _running += float(_b.get("len", 0) or 0)
-    features.append(_depth_first_own / DOME_TILE_COUNT)
-    features.append(_own_blocks / OWN_BLOCK_COUNT_NORM)
-
-    # P.14 -- Sperrstand der Musterreihen. `tiled_max_row` laeuft -1 (nichts
-    # belegt) bis 5; nach einer tieferen Reihe sind alle darueber fuer den Rest
-    # der Phase gesperrt (docs/engine_manual.md Z.131-134).
-    for _pi in _order:
-        _p = _players[_pi] if _pi < len(_players) else {}
-        _tmr = (_p or {}).get("tiled_max_row")
-        _tmr = -1 if _tmr is None else int(_tmr)
-        features.append((_tmr + 1) / PATTERN_LINE_COUNT)
-
-    # P.15 -- ist der Spieler am Zug auch Startspieler der naechsten Runde?
-    _fpn = data.get("first_player_next_round")
-    features.append(1.0 if (_fpn is not None and int(_fpn) == _curr) else 0.0)
-
-    # SCHARFSCHALTUNG Abschnitt 17, dieselbe Schaltstelle wie oben: solange
-    # `config.INPUT_SIZE` unter 884 steht, endet der Vektor hier.
-    if _legacy_size() < LEN_WITH_TILING_PROJECTION:
-        return torch.tensor(features, dtype=torch.float32)
-
-    # 17. Tiling-Projektion (Variante C, Arm v29-b07,
-    # PREREG_round_transition_search_sampling.md par.18): 90 Werte ANS ENDE,
-    # Indizes 0..793 unveraendert. Je Spieler in Zugreihenfolge 36 Zellen "wird
-    # im Tiling DIESER Runde neu gefuellt" plus 9 Slots "wird in dieser Runde
-    # vollendet".
-    #
-    # DIESER EINE BLOCK IST KEIN PYTHON-ZWILLING (par.18.3 Punkt 4): er braucht
-    # den exakten Tiling-Loeser der Engine. Ein Nachbau hier waere eine ZWEITE
-    # Wahrheitsquelle fuer eine Spielregel -- genau das, was CLAUDE.md
-    # ("Spielregeln: in den Code schauen, nie ableiten") und die Lehre aus den
-    # symmetrischen Defekten verbieten. Gerufen wird dieselbe Funktion, die der
-    # Rust-Pfad nutzt; die 90 Werte sind damit bitgleich per Konstruktion.
-    #
-    # Ein fehlendes oder zu altes Wheel ist ein HARTER Fehler und KEIN stiller
-    # Nullblock: ein Nullblock unter dem 884er-Cache-Schluessel waere die
-    # Umkehrung des Unfalls vom 2026-09-11 und genauso unsichtbar.
-    features.extend([0.0] * TILING_PROJECTION_VALUES if NO_SOLVER_INPUTS else _tiling_projection_values(data))
-
-    # SCHARFSCHALTUNG Abschnitt 18, dieselbe Schaltstelle wie oben: solange
-    # `config.INPUT_SIZE` unter 888 steht, endet der Vektor hier.
-    if _legacy_size() < LEN_WITH_ORDERED_DESIGNS:
-        return torch.tensor(features, dtype=torch.float32)
-
-    # 18. Geordnete eigene Designs (R2 / Merkmal P.16,
-    # PREREG_dome_return_order.md par.12.6), spiegelbildlich zu features.rs
-    # Abschnitt 18: vier Werte ANS ENDE, Indizes 0..883 unveraendert.
-    # Design-Nummer der Positionen 0..3 des OBERSTEN EIGENEN Rueckgabeblocks als
-    # `tile_id / 17`; `0`, wenn die Position fehlt oder das Feld nicht da ist
-    # (Alt-Records bis v29 lesen sich als "Merkmal aus").
-    #
-    # Quelle ist `dome_pool_view.blocks[].designs_ordered` -- dieselbe Menge wie
-    # das sortierte `designs` (P.12, Indizes 771-788), aber in
-    # Stapelreihenfolge. Nur der eigene Block traegt das Feld; fremde Bloecke
-    # haben `null` (die Vorderseite eines fremden Blocks hat der Betrachter nie
-    # gesehen, erst recht nicht ihre Reihenfolge).
-    _ordered = [0.0] * ORDERED_DESIGN_VALUES
-    for _b in _view.get("blocks", []) or []:
-        if not _b.get("own"):
-            continue
-        _ids = _b.get("designs_ordered") or []
-        if isinstance(_ids, list):
-            for _i in range(ORDERED_DESIGN_VALUES):
-                if _i < len(_ids) and _ids[_i] is not None:
-                    _ordered[_i] = float(int(_ids[_i])) / ORDERED_DESIGN_NORM
-        break  # nur der OBERSTE eigene Block, wie features.rs
-    features.extend(_ordered)
-
-    # E4-Arm (Angebots-Bedarfs-Block, 48 Werte ANS ENDE, Indizes 0..887 unveraendert):
-    # wie Abschnitt 17 KEIN Python-Nachbau -- die Zugfolge (Steinzahl, Reihe,
-    # Ueberlauf) ist eine Spielregel und kommt aus dem Wheel
-    # (`supply_demand_values_from_json`). Bei INPUT_SIZE 888 ein No-Op.
-    _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
-    features = append_supply_demand(features, data, width_without_pending_stage(_w0))  # Restbreite
-    # g4: Zwischenstufen-Block (299) hinter Basis und E4, vor dem Chip-Gedaechtnis; sonst ein No-Op.
-    features = append_pending_stage(features, data, _w0)
-    # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
-    # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
-    features = append_chip_memory(features, data, _w0)
-    # par.6c: offene Rundenabrechnung aus dem Wheel (`margin_booked_values_from_json`),
-    # 2 Werte ganz hinten. Ausserhalb von 890/938/920/968 ein No-Op.
-    features = append_margin_booked(features, data, _w0)
-    features = append_chip_stage(features, data, _legacy_size())  # S3: ganz hinten
-
-    return torch.tensor(features, dtype=torch.float32)
-
-
-def _tiling_projection_values(data):
-    """Die 90 Werte von Abschnitt 17 aus dem Wheel (siehe Begruendung oben).
-
-    Spiegelt `features.rs::tiling_projection_from_json`: derselbe Loeser, dieselbe
-    Reihenfolge, dieselbe Nulltoleranz fuer Alt-Snapshots (die faellt in Rust,
-    nicht hier -- hier ist ein FEHLENDER Export der harte Fehler).
-    """
-    import mosaic_rust
-    if not hasattr(mosaic_rust, "tiling_projection_values_from_json"):
-        raise RuntimeError(
-            "Das installierte Wheel kennt `tiling_projection_values_from_json` nicht, "
-            "config.INPUT_SIZE steht aber schon auf >= %d (Abschnitt 17, Arm v29-b07). "
-            "Wheel neu bauen und installieren -- ein Nullblock waere ein stiller "
-            "Cache-Unfall." % LEN_WITH_TILING_PROJECTION
-        )
-    _v = mosaic_rust.tiling_projection_values_from_json(json.dumps(data))
-    if len(_v) != TILING_PROJECTION_VALUES:
-        raise RuntimeError(
-            "tiling_projection_values_from_json lieferte %d Werte, erwartet %d"
-            % (len(_v), TILING_PROJECTION_VALUES)
-        )
-    return _v
-
-
-# --- 2D-Encoder-Skelett (Task #11, Phase 1) --------------------------------
-# `state_to_planes` ist der 2D-Zweig NEBEN `state_to_tensor` (das oben
-# UNVERAENDERT bleibt) -- additiv, siehe archive/design_2d_encoder.md für die
-# vollständige Begründung der Kanal-Aufteilung und des Geometrie-Gatings.
-# Kein Training/HDF5-Cache-Bau in Phase 1 (Stopp-Linie) -- reines
-# Format-Skelett, per Selbsttest (siehe tools/) gegen echte Zustände geprüft.
-
-# Dieselben 5 Farben wie COLOR_MAP oben, aber als geordnete Liste (Index =
-# Kanal-Offset in state_to_planes, siehe _board_channels).
-DOME_COLORS_5 = ["blau", "gelb", "rot", "schwarz", "türkis"]
-_SPACE_TYPE_IDX = {"NORMAL": 0, "WILD": 1, "SPECIAL": 2}
-
-# Slot-Koordinaten (sr, sc) der 4 Eckplatten -- siehe
-# scoring.rs::score_corner_tiles: (0,0)/(0,2) zählen 3 Pkt, (2,0)/(2,2)
-# zählen 8 Pkt (asymmetrisch je Ecke) -- daher 4 EINZELNE Masken statt einer
-# gemeinsamen (design_2d_encoder.md Abschnitt 4).
-_CORNER_SLOTS = [(0, 0), (0, 2), (2, 0), (2, 2)]
-
-
-def _build_geometry_masks() -> dict:
-    """Konstante 6x6-Positions-Masken der Wertungsgeometrie (Zeilen/Spalten/
-    Diagonalen/Rand/Ecken) -- unabhängig vom Spielzustand, einmal berechnet.
-    Quelle der Geometrie: engine/src/scoring.rs (build_grid/score_*), siehe
-    archive/design_2d_encoder.md Abschnitt 2+4."""
-    row = torch.zeros(6, 6, 6)
-    col = torch.zeros(6, 6, 6)
-    for i in range(6):
-        row[i, i, :] = 1.0
-        col[i, :, i] = 1.0
-    diag = torch.zeros(2, 6, 6)
-    for i in range(6):
-        diag[0, i, i] = 1.0       # Hauptdiagonale
-        diag[1, i, 5 - i] = 1.0   # Nebendiagonale
-    border = torch.zeros(1, 6, 6)
-    for r in range(6):
-        for c in range(6):
-            if r in (0, 5) or c in (0, 5):
-                border[0, r, c] = 1.0
-    corner = torch.zeros(4, 6, 6)
-    for k, (sr, sc) in enumerate(_CORNER_SLOTS):
-        corner[k, sr * 2:sr * 2 + 2, sc * 2:sc * 2 + 2] = 1.0
-    return {"row": row, "col": col, "diag": diag, "border": border, "corner": corner}
-
-
-_GEOM = _build_geometry_masks()
 
 # Kanalzahl-Buchhaltung (siehe archive/design_2d_encoder.md Abschnitt 3/4):
 #   Belegung je Spieler: 16 (1 slot_exists + 5 placed_color + 1 placed_special
@@ -914,143 +186,6 @@ INPUT_RESCALE_MARKER_KEY = "input_rescale_v1_marker"
 BOOKED_RESCALE_FACTOR_V1 = 100.0 / 12.0
 SPECIAL_YIELD_SCALE_V1 = 6.0
 SPECIAL_UNLOCK_DISTANCE_SCALE_V1 = 3.0
-
-
-def _board_channels(dome_grid) -> torch.Tensor:
-    """16 Kanäle für EIN Spielerbrett (6x6) -- siehe Tabelle in
-    archive/design_2d_encoder.md Abschnitt 3. `dome_grid`: 3x3-Liste von Slots
-    (oder None), jeder Slot ein Dict mit `spaces` (Liste von 4 Space-Dicts,
-    Reihenfolge TL,TR,BL,BR -- identisch zu scoring.rs::build_grid)."""
-    ch = torch.zeros(16, 6, 6)
-    for sr in range(3):
-        row = dome_grid[sr] if sr < len(dome_grid) else []
-        for sc in range(3):
-            slot = row[sc] if sc < len(row) else None
-            if slot is None:
-                continue
-            spaces = slot.get("spaces", [{}, {}, {}, {}])
-            for si in range(4):
-                sp = spaces[si] if si < len(spaces) else {}
-                r = sr * 2 + si // 2
-                c = sc * 2 + si % 2
-                ch[0, r, c] = 1.0  # Slot vorhanden
-                filled = sp.get("filled")
-                if filled in DOME_COLORS_5:
-                    ch[1 + DOME_COLORS_5.index(filled), r, c] = 1.0
-                elif filled == "special":
-                    ch[6, r, c] = 1.0
-                req = sp.get("color")
-                if req in DOME_COLORS_5:
-                    ch[7 + DOME_COLORS_5.index(req), r, c] = 1.0
-                sp_type = sp.get("type", "NORMAL")
-                ch[12 + _SPACE_TYPE_IDX.get(sp_type, 0), r, c] = 1.0
-                if sp.get("locked", False):
-                    ch[15, r, c] = 1.0
-    return ch
-
-
-def state_to_planes(data) -> torch.Tensor:
-    """Planes [C,6,6] aus dem Serializer-Dict.
-
-    Weiche zwischen dem Python-Zwilling und dem Rust-Bauer
-    (`MOSAIC_FEATURES_FROM_RUST=1`, PREREG_rust_data_layer.md par.2 Teil A),
-    Gegenstueck zu `state_to_tensor`."""
-    if _FEATURES_FROM_RUST:
-        return state_to_planes_rust(data)
-    check_python_twin_allowed()
-    return state_to_planes_python(data)
-
-
-def state_to_planes_python(data) -> torch.Tensor:
-    """2D-Gegenstück zu `state_to_tensor` (Task #11 Phase 1) -- Format
-    [C,6,6], C=NUM_PLANES_CHANNELS=79. ADDITIV: `state_to_tensor` bleibt
-    unverändert, dies ist ein PARALLELER Zweig für den geplanten
-    Conv-Encoder (siehe archive/design_2d_encoder.md). Ego-Perspektive wie
-    überall sonst: erst der Spieler am Zug, dann der Gegner."""
-    curr_pi = data.get("current_player", 0)
-    enemy_pi = 1 - curr_pi
-    players = data.get("players", [])
-    if len(players) != 2:
-        return torch.zeros(NUM_PLANES_CHANNELS, 6, 6)
-
-    me_grid = players[curr_pi].get("dome_grid", [])
-    enemy_grid = players[enemy_pi].get("dome_grid", [])
-    board = torch.cat([_board_channels(me_grid), _board_channels(enemy_grid)], dim=0)  # [32,6,6]
-
-    scoring_ids = set(data.get("scoring_tile_ids", []))
-
-    def gate(tid: int) -> float:
-        return 1.0 if tid in scoring_ids else 0.0
-
-    raw_geom = torch.cat(
-        [_GEOM["row"], _GEOM["col"], _GEOM["diag"], _GEOM["border"], _GEOM["corner"]], dim=0
-    )  # [19,6,6]
-
-    gated = torch.cat([
-        _GEOM["row"] * gate(0),
-        _GEOM["row"] * gate(7),
-        _GEOM["col"] * gate(1),
-        _GEOM["diag"] * gate(2),
-        _GEOM["border"] * gate(4),
-        _GEOM["corner"] * gate(5),
-    ], dim=0)  # [25,6,6]
-
-    # Kanal 76: Erreichbarkeit je Zelle fuer den ziehenden Spieler,
-    # spiegelbildlich zu features.rs. GELESEN aus `cell_reachable_mask`
-    # (Bit r*6+c), nicht gerechnet -- die Formel steht einmal in
-    # completability::cell_is_completable und wird in serialize_player
-    # ausgewertet. Fehlt das Feld (alte Schnappschuesse), bleibt die Ebene 0.
-    _mask = int(players[curr_pi].get("cell_reachable_mask", 0))
-    _reach = torch.zeros(1, 6, 6)
-    for _r in range(6):
-        for _c in range(6):
-            if _mask >> (_r * 6 + _c) & 1:
-                _reach[0, _r, _c] = 1.0
-
-    # Kanaele 77/78 (PREREG_special_tile_yield.md par.4a), NUR ziehender
-    # Spieler, spiegelbildlich zu `features.rs::write_special_tile_channels_direct`:
-    #   [0] ausstehender Ertrag  = pattern_row + 1 = r + 1 (1..6) auf einem
-    #       noch UNGEFUELLTEN SPECIAL-Feld (Punktformel round_end.rs:361-362),
-    #   [1] Abstand zur Ausloesung = Zahl der noch ungefuellten
-    #       Nicht-SPECIAL-Felder desselben Slots (0..3; WILD zaehlt als
-    #       Nicht-SPECIAL, Freischaltbedingung dome.rs::try_unlock_special).
-    # Alles Uebrige 0; ein Ertrag > 0 unterscheidet "Abstand 0" von
-    # "kein Spezialfeld". GERECHNET aus `dome_grid`, nicht aus einem neuen
-    # serialisierten Feld gelesen -- so wirken die Kanaele rueckwirkend auf
-    # dem gesamten Bestandskorpus. KEINE Normalisierung: die Skalierung
-    # lernt das Netz.
-    # Ablations-Schalter MOSAIC_SPECIAL_PLANES_OFF (PREREG_special_tile_yield.md
-    # par.6 P1, Arm v29-b02): laesst beide Kanaele auf Null. Default AUS =
-    # bit-identisches Bestandsverhalten. Spiegelbild zu
-    # `features.rs::special_planes_off` -- die beiden Pfade MUESSEN denselben
-    # Schalter lesen, sonst weichen Rust- und Python-Encoder voneinander ab und
-    # der Paritaetstest faellt (genau dafuer gibt es ihn).
-    _special = torch.zeros(2, 6, 6)
-    if _special_planes_off():
-        _sr_range = range(0)   # Schleife faellt aus, Kanaele bleiben Null
-    else:
-        _sr_range = range(3)
-    for _sr in _sr_range:
-        _row = me_grid[_sr] if _sr < len(me_grid) else []
-        for _sc in range(3):
-            _slot = _row[_sc] if _sc < len(_row) else None
-            if _slot is None:
-                continue
-            _spaces = _slot.get("spaces", [{}, {}, {}, {}])
-            _open_others = sum(
-                1 for _sp in _spaces
-                if _sp.get("type", "NORMAL") != "SPECIAL" and _sp.get("filled") is None
-            )
-            for _si in range(4):
-                _sp = _spaces[_si] if _si < len(_spaces) else {}
-                if _sp.get("type", "NORMAL") != "SPECIAL" or _sp.get("filled") is not None:
-                    continue
-                _r = _sr * 2 + _si // 2
-                _c = _sc * 2 + _si % 2
-                _special[0, _r, _c] = float(_r + 1)
-                _special[1, _r, _c] = float(_open_others)
-
-    return torch.cat([board, raw_geom, gated, _reach, _special], dim=0)  # [79,6,6]
 
 
 MAX_PENDING_STACK_TILES = 4  # muss zu features.rs::MAX_PENDING_STACK_TILES passen
@@ -1686,38 +821,6 @@ VALUE_TARGET_VARIANTS = ("default", "nortv", "nortv_r1")
 POLICY_TARGET_SHARPEN_EXPONENT = 2.0
 
 
-def _dome_grids_from_dome(dome_grid):
-    """(filled, colors) als je 6x6-Raster fuer EIN Spielerbrett.
-
-    Positionsabbildung EXAKT wie `scoring.rs::build_grid` (Zeile 271):
-    `grid[sr*2 + si//2][sc*2 + si%2]` -- die Kuppelplaettchen sind 2x2
-    (`dome.rs`), 3x3 Slots x 4 Spaces = das 6x6-Gitter.
-
-    `filled[r][c]`  = True, wenn das Feld belegt ist (Farbe ODER Spezialstein).
-    `colors[r][c]`  = Farbstring, oder None bei leer/Spezialstein -- genau die
-                      Regel aus `scoring.rs::row_unique_colors` (Zeile 302),
-                      die `placed_special` ueberspringt und nur `placed_color`
-                      zaehlt.
-    """
-    filled = [[False] * 6 for _ in range(6)]
-    colors: list[list[str | None]] = [[None] * 6 for _ in range(6)]
-    for sr in range(3):
-        row = dome_grid[sr] if sr < len(dome_grid) else []
-        for sc in range(3):
-            slot = row[sc] if sc < len(row) else None
-            if not slot:
-                continue
-            for si, sp in enumerate(slot.get("spaces", [])[:4]):
-                val = sp.get("filled")
-                if val is None:
-                    continue
-                r, c = sr * 2 + si // 2, sc * 2 + si % 2
-                filled[r][c] = True
-                if val != "special":
-                    colors[r][c] = val
-    return filled, colors
-
-
 # ENTPACK-STRATEGIE (Micro-Benchmark 2026-08-07, synthetisch, Batch=256,
 # 200 Batches, 1 Thread -- echte Trainings-/Self-Play-Prozesse liefen
 # parallel, Messung daher CPU-gedrosselt und konservativ):
@@ -1798,11 +901,11 @@ def points_dist_bins_from_state(state: dict) -> int:
     return 0 if n <= 1 else n
 
 
-RETIRED_HEAD_PREFIXES = ("ownership_head.", "endgame_head.")
+RETIRED_HEAD_PREFIXES = ("ownership_head.", "endgame_head.", "moon_order_head.")
 """K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): Koepfe, die es
-nicht mehr gibt -- `ownership` (flach, 2D-Ablesung, Konjunktions-Erweiterung)
-und `endgame`. Alt-Checkpoints (Tessa, v34-b01, Entity-Stufe 1) tragen ihre
-Gewichte; `drop_retired_head_keys` laesst sie beim Laden mit Hinweis weg."""
+nicht mehr gibt -- `ownership` (flach, 2D-Ablesung, Konjunktions-Erweiterung),
+`endgame` und der Mondkopf `moon_order_head` (2026-12-28). Alt-Checkpoints (Tessa,
+v34-b01, v35-b16, Entity-Stufe 1) tragen ihre Gewichte; `drop_retired_head_keys` laesst sie beim Laden mit Hinweis weg."""
 
 
 def drop_retired_head_keys(state: dict, label: str = "") -> dict:
@@ -1817,13 +920,6 @@ def drop_retired_head_keys(state: dict, label: str = "") -> dict:
     print(f"   Hinweis{where}: stillgelegte Koepfe {', '.join(heads)} im Checkpoint "
           f"({len(dropped)} Tensoren) -- beim Laden ignoriert (K7).")
     return {k: v for k, v in state.items() if k not in set(dropped)}
-
-
-def moon_head_present(state: dict) -> bool:
-    """K7: traegt der Checkpoint den Mondkopf (`moon_order_head`)? Alt-
-    Checkpoints ja, neue Netze per Default nein."""
-    return "moon_order_head.0.weight" in state
-
 
 
 def opp_points_head_present(state: dict) -> bool:
@@ -1965,13 +1061,12 @@ class Mosaic2DNet(nn.Module):
     Abschnitt 5 für die Architektur-Begründung.
 
     KOEPFE (K7, PREREG_entity_search_generations.md par.6, 2026-11-30): policy,
-    value, points, optional opp_points; `moon` nur mit `moon_head=True` (Alt-
-    Checkpoints, `moon_head_present`), neue Netze per Default ohne. Die
+    value, points, optional opp_points. Die
     Ausgabereihenfolge nennt `output_names()`; `forward` liefert das Tupel in
     genau dieser Reihenfolge, `named_outputs` macht daraus ein Dict. Die Engine
     liest die Ausgaenge per NAME (`net.rs::detect_core_outputs`). Der flache
     Vorgaenger `MosaicNet`, die Ownership-Koepfe (flach, 2D, Konjunktionen) und
-    der Endgame-Kopf sind entfernt (`RETIRED_HEAD_PREFIXES`).
+    der Endgame- und der Mondkopf sind entfernt (`RETIRED_HEAD_PREFIXES`).
 
     `x_flat` ist ABSICHTLICH optional (Default `None` -> Nullen): für den
     reinen Rust-Lade-/Eval-Beweis exportiert `torch.onnx.export` das Modell
@@ -1986,7 +1081,7 @@ class Mosaic2DNet(nn.Module):
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  policy_hidden=256, value_hidden=64, points_dist_bins=POINTS_DIST_BINS,
                  planes_channels=NUM_PLANES_CHANNELS, conv_channels=48, conv_layers=2,
-                 opp_points_head=False, moon_head=False,
+                 opp_points_head=False,
                  value_head_variant="tanh",
                  margin_k_min=MARGIN_K_MIN, margin_k_max=MARGIN_K_MAX,
                  margin_target="rest", margin_leaf_mode="p", margin_round_blocks="none",
@@ -2058,9 +1153,8 @@ class Mosaic2DNet(nn.Module):
             nn.ReLU(),
         )
 
-        # Köpfe (Klassendoku): Deklarationsreihenfolge = Bestand, damit Alt-
-        # Checkpoints mit Mondkopf in derselben Initialisierungsreihenfolge
-        # gebaut werden.
+        # Köpfe (Klassendoku): Deklarationsreihenfolge = Bestand (dieselbe
+        # Initialisierungsreihenfolge).
         if policy_hidden and policy_hidden > 0:
             self.policy_head = nn.Sequential(
                 nn.Linear(hidden_size, policy_hidden),
@@ -2069,17 +1163,6 @@ class Mosaic2DNet(nn.Module):
             )
         else:
             self.policy_head = nn.Sequential(nn.Linear(hidden_size, num_actions))
-
-        # Mondkopf: 5 Logits (eine je Farbe, Plackett-Luce). K7: nur noch auf
-        # Wunsch (`moon_head=True`), fuer Alt-Checkpoints; bei 414er-Netzen
-        # entscheidet in der Suche der Mondknoten.
-        self.has_moon_head = bool(moon_head)
-        if self.has_moon_head:
-            self.moon_order_head = nn.Sequential(
-                nn.Linear(hidden_size, 32),
-                nn.ReLU(),
-                nn.Linear(32, 5),
-            )
 
         # Task #34: "tanh" = Skalar-Regressionskopf, Ausgabe in [-1,1]; "wdl" =
         # zwei rohe Logits, `forward` gibt an derselben Stelle `2*P(Sieg)-1` aus
@@ -2246,8 +1329,6 @@ class Mosaic2DNet(nn.Module):
         """ONNX-/Tupel-Reihenfolge der Ausgaenge (K7). Einzige Quelle fuer
         `forward`, `named_outputs` und `export_onnx.py`."""
         names = ["policy", "value"]
-        if self.has_moon_head:
-            names.append("moon")
         names.append("points")
         if self.points_dist_bins > 0:
             names.append("points_dist")
@@ -2409,8 +1490,6 @@ class Mosaic2DNet(nn.Module):
 
         # Reihenfolge = `output_names()` = ONNX-Ausgabereihenfolge.
         heads = {"policy": self.policy_head(shared), "value": value_out, "points": pts_out}
-        if self.has_moon_head:
-            heads["moon"] = self.moon_order_head(shared)
         if pts_logits is not None:
             heads["points_dist"] = pts_logits
         if value_wdl_logits is not None:
@@ -2524,7 +1603,7 @@ class Mosaic2DNet(nn.Module):
 
 def named_outputs(model, out) -> dict:
     """K7: das Ausgabetupel von `model(...)` als Dict nach `output_names()`.
-    Fehlende Koepfe (z.B. `moon` bei neuen Netzen) fehlen im Dict; Aufrufer
+    Fehlende Koepfe (z.B. `points_dist`) fehlen im Dict; Aufrufer
     nehmen `.get(...)`."""
     names = model.output_names()
     if len(names) != len(out):
@@ -2704,7 +1783,6 @@ def checkpoint_model_kwargs(state: dict) -> dict:
     Modell bauen."""
     return dict(points_dist_bins=points_dist_bins_from_state(state),
                 opp_points_head=opp_points_head_present(state),
-                moon_head=moon_head_present(state),
                 value_head_variant=value_head_variant_from_state(state),
                 input_rescale_v1=input_rescale_from_state(state) == INPUT_RESCALE_V1,
                 **margin_head_kwargs_from_state(state))
@@ -2827,20 +1905,16 @@ def model_input_widths(model, encoder: str) -> tuple[int, int | None]:
 
 
 # Blockgrenzen der Flach-Breiten JENSEITS der Basis 888, die der Python-Encoder
-# baut: E4 (supply_demand_features) und Chip-Gedaechtnis (chip_memory_features,
-# Ast C par.4m), in der Reihenfolge der Engine. Ein Vorderschnitt ist nur an
-# einer dieser Grenzen ein gueltiger Vektor eines anderen Modells.
+# baut: Chip-Gedaechtnis (chip_memory_features, Ast C par.4m) und der
+# Zwischenstufen-Block davor, in der Reihenfolge der Engine. Ein Vorderschnitt
+# ist nur an einer dieser Grenzen ein gueltiger Vektor eines anderen Modells.
 _FLAT_BLOCK_BOUNDARIES = {
     888: (888,),
-    936: (888, 936),
     CHIP_MEMORY_PY_WIDTHS[0]: (888, CHIP_MEMORY_PY_WIDTHS[0]),
-    CHIP_MEMORY_PY_WIDTHS[1]: (888, 936, CHIP_MEMORY_PY_WIDTHS[1]),
 }
-# g4: Zwischenstufen-Block (299) VOR dem Chip-Gedaechtnis: Basis, [E4], Block, [Chip-Gedaechtnis].
-_FLAT_BLOCK_BOUNDARIES[888 + 299] = (888, 888 + 299)
-_FLAT_BLOCK_BOUNDARIES[936 + 299] = (888, 936, 936 + 299)
-_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[2]] = (888, 888 + 299, CHIP_MEMORY_PY_WIDTHS[2])
-_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[3]] = (888, 936, 936 + 299, CHIP_MEMORY_PY_WIDTHS[3])
+# g4: Zwischenstufen-Block (299) VOR dem Chip-Gedaechtnis: Basis, Block, [Chip-Gedaechtnis].
+_FLAT_BLOCK_BOUNDARIES[888 + PENDING_STAGE_VALUES] = (888, 888 + PENDING_STAGE_VALUES)
+_FLAT_BLOCK_BOUNDARIES[CHIP_MEMORY_PY_WIDTHS[1]] = (888, 888 + PENDING_STAGE_VALUES, CHIP_MEMORY_PY_WIDTHS[1])
 # Offene Rundenabrechnung (par.6c): jede Breite oben plus 2, die Grenzen der Breite
 # ohne Buchung bleiben gueltige Schnitte (920 -> 918 ist Basis + Chip-Gedaechtnis).
 for _w_booked in MARGIN_BOOKED_PY_WIDTHS:
@@ -2867,9 +1941,10 @@ def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
 
     Erlaubt: Modellbreite <= 888 (Alt-Modelle sehen ihren alten Basis-Praefix,
     wie bisher), Modellbreite == gelieferte Breite, oder Modellbreite liegt auf
-    einer Blockgrenze der gelieferten Breite (936 aus 966: Basis + E4, richtig).
-    Abgelehnt, Beispiel: ein 918er-Netz aus 966 bekaeme Basis + 30 E4-Werte statt
-    des Chip-Blocks -- still falsch, darum harter Fehler.
+    einer Blockgrenze der gelieferten Breite (1187 aus 1217: Basis + Zwischenstufen-
+    Block, richtig). Abgelehnt, Beispiel: ein 918er-Netz aus 1217 bekaeme Basis + 30
+    Werte des Zwischenstufen-Blocks statt des Chip-Blocks -- still falsch, darum
+    harter Fehler.
     """
     if model_width == delivered:
         return
@@ -2891,8 +1966,8 @@ def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
         raise RuntimeError(
             f"Modell verlangt {model_width} Flachwerte, geliefert werden {delivered} "
             f"(config.INPUT_SIZE={INPUT_SIZE}). Ein Vorderschnitt auf {model_width} "
-            f"schnitte einen Anhang-Block (E4 / Zwischenstufen-Block / Chip-Gedaechtnis / Rundenabrechnung) an oder "
-            f"lieferte den falschen Block. Knoepfe MOSAIC_SUPPLY_DEMAND_FEATURES / "
+            f"schnitte einen Anhang-Block (Zwischenstufen-Block / Chip-Gedaechtnis / Rundenabrechnung) an oder "
+            f"lieferte den falschen Block. Knoepfe "
             f"MOSAIC_PENDING_STAGE_FEATURES / MOSAIC_CHIP_MEMORY_FEATURES / MOSAIC_MARGIN_NOW_BOOKED "
             f"passend zum Modell setzen."
         )
@@ -2906,7 +1981,7 @@ def crop_features_to_model(model, encoder: str, flats, planes=None):
     Flachvektor auf die Modellbreite, `net.rs:989` die Planes je Kanal. Erlaubt
     ist es, weil der Vektor ADDITIV waechst -- Abschnitt 15 haengt hinter Index
     743, Abschnitt 16 hinter 754 (`engine/src/features.rs:2273` / `:2308`,
-    Python-Zwilling `state_to_tensor_python` Abschnitte 15/16). Ein Alt-Modell
+    Abschnitte 15/16). Ein Alt-Modell
     sieht dadurch exakt seinen alten Vektor.
 
     Verlangt das Modell MEHR als geliefert wird, ist das ein harter Fehler:

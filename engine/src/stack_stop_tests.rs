@@ -19,15 +19,14 @@ use crate::features::{features_for_layout, state_to_features, state_to_features_
 use crate::game::{can_stop_draw_stack, drafting_actions, generate_draw_stack_moves, Game};
 use crate::moves::Action;
 use crate::net::InputLayout;
-use crate::pending_stage::{PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE};
+use crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE;
 use crate::serialize::{json_to_state, json_to_state_exact, state_to_json, state_to_json_exact, state_to_view_json};
 use crate::state::{GameState, KnownPoolBlock, Phase, NUM_PLAYERS};
-use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
 
-/// Alle Layouts, die ein Netz heute haben kann (Flach 888/936/1187/1235 und
+/// Alle Layouts, die ein Netz heute haben kann (Flach 888/1187 und
 /// Planes+Flat mit denselben Flachbreiten).
 fn layouts() -> Vec<InputLayout> {
-    let widths = [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE, PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE];
+    let widths = [INPUT_SIZE, PENDING_STAGE_ONLY_INPUT_SIZE];
     let mut out: Vec<InputLayout> = widths.iter().map(|&w| InputLayout::Flat(w)).collect();
     for w in widths {
         out.push(InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: w });

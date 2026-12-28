@@ -1068,8 +1068,7 @@ fn collect_tilings(
 /// gewesen. Also erst zaehlen, dann bauen.
 ///
 /// Rein additiv: die Zaehler beeinflussen keine Entscheidung, nur ihre eigene
-/// Statistik. Prozessweite `static`s, also ueber alle rayon-Worker summiert --
-/// vor einer Messung zuruecksetzen.
+/// Statistik. Prozessweite `static`s, also ueber alle rayon-Worker summiert.
 pub struct TilingBudgetStats {
     pub calls: std::sync::atomic::AtomicU64,
     pub exhausted: std::sync::atomic::AtomicU64,
@@ -1081,30 +1080,6 @@ pub static TILING_BUDGET_STATS: TilingBudgetStats = TilingBudgetStats {
     exhausted: std::sync::atomic::AtomicU64::new(0),
     nodes_used: std::sync::atomic::AtomicU64::new(0),
 };
-
-impl TilingBudgetStats {
-    pub fn reset(&self) {
-        use std::sync::atomic::Ordering::Relaxed;
-        self.calls.store(0, Relaxed);
-        self.exhausted.store(0, Relaxed);
-        self.nodes_used.store(0, Relaxed);
-    }
-
-    pub fn snapshot_json(&self) -> serde_json::Value {
-        use std::sync::atomic::Ordering::Relaxed;
-        let c = self.calls.load(Relaxed);
-        let e = self.exhausted.load(Relaxed);
-        let n = self.nodes_used.load(Relaxed);
-        serde_json::json!({
-            "aufrufe": c,
-            "budget_erschoepft": e,
-            "anteil_erschoepft": if c > 0 { e as f64 / c as f64 } else { 0.0 },
-            "knoten_gesamt": n,
-            "knoten_je_aufruf": if c > 0 { n as f64 / c as f64 } else { 0.0 },
-            "budget": NODE_BUDGET,
-        })
-    }
-}
 
 pub fn top_k_tilings(state: &GameState, pi: usize, k: usize) -> Vec<TilingOutcome> {
     let start_locks = with_tiling_start_locks(state);

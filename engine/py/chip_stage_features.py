@@ -11,8 +11,8 @@ und im Python-Test `tools/tests/test_chip_stage_features.py`.
 Block (36 Werte, GANZ HINTEN): 0-5 gewaehlte Reihe (One-hot), 6-20 bisher genommene
 Chip-Arten, 21-35 Chip-Arten der Hand des Entscheiders, Zaehler je / 2.
 
-Knopf (nur "1"): hebt `config.INPUT_SIZE` um 36 (888 -> 924, mit E4 936 -> 972, mit
-Chip-Gedaechtnis 918 -> 954, beides 966 -> 1002; Muster `chip_memory_features`).
+Knopf (nur "1"): hebt `config.INPUT_SIZE` um 36 (888 -> 924, mit
+Chip-Gedaechtnis 918 -> 954; Muster `chip_memory_features`).
 NICHT kombinierbar mit `MOSAIC_MARGIN_NOW_BOOKED` (`chip_stage_config_error`): die
 Buchungsspalten werden an der Modellbreite gelesen (`entity_infer.rs`,
 `input_rescale.rs`). Ohne Stufe (`stage=None`) kodiert der Block nur die Hand; die
@@ -35,8 +35,8 @@ ROW_OFFSET = 0
 TAKEN_OFFSET = CHIP_STAGE_ROWS                           # 6
 HAND_OFFSET = CHIP_STAGE_ROWS + CHIP_KINDS               # 21
 KIND_NORM = 2.0
-# Python-baubare Basisbreiten (888, E4, Chip-Gedaechtnis, beides) plus Block.
-_BASES = (888, 888 + 48, 888 + 30, 888 + 48 + 30)
+# Python-baubare Basisbreiten (888, Chip-Gedaechtnis) plus Block.
+_BASES = (888, 888 + 30)
 CHIP_STAGE_PY_WIDTHS = tuple(b + CHIP_STAGE_VALUES for b in _BASES)
 KNOB = "MOSAIC_CHIP_STAGE_FEATURES"
 

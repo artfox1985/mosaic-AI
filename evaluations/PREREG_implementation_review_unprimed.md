@@ -222,3 +222,8 @@ wurde am 2026-08-21 deswegen neu verankert (dortiger Zeile-1-Kopf: "par.4 Fix
 gebaut (Suite 464/0), par.5 Leiter neu verankert (2026-08-21)"); der Fix deckt
 auch die zweite Fundstelle `round_transition_deep.rs` ab. Ablauf und Belege
 stehen in `PREREG_round5_minfix_elo_reset.md`.
+
+## Rueckbau 2026-12-28
+
+Der in par.6/par.7 gebaute Abschaltknopf `train.py --moon-loss-weight` ist zusammen mit dem Mondkopf
+(`--moon-head`) entfernt; die Option bricht jetzt mit Hinweis ab. Der Befund bleibt.

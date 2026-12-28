@@ -530,7 +530,7 @@ class RoleWeightsTraining(unittest.TestCase):
         setup = train.LossSetup(
             exclude_round5=False,
             value_weight=(0.2 if role is None else role.value),
-            points_weight=(0.5 if role is None else role.points), moon_loss_weight=1.0,
+            points_weight=(0.5 if role is None else role.points),
             mse_loss=torch.nn.MSELoss(),
             margin_dist=(self.K_MIN, self.K_MAX, True), role_weights=role)
         out = train._train_one_epoch(net, [batch], self._dataset(), opt, "cpu", "2d", 1, 0, setup)
@@ -600,22 +600,18 @@ class RoleWeightsTraining(unittest.TestCase):
         ok = [(1.0, 0.0, 0.5, 0.0, True), (0.0, 0.2, 0.5, 0.0, True), (1.0, 0.0, 0.0, 0.0, True),
               (0.0, 0.0, 0.0, 0.5, True), (1.0, 0.2, 0.5, None, True), (0.0, 0.2, 0.5, None, False)]
         for pw, vw, ptw, ow, head in ok:
-            self.assertIsNone(train.role_weights_error(pw, vw, ptw, ow, head, "fixed"),
+            self.assertIsNone(train.role_weights_error(pw, vw, ptw, ow, head),
                               (pw, vw, ptw, ow, head))
-        bad = [((0.0, 0.0, 0.0, 0.0, True, "fixed"), "alle"),
-               ((0.0, 0.0, 0.0, None, True, "fixed"), "alle"),
-               ((0.0, 0.0, 0.0, None, False, "fixed"), "alle"),
-               ((1.0, 0.2, 0.5, 0.0, False, "fixed"), "opp-points-head"),
-               ((-1.0, 0.2, 0.5, None, True, "fixed"), ">= 0"),
-               ((1.0, 0.2, 0.5, -0.5, True, "fixed"), ">= 0"),
-               ((0.0, 0.2, 0.5, None, True, "uncertainty_heads"), "loss-weighting"),
-               ((1.0, 0.0, 0.5, None, True, "uncertainty_heads"), "loss-weighting")]
+        bad = [((0.0, 0.0, 0.0, 0.0, True), "alle"),
+               ((0.0, 0.0, 0.0, None, True), "alle"),
+               ((0.0, 0.0, 0.0, None, False), "alle"),
+               ((1.0, 0.2, 0.5, 0.0, False), "opp-points-head"),
+               ((-1.0, 0.2, 0.5, None, True), ">= 0"),
+               ((1.0, 0.2, 0.5, -0.5, True), ">= 0")]
         for args, needle in bad:
             err = train.role_weights_error(*args)
             self.assertIsNotNone(err, args)
             self.assertIn(needle, err, args)
-        # Bestand (Defaults) unter selbstregelnden Gewichten bleibt erlaubt.
-        self.assertIsNone(train.role_weights_error(1.0, 0.2, 0.5, None, True, "uncertainty_heads"))
 
 
 def _margin_net(target="rest", leaf="p", k_min=-3, k_max=3):
@@ -722,32 +718,6 @@ class RoundBlocks(unittest.TestCase):
         planes, states = b[0], b[1].clone()
         states[:, FLAT_ROUND_INDEX] = rounds.float() / FLAT_ROUND_SCALE
         return b, planes, states
-
-    def _setup(self, mode):
-        import train
-        return train.LossSetup(
-            exclude_round5=False, value_weight=0.2, points_weight=0.5, moon_loss_weight=1.0,
-            mse_loss=torch.nn.MSELoss(),
-            margin_dist=(self.K_MIN, self.K_MAX, True), margin_round_blocks=mode)
-
-    def _batches(self, n=3, **kw):
-        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
-        out = []
-        for s in range(n):
-            b = list(self.lw._batch(20 + s, **kw))
-            b[1] = b[1].clone()
-            b[1][:, FLAT_ROUND_INDEX] = b[8].float() / FLAT_ROUND_SCALE
-            out.append(tuple(b))
-        return out
-
-    def _train(self, mode, batches, ds, net_seed=11, lr=1e-3):
-        import train
-        torch.manual_seed(net_seed)
-        net = _rb_net(mode, self.K_MIN, self.K_MAX).train()
-        opt = torch.optim.Adam(net.parameters(), lr=lr)
-        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0,
-                                     self._setup(mode))
-        return net, out
 
     # -- Bauform und Ausgaenge -------------------------------------------------------
     def test_build_form(self):
@@ -889,137 +859,6 @@ class RoundBlocks(unittest.TestCase):
                 self.assertAlmostEqual(float(l_r[r - 1]), float(ref), places=5)
             self.assertAlmostEqual(float(w_r[r - 1]), w_ref, places=4)
 
-    # -- Trainingsschleife -------------------------------------------------------------
-    def test_training_loop(self):
-        kw = dict(side_mix=True, subsample=True, value_w=True)
-        with self.subTest(case="leaf_training_leaves_trunk_and_main_bit_identical"):
-            # A1 durch `_train_one_epoch` (Beimischung, Stichprobe, Wertgewicht): nach drei
-            # Adam-Schritten sind ALLE Parameter ausserhalb der Bloecke torch.equal zum Lauf
-            # ohne Bloecke -- die Bloecke aendern am Rumpf und am Hauptausgang nichts.
-            batches = self._batches(3, **kw)
-            ds = self.lw._dataset(**kw)
-            ref, out_ref = self._train("none", batches, ds)
-            net, out = self._train("leaf", batches, ds)
-            ref_sd = ref.state_dict()
-            for k, v in net.state_dict().items():
-                if k.startswith("margin_round_"):
-                    continue
-                self.assertTrue(torch.equal(v, ref_sd[k]), k)
-            self.assertEqual(out_ref["t_round_block_loss"], 0)
-            self.assertGreater(out["t_round_block_loss"], 0.0)
-            self.assertEqual(out["t_ploss"], out_ref["t_ploss"])
-            self.assertEqual(out["t_vloss"], out_ref["t_vloss"])
-        with self.subTest(case="feed_trains_and_blocks_move"):
-            batches = self._batches(2, **kw)
-            torch.manual_seed(11)
-            start = {k: v.clone() for k, v in _rb_net("feed", self.K_MIN, self.K_MAX).state_dict().items()}
-            net, out = self._train("feed", batches, self.lw._dataset(**kw))
-            self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
-            moved = [k for k, v in net.state_dict().items()
-                     if k.startswith("margin_round_heads.") and not torch.equal(v, start[k])]
-            self.assertTrue(moved)
-
-    def test_validation_reports_block_brier_per_round(self):
-        import train
-        kw = dict(side_mix=True)
-        batches = self._batches(2, **kw)
-        ds = self.lw._dataset(**kw)
-        for mode in ("leaf", "feed"):
-            torch.manual_seed(1)
-            net = _rb_net(mode, self.K_MIN, self.K_MAX)
-            v = train._validate_one_epoch(net, batches, ds, "cpu", "2d", self._setup(mode))
-            rb = v["epoch_val_round_blocks"]
-            self.assertEqual(rb["rounds"], [1, 2, 3, 4])
-            self.assertTrue(all(x is not None and x >= 0.0 for x in rb["brier_block"]), mode)
-            self.assertTrue(all(x is not None for x in rb["brier_main"]), mode)
-            self.assertTrue(all(n > 0 for n in rb["n_brier"]), mode)
-            self.assertTrue(all(x is not None for x in rb["val_loss_block"]), mode)
-        none = train._validate_one_epoch(_rb_net("none", self.K_MIN, self.K_MAX), batches, ds,
-                                         "cpu", "2d", self._setup("none"))
-        self.assertIsNone(none["epoch_val_round_blocks"])
-
-    # -- Checkpoint, Export, Pruefungen -----------------------------------------------
-    def test_checkpoint_round_trip(self):
-        from neural_net import build_model_from_checkpoint, margin_head_kwargs_from_state
-        from config import INPUT_SIZE
-        rounds = torch.tensor([1, 2, 3, 4, 5] * 2)
-        for mode in ("leaf", "feed"):
-            net = _rb_net(mode).eval()
-            state = net.state_dict()
-            self.assertEqual(margin_head_kwargs_from_state(state)["margin_round_blocks"], mode)
-            model, _ = build_model_from_checkpoint({"model_state": state, "hidden_size": 512})
-            model.eval()
-            torch.manual_seed(1)
-            planes = torch.rand(10, net.planes_channels, 6, 6)
-            flat = torch.rand(10, INPUT_SIZE)
-            flat[:, 0] = rounds.float() / 6.0
-            with torch.no_grad():
-                for ta, tb in zip(net(planes, flat), model(planes, flat)):
-                    self.assertTrue(torch.equal(ta, tb), mode)
-
-    def test_onnx_export_names_and_values(self):
-        """Export ueber export_onnx._export_2d_graph-Muster (Namen aus output_names, Batch
-        dynamisch); onnxruntime liest `value` gleich dem Torch-Wert, auch im Batch."""
-        try:
-            import onnxruntime as ort
-        except ImportError:
-            self.skipTest("kein onnxruntime")
-        import tempfile
-        from config import INPUT_SIZE
-        rounds = torch.tensor([1, 2, 3, 4, 5, 3])
-        net = _rb_net("leaf").eval()
-        names = net.output_names()
-        torch.manual_seed(4)
-        planes = torch.rand(6, net.planes_channels, 6, 6)
-        flat = torch.rand(6, INPUT_SIZE) * 0.2
-        flat[:, 0] = rounds.float() / 6.0
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "rb.onnx")
-            dyn = {"planes": {0: "batch"}, "state": {0: "batch"}}
-            dyn.update({n: {0: "batch"} for n in names})
-            torch.onnx.export(net, (planes[:1], flat[:1]), path, input_names=["planes", "state"],
-                              output_names=names, dynamic_axes=dyn, opset_version=13,
-                              dynamo=False)
-            sess = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
-            self.assertEqual([o.name for o in sess.get_outputs()], names)
-            res = sess.run(None, {"planes": planes.numpy(), "state": flat.numpy()})
-        with torch.no_grad():
-            ref = net(planes, flat)
-        for n, a, b in zip(names, res, ref):
-            self.assertTrue(torch.allclose(torch.from_numpy(a), b, atol=1e-5), n)
-
-    def test_aborts_on_mismatch_and_incompatible_flags(self):
-        import train
-        from config import INPUT_SIZE
-        with self.subTest(case="check_round_fields_aborts_on_mismatch"):
-            class _Ds:
-                pass
-            ds = _Ds()
-            ds.rounds = torch.tensor([1, 2, 3, 4, 5], dtype=torch.int8)
-            ds.states = torch.zeros(5, INPUT_SIZE, dtype=torch.float16)
-            ds.states[:, 0] = (ds.rounds.float() / 6.0).half()
-            train.check_round_fields(ds, None)          # fp16-Rundung wie im Cache: kein Abbruch
-            ds.states[2, 0] = torch.tensor(4.0 / 6.0).half()
-            with self.assertRaises(SystemExit):
-                train.check_round_fields(ds, None)
-            ds.states[2, 0] = torch.tensor(3.0 / 6.0).half()
-            ds.rounds[0] = 0
-            with self.assertRaises(SystemExit):
-                train.check_round_fields(ds, None)
-        # Abbruch VOR dem Datenaufbau: ohne Margin-Kopf, mit --loss-weighting != fixed, mit
-        # Warmstart, mit unbekanntem Modus.
-        name = "zz-unittest-rblocks-never-written"
-        cases = [dict(value_head="wdl", margin_round_blocks="leaf"),
-                 dict(value_head="margin", margin_round_blocks="feed",
-                      loss_weighting="uncertainty_heads"),
-                 dict(value_head="margin", margin_round_blocks="leaf", load_version="x"),
-                 dict(value_head="margin", margin_round_blocks="both")]
-        for kw in cases:
-            with self.subTest(case="train_aborts_on_incompatible_flags", kw=kw):
-                env = "1" if kw["value_head"] == "margin" else None
-                with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
-                    train.train(name, input_epoch=1, **kw)
-                self.assertIn("margin-round-blocks", str(cm.exception), kw)
 
 
 class FlatIndices(unittest.TestCase):
@@ -1040,7 +879,7 @@ class FlatIndices(unittest.TestCase):
         if not path.exists():
             self.skipTest("Korpusdatei fehlt")
         from corpus_io import load_records_fh
-        from neural_net import state_to_tensor_rust
+        from neural_net import state_to_tensor
         from config import (FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_ROUND_INDEX,
                             FLAT_ROUND_SCALE, FLAT_SCORE_SCALE)
         with open(path, "rb") as fh:
@@ -1050,7 +889,7 @@ class FlatIndices(unittest.TestCase):
         for step in records[::7]:
             st = step["state"]
             cp = int(st["current_player"])
-            x = state_to_tensor_rust(st)
+            x = state_to_tensor(st)
             # fp16 wie im Cache
             v = float(torch.tensor(float(x[FLAT_ROUND_INDEX])).half())
             self.assertEqual(round(v * FLAT_ROUND_SCALE), int(st.get("round", 0)))

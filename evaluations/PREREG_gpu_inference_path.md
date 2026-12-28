@@ -2042,3 +2042,9 @@ Nutzer-Entscheid 2026-09-12 ("lass das mal weg, damit haben wir uns lang genug b
 
 
 Der ORT-CUDA-Pfad (`net_ort.rs`, Feature `ort_cuda_probe`) ist aus der Engine zurueckgebaut 2026-12-28.
+
+## Rueckbau 2026-12-28
+
+Entfernt ist auch die Verschraenkung selbst (`net_batcher.rs`, `MOSAIC_INTERLEAVE_*`), Nutzer-Entscheid. Der
+Satz oben "Die Verschraenkung bleibt brauchbar und muss nicht neu gebaut werden" gilt damit nicht mehr: wer
+sie braucht, holt sie aus der Git-Historie. Messergebnisse und Verdikt bleiben.

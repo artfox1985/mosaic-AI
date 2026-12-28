@@ -6,21 +6,16 @@ DER BEFUND, der das ausgeloest hat (PREREG_rust_data_layer.md par.9/par.9a,
 Nutzer-Entscheid 2026-09-17 "Weg (1)"): der A2-Phantom-Fix vom 2026-09-12
 (Commit 2a0cf4bf) hat `provocation::remaining_colors` geaendert. Davon haengen
 zwei GESPEICHERTE Groessen ab, `cell_reachable_mask` (Planes-Kanal 76) und
-`col_f_max` (6 Flachvektor-Werte). Der Python-Zwilling LIEST sie aus dem Record,
-`features.rs` RECHNET sie neu -- auf Records von vor dem 2026-09-12 sind die
-beiden Bauer damit nicht mehr bit-identisch (2 von 300 Zustaenden; auf frischen
-Records 0 von 600). `MOSAIC_FEATURES_FROM_RUST` entscheidet, welcher Bauer den
-Inhalt der gecachten Planes liefert, stand aber in KEINEM Schluessel, und
-Bloecke werden MEMOISIERT: ein Arm erbte die Semantik dessen, der den Block
-zuerst gebaut hat.
+`col_f_max` (6 Flachvektor-Werte). Bloecke werden MEMOISIERT, und damals
+entschied ein Schalter, welcher Bauer (Python oder Rust) den Inhalt lieferte.
+Seit 2026-12-28 gibt es nur den Rust-Bauer; die Schluessel tragen seinen Marker
+`featsrc_rust` fest, damit Caches des Rust-Wegs ihren Namen behalten.
 
 WAS DIESER TEST FESTNAGELT:
   (a) beide Schluessel aendern sich, wenn `config.FEATURE_FORMULA_VERSION`
       hochgezogen wird (die Regel dazu steht in `config.py`);
-  (b) beide Schluessel unterscheiden `MOSAIC_FEATURES_FROM_RUST=1` von
-      ungesetzt -- und zwar aus der UMGEBUNG gelesen, ohne dass ein Aufrufer
-      etwas durchreichen muss (Schwesterregel:
-      `test_cache_key_knobs_are_env_coupled.py`).
+  (b) der Fenster-Schluessel traegt den Marker `+featsrc_rust` auch ohne jede
+      Umgebungsvariable.
 
 Warum BEIDE: ein Knopf, der nur in einem der zwei Schluessel steht, ist der
 Fehler vom 2026-09-14 -- b03 trainierte mit, validierte ohne die
@@ -45,8 +40,7 @@ BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d",
 # Knoepfe, die beide Schluessel sonst mitfaerben -- fuer den Test ausgeraeumt,
 # damit die Aussage nur an der Formelversion bzw. der Merkmalsquelle haengt.
 NEUTRAL = ("MOSAIC_CARRIER_MANIFEST",
-           "MOSAIC_SPECIAL_PLANES_OFF", "MOSAIC_DATA_EXCLUDE",
-           "MOSAIC_FEATURES_FROM_RUST")
+           "MOSAIC_SPECIAL_PLANES_OFF", "MOSAIC_DATA_EXCLUDE")
 
 
 class _CleanEnv:
@@ -110,22 +104,11 @@ class TestFeatureFormulaVersionInBothKeys(unittest.TestCase):
                          "Der Schluessel ist nach dem Zuruecksetzen nicht wieder "
                          "derselbe -- der Test hat einen Seiteneffekt.")
 
-    def test_features_from_rust_changes_both_keys(self):
-        """(b) Der Bauer-Schalter trennt die beiden Semantiken, aus der Umgebung
-        gelesen -- kein Aufrufer muss ihn durchreichen."""
+    def test_window_material_names_the_rust_builder(self):
+        """(b) Der Marker der Merkmals-Quelle steht fest im Fenster-Material."""
         with _CleanEnv():
-            ohne_block, ohne_window = _block_key(), _window_key()
-        with _CleanEnv(MOSAIC_FEATURES_FROM_RUST="1"):
-            mit_block, mit_window = _block_key(), _window_key()
-        self.assertNotEqual(
-            ohne_block, mit_block,
-            "MOSAIC_FEATURES_FROM_RUST faerbt den BLOCK-Schluessel nicht. "
-            "Bloecke werden memoisiert: ein Arm erbt sonst die Semantik "
-            "dessen, der den Block zuerst gebaut hat (par.9a).")
-        self.assertNotEqual(
-            ohne_window, mit_window,
-            "MOSAIC_FEATURES_FROM_RUST faerbt den FENSTER-Schluessel nicht -- "
-            "zwei Datensaetze unter einem Monolith-Namen.")
+            material = corpus_dataset.window_cache_key("data", FILES, **WINDOW_KW).material
+        self.assertIn("+featsrc_rust", material)
 
 
 if __name__ == "__main__":
