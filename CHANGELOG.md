@@ -1,9 +1,26 @@
 # Changelog
 
-## Unreleased -- v2.0.0 (version bumped in the engine; release tag still to come)
+## Unreleased
+
+## v2.0-alpha-g4 (2026-12-28) -- champion `g4-b20s2` ("Sumsi"), engine 2.0.0
 
 Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"): the game itself changed since
 `v1.1-alpha35`.
+
+### Champion and opponents
+- New champion: `g4-b20s2`, a network of the entity (attention) line, replaces `v35-b16` ("Tessa"). In a paired
+  arena of 400 games it won 379:21 against the frozen Tessa (`PREREG_entity_g4_experiment_plan.md`, run t166).
+- Six difficulty levels: the frozen Elo anchor ("Computer"), Tessa and the new champion ("Sumsi"). Every shipped
+  network plays with the engine it was measured on (`6994ddf8`, `f040aa80`, `9b5bd81b`).
+
+### Game and interface
+- The Windows package no longer ships the rules manual; the tutorial game and video explain the rules. The launcher no
+  longer crashes when its output is redirected to a file.
+- Tutorial game: a guided first game on the easiest level, click by click in rounds 1 and 2, the three best moves in
+  rounds 3 and 4 (`4ccb3615`, `e2ab1091`).
+- Tutorial video (German) offered on first start (`ba411328`).
+- Hints always come from the strongest level with a doubled search budget; feedback also covers moves outside the
+  suggested ones (`e0be8a82`, `6cf4d2d4`).
 
 ### Rules (major)
 - Drawing dome tiles from the stack: "stop" is now a move of its own, and the faces of the drawn tiles become visible
@@ -11,7 +28,6 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 - The opponent sees only the types of drawn tiles, not their designs; the browser view is now per seat (`bdadd7e5`,
   `359eac5f`), and the search no longer knows the designs in the opponent's returned block (`3878bc3f`).
 - Large factory: the single-colour fill stands only if bag and tower together cannot supply two colours (`13013813`).
-- Moon move: a partial take from a single source is rejected if the colour also lies on top elsewhere (`dfe62c11`).
 
 ### Network contract (minor on its own)
 - Action space 414 -> 467, contract hash `6ef829e564c58bd5` -> `a1741081e1b02a96`.
@@ -35,6 +51,8 @@ Major bump under the versioning rule in `CLAUDE.md` ("Versionsnummer der Engine"
 - Round-5 solver: when one move reveals two bonus chips at once it now branches over all possibilities instead of using
   the real chips (`d9e80110`).
 - `round5_tiling_enumeration` now also applies in the GUI step and the referee, not only in the arena (`d9e80110`).
+- The move validator now rejects a partial moon take sent through the API or a tool. Not a rule change: the interface
+  had already stopped offering it in `v1.1-alpha35`, and the AI never generated it (`dfe62c11`).
 - A rejected stack choice no longer ends the draw; the number of dome tiles placed this round survives the JSON
   round trip; the debug view shows the root value the search uses (`d9e80110`).
 - The round-5 completion choice (`round5_tiling_enumeration`, `tiling_leaf_round5`) now counts the floor penalty of

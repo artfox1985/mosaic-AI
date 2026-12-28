@@ -41,6 +41,11 @@ def _open_browser_delayed(url: str) -> None:
 
 
 def main() -> None:
+    # Umgeleitete Ausgabe laeuft in der Windows-Codepage: ein Zeichen, das es dort nicht gibt (Meldungen mit
+    # Symbolen in server.py), darf den Start nicht abbrechen.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     port = _find_free_port(PREFERRED_PORT)
     url = f"http://127.0.0.1:{port}"
 

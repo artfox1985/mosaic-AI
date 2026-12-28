@@ -81,9 +81,9 @@ python server.py
 # open http://localhost:5000
 ```
 
-Your opponent is the current champion (`models/champion.txt`). In the new-game
-dialog you can choose how long it thinks before each move: more thinking time
-means a stronger opponent. A built-in debug view (`/debug`) shows what the AI
+In the new-game dialog you pick one of six difficulty levels; the strongest is
+the current champion (`models/champion.txt`). New players can start a guided
+tutorial game there. A built-in debug view (`/debug`) shows what the AI
 considered for each move.
 
 ## Where things live

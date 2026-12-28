@@ -2,8 +2,8 @@
   Mosaic-AI — How to Run the Game
 =========================================================
 
-Note: the game interface itself is in German for now. This file, and the
-rules manual next to it, are in English.
+Note: the game interface itself is in German for now. This file is in
+English.
 
 STARTING
 --------
@@ -38,9 +38,7 @@ in the project.
 
 RULES
 -----
-The full rules are in "engine_manual.md" in this folder (open it with a text
-editor or any Markdown viewer). It is written for players and describes every
-rule; if you hit a technical passage, you can safely skip it.
+The tutorial game and the tutorial video (both below) teach the rules.
 
 TUTORIAL GAME
 -------------
