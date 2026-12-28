@@ -77,16 +77,17 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 201 Dateien = 5 OFFEN + 173 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 202 Dateien = 6 OFFEN + 173 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (5)
+## OFFEN (6)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_adaptive_sims.md` | Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). |
+| `PREREG_bootstrap_value_removal.md` | Kann der Rundenend-Bootstrap `bootstrap_value` aus der Self-Play-Erzeugung entfallen, ohne dass das trainierte Netz schwaecher wird? | nichts trainiert. Er wirkt beim Margin-Kopf nur noch ueber die Ziele von `points` und `opp_points`, bestimmt sie dort aber in Runde 1 bis 4 fast allein (Korrelation 0,96 bis 0,99, par.3). Ersparnis 8,1 Prozent je gewoehnlicher Partie, rund 5,6 Prozent der g5-Rechenzeit (HERLEITUNG, par.4). Vergleich und Regel par.5 bis par.7; das Aufloesungsvermoegen ist schwach (par.8). |
 | `PREREG_corpus_diversity_watch.md` | Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | W1-W3 gebaut, Basislinie g2-g4 gerechnet (par.9): g4 gegen g3 keine Warnung, kein Zeichen in beiden Seeds; die Policy-Ziele in Runde 1 sind unter S deutlich schaerfer (0,53 gegen 0,64-0,71 nats), das ist allein kein Symptom. W4 nicht gerechnet. |
 | `PREREG_entity_deviation_excursion_benefit.md` | Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). |
 | `PREREG_entity_g5_plan.md` | Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). |

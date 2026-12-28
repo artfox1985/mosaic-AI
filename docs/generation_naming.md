@@ -436,8 +436,8 @@ eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekomme
   (halbes Fenster, ohne Arena). b15 Ausflug mit, b16 Ausflug ohne (Zeilenmaske). b18 Policy-Klasse
   mit umgebautem Weg C (g4-Plan par.12e), b17 gestrichen (nie gefahren). b19 Wertkopf mit Linien-Teilen
   (`PREREG_entity_line_parts_value_head.md`). b20 Korpus ohne ST mit Linien-Teilen (g4-Plan par.12k). b21 Lambda-Sweep, Zusatzpunkt
-  0,7 in Runde 4 und 5 (`PREREG_entity_g4_lambda_sweep.md` par.9). b22 TD-Bootstrap im Hauptkopf (g4-Plan par.12v). Naechste freie
-  Nummer: `g4-b23`.
+  0,7 in Runde 4 und 5 (`PREREG_entity_g4_lambda_sweep.md` par.9). b22 TD-Bootstrap im Hauptkopf (g4-Plan par.12v). b23 reserviert:
+  g4-b20 ohne `bootstrap_value` im Ziel (`PREREG_bootstrap_value_removal.md`). Naechste freie Nummer: `g4-b24`.
 
 ## g5 (reserviert 2026-12-28, Generationswechsel g4 -> g5)
 
