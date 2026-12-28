@@ -16,6 +16,10 @@
 # ist -- mit '/models/' waere die Negation unten wirkungslos.
 /models/*
 !/models/manifest_train_*.json
+# Ausgenommen davon: Manifeste von Probe- und Rauchlaeufen. Sie sind keine Trainingsgeschichte und
+# koennen absolute Pfade dieser Maschine tragen.
+/models/manifest_train_*smoke*.json
+/models/manifest_train_*masktest*.json
 # Such-Specs (Nutzer-Entscheid 2026-08-26): sie definieren MESSARME
 # (paired_arena_env_ab reicht sie je Seite durch) und sind damit Teil des
 # Messaufbaus, nicht Beiwerk. Vier winzige JSON, und ohne sie laesst sich ein
