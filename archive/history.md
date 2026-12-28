@@ -24626,3 +24626,8 @@ Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite,
   (Struktur, Abdeckung, 12 von 12 Dateien der Stichprobe gleich). Die Tiefenpruefung (`-Deep`) ist nicht gefahren.
 - **Aufraeumlisten** `evaluations/artifacts/g5_turnover_delete_*.txt` (nicht im Repo), 10.107 Dateien, davon 10.098 groessengleich im Snapshot; die uebrigen 9
   sind Caches und Engine-Binaerdateien, die das Backup absichtlich auslaesst. Vorgelegt, nicht geloescht.
+- **Geloescht nach Freigabe (Nutzer 2026-12-28: *"Liste 1 löschen"*, *"doppelte Partien nach der Tiefenprüfung auch löschen"*, *"die erledigten
+  Ablauf-Skripte auch löschen"*):** `tools/verify_backup.ps1 -Deep` vorher gruen (5.645 Packs gelesen, 903 s). Dann 297 Testreste (0,7 GB) und 4.357 doppelte
+  Partiedateien in `data/compare_g4_nost` und `data/compare_g4_nost_redraw` (4,9 GB); die SHA-256-gleichen Gegenstuecke liegen weiter in `data/`, Manifeste und
+  Hashlisten in den beiden Ordnern. Dazu 12 Ketten-Skripte und Anweisungen (Commit `f929dfc8`); `entity_g4_lambda_sweep.ps1` bleibt, der
+  ausstehende Strafzug-Lauf Runde 2 bis 4 holt damit seine Dateien. Offen: Listen 3 (alte Partien), 4 (Caches) und 5 (Epochenstaende).

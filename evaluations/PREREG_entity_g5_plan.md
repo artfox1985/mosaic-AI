@@ -29,7 +29,7 @@ g4-b20s1 und g4-b20s2, je die halbe Partienzahl, @400, Form des Champions. Wie i
 | Wuerfel (Runde 1, wie g4) | 2.000 | 4.000 |
 | Runde 1 und 2 vierfach, mit Weg C | 5.000 | 10.000 |
 | **neue Partien** | **25.000** | **50.000** |
-| alt, gespielt vom g3-Netz: Klasse policy ohne ST (`data/compare_g4_nost`, g3-b31s1) | | 12.000 |
+| alt, gespielt vom g3-Netz: Klasse policy ohne ST (`data/selfplay_g3-b31s1-policy-nost_*.pkl`) | | 12.000 |
 | alt, gespielt vom g2-Netz (g2-b90s1 und s2, aus dem g3-Korpus) | | 4.000 |
 | **Fenster** | | **66.000** |
 
