@@ -24623,13 +24623,17 @@ Erzeuger g3-b31s1 und s2. Margin in Punkten je Partie, erste Seite minus zweite,
 - **Engine fuer g5:** Wheel SHA-256 `7b27e43b...` (Commit `60c8c718`), Drift und Konservierung des Ankers GRUEN (`PREREG_entity_early_round_depth.md` par.6).
 - **Laufzeiten** der Generation: `docs/measured_runtimes.md`.
 - **Sicherung zum Wechsel:** restic-Tagesstand `9a916abc` (2026-12-28 18:14, Marke `daily`, 21.448 Dateien); `tools/verify_backup.ps1` Stufen 1 bis 3 gruen
-  (Struktur, Abdeckung, 12 von 12 Dateien der Stichprobe gleich). Die Tiefenpruefung (`-Deep`) ist nicht gefahren.
+  (Struktur, Abdeckung, 12 von 12 Dateien der Stichprobe gleich). Die Tiefenpruefung (`-Deep`) lief danach, vor der ersten Loeschung, ebenfalls gruen.
 - **Aufraeumlisten** `evaluations/artifacts/g5_turnover_delete_*.txt` (nicht im Repo), 10.107 Dateien, davon 10.098 groessengleich im Snapshot; die uebrigen 9
-  sind Caches und Engine-Binaerdateien, die das Backup absichtlich auslaesst. Vorgelegt, nicht geloescht.
+  sind Caches und Engine-Binaerdateien, die das Backup absichtlich auslaesst. Dem Nutzer vorgelegt und nach Freigabe geloescht (naechste Punkte).
 - **Geloescht nach Freigabe (Nutzer 2026-12-28: *"Liste 1 löschen"*, *"doppelte Partien nach der Tiefenprüfung auch löschen"*, *"die erledigten
   Ablauf-Skripte auch löschen"*):** `tools/verify_backup.ps1 -Deep` vorher gruen (5.645 Packs gelesen, 903 s). Dann 297 Testreste (0,7 GB) und 4.357 doppelte
   Partiedateien in `data/compare_g4_nost` und `data/compare_g4_nost_redraw` (4,9 GB); die SHA-256-gleichen Gegenstuecke liegen weiter in `data/`, Manifeste und
   Hashlisten in den beiden Ordnern. Dazu 12 Ketten-Skripte und Anweisungen (Commit `f929dfc8`); `entity_g4_lambda_sweep.ps1` bleibt, der
   ausstehende Strafzug-Lauf Runde 2 bis 4 holt damit seine Dateien.
 - **Liste 5 geloescht (Nutzer 2026-12-28: *"Liste 5 löschen"*):** 96 Epochen-Zwischenstaende `_ep*` der Zellen g4-b01, b02, b04, b08, b14, b15, b16, b18 und
-  b19 (0,9 GB), jede Datei groessengleich im Snapshot `9a916abc`. Die fertigen Netze dieser Zellen bleiben. Offen: Listen 3 (alte Partien) und 4 (Caches).
+  b19 (0,9 GB), jede Datei groessengleich im Snapshot `9a916abc`. Die fertigen Netze dieser Zellen bleiben.
+- **Listen 3 und 4 geloescht (Nutzer 2026-12-28: *"Beide löschen"*), nachdem g4-b04 registriert war:** 5.271 alte Partiedateien (5,8 GB; Klassen von g3-b31s1 und
+  s2, die g5 nicht braucht, dazu `g1-b58-g3-*`) und 73 Caches und Nebendateien des g4-Trainings (8,4 GB). Alle Partien und 70 der 73 Caches groessengleich im
+  Snapshot `9a916abc`; die drei `.h5` `.cache_g4_26k`, `.cache_g4_redraw`, `.cache_window_entity_g4_seed1` sind nicht gesichert, aber aus den Partien neu
+  berechenbar. Wer eine g4-Zelle nachtrainiert, holt die Partien zuerst aus dem Snapshot. Die Sonde `foreign_position_baseline.py` findet Stufe F2 lokal nicht mehr.
