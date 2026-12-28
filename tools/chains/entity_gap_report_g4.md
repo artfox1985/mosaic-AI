@@ -127,6 +127,13 @@ noch Punkte liegen.
      Mehrkosten auf der Leiste. In R5, wo er nur kostet: 0,52 Nahmen, 0,35 / 0,31 davon so vermeidbar.
    - **Grenze:** ein Halbzug Vorausschau. "Vermeidbar" heisst nur, dass es am Zug eine billigere Nahme gab, nicht, dass
      sie besser war.
+   - **Nachtrag 2026-12-28, Wertvergleich in Runde 5** (`evaluations/PREREG_floor_choice_twin_probe.md` par.7; 751
+     Stellungen aus t164 und t168, je 4 Welten mit neu verteilten Chips, beide Fortsetzungen bis zum Partieende
+     ausgespielt, Einheit Punkte Margin je Stellung, Fehler ueber 400 Partie-Paare): der gewaehlte Strafzug ist BESSER
+     als der beste billigere Steinzug. Leiste +0,97 (SE 0,31, z 3,10; 540 Stellungen), Startspielerstein +1,77 (SE 0,60,
+     z 2,96; 211 Stellungen). Die Lesart "Tausch, nicht Fehler" ist damit fuer Runde 5 gemessen; der dort als vermeidbar
+     gezaehlte Teil (1,1 Punkte je Brett) ist kein Verlust. Nicht gemessen: Runde 2 bis 4. Nachtraeglicher Hinweis ohne
+     Urteil: Ueberlauf-Zuege der Sonnenphase in Runde 5 zeigen in die andere Richtung (-1,05, z -1,56, 176 Stellungen).
    - **Chips in R5 (im Code nachgesehen):** der Vorrat ist in R5 leer (16 nach dem Aufbau von R1, `engine/src/state.rs`
      Z.1020; 0 am Ende von drei nachgespielten Partien). Die Suche mischt die verdeckten Fabrik-Chips nur untereinander
      (`engine/src/net_mcts/determinize.rs` Z.134-157) und kennt in R5 damit, WELCHE Chips noch liegen, nicht wo. Sie zieht
@@ -221,8 +228,10 @@ Abgleich gegen den Bestand ueber den Index, die drei Lese-Agenten und Greps; "ni
 
 **Luecke im Ideenvorrat:** fuer die Strafen am Rundenende gibt es keinen Hebel mit Beleg. Nach der Zwangsanteil-Sonde
 (Abschnitt 2.3 Nr. 2) liegt die Obergrenze des am Zug Vermeidbaren bei 3,5 Punkten je Brett, und dieser Teil ist bei
-schwaecheren Seiten gleich gross; der Teil, der die Staerken trennt, entsteht vor dem Zug. Naechster Schritt waere der
-Wertvergleich "gewaehlter Strafzug gegen besten straffreien Zug" (Suchwerte oder Zwillings-Ausspielung), nicht ein Bau.
+schwaecheren Seiten gleich gross; der Teil, der die Staerken trennt, entsteht vor dem Zug. Der Wertvergleich
+"gewaehlter Strafzug gegen besten billigeren Zug" ist fuer Runde 5 gefahren (`PREREG_floor_choice_twin_probe.md` par.7): der
+gewaehlte Zug ist besser (Leiste z 3,10, Startspielerstein z 2,96). Am Zug ist in Runde 5 also nichts zu holen; offen bleiben
+Runde 2 bis 4 und der erzwungene Teil.
 
 ## 4. Prognose (HERLEITUNG, keine Messung)
 
