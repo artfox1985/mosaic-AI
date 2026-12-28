@@ -1672,42 +1672,7 @@ fn shadow_search_volume_does_not_shift_factory_supply_stream() {
     }
 }
 
-/// Task #88 (Hybrid-Suche, kausaler Kopf-Test) -- End-zu-End-Paritaetstest
-/// auf Ebene der tatsaechlich fuers 2x2-Design genutzten Arena-Funktion:
-/// `run_net_vs_net_arena_hybrid` mit `policy_a_path == value_a_path` (die
-/// Kontrollzelle, A=B) SOLLTE byte-identische Spielfolgen liefern wie
-/// `run_net_vs_net_arena` mit denselben Modellen/Sims/Seed -- ergaenzt den
-/// tieferen `net_mcts::hybrid_search_with_equal_nets_matches_plain_search`-
-/// Test (dort: Baum-/Politik-Ebene) um den vollen Spielverlauf inkl.
-/// Tiling/Scoring. `value_a_path == policy_a_path` (identischer String)
-/// laesst `run_net_vs_net_arena_hybrid` intern EINMAL laden und dieselbe
-/// `Arc<Net>`-Referenz fuer beide nutzen (siehe dortiger Kommentar) --
-/// genau der `same_net`-Kurzschluss, den `make_node` fuer Byte-Identitaet
-/// braucht.
-///
-/// IGNORIERT (gefunden 2026-08-13, beim Gating-Test-Fix Task 1): dieser
-/// Test lief nie wirklich -- `load_test_net_for_gating` zeigte bis eben
-/// auf das geloeschte `alphazero_v10_best.onnx` und der Test kehrte davor
-/// still zurueck (leer-gruen). Mit dem echten Champion-Pfad FEHLSCHLAEGT
-/// die Zusicherung real: `play_net_vs_net_hybrid_game`s Tiling-Zweig
-/// (`self_play.rs`, `Phase::Tiling`-Arm dieser Funktion) ruft
-/// `resolve_tiling_step(&game.state, pi, None)` UNBEDINGT fuer beide
-/// Bretter -- der eigene Kommentar dort ("Task #20 bewusst NICHT
-/// verdrahtet ... nicht Teil des benannten Aufgabenumfangs") dokumentiert
-/// das als Absicht. `play_net_vs_net_game` (die Nicht-Hybrid-Gegenseite)
-/// ruft dagegen `resolve_tiling_step(&game.state, pi, Some(tiling_net))`
-/// -- Netz-gefuehrtes Tiling. Byte-Identitaet kann bei dieser Divergenz
-/// grundsaetzlich nicht gelten, auch nicht in der A=B-Kontrollzelle.
-/// Schliessen der Luecke ist eine eigene Entscheidung (welches Netz
-/// fuehrt das Tiling der Hybrid-Seite -- Policy oder Value?) und nicht
-/// Teil dieses Fixes; hier nur die Falsch-Annahme sichtbar gemacht statt
-/// stillschweigend rot/gruen zu lassen (REGEL 0).
-#[ignore = "Praemisse falsch: Tiling-Phase in play_net_vs_net_hybrid_game \
-            nutzt bewusst KEIN Netz (Task #20 nicht verdrahtet, self_play.rs \
-            Phase::Tiling-Arm), play_net_vs_net_game dagegen schon -- \
-            Byte-Identitaet zu run_net_vs_net_arena kann deshalb nicht \
-            gelten. Kein stiller Skip: Grund hier dokumentiert statt im \
-            Testkoerper versteckt."]
+/// Muenzwurf der Playout-Cap-Randomization: p=1.0 ist immer "voll", p=0.0 immer "billig".
 /// Dazu, je als Block: PCR aus verbraucht keinen RNG-Wert, und eine einzige legale Aktion
 /// ist immer "voll", ebenfalls ohne RNG-Verbrauch.
 #[test]
