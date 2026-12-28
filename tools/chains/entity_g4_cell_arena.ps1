@@ -12,10 +12,11 @@
 # braucht -EngineDir mit einem Wheel, das `round_sims_factor` kennt.
 # Zelle b22 (par.12v): Bootstrap-Ziel im Hauptkopf gegen g4-b19, beide Seiten ohne Huelle (Form des Champions).
 # Zelle b05 (par.12t): 4 gegen 2 Schichten, beide kalt gestartet, beide Seiten ohne Huelle (Form des Champions).
+# Zelle b05ch (par.12w): g4-b05 (4 Schichten) gegen den Champion g4-b20, beide Seiten ohne Huelle; Anweisung entity_g4_b05_champion_remote.md.
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b05", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "s4", "s5", "s6", "early4")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "s4", "s5", "s6", "early4")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -37,6 +38,9 @@ $cells = @{
     b01 = @{ Ref = "g3-b31s{0}"; RefModel = "models/alphazero_g3-b31s{0}_moments_leafeu.onnx"; Tags = @{ 1 = "t120"; 2 = "t121" }; Seeds = @{ 1 = 20261476; 2 = 20261477 } }
     b02 = @{ Ref = "g4-b01s{0}"; RefModel = "models/alphazero_g4-b01s{0}_leafeu.onnx"; Tags = @{ 1 = "t122"; 2 = "t123" }; Seeds = @{ 1 = 20261478; 2 = 20261479 } }
     b05 = @{ Ref = "g4-b04s{0}-env00"; RefModel = "models/alphazero_g4-b04s{0}_leafeu.onnx"; Tags = @{ 1 = "t142"; 2 = "t143" }; Seeds = @{ 1 = 20261494; 2 = 20261495 }
+           NameA = "g4-b05s{0}-env00"; ModelA = "models/alphazero_g4-b05s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
+           SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
+    b05ch = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t176"; 2 = "t177" }; Seeds = @{ 1 = 20261520; 2 = 20261521 }
            NameA = "g4-b05s{0}-env00"; ModelA = "models/alphazero_g4-b05s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
     b08 = @{ Ref = "g4-b01s{0}"; RefModel = "models/alphazero_g4-b01s{0}_leafeu.onnx"; Tags = @{ 1 = "t128"; 2 = "t129" }; Seeds = @{ 1 = 20261484; 2 = 20261485 } }

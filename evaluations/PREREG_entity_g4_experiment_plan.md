@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: g4-Fenster vorregistriert (52.000 Partien, Erzeuger g3-b31 mit ST, H2 und S, Ausflug Einpass, par.11d), Korpus beider Seeds geprueft, Netz-Audit vor dem Training GRUEN (par.11d); Trainingsplan ENTSCHIEDEN 2026-12-23: Einzelaeste gegen eine Grundzelle, je 2 Seeds (par.12), **g4-b01 TRAEGT gegen g3-b31: +12,11 Punkte je Partie, z +18,6 (par.12a)**, gegen die eingefrorene Tessa haelt der Schritt mit +4,37 (z +4,0; par.12d), halbes Fenster (g4-b14) auf beiden Val-Saetzen schlechter, Policy und Wert datenhungrig (par.12f), g4-b02 (8 statt 4 Epochen) ohne nachgewiesenen Unterschied (par.12b), Fahrplan fuer den Rest par.12k, **g4-b08 (Korpus ohne ST, gleiche Rechenzeit) TRAEGT gegen g4-b01, +2,73, z +4,9 (par.12l)**, **g4-b19 (Linien-Teile) traegt knapp, +1,67, z +2,74, und ist Grundzelle fuer alle neuen g4-Zellen (par.12g)**, **g4-b20 (Korpus ohne ST mit Linien-Teilen) traegt knapp gegen g4-b19, +1,98, z +2,7, und ist seit 2026-12-27 OHNE Huelle Champion (Nutzer); 0 schlaegt 0,5 auch an g4-b20, +2,62, z +4,2, Leiter-Elo 2211 [2141; 2294] (par.12s)**, **halbe Huelle in der Suche TRAEGT am Netz g4-b19, +3,72, z +5,6 (par.12m)**, der Gewinn haelt gegen die eingefrorene Tessa, +2,35, z +2,3 (par.12q), **ganz ohne Huelle gegen halbe knapp vorn, +1,66, z +2,8; par.12p**, **umgebauter Weg C (g4-b18) ohne nachgewiesenen Unterschied, +0,45, z +0,6 (par.12o)**, **Ausflug (g4-b15/b16): Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (par.12i)**, lambda als eigener Sweep (`PREREG_entity_g4_lambda_sweep.md`); Kopf-Ast kommt in g4 (g3-b18 gegen g3-b06 +1,40 je Partie, par.9a-3). -->
-<!-- OFFEN: 4 Schichten tragen knapp: Nutzer-Entscheid offen, ob g4-b05 gegen den Champion spielt oder ein dritter Seed folgt (par.12t); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
+<!-- OFFEN: g4-b05 (4 Schichten) gegen den Champion g4-b20 auf der zweiten Maschine spielen und auswerten (par.12w); Huelle aus der Engine zurueckbauen (par.12u); g5-Rezepte fuer Erzeugung und Training bauen (par.12i, par.12g, par.12o), Anteil der Vierfach-Klasse (par.12u), dabei Wiedervorlage Stapelwahl in zwei Schritten (PREREG_entity_input_sight_gaps.md par.7c); g4-b22 (TD-Bootstrap im Hauptkopf) auf der zweiten Maschine trainieren, spielen und auswerten, nach g4-b21 (par.12v) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -2451,3 +2451,25 @@ Log-Likelihood in jeder Runde schlechter. 83 Prozent der Zeilen haben eine Folge
 
 **Ablauf:** Rezeptklasse `b22` in `models/entity_g4_train_late.recipe.json`, `tools/chains/entity_g4_lambda_sweep.ps1 -Only b22`, Anweisung
 `tools/chains/entity_g4_b22_remote.md`. Start nach g4-b21 (gleiche Maschine). Aufwand (HERLEITUNG aus `PREREG_entity_g4_lambda_sweep.md` par.8): 3,6 bis 5,4 h.
+
+### 12w. REGISTRIERT (2026-12-28, VOR dem Lauf): g4-b05 (4 Schichten) gegen den Champion g4-b20, zweite Maschine
+
+Nutzer 2026-12-28: *"lass es auf der zweitmaschine spielen"*, auf die Frage, ob g4-b05 direkt gegen den Champion spielt oder zuerst ein dritter Seed folgt.
+
+**Frage:** ist g4-b05 staerker als der Champion? Verglichen werden fertige Netze, nicht die Tiefe allein: g4-b05 hat 4 statt 2 Schichten, ist kalt statt warm
+gestartet und lief 8 statt 4 Epochen, auf demselben Korpus. Die Tiefe allein misst par.12t (+1,32, knapp).
+
+**Aufbau:** g4-b05sN gegen g4-b20sN, beide Seiten Champion-Form (`S_envelope00.spec.json`), @400, 200 Paare je Seed, Block 5, feste Laenge. Tags t176 / t177,
+Arena-Seeds 20261520 / 20261521. Kette `tools/chains/entity_g4_cell_arena.ps1 -Cell b05ch`, Anweisung `tools/chains/entity_g4_b05_champion_remote.md`.
+
+**Leseregel (vor dem Lauf):** Margin je Partie, g4-b05 minus g4-b20, gepoolt 80 Bloecke; der SE mit Seed-Anteil (tau^2 0,82) wird mitberichtet.
+
+| Margin | Folge |
+| --- | --- |
+| z >= 3 | g4-b05 schlaegt den Champion: Champion-Wechsel und Kaltstart mit 4 Schichten als Grundform fuer g5 kommen als Vorschlag zum Nutzer |
+| 2 <= z < 3 | knapp: Nutzer-Entscheid, dritter Seed nur nach Rueckfrage |
+| -2 < z < 2 | kein nachgewiesener Unterschied: g4-b20 bleibt Champion, die Tiefe fuer g5 entscheidet der Nutzer mit dem g5-Rezept |
+| z <= -2 | g4-b05 ist schwaecher: g4-b20 bleibt, Kaltstart mit 4 Schichten in dieser Form nicht ins g5-Rezept |
+
+**Aufloesung:** SE rund 0,5 bis 0,6, z = 3 ab rund 1,7 Punkten. Mitberichtet: sechs Standard-Kennzahlen, Rundensaldo, Punkte je Rechenzeit (Kosten par.12t:
+1,16- bis 1,19-fach je Partie, wenn beide Seiten 4 Schichten haben).
