@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie viel Wanduhr je Partie sparen zwei Umbauten am Rechenkern der eigenen Netz-Inferenz, die Paar-Kachel (gleiche Zahlen) und halb so grosse Gewichte (f16, gerundete Zahlen), in Self-Play und Arena? | Beleg: nichts in der Engine gebaut. Im Nachbau ist die Paar-Kachel bitgleich und im Kopfteil 1,8-mal so schnell (par.2); erwartet rund 1,2-fach je Partie (HERLEITUNG, par.3). f16 braechte in der Arena nur wenig dazu und wartet auf ein Tempo-Tor (par.6). Bau par.4, Abnahme und Regel par.5, Reihenfolge der uebrigen Hebel par.8. -->
-<!-- OFFEN: Bau der Paar-Kachel samt Test-Wheel und Messung, Nutzer-Freigabe; f16 erst nach dem Tempo-Tor (par.6) -->
+<!-- STATUS: OFFEN | Frage: Wie viel Wanduhr je Partie sparen zwei Umbauten am Rechenkern der eigenen Netz-Inferenz, die Paar-Kachel (gleiche Zahlen) und halb so grosse Gewichte (f16, gerundete Zahlen), in Self-Play und Arena? | Beleg: Paar-Kachel BESTANDEN und in der Linie (par.9): alle Vergleichspartien gleich, Arena 1,20-mal so schnell (7,79 auf 6,47 s je Partie), Self-Play CPU-Zeit 1,25-fach unter Nebenlast. f16 nicht gebaut, wartet auf das Tempo-Tor (par.6). -->
+<!-- OFFEN: Wheel mit der Paar-Kachel installieren, vor der g5-Erzeugung; Self-Play-Tempo auf ruhiger Maschine nachmessen; f16 erst nach dem Tempo-Tor (par.6) -->
 # Vorregistrierung: Rechenkern der Netz-Inferenz, Wanduhr je Partie
 
 **Angelegt 2026-12-28, VOR jeder Aenderung an der Engine.** Anlass: mehr Partien je Rechenstunde.
@@ -123,3 +123,39 @@ Schritt 3 rund 4 x 212 s, Schritt 4 rund 4 x 180 s, Anker unter 1 Minute, dazu T
 
 Nicht erneut: GPU-Inferenz, Buendeln ueber Partien, weniger Sims als Playout Cap, int8 auf diesem Prozessor. Ohne Wirkung im Nachbau
 (frueheres Ergebnis, nicht wiederholt): Nullen ueberspringen, Uebersetzen fuer genau diesen Prozessor.
+
+## par.9 ERGEBNIS Stufe 1 (2026-12-29): bestanden
+
+Freigabe Nutzer 2026-12-29. Verglichen wurden zwei Wheels aus demselben Quellstand, nur `linear_forward` verschieden (pyd alt `19ee2f78`, neu
+`c72b03f8`), beide aus eigenen Ordnern geladen.
+
+| Schritt | Ergebnis |
+| --- | --- |
+| 1 Tests | `cargo test --release` 570 gruen, 0 rot, 6 bewusst uebersprungen; darunter der neue Bit-Test |
+| 2 Netzausgaben | g4-b20s1 und g4-b20s2, 64 Zeilen in Batch 1, 8, 2 und 7: Dateien gleich |
+| 3 Self-Play | 8 Laeufe zu 50 Partien (zwei Reihen alt, neu, neu, alt), je 10.253 Records: alle gleich |
+| 4 Arena | 4 Laeufe zu 20 Partien: alle GLEICH zur Referenz t179 |
+| 5 Anker | Drift GRUEN gegen `hv1_engine2` (1.755 Schritte), Konservierung `hv1_anchor_seg2` GRUEN (1.763 Schritte) |
+
+**Berichtigung zu Schritt 5:** par.5 nennt `hv1_wega` als Drift-Referenz. Die ist seit Engine 2.0 ueberholt: alter und neuer Stand weichen dort mit
+demselben Befund ab (Schritt 1051). Gueltig ist `hv1_engine2`.
+
+**Tempo:**
+
+| Anwendung | alt | neu | Faktor |
+| --- | --- | --- | --- |
+| Arena, s je Partie, n 20 je Lauf | 7,61 / 7,98 | 6,49 / 6,45 | **1,20** |
+| Self-Play, s je Partie, Reihe 1, n 50 je Lauf | 4,39 / 3,68 | 3,25 / 3,65 | 1,17 (GEBREMST) |
+| Self-Play, s je Partie, Reihe 2 | 6,15 / 4,17 | 3,59 / 4,70 | 1,25 (GEBREMST) |
+| Self-Play, CPU-s je Lauf, beide Reihen | 1.778 / 1.626 / 2.258 / 1.877 | 1.401 / 1.459 / 1.542 / 1.650 | 1,25 |
+
+Die Self-Play-Wanduhr streut zwischen gleichen Laeufen um 12 bis 38 Prozent; neben beiden Reihen wurde im selben Ordner gearbeitet, die Bedingung
+"exklusiv" war also nicht erfuellt. Die Richtung steht (in der CPU-Zeit liegt jeder der vier neuen Laeufe bis auf einen Fast-Gleichstand, 1.650 gegen
+1.626, unter allen alten), die Hoehe rund 1,2 ist fuer das Self-Play vorlaeufig. **Regel par.5 erfuellt:** alles gleich, Arena deutlich ueber 5 Prozent und
+ausserhalb ihrer Streuung, Self-Play nicht langsamer.
+
+Artefakte: `kernel_pair_20261229_summary.json`, `kernel_pair_20261229_rep2_summary.json`, `kernel_pair_20261229_arena_*.json`,
+`anchor_drift_kernel_pair_engine2_20261229.json`, `anchor_conservation_kernel_pair_20261229.json`; Werkzeug `tools/probes/wheel_ab_wallclock.py`.
+
+**Folge fuer par.8:** "Nicht erneut: GPU-Inferenz, Buendeln ueber Partien" gilt nicht mehr, Nutzer 2026-12-29; weiter in
+`PREREG_gpu_selfplay_collector.md`.

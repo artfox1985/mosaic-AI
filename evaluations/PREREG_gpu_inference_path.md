@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Ueber WELCHEN Pfad erreicht die Rust-Engine die GPU -- Cross-Language-Queue zu Python/torch oder ein CUDA-faehiger Rust-Pfad? | Beleg: ENTSCHIEDEN 2026-08-14 (Datei §23 Regel-3-Endverdikt): keine Zelle erreicht 2,0x gegen den frisch gemessenen staerksten Sync-Arm (528,5 Partien/h bei 11 Faeden); beste Konfiguration = Doppel-Prozess-Aggregat 663,0/h = 1,255x. Weg B (GPU-Inferenzpfad) wird NICHT Standard fuer v22+. ENDGUELTIG GESCHLOSSEN (Nutzer 2026-09-12: "damit haben wir uns lang genug beschaeftigt"), keine Wiedervorlage, auch nicht bei groesserem Netz. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Ueber WELCHEN Pfad erreicht die Rust-Engine die GPU -- Cross-Language-Queue zu Python/torch oder ein CUDA-faehiger Rust-Pfad? | Beleg: ENTSCHIEDEN 2026-08-14 (Datei §23 Regel-3-Endverdikt): keine Zelle erreicht 2,0x gegen den frisch gemessenen staerksten Sync-Arm (528,5 Partien/h bei 11 Faeden); beste Konfiguration = Doppel-Prozess-Aggregat 663,0/h = 1,255x. Weg B (GPU-Inferenzpfad) wird NICHT Standard fuer v22+. Geschlossen 2026-09-12; vom Nutzer wieder aufgenommen 2026-12-29 in PREREG_gpu_selfplay_collector.md. -->
 
 # Vorregistrierung: der Inferenz-PFAD zur GPU
 
@@ -2048,3 +2048,8 @@ Der ORT-CUDA-Pfad (`net_ort.rs`, Feature `ort_cuda_probe`) ist aus der Engine zu
 Entfernt ist auch die Verschraenkung selbst (`net_batcher.rs`, `MOSAIC_INTERLEAVE_*`), Nutzer-Entscheid. Der
 Satz oben "Die Verschraenkung bleibt brauchbar und muss nicht neu gebaut werden" gilt damit nicht mehr: wer
 sie braucht, holt sie aus der Git-Historie. Messergebnisse und Verdikt bleiben.
+
+## Nachtrag 2026-12-29: Wiedervorlage durch den Nutzer
+
+Nutzer: *"dann schau ob du aus dem versuchsumbau inkl. cuda etwas rausholen kannst. jedes prozent zählt"*. Das Verdikt hier (altes 2D-Netz, damalige
+Bauform) bleibt; der neue Versuch steht in `PREREG_gpu_selfplay_collector.md`.
