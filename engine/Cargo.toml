@@ -19,11 +19,19 @@ serde_json = "1"
 # Attention ein Viertel bis ein Sechstel; Tessas Ausgaben bitgleich (Nachweis dort).
 tract-onnx = "=0.23.10"
 # pyo3-Version wird via `cargo add` auf die neueste 3.14-kompatible gesetzt.
+# GPU-Inferenz ueber ONNX Runtime mit CUDA (`gpu_collector.rs`, PREREG_gpu_selfplay_collector.md), optional hinter dem
+# Feature `ort_cuda_probe`. VERSIONS-PIN rc.12 (nicht rc.13): rc.12 bietet fuer x86_64-pc-windows-msvc einen
+# "cu12"-Build, passend zu den CUDA-12-DLLs von torch; rc.13 nur noch "cuda13" (PREREG_gpu_inference_path.md par.11).
+ort = { version = "=2.0.0-rc.12", optional = true, features = ["cuda"] }
+# Nur zum Zurueckschreiben des ONNX in `gpu_collector.rs`; dieselbe Fassung wie in tract-onnx.
+prost = { version = "0.14", optional = true }
 
 [features]
 # Zaehlt GameState-Klone im Such-Hot-Path (mcts.rs/net_mcts.rs) via AtomicUsize.
 # Nur fuers Profiling gedacht -- im Normalbetrieb aus (Zero-Cost, da wegkompiliert).
 clone_profiling = []
+# Schaltet die optionale ort-Abhaengigkeit frei (siehe Kommentar oben).
+ort_cuda_probe = ["dep:ort", "dep:prost"]
 
 [dev-dependencies]
 criterion = "0.5"

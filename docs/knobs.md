@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 130 Knoepfe (49 aktiv, 48 diagnose, 33 tot, 0 geplant).
+Stand: 132 Knoepfe (50 aktiv, 49 diagnose, 33 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -174,6 +174,8 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_PROFILE_SELFPLAY` | aus (nur =1) | diagnose | ENTSCHIEDEN | Self-Play-Zeitprofil je Kategorie (profiling.rs:493) | PREREG_gpu_offloading.md |
 | `MOSAIC_ENTITY_NATIVE` | aus (nur =1) | diagnose | ENTSCHIEDEN | Eigene Vorwaerts-Inferenz fuer Entity-Netze statt tract (entity_infer.rs, net.rs entity_native_enabled); Lade-Selbstpruefung gegen tract, Fehler statt stillem Rueckfall | PREREG_entity_search_generations.md par.10.12 |
 | `MOSAIC_ENTITY_NATIVE_SCALAR` | aus (nur =1) | diagnose | ENTSCHIEDEN | Testhaken: erzwingt den skalaren Kernel der nativen Entity-Inferenz statt AVX2/FMA (entity_infer.rs avx2_available) | PREREG_entity_search_generations.md par.10.12 |
+| `MOSAIC_GPU_COLLECTOR` | aus (nur =1) | aktiv | OFFEN | Self-Play: Netzauswertung auf der Grafikkarte, ein Sammler je Netz buendelt die Anfragen aller Partien (gpu_collector.rs attach); braucht MOSAIC_ENTITY_NATIVE=1 und Feature ort_cuda_probe, sonst Ladefehler; Partien nicht Zug fuer Zug wiederholbar | PREREG_gpu_selfplay_collector.md par.4 |
+| `MOSAIC_GPU_COLLECTOR_VERIFY` | 0 | diagnose | OFFEN | So viele Zeilen zu Laufbeginn auch auf dem Prozessor rechnen, Abbruch ueber 0,001 Abweichung (gpu_collector.rs eval) | PREREG_gpu_selfplay_collector.md par.5 |
 | `MOSAIC_NATIVE_DUMP` | ungesetzt | diagnose | ENTSCHIEDEN | Testwerkzeug (nur cargo test --ignored): Zieldatei des bitgenauen Dumps nativer Entity-Ausgaben (entity_infer.rs dump_native_outputs_for_bit_comparison), Bitgleichheit vor/nach Umbau | PREREG_entity_value_target.md Bau M2 |
 | `MOSAIC_NATIVE_DUMP_MODEL` | alphazero_g1-b04_brierbest.onnx | diagnose | ENTSCHIEDEN | Testwerkzeug: Modell (unter models/) fuer MOSAIC_NATIVE_DUMP | PREREG_entity_value_target.md Bau M2 |
 | `MOSAIC_DATA_DIR` | <repo>/data | aktiv | ENTSCHIEDEN | Korpus-Ordner-Override fuer train/self_play/server (config.py:28; Kommentar-Erwaehnung net_mcts.rs:177) | PREREG_corpus_dose.md |

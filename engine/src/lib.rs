@@ -32,6 +32,7 @@ pub mod knob_registry;
 pub mod margin_booked;
 pub mod mcts;
 pub mod moves;
+mod gpu_collector;
 pub mod net;
 pub mod net_mcts;
 pub mod pending_stage;

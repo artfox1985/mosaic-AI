@@ -250,6 +250,8 @@ pub struct Net {
     /// oder Zwei-Tuerme, `build_entity_native`) gesetzt. `Some` ersetzt
     /// in allen `eval*`-Methoden den tract-Lauf.
     native: Option<crate::entity_infer::EntityNet>,
+    /// Sammler der Grafikkarte (`gpu_collector.rs`, nur bei `MOSAIC_GPU_COLLECTOR=1`); rechnet dann statt `native`.
+    gpu: Option<crate::gpu_collector::GpuCollector>,
     /// Aufrufzaehler dieses Netzes (Diagnose, nur bei
     /// `MOSAIC_PROFILE_SELFPLAY=1`; `profiling.rs` `NetCallStats`).
     stats: crate::profiling::selfplay_profile::NetCallStats,
@@ -442,6 +444,7 @@ impl Net {
         } else {
             None
         };
+        let gpu = crate::gpu_collector::attach(path, layout, core, opp_head_index, policy_width, native.as_ref()).map_err(TractError::msg)?;
         Ok(Net {
             model,
             model_pair,
@@ -456,6 +459,7 @@ impl Net {
             feature_formula,
             onnx_path: path.to_string(),
             native,
+            gpu,
             stats: Default::default(),
         })
     }
@@ -472,6 +476,10 @@ impl Net {
 
     /// Native Auswertung im 6er-Zeilenvertrag (siehe `ExRow`).
     fn native_rows(&self, nat: &crate::entity_infer::EntityNet, feats: &[&[f32]]) -> TractResult<Vec<ExRow>> {
+        if let Some(gpu) = &self.gpu {
+            let native = || native_rows_for(nat, self.layout, feats).map_err(|e| e.to_string());
+            return gpu.eval(feats, native).map_err(TractError::msg);
+        }
         native_rows_for(nat, self.layout, feats)
     }
 
