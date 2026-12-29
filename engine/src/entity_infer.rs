@@ -339,7 +339,23 @@ mod avx2 {
             }
             r += 4;
         }
-        // Restzeilen einzeln: 1 Zeile x 4 Paneele (8 Akkumulatoren), damit auch
+        // Zwei Zeilen zusammen: 2 x 2 Paneele (8 Akkumulatoren). Der Regelfall der Suche
+        // (Batch 2, beide Kinder-Sichten); einzeln gerechnet wuerden die Gewichte zweimal
+        // gelesen. Je Zeile bleibt die Reihenfolge der FMA gleich, das Ergebnis also bitgleich
+        // (PREREG_native_kernel_wallclock.md).
+        while r + 2 <= m {
+            let mut p = 0;
+            while p + 2 <= np {
+                tile::<2, 2>(lin, x, r, p, y, act);
+                p += 2;
+            }
+            while p < np {
+                tile::<2, 1>(lin, x, r, p, y, act);
+                p += 1;
+            }
+            r += 2;
+        }
+        // Letzte Zeile einzeln: 1 Zeile x 4 Paneele (8 Akkumulatoren), damit auch
         // Batch 1 genug unabhaengige FMA-Ketten hat.
         while r < m {
             let mut p = 0;
@@ -2150,6 +2166,32 @@ mod tests {
         }
     }
 
+    /// Jede Zeile muss unabhaengig von der Batchgroesse dieselben BITS liefern: die Kacheln
+    /// (4, 2, 1 Zeilen) duerfen nur die Verschachtelung aendern, nie die Additionsreihenfolge.
+    #[test]
+    fn linear_kernel_rows_are_bit_equal_for_every_batch_size() {
+        let mut seed = 0x0dd_ba11_5eed_0001u64;
+        for &(k, n) in &[(7usize, 5usize), (79, 48), (33, 415), (256, 451), (1127, 512), (96, 48)] {
+            let x: Vec<f32> = (0..9 * k).map(|_| rnd(&mut seed)).collect();
+            let w: Vec<f32> = (0..k * n).map(|_| rnd(&mut seed)).collect();
+            let b: Vec<f32> = (0..n).map(|_| rnd(&mut seed)).collect();
+            let lin = Linear::from_in_out(&w, k, n, &b);
+            for act in [Act::None, Act::Relu] {
+                let mut single = vec![0.0f32; 9 * n];
+                for r in 0..9 {
+                    lin.forward(&x[r * k..(r + 1) * k], 1, &mut single[r * n..(r + 1) * n], act);
+                }
+                for m in 2..=9usize {
+                    let mut got = vec![0.0f32; m * n];
+                    lin.forward(&x[..m * k], m, &mut got, act);
+                    for i in 0..m * n {
+                        assert_eq!(got[i].to_bits(), single[i].to_bits(), "Batch {m}, {k}x{n}, Wert {i}, {act:?}");
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn from_out_in_is_the_transpose_of_from_in_out() {
         let mut seed = 99u64;
@@ -2232,7 +2274,7 @@ mod tests {
     /// `alphazero_g1-b04_brierbest.onnx` unter models/). Zweck: Bitgleichheit des
     /// WDL-Pfads vor und nach einem Umbau belegen (M2, 2026-12-02: einmal vor, einmal
     /// nach dem Einbau des Margin-Kopfs gelaufen, Dateien verglichen). 64 Zeilen, je
-    /// einzeln und in Bloecken zu 8.
+    /// einzeln und in Bloecken zu 8, 2 und 7.
     #[test]
     #[ignore]
     fn dump_native_outputs_for_bit_comparison() {
@@ -2258,9 +2300,12 @@ mod tests {
         for r in &refs {
             emit(&net.eval_batch_ex(&[r]).expect("eval").remove(0));
         }
-        for chunk in refs.chunks(8) {
-            for r in net.eval_batch_ex(chunk).expect("eval") {
-                emit(&r);
+        // Batch 2 und 7 treffen im Kopfteil die Zweier-Kachel und die Mischung 4 + 2 + 1.
+        for batch in [8usize, 2, 7] {
+            for chunk in refs.chunks(batch) {
+                for r in net.eval_batch_ex(chunk).expect("eval") {
+                    emit(&r);
+                }
             }
         }
         std::fs::write(&out_path, text).expect("schreiben");

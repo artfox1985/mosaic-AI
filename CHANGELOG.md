@@ -12,6 +12,7 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
 - Removed the trajectory bootstrap, the Kendall loss weighting, the moon head and the margin-form switches of
   `train.py` that the champion recipe does not use, and `self_play.py --depth`. Removed options and environment names
   are rejected with a message (`engine/py/retired_towers.py`).
+- Faster native network inference: two positions share one pass over the weights; results are bit-identical.
 
 ## v2.0-alpha-g4 (2026-12-28) -- champion `g4-b20s2` ("Sumsi"), engine 2.0.0
 
