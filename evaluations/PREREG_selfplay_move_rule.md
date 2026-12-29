@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Soll das Self-Play den gespielten Zug nach der Gumbel-Regel waehlen (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: Zaehlvergleich vorbereitet, nicht gelaufen (par.3). Das g5-Rezept nutzt die heutige Regel. -->
-<!-- OFFEN: Wheel mit root_noise im Diagnose-Einstieg; Probelauf und Hauptlauf (par.3); danach Lesung nach par.4; Partienvergleich mit Spalten nur falls noetig (par.5) -->
+<!-- OFFEN: Hauptlauf (par.3); danach Lesung nach par.4; Partienvergleich mit Spalten nur falls noetig (par.5) -->
 
 # Vorregistrierung: Zugwahl im Self-Play
 

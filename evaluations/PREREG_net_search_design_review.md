@@ -35,6 +35,9 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
    Betroffen sind in der Erzeugung alle Teilzuege (Nutzer 2026-12-30: *"die kuppelrotation. der mondstapel. und der verdeckte stapel"*): Drehung 64, Mondreihenfolge 96, Schritte am verdeckten Stapel 200,
    reine Platzwahl 400 Simulationen (`models/g5_generation.spec.json`, **[G]**). Baum-Uebernahme nur in `drafting_agents.rs` gefunden, nicht in der Self-Play-Zugwahl **[G]**. Am verdeckten Stapel
    passt der alte Baum nach dem Aufdecken echter Platten nur noch zum Teil (Herleitung).
+   **Vorgeschichte (nachgelesen 2026-12-30):** der Knopf `tree_reuse` ist auch in der Arena AUS (steht nicht in `models/g4-b20s2_leafeu.spec.json`, Default 0). Am alten Netz trug er knapp
+   (v34-b01, 1.200 Partien, 53,1 %, z +2,22, `PREREG_tree_reuse.md` par.3c), am Entity-Netz ist kein Effekt nachgewiesen (Margin +0,26, SE 0,45, `PREREG_entity_g3_experiment_plan.md`).
+   Fuer die Erzeugung blieb er deshalb ungebaut; Dauer und Vielfalt dort sind ungemessen (`PREREG_tree_reuse.md` par.5 Nr. 1). Ein Behalten NUR ueber Teilzuege desselben Zugs wurde nicht getrennt gemessen gefunden.
 2. **Skalierung der Suchwerte. [G]** Der Kopf von `gumbel.rs` behauptete, alle Formeln seien exakt aus der Referenz (mctx) uebernommen. Bei sigma stimmt das nicht: ohne
    Min-Max-Skalierung und mit `c_scale` 1,0 statt des Bibliothekswerts 0,1. Die Abweichung ist gewollt und bei `GUMBEL_C_VISIT` begruendet; der Kopf ist berichtigt.
 3. **Veraltete Kommentare. [G]** `search_config.rs` nennt `tree_reuse` "ungebaut", obwohl der Pfad in `reuse.rs` existiert (berichtigt). `net.rs` spricht noch von der PUCT-Suche und
