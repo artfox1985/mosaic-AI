@@ -11,8 +11,9 @@ Stellung. Er entscheidet Teilzug fuer Teilzug (Platte, Drehung, Mondstapel, Ruec
 als EINEN Zug ueber dieselben `apply_*`-Funktionen aus wie einen Menschenzug. Zustand, Zufallsfolge und Log der Partie
 bleiben damit in der Engine.
 
-Die Startsetzung laeuft fuer ALLE Netz-Stufen hier, weil `PyGame.ai_start_tile_json` seine Konfiguration aus der
-Umgebung liest: dort steht die Spec des Champions, nicht die von Tessa.
+Netz und Suche rechnen in der Engine des Netzes (`play_engine.py`), die Partie laeuft in der lebenden (par.26). Startsetzung
+und Legen laufen fuer ALLE Netz-Stufen hier, Drafting mit Suche in `search_player.py`. `PyGame.ai_start_tile_json` taugt fuer
+die Startsetzung nicht: es liest seine Konfiguration aus der Umgebung, dort steht die Spec des Champions, nicht die von Tessa.
 """
 from __future__ import annotations
 
@@ -38,10 +39,11 @@ def temp_spec_file(spec: dict):
 
 
 class LevelPlayer:
-    """Haelt Netz und Spec einer Stufe fuer eine Partie. "Ohne Suche" steht in der Spec (`prior_only_rounds`)."""
+    """Haelt Netz und Spec einer Stufe fuer eine Partie. "Ohne Suche" steht in der Spec (`prior_only_rounds`).
+    `engine_module` nennt die Zuege, `live` ist die Engine der Partie (ohne Angabe dieselbe)."""
 
-    def __init__(self, engine_module, model_path: Path, spec_path: str, sims: int, seed: int):
-        self._mr = engine_module
+    def __init__(self, engine_module, model_path: Path, spec_path: str, sims: int, seed: int, live=None):
+        self._mr = live or engine_module
         self.sims = sims
         self._seed = seed
         self._decisions = 0
@@ -58,18 +60,25 @@ class LevelPlayer:
     def _start_placement(self, game, player: int) -> dict:
         return json.loads(self._worker.start_placement(game.state_json_exact(), player, game.seed(), self.sims))
 
-    # ── Drafting ohne Suche ─────────────────────────────────────────────────
+    # ── Drafting ────────────────────────────────────────────────────────────
+    def _set_gates(self, state: dict, seat: int) -> None:
+        """Teilzuege als eigene Entscheide: nur fuer den Spieler am Zug."""
+        gates = [i == seat for i in (0, 1)]
+        state["extended_action_nodes_exact"] = gates
+        state["stack_stop_node_exact"] = gates
+
+    def _choose(self, state_text: str) -> dict:
+        self._decisions += 1
+        return json.loads(self._worker.choose(state_text, self.sims, C_PUCT, self._seed + self._decisions))["action"]
+
     def decide(self, game) -> tuple[list[dict], dict]:
         """Teilentscheide des anstehenden Zugs und der Folgezustand der Kopie."""
         state = json.loads(game.state_json_exact())
-        gates = [i == game.current_player() for i in (0, 1)]
-        state["extended_action_nodes_exact"] = gates
-        state["stack_stop_node_exact"] = gates
+        self._set_gates(state, game.current_player())
         parts = []
         while True:
-            self._decisions += 1
             text = json.dumps(state)
-            action = json.loads(self._worker.choose(text, self.sims, C_PUCT, self._seed + self._decisions))["action"]
+            action = self._choose(text)
             out = json.loads(self._mr.apply_action_states_json_batch([text], [json.dumps(action)], 1)[0])
             if "error" in out:
                 raise RuntimeError(f"Teilzug {action} nicht anwendbar: {out['error']}")
@@ -86,6 +95,23 @@ class LevelPlayer:
             game.set_stack_stop_node(game.current_player(), True)
         parts, _ = self.decide(game)
         return play_parts(game, before, parts)
+
+    # ── Tiling ──────────────────────────────────────────────────────────────
+    def tiling_step(self, game) -> dict:
+        """Ein Schritt des Legens, Rueckgabe wie `action.move` von `ai_step_net_json`."""
+        player = game.current_player()
+        step = json.loads(self._worker.tiling(game.state_json_exact()))
+        kind = step["type"]
+        if kind == "place":
+            game.apply_tiling(player, step["pattern_row"], step["slot_row"], step["slot_col"], step["space_index"])
+            return {**step, "type": "tiling"}
+        if kind == "chips":
+            game.apply_tiling_chips_with(player, step["row"], step["chips"])
+            return {"type": "use_chips", "pattern_row": step["row"]}
+        if kind == "end":
+            game.end_tiling(player)
+            return {"type": "end_tiling"}
+        raise RuntimeError(f"Unbekannter Schritt beim Legen: {step}")
 
 
 def play_parts(game, before: dict, parts: list[dict]) -> dict:

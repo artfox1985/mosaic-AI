@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25; die Partie fuehrt immer die lebende Engine, par.26). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
 <!-- OFFEN: keine -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
@@ -1426,6 +1426,7 @@ Anlass: der Rueckbau der Huelle (`PREREG_entity_g4_experiment_plan.md` par.12u) 
 Nutzer: *"dann machst halt ein eigenes wheel für schwer."*, dann *"das wäre sowieso die saubere variante. für alle modelle die wir mit exportieren im
 externen build"*.
 
+- **UEBERHOLT durch par.26:** die Partie laeuft nicht mehr in der Engine des Gegners; die nennt nur noch die Zuege.
 - **Bau:** `models/play_engines.json` nennt je Netz das Wheel mit Pruefsummen, `play_engine.py` laedt dessen Engine-Datei neben der installierten in denselben
   Prozess. Die ganze Partie laeuft in der Engine des Gegners; Tipps und Tutorial-Spiel rechnen in der des Champions, eine aus dem Log fortgesetzte
   Partie in der ihres Gegners. Fehlt die Datei oder passt sie nicht, startet die Stufe nicht (kein stiller Ersatz).
@@ -1434,7 +1435,7 @@ externen build"*.
 - **Stufe 1** (Heuristik) blieb hier noch auf der lebenden Engine. UEBERHOLT durch par.25: sie spielt mit dem eingefrorenen Anker.
 - **Release:** `dist/mosaic_release.spec` nimmt Tabelle und Engine-Dateien mit und bricht ohne Eintrag ab. Ein neuer Champion braucht seinen Eintrag
   (`docs/promotion_checklist.md` Schritt 1).
-- **Grenze:** Korrekturen an der lebenden Engine erreichen die Stufen 2 bis 6 erst mit einem neuen Eintrag. Aendern sich die Spielregeln, muessen die
+- **Grenze:** Korrekturen an der SUCHE erreichen die Stufen 2 bis 6 erst mit einem neuen Eintrag, Korrekturen an der Ausfuehrung sofort (par.26). Aendern sich die Spielregeln, muessen die
   Eintraege im selben Zug neu gesetzt und die Stufen neu gemessen werden.
 - **Geprueft 2026-12-27/28:** je eine ganze Partie der Stufen 2 bis 6 im Server (eigene Engine) gegen denselben Aufbau ohne Server (installierte Engine), Zustand nach
   jedem Schritt gleich (`tools/probes/level_server_fidelity.py`). Fortsetzen aus dem Log und Tipps an einer Partie der Stufe 4 geprueft. Das
@@ -1457,3 +1458,37 @@ Nutzer: *"wenn du es sauber machen willst nimmst -> hv1_anchor_seg2"*, dann *"Ja
 - **Unterschied zur Messung:** der Such-Seed je Zug. In der GUI zaehlt er die Entscheide des Ankers, im Referee alle Schritte der Partie.
 - **Grenze:** aendern sich die Spielregeln, kann der Anker einen Zug nennen, den die lebende Engine ablehnt. Dann meldet die Stufe einen Fehler, es
   gibt keinen stillen Ersatz. Das Release-Paket ist auch damit noch nicht gebaut worden.
+
+## par.26 Die lebende Engine fuehrt jede Partie, die eigene Engine des Netzes nennt nur Zuege (Nutzer 2026-12-29)
+
+Anlass: seit par.24 lief eine Partie der Stufen 2 bis 6 ganz in der eingefrorenen Engine 2.0.0. Korrekturen an der lebenden Engine erreichten den Menschen dort
+nicht (Beispiel aus dem Code-Review: bei einer abgelehnten Stapelwahl deckt 2.0.0 die Vorderseiten auf, die lebende nicht). Nutzer: *"Ja bau es um"*.
+
+- **Bau:** `server.py` legt jede Partie in der lebenden Engine an und stellt sie auch dort aus dem Log wieder her. `difficulty_levels.LevelOpponent` gibt die
+  Stellung an die Engine des Netzes (`play_engine.py`); die ermittelt die erlaubten Zuege nach IHREN Regeln, waehlt einen, und die lebende prueft
+  und spielt ihn. Ohne Suche: `level_player.py`. Mit Suche: `search_player.py`, derselbe Zufall je Entscheid wie vorher in `ai_step_net_json`.
+- **Schalter des Menschen:** die Kopie muss behalten, dass der Mensch das Aufhoeren beim Stapelziehen eigens entscheidet, denn die Suche rechnet mit seinen
+  Antworten. Im ersten Entwurf fehlte das; Stufe 5 spielte dann ab Stellung 18 anders.
+- **Debugger:** Kandidatenliste und Such-Log einer Stufe werden erst beim Ansehen nachgerechnet (`/api/ai/debug_history/<nr>`, `/api/ai/last_log`). Bei jedem Zug
+  waere das zu teuer: jede Kopie laedt das Netz neu (Stufe 5, eine Partie: 42,1 s statt 1,7 s fuer alle KI-Entscheide im Drafting).
+- **Geprueft 2026-12-29** (`tools/probes/level_engine_fidelity.py`, Server gegen die ganze Partie in 2.0.0): 11 Partien, Stufen 2, 3, 4, 6 mit den Seeds 77 und
+  78, Stufe 5 mit 77 bis 79. Einheit Stellung nach jedem vollstaendigen Zug, 157 bis 183 je Partie: alle gleich, ebenso der Endstand und die aus
+  dem Log wiederhergestellte Partie. Auf dem Sitz des Menschen spielt der Champion ohne Suche. Die Zahlen der Stufen bleiben deshalb gueltig.
+- **Nicht geprueft:** das Release-Paket.
+- **Grenze:** lehnt die lebende Engine nach einer Regelaenderung einen Zug ab, meldet die Stufe einen Fehler, es gibt keinen stillen Ersatz. Einen
+  neu erlaubten Zug spielt das Netz nie, und in seiner Suche gelten weiter die Regeln von 2.0.0. Nach einer Regelaenderung also: Wheel neu eintragen, neu messen.
+
+## par.27 Meister: gemessen ohne ST, gespielt mit ST (Nutzer 2026-12-29)
+
+Fund M3 des Code-Reviews: die 2211 gelten der Form ohne ST, die GUI spielt mit ST. Nutzer: *"gleich das CI mit dem erwarteten nutzen des st knopfes ab. ich
+denk mir der nutzen geht im intervall unter"*. Das trifft zu.
+
+- **Intervall der Stufe:** 2211 [2141; 2294], also -70 bis +83 Elo (`PREREG_entity_g4_experiment_plan.md`, Leiter nach dem Fit).
+- **Nutzen von ST:** 414 von 800 Partien fuer die Seite mit ST, umgerechnet **+12 Elo [-10; +34]** (t112/t113, `PREREG_entity_generation_cost.md` par.2c;
+  95-%-Intervall aus 80 Bloecken zu 10 Partien; Netz g3-b31 beidseits, @400). Null ist nicht ausgeschlossen, die Margin zeigt sogar leicht ins Minus.
+- **Uebertragung (ANNAHME):** gemessen ist g3-b31, nicht der Champion g4-b20s2.
+- **Drittes Feld der GUI-Spec:** `round5_tiling_enumeration` war in t112/t113 nicht dabei. Die Engine 2.0.0 der Stufe liest es nicht; offline bringt es
+  0,2 Punkte je Partie (`PREREG_entity_net_tiling.md` par.4i-f).
+
+**Folge:** die 2211 bleiben, die Partien bleiben gewertet, keine neue Arena. `test_difficulty_levels.py` haelt fest, dass sich GUI-Spec und gemessene Spec nur
+in diesen drei Feldern unterscheiden; jede weitere Abweichung faellt dort auf.

@@ -24,6 +24,7 @@ class LadderIdentityTest(unittest.TestCase):
     def test_checkpoint_suffix_yields_block_name_as_fallback(self):
         self.assertEqual(_ladder_identities("v26-b01_brierbest"),
                          ["v26-b01_brierbest", "v26-b01"])
+        self.assertEqual(_ladder_identities("g4-b20s2_leafeu"), ["g4-b20s2_leafeu", "g4-b20s2"])
         self.assertEqual(_ladder_identities("v26-b01_best"),
                          ["v26-b01_best", "v26-b01"])
 

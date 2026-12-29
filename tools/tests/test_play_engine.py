@@ -1,5 +1,5 @@
 """Waechter fuer `play_engine.py`: jedes mitgelieferte Netz spielt mit seiner eigenen Engine-Datei, und die kann alles,
-was der Server von einer Partie verlangt."""
+was die Stufen, Tipps und das Tutorial auf Kopien der Stellung verlangen."""
 import hashlib
 import json
 import re
@@ -75,12 +75,11 @@ class TableTest(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_ENGINES, "Wheels der Netze nicht im Arbeitsbaum")
 class EngineTest(unittest.TestCase):
-    def test_own_engine_offers_everything_the_server_calls(self):
+    def test_own_engine_offers_everything_called_on_copies(self):
         calls = set()
-        for name, objects in (("server.py", "_rust|new_rust"), ("level_player.py", "game"), ("difficulty_levels.py", "game"),
-                              ("guided_game.py", "copy|game"), ("teacher_player.py", "copy|game")):
+        for name in ("search_player.py", "guided_game.py", "teacher_player.py"):
             text = (BASE_DIR / name).read_text(encoding="utf-8")
-            calls |= set(re.findall(rf"\b(?:{objects})\.([a-z_]+)\(", text))
+            calls |= set(re.findall(r"\bcopy\.([a-z_]+)\(", text))
         self.assertIn("ai_step_net_json", calls)
         for model in TABLE:
             engine = pe.engine_for(model, MODELS, None)

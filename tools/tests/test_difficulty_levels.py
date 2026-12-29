@@ -62,6 +62,15 @@ class TableTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dl.get_level(bad)
 
+    def test_master_differs_from_the_measured_spec_only_in_st(self):
+        """Die Elo der Stufe Meister gilt der eingefrorenen Spec; erlaubt ist nur der Unterschied aus par.27."""
+        champion = (MODELS / "champion.txt").read_text(encoding="utf-8").strip()
+        played = json.loads((MODELS / f"{champion}.spec.json").read_text(encoding="utf-8"))
+        node = dl.get_level(6).ladder[0].removesuffix("-env00")
+        measured = json.loads((MODELS / "frozen_champions" / node / "spec.json").read_text(encoding="utf-8"))
+        differing = {k for k in played.keys() | measured.keys() if played.get(k) != measured.get(k)}
+        self.assertEqual(differing, {*dl.TILING_LEAF_FIELDS, "round5_tiling_enumeration"})
+
     def test_rating_is_estimated_without_direct_edge(self):
         opponent = object.__new__(dl.LevelOpponent)
         found = lambda name, sims: (1234.0, False, f"{name}@{sims}")  # noqa: E731
@@ -159,10 +168,39 @@ class ServerLevelTest(unittest.TestCase):
             self.assertTrue(r["ok"], (level.name, r))
             self.assertGreater(server._rust.log_len(), before)
 
-    def test_game_against_the_anchor_can_be_resumed_from_its_log(self):
-        """Stufe 1 fuehrt ihre Zuege selbst aus (anchor_player.py): das Log muss sie genau genug nennen."""
-        if not self.start(1)["ok"]:
-            self.skipTest("Wheel des Ankers fehlt")
+    def test_every_game_runs_in_the_live_engine(self):
+        for level in dl.LEVELS:
+            if self.start(level.id)["ok"]:
+                self.assertIsInstance(server._rust, server._mr.PyGame, level.name)
+
+    def test_debugger_explains_the_move_that_was_played(self):
+        if not self.start(5)["ok"]:
+            self.skipTest("Netz der Stufe fehlt")
+        for player in (0, 1):  # Startspieler ist 1, der andere legt zuerst
+            server._rust.ai_start_tile_json(player)
+        self.assertTrue(self.post("/api/ai/move")["ok"])
+        played = [line for line in server._rust.log_since(0) if line.startswith("#a ")][-1]
+        entry = self.client.get("/api/ai/debug_history/0").get_json()["entry"]
+        self.assertNotIn("decision", entry)
+        chosen = [m for m in entry["moves"] if m.get("chosen")]
+        self.assertEqual(len(chosen), 1)
+        action, logged = chosen[0]["action"], json.loads(played[3:])["a"]
+        shared = [k for k in ("color", "row", "factory_id", "slot_row", "slot_col") if k in action and k in logged]
+        self.assertTrue(shared, (action, logged))
+        self.assertEqual({k: action[k] for k in shared}, {k: logged[k] for k in shared})
+        self.assertTrue(self.client.get("/api/ai/debug").get_json()["ok"])
+        self.assertGreater(self.client.get("/api/ai/last_log").get_json()["lines"], 5)
+        self.assertFalse(self.client.get("/api/ai/debug_history/99").get_json()["ok"])
+
+    def test_games_can_be_resumed_from_their_log(self):
+        """Die Zuege der Stufen fuehrt die Partie selbst aus: das Log muss sie genau genug nennen."""
+        for level in (1, 3, 5):
+            with self.subTest(level=level):
+                self.resume(level)
+
+    def resume(self, level):
+        if not self.start(level)["ok"]:
+            self.skipTest("Gegner der Stufe fehlt")
         while not server._rust.both_start_placed():
             if server._rust_state()["valid_moves"][0]["player"] == 1:
                 self.assertTrue(self.post("/api/ai/start_tile")["ok"])
@@ -175,7 +213,8 @@ class ServerLevelTest(unittest.TestCase):
             else:
                 server._rust.ai_step_json(20, False)
         server._flush_game_log()
-        self.assertIn("hoert auf zu ziehen", Path(server._game_log_path).read_text(encoding="utf-8"))
+        if level == 1:
+            self.assertIn("hoert auf zu ziehen", Path(server._game_log_path).read_text(encoding="utf-8"))
         played = json.loads(server._rust.state_json_exact())["players"]
         r = self.post("/api/debug/replay_log", {"log": Path(server._game_log_path).name})
         self.assertTrue(r["ok"], r)

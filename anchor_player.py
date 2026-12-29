@@ -69,22 +69,6 @@ class AnchorPlayer(LevelPlayer):
             return move
         return play_parts(game, before, parts)
 
-    # ── Tiling ──────────────────────────────────────────────────────────────
-    def tiling_step(self, game) -> dict:
-        player = game.current_player()
-        step = json.loads(self._worker.tiling(game.state_json_exact()))
-        kind = step["type"]
-        if kind == "place":
-            game.apply_tiling(player, step["pattern_row"], step["slot_row"], step["slot_col"], step["space_index"])
-            return {**step, "type": "tiling"}
-        if kind == "chips":
-            game.apply_tiling_chips_with(player, step["row"], step["chips"])
-            return {"type": "use_chips", "pattern_row": step["row"]}
-        if kind == "end":
-            game.end_tiling(player)
-            return {"type": "end_tiling"}
-        raise RuntimeError(f"Unbekannter Tiling-Schritt des Ankers: {step}")
-
 
 def _slots(player: dict) -> dict:
     return {(r, c): slot["id"] for r, row in enumerate(player["dome_grid"]) for c, slot in enumerate(row) if slot}

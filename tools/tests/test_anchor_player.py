@@ -31,7 +31,7 @@ class AnchorPlayerTest(unittest.TestCase):
             opponents[player].place_start_tile(game, player)
         kinds, done = set(), False
         while not done:
-            result = opponents[game.current_player()].step(game, 1.5)
+            result = opponents[game.current_player()].step(game)
             self.assertTrue(result["applied"])
             kinds.add(result["action"]["type"])
             done = result["done"]

@@ -396,10 +396,18 @@ function renderTree(d) {
     `</div>`;
 }
 
-function showIdx(i) {
+async function showIdx(i) {
   if (!HISTORY.length) return;
   IDX = Math.max(0, Math.min(i, HISTORY.length - 1));
-  const d = HISTORY[IDX];
+  let d = HISTORY[IDX];
+  if (d.decision !== undefined) {  // Suche einer Stufe: der Server rechnet sie erst beim Ansehen nach
+    const wanted = d;
+    setStatus(`KI-Zug ${d.move_idx}: Suche wird nachgerechnet...`);
+    const r = await api(`/api/ai/debug_history/${IDX}`);
+    if (HISTORY[IDX] !== wanted) return;  // inzwischen weitergeblaettert oder neu geladen
+    if (r.ok === false || r.error) { setStatus('Fehler: ' + (r.error || 'unbekannt')); return; }
+    d = HISTORY[IDX] = r.entry;
+  }
   renderAnalysis(d);
   renderTree(d);
   renderTrace(d.gumbel_trace);

@@ -12,6 +12,12 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
 - Removed the trajectory bootstrap, the Kendall loss weighting, the moon head and the margin-form switches of
   `train.py` that the champion recipe does not use, and `self_play.py --depth`. Removed options and environment names
   are rejected with a message (`engine/py/retired_towers.py`).
+- All difficulty levels now play in the current engine; the frozen engine of each network only names its moves. The
+  opponents play the same moves as before. The debugger computes the search of a move when it is opened.
+- Server: errors now carry an HTTP status (400, 404, 409, 500) instead of 200, requests for a foreign host name are
+  rejected, and the log of a running game stays redacted until the engine says the game is over.
+- Server: every request that changes a game waits for the previous one, so a game can no longer be rated twice; coach
+  feedback switched on during a game now counts as help and leaves that game unrated.
 - Faster native network inference: two positions share one pass over the weights; results are bit-identical.
 
 ## v2.0-alpha-g4 (2026-12-28) -- champion `g4-b20s2` ("Sumsi"), engine 2.0.0

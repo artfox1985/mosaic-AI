@@ -9,7 +9,10 @@ import json
 import os
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -54,8 +57,10 @@ class ServerEdgeCases(unittest.TestCase):
             resp = self.client.post(url, data=raw, content_type="application/json")
         else:
             resp = self.client.post(url, json=body)
-        self.assertEqual(resp.status_code, 200, resp.data[:300])
-        return resp.get_json()
+        answer = resp.get_json()
+        # Fehler tragen einen 4xx-Status; ein 500 waere eine ungefangene Ausnahme (Review 2026-12-28, L10).
+        self.assertIn(resp.status_code, (200,) if answer["ok"] else (400, 404, 409), resp.data[:300])
+        return answer
 
     def snapshot(self):
         return (server._rust, server._game_log_path, server._profile_p0, server._game_rated)
@@ -69,6 +74,68 @@ class ServerEdgeCases(unittest.TestCase):
             self.assertEqual(self.snapshot(), before, headers)
         for origin in ("http://localhost", "http://127.0.0.1:5000"):
             self.assertTrue(self.client.get("/api/state", headers={"Origin": origin}).get_json()["ok"], origin)
+
+    # Review 2026-12-28 L2: die fremde Domain steht in Host und Origin gleich
+    def test_rebound_domain_is_rejected(self):
+        for path in ("/api/state", "/static/log/x.log"):
+            for host in ("evil.example:5000", "evil.example", "localhost.evil.example"):
+                resp = self.client.get(path, headers={"Host": host, "Origin": f"http://{host}"})
+                self.assertEqual(resp.status_code, 403, (path, host))
+        for host in ("localhost:5000", "127.0.0.1:5000", "[::1]:5000", "192.168.0.7:5000"):
+            self.assertEqual(self.client.get("/api/state", headers={"Host": host}).status_code, 200, host)
+
+    # Review 2026-12-28 L1
+    def test_running_log_stays_redacted(self):
+        path = server._game_log_path
+        with open(path, "a", encoding="utf-8") as f:
+            f.write('# Name: # SPIELENDE\n#a {"type": "dome_stack", "return_order": [3, 1]}\n')
+        original = server._redact_ai_action
+        server._redact_ai_action = lambda body: {"redacted": True}
+        try:
+            for name in (path.name, path.name.upper()):
+                resp = self.client.get(f"/static/log/{name}")
+                self.assertNotIn(b"return_order", resp.data, name)
+            self.assertIn(b"redacted", self.client.get(f"/static/log/{path.name}").data)
+        finally:
+            server._redact_ai_action = original
+        self.assertFalse(self.post("/api/end_game_log", {})["ok"])
+        self.assertNotIn("# SPIELENDE:", path.read_text(encoding="utf-8"))
+
+    def test_static_route_does_not_serve_the_log_folder(self):
+        static, server.STATIC_DIR = server.STATIC_DIR, self.log_dir.parent
+        folder = self.log_dir.name
+        try:
+            for name in (folder, folder.upper(), f"x/../{folder}"):
+                with server.app.test_request_context(f"/static/{name}/game.log"):
+                    server.request.url_rule = next(r for r in server.app.url_map.iter_rules() if r.endpoint == "static")
+                    server.request.view_args = {"filename": f"{name}/game.log"}
+                    blocked = server._logs_only_through_their_route()
+                    if os.path.exists(self.log_dir.parent / name):
+                        self.assertEqual(blocked[1], 404, name)
+        finally:
+            server.STATIC_DIR = static
+        self.assertEqual(self.client.get("/static/js/app.js").status_code, 200)
+
+    # Review 2026-12-28 L3: ein Zug ohne Rang liess die Bilanzzeile still ausfallen
+    def test_teacher_summary_survives_a_move_without_rank(self):
+        class Finished:
+            def __getattr__(self, name):
+                return getattr(game, name)
+
+            def is_over(self):
+                return True
+        game, level, history = server._rust, server._teacher_level, server._teacher_history
+        server._rust, server._teacher_level = Finished(), 3
+        server._teacher_history = [{"round": 1, "kind": "stone", "rang": None, "delta_win_pp": None, "top_desc": ""},
+                                   {"round": 1, "kind": "stone", "rang": 1, "delta_win_pp": 0.0, "top_desc": ""}]
+        try:
+            self.assertTrue(self.post("/api/end_game_log", {})["ok"])
+            text = server._game_log_path.read_text(encoding="utf-8")
+        finally:
+            server._rust, server._teacher_level, server._teacher_history = game, level, history
+        line = next(ln for ln in text.splitlines() if ln.startswith("# TEACHER_SUMMARY: "))
+        self.assertEqual(json.loads(line.split(": ", 1)[1]),
+                         {"count": 2, "avg_delta_win_pp": 0.0, "top1_rate": 0.5, "top3_rate": 0.5})
 
     # Review 2026-12-28 Nr. 7
     def test_ai_config_carries_what_a_reload_needs(self):
@@ -94,7 +161,7 @@ class ServerEdgeCases(unittest.TestCase):
     def test_json_list_body_is_an_error_not_a_500(self):
         for url in ("/api/profiles", "/api/new_game", "/api/move/stone", "/api/teacher/config"):
             resp = self.client.post(url, data="[1, 2]", content_type="application/json")
-            self.assertEqual(resp.status_code, 200, url)
+            self.assertIn(resp.status_code, (200, 400, 409), url)
 
     # Befund 14
     def test_names_are_sanitised_and_distinct(self):
@@ -127,6 +194,79 @@ class ServerEdgeCases(unittest.TestCase):
             server._ai_lock.release()
         self.assertFalse(r["ok"])
         self.assertEqual(self.snapshot(), before)
+
+    # Review 2026-12-28 M5: jede aendernde Route nimmt die gemeinsame Sperre
+    def test_every_changing_route_holds_the_lock(self):
+        class Recorder:
+            entered = 0
+
+            def __enter__(self):
+                self.entered += 1
+
+            def __exit__(self, *_):
+                return False
+
+            def acquire(self, blocking=True):
+                self.entered += 1
+                return False
+        read_only = {"/api/profiles", "/api/ai/last_log"}  # legt ein Profil bzw. eine Datei an, die Partie bleibt gleich
+        lock, unlocked, checked = server._ai_lock, [], 0
+        for rule in list(server.app.url_map.iter_rules()):
+            if "POST" not in rule.methods or rule.arguments or rule.rule in read_only:
+                continue
+            server._ai_lock = Recorder()
+            checked += 1
+            try:
+                self.client.post(rule.rule, json={})
+                if not server._ai_lock.entered:
+                    unlocked.append(rule.rule)
+            finally:
+                server._ai_lock = lock
+        self.assertEqual(unlocked, [])
+        self.assertGreaterEqual(checked, 20)
+
+    def test_two_simultaneous_end_scorings_rate_once(self):
+        class Finished:
+            def __getattr__(self, name):
+                return getattr(game, name)
+
+            def phase(self):
+                return "end"
+
+            def end_scoring_json(self):
+                return "{}"
+        game, apply = server._rust, server._apply_elo_for_finished_game
+        calls, codes = [], []
+
+        def slow_rating(_state):
+            calls.append(1)
+            time.sleep(0.3)
+            return {"0": None, "1": None, "note": None}
+        server._rust, server._game_rated = Finished(), False
+        server._apply_elo_for_finished_game = slow_rating
+        try:
+            threads = [threading.Thread(target=lambda: codes.append(
+                server.app.test_client().post("/api/end_scoring", json={}).status_code)) for _ in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(20)
+        finally:
+            server._rust, server._apply_elo_for_finished_game = game, apply
+        self.assertEqual((len(calls), codes), (1, [200, 200]))
+
+    # Review 2026-12-28 M4: Coach-Stufe erst waehrend der Partie eingeschaltet
+    def test_coach_feedback_counts_as_help(self):
+        self.assertFalse(server._hints_used_this_game)
+        self.assertTrue(self.post("/api/teacher/config", {"level": 3})["ok"])
+        self.assertFalse(server._hints_used_this_game, "Umschalten allein ist noch keine Hilfe")
+        analysis = {"moves": [{"type": "stone", "description": "x", "mcts_q": 0.5}]}
+        try:
+            with unittest.mock.patch.object(server, "_teacher_move_key", return_value="k"):
+                self.assertIsNotNone(server._teacher_feedback_from_snapshot(analysis, "stone", "k"))
+            self.assertTrue(server._hints_used_this_game)
+        finally:
+            self.post("/api/teacher/config", {"level": 0})
 
     def test_log_name_collision_gets_a_suffix(self):
         a = server._create_unique_log("game_same_seed1", ["# a"])
@@ -193,7 +333,7 @@ class ServerEdgeCases(unittest.TestCase):
             for body in ({}, {"player": "x"}, {"player": 5}, {"player": float("inf")}):
                 pi, e = server._tiling_player(body)
                 self.assertIsNone(pi, body)
-                self.assertFalse(e.get_json()["ok"], body)
+                self.assertFalse(e[0].get_json()["ok"], body)
             server._ai_player = 1
             try:
                 pi, e = server._tiling_player({"player": 1})
@@ -204,7 +344,7 @@ class ServerEdgeCases(unittest.TestCase):
             server._tiling_ended.add((rnd, 0))
             pi, e = server._tiling_player({"player": 0})
             self.assertIsNone(pi)
-            self.assertIn("bereits beendet", e.get_json()["error"])
+            self.assertIn("bereits beendet", e[0].get_json()["error"])
             pi, e = server._tiling_player({"player": 1})
             self.assertEqual(pi, 1)
 

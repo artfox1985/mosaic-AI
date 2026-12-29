@@ -30,6 +30,8 @@ import re as _re
 import json as _json
 import math as _math
 import datetime as _dt
+import ipaddress as _ipaddress
+import socket as _socket
 from pathlib import Path
 
 # Stelle sicher dass der Hauptordner im Python-Path ist (nur im normalen
@@ -86,11 +88,27 @@ except ImportError:
 _LOCAL_ORIGIN = _re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
 
 
+def _known_host(host: str) -> bool:
+    """Adressen, unter denen dieser Server gemeint sein kann: localhost, jede IP-Adresse, der eigene Rechnername. Eine
+    fremde Domain, die auf diesen Rechner zeigt (DNS-Rebinding), stuende in `Host` UND `Origin` gleich und kaeme sonst durch."""
+    name = _re.sub(r":\d+$", "", host).strip("[]").rstrip(".").lower()
+    own = _socket.gethostname().lower()
+    if name in ("localhost", own, f"{own}.local"):
+        return True
+    try:
+        _ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
 @app.before_request
 def _reject_foreign_pages():
     """CORS verbietet einer fremden Webseite nur, die ANTWORT zu lesen; ein einfacher POST ohne Vorabfrage lief trotzdem und
     startete eine neue Partie (Review 2026-12-28 Nr. 8). Erlaubt: dieselbe Adresse (auch im Heimnetz) und lokale
     Urspruenge. Anfragen ohne diese Kopfzeilen (Werkzeuge, Tests) kommen nicht aus einer fremden Seite."""
+    if not _known_host(request.host):
+        return jsonify({"ok": False, "error": "Unbekannte Serveradresse in der Anfrage."}), 403
     if not request.path.startswith("/api/"):
         return None
     origin = request.headers.get("Origin")
@@ -139,8 +157,9 @@ _ai_sims     = 300         # MCTS-Basis-Simulationen der Rust-KI
 _level_opponent = None     # Gegner der gewaehlten Schwierigkeitsstufe (difficulty_levels.py); None = freie Wahl per API
 _ai_model    = None        # None = Heuristik; sonst Versionsname (z.B. "v8") -> Netz-Modus
 _ai_c_puct   = 1.5         # PUCT-Konstante im Netz-Modus (Standard wie net_mcts.rs)
-_last_ai_log = None        # voller Such-Trace des zuletzt gespielten KI-Drafting-Zugs
+_last_ai_log = None        # voller Such-Trace des zuletzt gespielten KI-Drafting-Zugs, oder Funktion, die ihn nachrechnet
 _ai_lock     = threading.Lock()
+_explain_lock = threading.Lock()  # Nachrechnen fuer den Debugger, siehe `ai_debug_history_entry`
 _ai_debug_history = []     # Liste aller KI-Zug-Analysen des aktuellen Spiels
 
 # ── Spielerprofile / Elo (Nutzer-Feature 2026-08-02) ─────────────────────────
@@ -310,16 +329,14 @@ def _champion_spec_for_sims() -> dict | None:
 
     Nutzer 2026-12-24 ("die gui auf den hauptentscheid anpassen"): die GUI sucht mit denselben Sims
     je Knotenart wie die Arena (Hauptentscheid 565) statt pauschal 400. Gilt nur
-    fuer die freie Wahl per API; eine Stufe rechnet ihre Sims selbst (`LevelOpponent.step_sims`)."""
+    fuer die freie Wahl per API; eine Stufe rechnet ihre Sims selbst (`search_player.py`)."""
     if _CHAMPION_SIDE_SPEC_PATH is None or _ai_model != _CHAMPION_MODEL or _ai_sims != ARENA_BASE_SIMS:
         return None
     return _json.loads(_CHAMPION_SIDE_SPEC_PATH.read_text(encoding="utf-8"))
 
 
 def _net_step_sims() -> int:
-    """Sims des anstehenden Netz-Entscheids (auch fuer die Analyse-Anzeige derselben Stellung)."""
-    if _level_opponent is not None:
-        return _level_opponent.step_sims(_rust_state())
+    """Sims des anstehenden Netz-Entscheids bei freier Wahl per API (auch fuer die Analyse-Anzeige derselben Stellung)."""
     spec = _champion_spec_for_sims()
     return _ai_sims if spec is None else _cgs.arena_sims(_rust_state(), spec, _ai_sims)
 
@@ -480,10 +497,8 @@ def _redact_ai_action(action):
 
 def _redacted_log_text(text: str) -> str:
     """Log der LAUFENDEN Partie ohne Rueckgabe-Reihenfolge in den `#a`-Zeilen.
-    Nach `# SPIELENDE` ist die Partie vorbei, dann bleibt das Log vollstaendig
-    (Replay, `tools/analyze_game_log.py`)."""
-    if "# SPIELENDE" in text:
-        return text
+    Nach Spielende liefert `serve_game_log` die Datei vollstaendig aus (Replay, `tools/analyze_game_log.py`). Ob die
+    Partie vorbei ist, sagt nur die Engine: im Text steht auch, was der Spieler schreibt (Name)."""
     out = []
     for line in text.splitlines(keepends=True):
         if line.startswith("#a "):
@@ -498,12 +513,36 @@ def _redacted_log_text(text: str) -> str:
     return "".join(out)
 
 
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return os.path.samefile(a, b)
+    except (OSError, ValueError):
+        return False
+
+
+def _is_running_log(path: Path) -> bool:
+    return _game_log_path is not None and _rust is not None and not _rust.is_over() and _same_file(path, _game_log_path)
+
+
+@app.before_request
+def _logs_only_through_their_route():
+    """Unter Windows trifft auch `/static/LOG/...` den Log-Ordner, aber ueber die allgemeine Static-Route und damit
+    ungeschwaerzt (Review 2026-12-28, L1)."""
+    if request.endpoint != "static":
+        return None
+    target = STATIC_DIR / os.path.normpath((request.view_args or {}).get("filename", ""))
+    if any(_same_file(parent, LOG_DIR) for parent in target.parents):
+        return "Not Found", 404
+    return None
+
+
 @app.route('/static/log/<path:name>')
 def serve_game_log(name):
     """Spiel-Log-Download. Die Datei der laufenden Partie wird geschwaerzt
     ausgeliefert (siehe `_redacted_log_text`), alles andere unveraendert."""
     from flask import Response, abort, send_from_directory
-    if _game_log_path is not None and name == _game_log_path.name and _game_log_path.exists():
+    # `samefile` statt Namensvergleich: Windows oeffnet dieselbe Datei auch unter anderer Schreibweise.
+    if _is_running_log(LOG_DIR / name):
         try:
             text = _game_log_path.read_text(encoding='utf-8')
         except OSError:
@@ -530,8 +569,10 @@ def _rust_flush_log() -> None:
 def ok() -> dict:
     return {"ok": True, "state": _rust_view_state()}
 
-def err(msg: str) -> dict:
-    return {"ok": False, "error": msg}
+def err(msg: str, status: int = 400):
+    """Fehlerantwort. 400 = Eingabe oder Zug abgelehnt, 409 = passt nicht zum Spielstand, 404 = gibt es nicht, 500 = Fehler im
+    Server. Die Oberflaeche liest `ok` und `error` aus dem Rumpf, der Status ist fuer Werkzeuge und Protokolle."""
+    return jsonify({"ok": False, "error": msg}), status
 
 def _slot_out_of_range(slot_row: int, slot_col: int) -> bool:
     """A5 (PREREG_code_cleanup_closeout.md par.3 Punkt 4): das Kuppel-Raster
@@ -551,7 +592,7 @@ def _both_start_placed() -> bool:
 def _require_game():
     """Gibt eine Fehler-Response zurück, wenn kein Spiel aktiv ist, sonst None."""
     if not _rust_active():
-        return jsonify(err("Kein aktives Spiel"))
+        return err("Kein aktives Spiel", 409)
     return None
 
 
@@ -573,11 +614,23 @@ def _with_ai_lock(fn):
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         if not _ai_lock.acquire(blocking=False):
-            return jsonify(err("Die KI berechnet bereits einen Zug."))
+            return err("Die KI berechnet bereits einen Zug.", 409)
         try:
             return fn(*args, **kwargs)
         finally:
             _ai_lock.release()
+    return wrapper
+
+
+def _serialised(fn):
+    """Dieselbe Sperre fuer alle uebrigen Routen, die Partie oder Wertung aendern (Review 2026-12-28, M5). Hier WARTET die
+    zweite Anfrage: danach prueft sie den neuen Stand selbst, und ein Neuladen nach Spielende bekommt seine Endwertung."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _ai_lock:
+            return fn(*args, **kwargs)
     return wrapper
 
 
@@ -635,7 +688,7 @@ def _human_turn_guard():
     KI-Spiel nimmt das Drafting nur Zuege an, wenn der Mensch dran ist; ohne
     KI (Hotseat) bleibt es bei der Engine-Pruefung."""
     if _ai_player is not None and _rust.phase() == "drafting" and _rust.current_player() == _ai_player:
-        return jsonify(err("Die KI ist am Zug."))
+        return err("Die KI ist am Zug.", 409)
     return None
 
 
@@ -650,13 +703,13 @@ def _tiling_player(d: dict):
     try:
         pi = int(d['player'])
     except (KeyError, TypeError, ValueError, OverflowError):
-        return None, jsonify(err("Parameter 'player' fehlt oder ist keine ganze Zahl."))
+        return None, err("Parameter 'player' fehlt oder ist keine ganze Zahl.")
     if pi not in (0, 1):
-        return None, jsonify(err(f"player muss 0 oder 1 sein (war {pi})."))
+        return None, err(f"player muss 0 oder 1 sein (war {pi}).")
     if _ai_player is not None and pi == _ai_player:
-        return None, jsonify(err("Die KI tilet ihre Seite selbst."))
+        return None, err("Die KI tilet ihre Seite selbst.", 409)
     if (_rust_state().get('round'), pi) in _tiling_ended:
-        return None, jsonify(err(f"Spieler {pi} hat das Tiling dieser Runde bereits beendet."))
+        return None, err(f"Spieler {pi} hat das Tiling dieser Runde bereits beendet.", 409)
     return pi, None
 
 
@@ -883,13 +936,21 @@ def _teacher_pre_move_snapshot() -> dict | None:
         return None
 
 
+def _record_feedback(entry: dict) -> None:
+    """Wer Coach-Rueckmeldung bekommt, spielt mit Hilfe, auch wenn die Stufe erst waehrend der Partie eingeschaltet wurde
+    (Review 2026-12-28, M4)."""
+    global _hints_used_this_game
+    _hints_used_this_game = True
+    _teacher_history.append(entry)
+
+
 def _teacher_feedback_from_snapshot(analysis: dict | None, kind: str, played_key) -> dict | None:
     """Vergleicht die gespielte Aktion (`played_key`) gegen die VOR-Zustands-
     Analyse `analysis` (aus `_teacher_pre_move_snapshot`, VOR dem Zug geholt).
     Bei Kuppel-Zweistufigkeit wird -- wie in tools/analyze_game_log.py -- NUR
     die erste Stufe (Kachel/Stapel + Slot) bewertet, nie die Rotationswahl
     danach (die ist ohnehin kein eigener Analyse-Kandidat). Hängt bei Erfolg
-    einen Eintrag an `_teacher_history` (für /api/teacher/summary) und gibt
+    einen Eintrag an `_teacher_history` (für /api/teacher/summary), vermerkt die Hilfe und gibt
     das Response-Feld {rang, delta_win_pp, bester_zug_description} zurück,
     oder None (keine Analyse verfügbar -> kein teacher_feedback im Response,
     aber der Zug selbst bleibt unberührt). Hat der Lehrer den Zug nicht
@@ -908,7 +969,7 @@ def _teacher_feedback_from_snapshot(analysis: dict | None, kind: str, played_key
     played_q = max((m.get("mcts_q") or 0.0) for m in matches)
     rang = 1 + sum(1 for m in moves if (m.get("mcts_q") or 0.0) > played_q + 1e-12)
     delta = round((top_q - played_q) * 100.0, 1)
-    _teacher_history.append({
+    _record_feedback({
         "round": _rust.round_number() if _rust is not None else None,
         "kind": kind, "rang": rang, "delta_win_pp": delta, "top_desc": top_desc,
     })
@@ -924,7 +985,7 @@ def _teacher_unexamined_feedback(analysis: dict, kind: str) -> dict | None:
     if fb is None:
         return None
     top_desc = _teacher_describe_move(max(analysis["moves"], key=lambda m: m.get("mcts_q") or 0.0))
-    _teacher_history.append({"round": _rust.round_number(), "kind": kind, "top_desc": top_desc, **fb})
+    _record_feedback({"round": _rust.round_number(), "kind": kind, "top_desc": top_desc, **fb})
     return {**fb, "bester_zug_description": top_desc}
 
 
@@ -940,18 +1001,13 @@ def debug_page():
     return send_from_directory(STATIC_DIR, 'debug.html')
 
 
-def _level_engine(level):
-    """Engine, in der eine Partie laeuft: die des Gegners (`play_engine.py`), ohne Stufe die lebende."""
-    return _mr if level is None else _play_engine.engine_for(_levels.model_name(level, _CHAMPION_MODEL), MODELS_DIR, _mr)
-
-
 def _champion_engine():
     """Engine des Champions fuer Tipps und Tutorial-Spiel, unabhaengig vom Gegner der Partie."""
     return _play_engine.engine_for(_CHAMPION_MODEL, MODELS_DIR, _mr)
 
 
 def _make_level_opponent(game, level):
-    return _levels.LevelOpponent(_level_engine(level), game, level, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
+    return _levels.LevelOpponent(_mr, game, level, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
 
 
 @app.route('/api/levels', methods=['GET'])
@@ -1002,15 +1058,15 @@ def new_game():
         elif ai_enabled:
             ai_sims_req = _capped_sims(data.get('sims') or ARENA_BASE_SIMS, "sims")
     except (TypeError, ValueError, OverflowError) as e:
-        return jsonify(err(f"Ungültige Eingabe: {e}"))
+        return err(f"Ungültige Eingabe: {e}")
     if first_player_req is not None and first_player_req not in (0, 1):
-        return jsonify(err(f"first_player muss 0 oder 1 sein (war {first_player_req})."))
+        return err(f"first_player muss 0 oder 1 sein (war {first_player_req}).")
     if ai_player_req is not None and ai_player_req not in (0, 1):
-        return jsonify(err(f"ai_side muss 0 oder 1 sein (war {ai_player_req})."))
+        return err(f"ai_side muss 0 oder 1 sein (war {ai_player_req}).")
     if _mr is None:
-        return jsonify(err("Rust-Engine (mosaic_rust) ist nicht installiert. "
+        return err("Rust-Engine (mosaic_rust) ist nicht installiert. "
                            "Bitte im engine/-Verzeichnis `maturin build --release` ausführen "
-                           "und das Wheel installieren."))
+                           "und das Wheel installieren.", 500)
 
     # Lehrer-Modus (Task #97): 0=aus (Default -- Bestandsverhalten unverändert),
     # 1=Kandidaten, 2=+Bewertungen, 3=+Coach-Feedback. Pro Partie zurückgesetzt.
@@ -1030,9 +1086,9 @@ def new_game():
     if seed_req is None:
         seed_req = _random.randint(0, 999999)
     try:
-        new_rust = _level_engine(level).PyGame((names[0], names[1]), first_player=first_player, seed=seed_req)
+        new_rust = _mr.PyGame((names[0], names[1]), first_player=first_player, seed=seed_req)
     except Exception as e:
-        return jsonify(err(f"Partie konnte nicht angelegt werden: {e}"))
+        return err(f"Partie konnte nicht angelegt werden: {e}", 500)
     seed = new_rust.seed()
 
     model_warning = None
@@ -1043,7 +1099,7 @@ def new_game():
         try:
             new_level_opponent = _make_level_opponent(new_rust, level)
         except Exception as e:
-            return jsonify(err(f"Stufe '{level.name}' kann nicht starten: {e}"))
+            return err(f"Stufe '{level.name}' kann nicht starten: {e}")
         new_ai_model = new_level_opponent.model
     elif ai_enabled:
         requested_model = model_raw
@@ -1067,7 +1123,7 @@ def new_game():
             new_rust.select_scoring(list(_guided.SCORING))
             new_guide = _guided.Guide(_champion_engine(), new_rust, MODELS_DIR, _CHAMPION_MODEL, _champion_onnx_path(_CHAMPION_MODEL))
         except Exception as e:
-            return jsonify(err(f"Das Tutorial-Spiel kann nicht starten: {e}"))
+            return err(f"Das Tutorial-Spiel kann nicht starten: {e}")
 
     # Spielerprofile (Nutzer-Feature 2026-08-02): ungueltige/leere IDs werden
     # stillschweigend als Gast (None, ungewertet) behandelt -- kein Hard-Error,
@@ -1115,7 +1171,7 @@ def new_game():
             f"# {'='*60}",
         ])
     except OSError as e:
-        return jsonify(err(f"Spiel-Log konnte nicht angelegt werden: {e}"))
+        return err(f"Spiel-Log konnte nicht angelegt werden: {e}", 500)
 
     # K2/K4 (PREREG_entity_search_generations.md par.3): "aufhoeren zu ziehen"
     # ist fuer jeden menschlichen Sitz ein eigener Schritt (Vorderseiten erst
@@ -1220,25 +1276,25 @@ def debug_replay_log():
     global _profile_p0, _profile_p1, _game_rated, _hints_used_this_game
 
     if _mr is None:
-        return jsonify(err("Rust-Engine (mosaic_rust) ist nicht installiert."))
+        return err("Rust-Engine (mosaic_rust) ist nicht installiert.", 500)
     data = _json_body()
     log_name = data.get('log') or ""
     if not isinstance(log_name, str):
-        return jsonify(err("Parameter 'log' muss ein Dateiname sein."))
+        return err("Parameter 'log' muss ein Dateiname sein.")
     log_name = log_name.strip()
     if not log_name or "/" in log_name or "\\" in log_name:
-        return jsonify(err("Parameter 'log' fehlt oder ist kein einfacher Dateiname."))
+        return err("Parameter 'log' fehlt oder ist kein einfacher Dateiname.")
     log_path = LOG_DIR / log_name
     if not log_path.is_file():
-        return jsonify(err(f"Logdatei '{log_name}' nicht gefunden."))
+        return err(f"Logdatei '{log_name}' nicht gefunden.", 404)
     # Code-Review 2 Befund 12: `limit="abc"` war ein 500er ausserhalb jedes try.
     try:
         limit = data.get('limit')
         limit = int(limit) if limit is not None else None
     except (TypeError, ValueError, OverflowError):
-        return jsonify(err("Parameter 'limit' muss eine ganze Zahl sein."))
+        return err("Parameter 'limit' muss eine ganze Zahl sein.")
     if limit is not None and limit < 0:
-        return jsonify(err("Parameter 'limit' darf nicht negativ sein."))
+        return err("Parameter 'limit' darf nicht negativ sein.")
 
     import sys as _sys
     tools_dir = str(APP_DIR / "tools")
@@ -1246,16 +1302,13 @@ def debug_replay_log():
         _sys.path.insert(0, tools_dir)
     try:
         import analyze_game_log as _agl
-        # Die Partie geht in der Engine weiter, in der sie gespielt wurde.
-        _agl.Replayer.engine_for_header = staticmethod(lambda header: _level_engine(
-            None if header.get('level') is None else _levels.get_level(header['level'])))
         rep, lines, li, divergence = _agl.run(
             log_path, Path("models/dummy.onnx"), 1, 1.0, False, limit
         )
     except Exception as e:
-        return jsonify(err(f"Replay fehlgeschlagen: {e}"))
+        return err(f"Replay fehlgeschlagen: {e}")
     if divergence:
-        return jsonify(err(f"Replay divergiert: {divergence}"))
+        return err(f"Replay divergiert: {divergence}")
 
     # Code-Review 2 Befund 13: alles erst LOKAL pruefen und aufbauen (Kopf,
     # Netz, Logdatei), die globalen Zustaende erst danach in einem Zug
@@ -1267,7 +1320,7 @@ def debug_replay_log():
     new_rust = rep.g
     ai_player_raw = header.get('ai_player')
     if ai_player_raw is not None and (isinstance(ai_player_raw, bool) or ai_player_raw not in (0, 1)):
-        return jsonify(err(f"Log-Kopf: ai_player muss 0, 1 oder null sein (war {ai_player_raw!r})."))
+        return err(f"Log-Kopf: ai_player muss 0, 1 oder null sein (war {ai_player_raw!r}).")
     # Befund 22: auch aus dem Log-Kopf nur gedeckelt (MAX_REQUEST_SIMS).
     try:
         new_ai_sims = _capped_sims(header.get('ai_sims') or 100, "ai_sims")
@@ -1275,23 +1328,23 @@ def debug_replay_log():
         new_ai_sims = 100
     model_raw = header.get('ai_model')
     if model_raw is not None and not isinstance(model_raw, str):
-        return jsonify(err(f"Log-Kopf: ai_model muss Text sein (war {model_raw!r})."))
+        return err(f"Log-Kopf: ai_model muss Text sein (war {model_raw!r}).")
     new_ai_model = model_raw if model_raw and model_raw != "heuristic" else None
     new_level_opponent = None
     if header.get('level') is not None:
         try:
             new_level_opponent = _make_level_opponent(new_rust, _levels.get_level(header['level']))
         except Exception as e:
-            return jsonify(err(f"Stufe aus dem Log-Kopf kann nicht starten: {e}"))
+            return err(f"Stufe aus dem Log-Kopf kann nicht starten: {e}")
         new_ai_model, new_ai_sims = new_level_opponent.model, new_level_opponent.level.sims
     elif new_ai_model:
         model_path = _resolve_model_path(new_ai_model)
         if model_path is None:
-            return jsonify(err(f"Netz '{new_ai_model}' aus dem Log-Kopf nicht gefunden."))
+            return err(f"Netz '{new_ai_model}' aus dem Log-Kopf nicht gefunden.", 404)
         try:
             new_rust.load_net(str(model_path))
         except Exception as e:
-            return jsonify(err(f"Netz '{new_ai_model}' nicht ladbar: {e}"))
+            return err(f"Netz '{new_ai_model}' nicht ladbar: {e}")
         _attach_champion_spec(new_rust, new_ai_model)
 
     stamp = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1302,7 +1355,7 @@ def debug_replay_log():
             f"# {'='*60}",
         ])
     except OSError as e:
-        return jsonify(err(f"Spiel-Log konnte nicht angelegt werden: {e}"))
+        return err(f"Spiel-Log konnte nicht angelegt werden: {e}", 500)
 
     _rust, _game_log_path = new_rust, new_log_path
     # Alles bis hierher steht schon im Quell-Log -- nur NEUE Zeilen mitschreiben.
@@ -1361,14 +1414,14 @@ def create_profile():
         profile = _pp.create_profile(data.get('name', ''))
         return jsonify({"ok": True, "profile": profile})
     except ValueError as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/log_info', methods=['GET'])
 def log_info():
     """Dateiname des Spiel-Logs der laufenden Partie (für den Download-Button im Frontend)."""
     if _game_log_path is None:
-        return jsonify(err("Noch kein Spiel-Log vorhanden."))
+        return err("Noch kein Spiel-Log vorhanden.", 404)
     return jsonify({
         "ok": True,
         "log_file": _game_log_path.name,
@@ -1387,20 +1440,21 @@ def _stack_draw_lock():
     try:
         st = _json.loads(_rust.state_json())
         if st.get('pending_stack_draw'):
-            return jsonify(err("Stapel-Zug läuft - bitte erst eine gezogene Platte wählen und legen."))
+            return err("Stapel-Zug läuft - bitte erst eine gezogene Platte wählen und legen.", 409)
     except Exception:
         pass
     return None
 
 
 @app.route('/api/move/stone', methods=['POST'])
+@_serialised
 def move_stone():
     if (e := _require_game()) is not None:
         return e
     if (e := _stack_draw_lock()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     d = _json_body()
@@ -1420,24 +1474,25 @@ def move_stone():
             resp["teacher_feedback"] = fb
         return jsonify(resp)
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/move/dome', methods=['POST'])
+@_serialised
 def move_dome():
     if (e := _require_game()) is not None:
         return e
     if (e := _stack_draw_lock()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     d = _json_body()
     try:
         tile_id, slot_row, slot_col = int(d['tile_id']), int(d['slot_row']), int(d['slot_col'])
         if _slot_out_of_range(slot_row, slot_col):
-            return jsonify(err(f"Ungültiger Slot ({slot_row},{slot_col})."))
+            return err(f"Ungültiger Slot ({slot_row},{slot_col}).")
         pre_analysis = _teacher_pre_move_snapshot()
         _rust.apply_dome(tile_id, slot_row, slot_col, int(d.get('rotation', 0)))
         _flush_game_log()
@@ -1449,10 +1504,11 @@ def move_dome():
             resp["teacher_feedback"] = fb
         return jsonify(resp)
     except Exception as e:
-        return jsonify(err(str(e) or "Zug abgelehnt."))
+        return err(str(e) or "Zug abgelehnt.")
 
 
 @app.route('/api/move/dome_stack_peek', methods=['POST'])
+@_serialised
 def move_dome_stack_peek():
     """Aktion A, Schritt 1: eine weitere verdeckte Kuppelplatte ziehen (-1 Pkt).
     Beendet den Zug NICHT -- Rückseite zeigt nur den Typ (special/wild), die
@@ -1461,7 +1517,7 @@ def move_dome_stack_peek():
     if (e := _require_game()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     try:
@@ -1475,10 +1531,11 @@ def move_dome_stack_peek():
             res["teacher_feedback"] = fb
         return jsonify(res)
     except Exception as e:
-        return jsonify(err(str(e) or "Zug abgelehnt."))
+        return err(str(e) or "Zug abgelehnt.")
 
 
 @app.route('/api/move/dome_stack_stop', methods=['POST'])
+@_serialised
 def move_dome_stack_stop():
     """K2/K4: aufhoeren zu ziehen. Deckt die Vorderseiten der gezogenen Platten
     auf (die Antwort traegt sie in `state.pending_stack_draw`), beendet den Zug
@@ -1486,7 +1543,7 @@ def move_dome_stack_stop():
     if (e := _require_game()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     try:
@@ -1499,10 +1556,11 @@ def move_dome_stack_stop():
             res["teacher_feedback"] = fb
         return jsonify(res)
     except Exception as e:
-        return jsonify(err(str(e) or "Zug abgelehnt."))
+        return err(str(e) or "Zug abgelehnt.")
 
 
 @app.route('/api/move/dome_stack_choose', methods=['POST'])
+@_serialised
 def move_dome_stack_choose():
     """Aktion A, Schritt 2: das Ziehen beenden -- eine der bisher gezogenen
     Platten (state.pending_stack_draw) wählen und platzieren, Rest zurück
@@ -1510,7 +1568,7 @@ def move_dome_stack_choose():
     if (e := _require_game()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     d = _json_body()
@@ -1520,7 +1578,7 @@ def move_dome_stack_choose():
             return_order = [int(x) for x in return_order]
         slot_row, slot_col = int(d['slot_row']), int(d['slot_col'])
         if _slot_out_of_range(slot_row, slot_col):
-            return jsonify(err(f"Ungültiger Slot ({slot_row},{slot_col})."))
+            return err(f"Ungültiger Slot ({slot_row},{slot_col}).")
         pre_analysis = _teacher_pre_move_snapshot()
         _rust.apply_dome_stack_choose(int(d['chosen_id']),
                                       slot_row, slot_col,
@@ -1533,17 +1591,18 @@ def move_dome_stack_choose():
             resp["teacher_feedback"] = fb
         return jsonify(resp)
     except Exception as e:
-        return jsonify(err(str(e) or "Zug abgelehnt."))
+        return err(str(e) or "Zug abgelehnt.")
 
 
 @app.route('/api/move/bonus_chip', methods=['POST'])
+@_serialised
 def move_bonus_chip():
     if (e := _require_game()) is not None:
         return e
     if (e := _stack_draw_lock()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     d = _json_body()
@@ -1559,10 +1618,11 @@ def move_bonus_chip():
             resp["teacher_feedback"] = fb
         return jsonify(resp)
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/move/start_tile', methods=['POST'])
+@_serialised
 def move_start_tile():
     if (e := _require_game()) is not None:
         return e
@@ -1570,52 +1630,54 @@ def move_start_tile():
     try:
         slot_row, slot_col = int(d['slot_row']), int(d['slot_col'])
         if _slot_out_of_range(slot_row, slot_col):
-            return jsonify(err(f"Ungültiger Slot ({slot_row},{slot_col})."))
+            return err(f"Ungültiger Slot ({slot_row},{slot_col}).")
         # Code-Review 2 Befund 9: nur der Spieler, dessen Startplatte ansteht
         # (`start_tile_pending`, wie `ai_start_tile`), und im KI-Spiel nie die KI.
         player = int(d['player'])
         vm = _rust_state().get("valid_moves", [])
         pending = vm[0].get("player") if vm and vm[0].get("type") == "start_tile_pending" else None
         if pending is None or player != pending:
-            return jsonify(err(f"Startplatte: Spieler {player} ist nicht dran."))
+            return err(f"Startplatte: Spieler {player} ist nicht dran.", 409)
         if _ai_player is not None and player == _ai_player:
-            return jsonify(err("Die KI legt ihre Startplatte selbst."))
+            return err("Die KI legt ihre Startplatte selbst.", 409)
         _rust.apply_start_tile(player, int(d['tile_id']),
                                slot_row, slot_col,
                                int(d.get('rotation', 0)))
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e) or "Zug abgelehnt."))
+        return err(str(e) or "Zug abgelehnt.")
 
 
 @app.route('/api/move/pass', methods=['POST'])
+@_serialised
 def move_pass():
     if (e := _require_game()) is not None:
         return e
     if not _both_start_placed():
-        return jsonify(err("Startkacheln fehlen."))
+        return err("Startkacheln fehlen.", 409)
     if _rust.phase() != "drafting":
-        return jsonify(err("Passen nur in Phase 1 möglich."))
+        return err("Passen nur in Phase 1 möglich.", 409)
     if (e := _human_turn_guard()) is not None:
         return e
     real_moves = [m for m in _rust_state().get("valid_moves", []) if m.get("type") != "pass"]
     if real_moves:
-        return jsonify(err("Passen nicht erlaubt - es gibt noch gültige Aktionen."))
+        return err("Passen nicht erlaubt - es gibt noch gültige Aktionen.")
     try:
         _rust.apply_pass()
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/tiling', methods=['POST'])
+@_serialised
 def tiling():
     if (e := _require_game()) is not None:
         return e
     if _rust.phase() != "tiling":
-        return jsonify(err("Nicht in der Tiling-Phase"))
+        return err("Nicht in der Tiling-Phase", 409)
     d = _json_body()
     pi, e = _tiling_player(d)
     if e is not None:
@@ -1623,22 +1685,23 @@ def tiling():
     try:
         slot_row, slot_col = int(d['slot_row']), int(d['slot_col'])
         if _slot_out_of_range(slot_row, slot_col):
-            return jsonify(err(f"Ungültiger Slot ({slot_row},{slot_col})."))
+            return err(f"Ungültiger Slot ({slot_row},{slot_col}).")
         _rust.apply_tiling(pi, int(d['pattern_row']),
                            slot_row, slot_col,
                            int(d['space_index']))
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/tiling/bonus_chips', methods=['POST'])
+@_serialised
 def tiling_bonus_chips():
     if (e := _require_game()) is not None:
         return e
     if _rust.phase() != "tiling":
-        return jsonify(err("Nicht in der Tiling-Phase"))
+        return err("Nicht in der Tiling-Phase", 409)
     d = _json_body()
     pi, e = _tiling_player(d)
     if e is not None:
@@ -1649,15 +1712,15 @@ def tiling_bonus_chips():
         row = int(d['pattern_row'])
         groups = d.get('chip_uses') or []
         if not isinstance(groups, list) or not all(isinstance(g, dict) for g in groups):
-            return jsonify(err("chip_uses muss eine Liste von Gruppen sein."))
+            return err("chip_uses muss eine Liste von Gruppen sein.")
         chip_ids = []
         for g in groups:
             ids = g.get('chip_ids') or []
             if not isinstance(ids, list):
-                return jsonify(err("chip_ids muss eine Liste sein."))
+                return err("chip_ids muss eine Liste sein.")
             chip_ids.extend(int(cid) for cid in ids)
     except (KeyError, TypeError, ValueError, OverflowError) as ex:
-        return jsonify(err(f"Ungültige Eingabe: {ex}"))
+        return err(f"Ungültige Eingabe: {ex}")
     # Das Chip-Modal laesst den Spieler GENAU auswaehlen, welche Plaettchen er
     # ausgibt (`chip_uses` = Gruppen mit `chip_ids`). Bis 2026-08-30 hat dieser
     # Endpunkt die Auswahl weggeworfen und `apply_tiling_chips` gerufen -- das
@@ -1679,7 +1742,7 @@ def tiling_bonus_chips():
             indices = []
             for cid in chip_ids:
                 if not position.get(cid):
-                    return jsonify(err(f"Bonusplättchen {cid} liegt nicht (mehr) in deiner Hand."))
+                    return err(f"Bonusplättchen {cid} liegt nicht (mehr) in deiner Hand.")
                 indices.append(position[cid].pop(0))
             _rust.apply_tiling_chips_with(pi, row, indices)
         else:
@@ -1688,11 +1751,12 @@ def tiling_bonus_chips():
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 
 @app.route('/api/tiling/move_to_floor', methods=['POST'])
+@_serialised
 def tiling_move_to_floor():
     if (e := _require_game()) is not None:
         return e
@@ -1705,10 +1769,11 @@ def tiling_move_to_floor():
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/end_tiling', methods=['POST'])
+@_serialised
 def end_tiling():
     if (e := _require_game()) is not None:
         return e
@@ -1716,7 +1781,7 @@ def end_tiling():
     # die KI via /api/ai/move. Ohne KI: der aktuelle Spieler.
     pi = (1 - _ai_player) if _ai_player is not None else _rust.current_player()
     if _rust.pending_tiling_count(pi):
-        return jsonify(err("Du hast noch platzierbare Reihen. Bitte lege sie zuerst an die Kuppel!"))
+        return err("Du hast noch platzierbare Reihen. Bitte lege sie zuerst an die Kuppel!", 409)
     round_before = _rust_state().get('round')
     try:
         _rust.end_tiling(pi)
@@ -1726,20 +1791,21 @@ def end_tiling():
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 @app.route('/api/scoring_tiles', methods=['GET'])
 def get_scoring_tiles():
     """Statischer Wertungsplatten-Katalog für die Auswahl-UI (aus Rust)."""
     if _mr is None:
-        return jsonify(err("Rust-Engine (mosaic_rust) ist nicht installiert."))
+        return err("Rust-Engine (mosaic_rust) ist nicht installiert.", 500)
     data = _json.loads(_mr.scoring_tiles_json())
     data["ok"] = True
     return jsonify(data)
 
 
 @app.route('/api/scoring_tiles/select', methods=['POST'])
+@_serialised
 def select_scoring_tiles():
     if (e := _require_game()) is not None:
         return e
@@ -1749,7 +1815,7 @@ def select_scoring_tiles():
         _flush_game_log()
         return jsonify(ok())
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
 
 def _archive_rated_game_log() -> str | None:
@@ -1944,12 +2010,13 @@ def _apply_elo_for_finished_game(state: dict) -> dict:
 
 
 @app.route('/api/end_scoring', methods=['POST'])
+@_serialised
 def end_scoring():
     global _game_rated
     if (e := _require_game()) is not None:
         return e
     if _rust.phase() != "end":
-        return jsonify(err("Spiel noch nicht beendet"))
+        return err("Spiel noch nicht beendet", 409)
     # Die eigentliche Punktewertung (apply_end_scoring in der Engine) ist
     # STATEFUL und darf nicht an einem spaeteren Profil-/Rating-Fehler
     # scheitern -- eigener try/except NUR dafuer.
@@ -1957,7 +2024,7 @@ def end_scoring():
         results = _json.loads(_rust.end_scoring_json())
         _flush_game_log()
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
 
     state = _rust_state()  # intern (Elo-Spiegel), vollstaendig
     response = {"ok": True, "state": _rust_view_state(), **results}
@@ -1973,6 +2040,7 @@ def end_scoring():
     # EINMAL pro Partie (Idempotenz-Schutz per `_game_rated`, falls der
     # Client /api/end_scoring mehrfach aufruft, z.B. nach einem Reload).
     if not _game_rated:
+        _game_rated = True
         try:
             response["rating_updates"] = _apply_elo_for_finished_game(state)
         except Exception as e:
@@ -1983,16 +2051,18 @@ def end_scoring():
                 "0": None, "1": None,
                 "note": "Rating nicht gespeichert: Profil nicht gefunden.",
             }
-        _game_rated = True
 
     return jsonify(response)
 
 
 @app.route('/api/end_game_log', methods=['POST'])
+@_serialised
 def end_game_log():
     """Schreibt Spielende-Summary ins Log."""
     if not _rust_active():
         return jsonify(ok())
+    if not _rust.is_over():
+        return err("Spiel noch nicht beendet", 409)
     if _game_log_path:
         _flush_game_log()
         scores = list(_rust.scores())
@@ -2007,17 +2077,11 @@ def end_game_log():
                 # "# {" (Header) startet oder auf SPIELENDE_RE matcht, siehe
                 # dortige `elif raw_line.startswith("#"): ... continue`).
                 if _teacher_level == 3 and _teacher_history:
-                    n = len(_teacher_history)
-                    avg = sum(h["delta_win_pp"] for h in _teacher_history) / n
-                    top1 = sum(1 for h in _teacher_history if h["rang"] == 1)
-                    top3 = sum(1 for h in _teacher_history if h["rang"] <= 3)
-                    summary = {
-                        "count": n, "avg_delta_win_pp": round(avg, 1),
-                        "top1_rate": round(top1 / n, 3), "top3_rate": round(top3 / n, 3),
-                    }
+                    summary = _teacher_player.summary(_teacher_history)
+                    del summary["worst"]  # die Zeile traegt nur die Kernzahlen
                     lf.write(f"# TEACHER_SUMMARY: {_json.dumps(summary, ensure_ascii=False)}\n")
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"WARNUNG: Spielende nicht ins Log geschrieben ({type(e).__name__}: {e})")
     return jsonify(ok())
 
 
@@ -2061,16 +2125,16 @@ def ai_move():
     if (e := _require_game()) is not None:
         return e
     if _ai_player is None:
-        return jsonify(err("KI-Spieler nicht gesetzt"))
+        return err("KI-Spieler nicht gesetzt", 409)
     phase = _rust.phase()
     if phase not in ("drafting", "tiling"):
-        return jsonify(err(f"KI kann in Phase '{phase}' nicht ziehen"))
+        return err(f"KI kann in Phase '{phase}' nicht ziehen", 409)
     if _rust.current_player() != _ai_player:
-        return jsonify(err("Nicht der Zug der KI" if phase == "drafting"
-                           else "Mensch ist noch am Tilen"))
+        return err("Nicht der Zug der KI" if phase == "drafting"
+                           else "Mensch ist noch am Tilen", 409)
     try:
         if _level_opponent is not None:
-            res = _level_opponent.step(_rust, _ai_c_puct)
+            res = _level_opponent.step(_rust)
         elif _ai_model is not None:
             # Netz-Modus: kein Text-Trace (anders als Heuristik), dafür Priors+PUCT-Stats im debug-Dict.
             res = _json.loads(_rust.ai_step_net_json(_net_step_sims(), _ai_c_puct, True))
@@ -2078,16 +2142,17 @@ def ai_move():
             # KI-Drafting-Zug immer geloggt ausführen → Trace für den Debugger-Button.
             res = _json.loads(_rust.ai_step_json(_ai_sims, True))
     except Exception as e:
-        return jsonify(err(f"KI-Fehler: {e}"))
+        return err(f"KI-Fehler: {e}", 500)
     if not res.get("applied"):
-        return jsonify(err(res.get("reason", "KI konnte nicht ziehen")))
+        return err(res.get("reason", "KI konnte nicht ziehen"), 409)
     if res.get("log_text"):
         _last_ai_log = res["log_text"]
-    dbg = res.get("debug")
-    if isinstance(dbg, dict) and "moves" in dbg:
-        dbg["round"]    = _rust.round_number()
-        dbg["move_idx"] = len(_ai_debug_history) + 1
-        _ai_debug_history.append(dbg)
+    debug = res.get("debug")  # eine Stufe liefert je Teilentscheid eine Analyse
+    for dbg in debug if isinstance(debug, list) else [debug]:
+        if isinstance(dbg, dict) and "moves" in dbg:
+            dbg["round"]    = _rust.round_number()
+            dbg["move_idx"] = len(_ai_debug_history) + 1
+            _ai_debug_history.append(dbg)
     _flush_game_log()
     response = ok()
     # Sicht je Sitz (PREREG_entity_search_generations.md par.10.7): die Antwort
@@ -2110,7 +2175,7 @@ def ai_start_tile():
     if (e := _require_game()) is not None:
         return e
     if _ai_player is None:
-        return jsonify(err("KI-Spieler nicht gesetzt"))
+        return err("KI-Spieler nicht gesetzt", 409)
     if _rust.both_start_placed():
         return jsonify({"ok": True, "state": _rust_view_state(), "skipped": True})
     vm = _rust_state().get("valid_moves", [])
@@ -2127,7 +2192,7 @@ def ai_start_tile():
             res = _json.loads(_rust.ai_start_tile_json(_ai_player) if spec is None else
                               _rust.ai_start_tile_json(_ai_player, _cgs.arena_start_sims(spec, _ai_sims)))
     except Exception as e:
-        return jsonify(err(str(e)))
+        return err(str(e))
     _flush_game_log()
     response = ok()
     response["ai_action"] = _redact_ai_action(res)
@@ -2260,11 +2325,15 @@ def ai_debug():
     """Analyse der AKTUELLEN Stellung (ohne Zug auszuführen), aus der Rust-KI."""
     if (e := _require_game()) is not None:
         return e
-    if _ai_model is not None:
-        analysis = _calibrate_display_win_prob(
-            _json.loads(_rust.ai_debug_net_json(_net_step_sims(), _ai_c_puct)))
-    else:
-        analysis = _json.loads(_rust.ai_debug_json(_ai_sims))
+    try:
+        if _ai_model is not None:
+            analysis = _calibrate_display_win_prob(
+                _level_opponent.analyse(_rust) if _level_opponent is not None else
+                _json.loads(_rust.ai_debug_net_json(_net_step_sims(), _ai_c_puct)))
+        else:
+            analysis = _json.loads(_rust.ai_debug_json(_ai_sims))
+    except Exception as e:
+        return err(f"Analyse nicht verfügbar: {e}", 500)
     if not isinstance(analysis, dict):
         return jsonify({"ok": True, "moves": [], "current_player": _rust.current_player()})
     analysis["ok"] = True
@@ -2277,24 +2346,41 @@ def ai_debug_history():
     return jsonify({"ok": True, "history": _ai_debug_history, "count": len(_ai_debug_history)})
 
 
+@app.route('/api/ai/debug_history/<int:index>', methods=['GET'])
+def ai_debug_history_entry(index):
+    """Ein Eintrag der Historie; die Suche einer Stufe wird beim ersten Abruf nachgerechnet (`search_player.py`).
+    Eigene Sperre statt `_ai_lock`: gerechnet wird auf Kopien, der naechste KI-Zug darf daran nicht scheitern."""
+    history, opponent = _ai_debug_history, _level_opponent  # eine neue Partie ersetzt beide
+    if index >= len(history):
+        return err("Diesen KI-Zug gibt es nicht.", 404)
+    with _explain_lock:
+        if "decision" in history[index]:
+            try:
+                history[index] = opponent.explain(history[index])
+            except Exception as e:
+                return err(f"Analyse nicht verfügbar: {e}", 500)
+    return jsonify({"ok": True, "entry": history[index]})
+
+
 @app.route('/api/ai/last_log', methods=['GET', 'POST'])
 def ai_last_log():
     """Schreibt den vollständigen MCTS-Trace des ZULETZT gespielten KI-Zugs als Textdatei."""
     if not _last_ai_log:
-        return jsonify(err("Noch kein KI-Zug protokolliert."))
+        return err("Noch kein KI-Zug protokolliert.", 404)
     try:
+        text = _last_ai_log() if callable(_last_ai_log) else _last_ai_log  # Stufe mit Suche: erst jetzt nachgerechnet
         ts = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         fname = f"mcts_lastmove_{ts}.txt"
         with open(LOG_DIR / fname, 'w', encoding='utf-8') as f:
-            f.write(_last_ai_log)
+            f.write(text)
         return jsonify({
             "ok": True,
             "file": fname,
             "url": f"/static/log/{fname}",
-            "lines": _last_ai_log.count("\n") + 1,
+            "lines": text.count("\n") + 1,
         })
     except Exception as e:
-        return jsonify(err(f"Log-Fehler: {e}"))
+        return err(f"Log-Fehler: {e}", 500)
 
 
 
@@ -2309,6 +2395,7 @@ def teacher_config():
 
 
 @app.route('/api/teacher/config', methods=['POST'])
+@_serialised
 def teacher_config_set():
     """Setzt die Lehrer-Stufe während des Spiels (analog /api/ai/config)."""
     global _teacher_level, _teacher_cache
@@ -2317,9 +2404,9 @@ def teacher_config_set():
         try:
             lvl = int(d['level'])
         except (TypeError, ValueError, OverflowError):
-            return jsonify(err("teacher_level muss 0-3 sein."))
+            return err("teacher_level muss 0-3 sein.")
         if lvl not in (0, 1, 2, 3):
-            return jsonify(err("teacher_level muss 0-3 sein."))
+            return err("teacher_level muss 0-3 sein.")
         _teacher_level = lvl
     _teacher_cache = {"key": None, "analysis": None}  # Stufenwechsel -> alte Analyse verwerfen
     return jsonify({"ok": True, "level": _teacher_level})
@@ -2336,13 +2423,13 @@ def ai_hint(select=None):
     if (e := _require_game()) is not None:
         return e
     if _teacher_level == 0:
-        return jsonify(err("Lehrer-Modus ist aus."))
+        return err("Lehrer-Modus ist aus.", 409)
     if _ai_player is None:
-        return jsonify(err("Tipps gibt es nur im Spiel gegen die KI."))
+        return err("Tipps gibt es nur im Spiel gegen die KI.", 409)
     if _rust.current_player() == _ai_player:
-        return jsonify(err("Nicht dein Zug."))
+        return err("Nicht dein Zug.", 409)
     if _rust.phase() != "drafting":
-        return jsonify(err("Tipps gibt es nur in der Drafting-Phase."))
+        return err("Tipps gibt es nur in der Drafting-Phase.", 409)
     # Spielerprofile: Tipp-Nutzung wird im Elo-Historien-Eintrag vermerkt
     # (Feld hints_used, siehe player_profiles.py::apply_result) -- das Spiel
     # zaehlt trotzdem ganz normal (Design-Vorgabe #4: werten, nur vermerken).
@@ -2350,7 +2437,7 @@ def ai_hint(select=None):
     analysis = _teacher_cached_or_fresh_analysis()
     moves = analysis.get("moves") if isinstance(analysis, dict) else None
     if not moves:
-        return jsonify(err("Analyse derzeit nicht verfügbar."))
+        return err("Analyse derzeit nicht verfügbar.", 500)
 
     ranked = sorted(moves, key=lambda m: -(m.get("mcts_q") or 0.0))
     top_n = select(ranked) if select else ranked[:TEACHER_HINT_TOP_N]

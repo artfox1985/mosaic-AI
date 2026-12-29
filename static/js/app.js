@@ -1295,7 +1295,7 @@ const domeHTML = p.dome_grid.map((row,sr)=>row.map((slot,sc)=>{
   document.getElementById(`board${pi}`).className = `panel${isActive?' active':''}`;
   document.getElementById(`board${pi}`).innerHTML = `
     <div class="phead">
-      <span class="pname">${isActive?'▶ ':''}${p.name}${_ratingBadgeHTML(pi)}${p.start_placed?'':' ⚠ Erste Kuppelplatte legen!'}</span>
+      <span class="pname">${isActive?'▶ ':''}${_escapeHtml(p.name)}${_ratingBadgeHTML(pi)}${p.start_placed?'':' ⚠ Erste Kuppelplatte legen!'}</span>
       <span style="display:flex;align-items:baseline;gap:5px">
         <span class="pscore">${p.score}</span>
         <span style="font-size:11px;color:${estColor}" title="Geschätzte Punkte diese Runde">(${estStr})</span>
@@ -1582,7 +1582,7 @@ function renderCenter() {
     if(tilingRow!==null) {
       const col = S.players[tilingPi].pattern_lines[tilingRow].color;
       const tileSpan = `<span class="tile sm ${normColor(col)}" style="vertical-align:middle;margin:0 2px"></span>`;
-      const head = `→ <strong>${S.players[tilingPi].name}</strong> Reihe ${tilingRow+1} ${tileSpan}`;
+      const head = `→ <strong>${_escapeHtml(S.players[tilingPi].name)}</strong> Reihe ${tilingRow+1} ${tileSpan}`;
       const letzte = pendingTiling && isLastPatternRow(tilingPi, tilingRow);
       infoHTML = pendingTiling
         ? `<div class="info tiling">
@@ -1610,7 +1610,7 @@ function renderCenter() {
       const rows = pending.map(x=>
         `<span style="display:inline-flex;align-items:center;gap:2px;padding:1px 4px;border-radius:4px;background:#D1FAE5;border:1px solid #34D399">
           <span class="tile sm ${normColor(x.color)}"></span>
-          R${x.ri+1} ${x.pname}
+          R${x.ri+1} ${_escapeHtml(x.pname)}
         </span>`
       ).join(' ');
       infoHTML = `<div class="info tiling">
@@ -1675,12 +1675,12 @@ function renderCenter() {
         <button class="btn" onclick="openScoringModal()" style="margin-top:4px;width:100%;font-size:10px">⚙️ Wertungsplatten ändern</button>
       </div>`;
     } else {
-      info.innerHTML=`<div class="info tiling">🏁 <strong>${w}</strong> - ${p0.name}: ${p0.score} | ${p1.name}: ${p1.score}</div>`;
+      info.innerHTML=`<div class="info tiling">🏁 <strong>${_escapeHtml(w)}</strong> - ${_escapeHtml(p0.name)}: ${p0.score} | ${_escapeHtml(p1.name)}: ${p1.score}</div>`;
     }
   } else {
     const pending = S.players.filter(p=>!p.start_placed);
     if(pending.length > 0) {
-      const names = pending.map(p=>p.name).join(' und ');
+      const names = pending.map(p=>_escapeHtml(p.name)).join(' und ');
       info.innerHTML = `<div class="info warn">
         ⚠ <strong>Vorbereitung:</strong> ${names} ${pending.length>1?'müssen':'muss'} noch die erste Kuppelplatte legen.<br>
         <span style="font-size:10px;color:var(--text2)">Eine Kuppelplatte in der Auslage anklicken, dann ein violett markiertes Kuppelfeld - gedreht wird zuletzt.</span>
@@ -1934,7 +1934,7 @@ document.getElementById('auslage-area').innerHTML = `
       // Zwei Zeichen, eine Sache -- also auch eine Farbe.
       style='color:#7C3AED';
     }
-    return `<div class="le" style="${style}">${mapFactoryNamesInText(e)}</div>`;
+    return `<div class="le" style="${style}">${_escapeHtml(mapFactoryNamesInText(e))}</div>`;
   }).join('');
   
 const sdiv = document.getElementById('scoring-display');
@@ -1976,7 +1976,7 @@ const sdiv = document.getElementById('scoring-display');
         const row = p.pattern_lines[x.ri];
         const nc = normColor(row.color);
         return `<div class="le" style="display:flex;align-items:center;gap:4px;padding:2px 0">
-          <span style="color:var(--text3)">${p.name}</span>
+          <span style="color:var(--text3)">${_escapeHtml(p.name)}</span>
           Reihe ${x.ri+1}
           <div class="tile sm ${nc}" style="flex-shrink:0"></div>
           <span style="color:var(--text3)">→ Kuppelreihe ${Math.floor(x.ri/2)}</span>
@@ -2004,7 +2004,7 @@ const sdiv = document.getElementById('scoring-display');
   if(byType['start_tile_pending']) {
     const sp = byType['start_tile_pending'][0];
     const who = (sp && sp.player != null && S.players[sp.player])
-      ? S.players[sp.player].name + ': ' : '';
+      ? _escapeHtml(S.players[sp.player].name) + ': ' : '';
     lines.push(`<div class="le" style="color:#F59E0B;font-weight:600">⚠️ ${who}Startkachel legen (violett markierte Felder anklicken)</div>`);
   }
 
@@ -3708,7 +3708,7 @@ async function showEndResults(results, ratingUpdates) {
       if (sum.ok && sum.count > 0) {
         const worstHTML = sum.worst.map(w => `
           <li style="font-size:10px;margin-bottom:2px">
-            Runde ${w.round}: −${w.delta_win_pp.toFixed(1)} pp (${w.rang === null ? 'nicht in der engeren Wahl' : `Rang ${w.rang}`}) - besser: ${w.top_desc}
+            Runde ${w.round}: −${w.delta_win_pp.toFixed(1)} pp (${w.rang === null ? 'nicht in der engeren Wahl' : `Rang ${w.rang}`}) - besser: ${_escapeHtml(w.top_desc)}
           </li>`).join('');
         teacherHTML = `
           <div class="sep" style="margin:10px 0"></div>
@@ -3734,8 +3734,8 @@ async function showEndResults(results, ratingUpdates) {
     <table style="width:100%;border-collapse:collapse;margin-bottom:10px">
       <thead><tr style="background:var(--bg)">
         <th style="padding:4px 6px;text-align:left;font-size:10px;color:var(--text2)">Kriterium</th>
-        <th style="padding:4px 8px;text-align:right;font-size:10px;color:var(--text2)">${p0.name}</th>
-        <th style="padding:4px 8px;text-align:right;font-size:10px;color:var(--text2)">${p1.name}</th>
+        <th style="padding:4px 8px;text-align:right;font-size:10px;color:var(--text2)">${_escapeHtml(p0.name)}</th>
+        <th style="padding:4px 8px;text-align:right;font-size:10px;color:var(--text2)">${_escapeHtml(p1.name)}</th>
       </tr></thead>
       <tbody>${tileRows}</tbody>
       <tfoot><tr style="background:var(--bg);font-weight:700">
@@ -3745,7 +3745,7 @@ async function showEndResults(results, ratingUpdates) {
       </tr></tfoot>
     </table>
     <div style="text-align:center;font-size:18px;font-weight:700;color:var(--blau);margin:10px 0">
-      🥇 ${winner} gewinnt!
+      🥇 ${_escapeHtml(winner)} gewinnt!
     </div>
     ${ratingHTML}
     ${teacherHTML}

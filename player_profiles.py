@@ -38,6 +38,7 @@ import uuid
 from datetime import datetime as _dt
 from pathlib import Path
 
+from champion_gui_spec import NAME_SUFFIXES
 from tools.elo_tracker import (
     ANCHOR_KEY,
     LN10_OVER_400,
@@ -173,7 +174,6 @@ def _anchor_table() -> dict:
 # liefert deshalb einen EXAKTEN Wert (is_estimate=False) -- welcher Knoten ihn
 # getragen hat, steht im zurueckgegebenen `source_node` und damit im Tooltip
 # der Oberflaeche, ist also am Bildschirm nachpruefbar.
-_CHECKPOINT_SUFFIXES = ("_brierbest", "_best")
 
 
 def _ladder_identities(identity: str):
@@ -182,7 +182,7 @@ def _ladder_identities(identity: str):
     uebrig bleibt; Alt-Knoten wie "v19_2d_best" oder "v23-b01_brierbest"
     stehen selbst in der Leiter und treffen darum schon im ersten Anlauf."""
     names = [identity]
-    for suffix in _CHECKPOINT_SUFFIXES:
+    for suffix in NAME_SUFFIXES:
         if identity.endswith(suffix) and len(identity) > len(suffix):
             names.append(identity[: -len(suffix)])
             break

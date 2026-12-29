@@ -10,6 +10,7 @@
 # Aufruf: pyinstaller mosaic_release.spec  (siehe tools/build_release.py)
 
 import os
+import sys
 
 # Spec liegt seit 2026-07-26 in dist/ (Nutzer-Wunsch: Root aufgeraeumt) --
 # der Projekt-Root ist daher das ELTERN-Verzeichnis des Spec-Ordners.
@@ -61,7 +62,9 @@ _champion = (open(os.path.join(PROJECT_ROOT, 'models', 'champion.txt'),
 # haette abgebrochen, wo der Server laeuft. Genau dieser Fall ist in server.py:248-251
 # als Vorfall vom 2026-09-10 dokumentiert.
 _champ_base = _champion
-for _suffix in ('_brierbest', '_best'):
+sys.path.insert(0, PROJECT_ROOT)
+from champion_gui_spec import NAME_SUFFIXES
+for _suffix in NAME_SUFFIXES:
     if _champ_base.endswith(_suffix):
         _champ_base = _champ_base[: -len(_suffix)]
 _champ_onnx = os.path.join(PROJECT_ROOT, 'models', f'alphazero_{_champion}.onnx')
@@ -85,9 +88,7 @@ for _name in ('model.onnx', 'spec.json'):
         raise SystemExit(f'ABBRUCH: {_tessa} fehlt -- den Stufen mit Tessa fehlte ihr Gegner.')
     datas.append((os.path.join(PROJECT_ROOT, _tessa), os.path.dirname(_tessa)))
 # Jedes mitgelieferte Netz spielt mit SEINER Engine (play_engine.py, Nutzer 2026-12-27). Beide muessen einen Eintrag haben.
-import sys
 from pathlib import Path
-sys.path.insert(0, PROJECT_ROOT)
 import play_engine
 _models = Path(PROJECT_ROOT, 'models')
 _engines = {_name: play_engine.engine_file(_name, _models) for _name in (_champion, 'v35-b16')}
@@ -113,10 +114,11 @@ datas.append((os.path.join(PROJECT_ROOT, 'evaluations', 'elo_history.csv'), 'eva
 
 a = Analysis(
     ['run_mosaic.py'],
-    pathex=[PROJECT_ROOT],
+    pathex=[PROJECT_ROOT, os.path.join(PROJECT_ROOT, 'tools')],
     binaries=[],
     datas=datas,
-    hiddenimports=['mosaic_rust', 'flask_cors'],
+    # analyze_game_log: server.py laedt es erst beim Log-Replay und ueber einen Pfad, den PyInstaller nicht sieht.
+    hiddenimports=['mosaic_rust', 'flask_cors', 'analyze_game_log'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

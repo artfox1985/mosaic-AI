@@ -6,8 +6,8 @@ lebende Engine darf sich weiterentwickeln (Anlass: Rueckbau der Huelle, mit der 
 anders spielt als ihre Elo-Zahl sagt.
 
 `models/play_engines.json` nennt je Netz das Wheel. Dessen Engine-Datei wird NEBEN der installierten in denselben Prozess
-geladen (das Release-Paket hat kein Python fuer einen zweiten Prozess); die ganze Partie laeuft dann in ihr, es wird also
-kein Zug uebersetzt. Ein Netz ohne Eintrag spielt mit der lebenden Engine. Ein Eintrag, dessen Datei fehlt oder nicht
+geladen (das Release-Paket hat kein Python fuer einen zweiten Prozess). Sie rechnet auf Kopien der Stellung und nennt die Zuege;
+die Partie laeuft in der lebenden Engine, Korrekturen an den Regeln gelten also in jeder Stufe (par.26). Ein Netz ohne Eintrag spielt mit der lebenden Engine. Ein Eintrag, dessen Datei fehlt oder nicht
 passt, ist ein Fehler und kein stiller Ersatz.
 """
 from __future__ import annotations
@@ -58,7 +58,7 @@ def engine_file(model: str, models_dir: Path, section: str = "engines") -> Path 
 
 
 def engine_for(model: str | None, models_dir: Path, live):
-    """Engine-Modul, in dem `model` spielt. Ohne Netz (Heuristik) oder ohne Eintrag: die lebende Engine `live`."""
+    """Engine-Modul, in dem `model` rechnet. Ohne Netz (Heuristik) oder ohne Eintrag: die lebende Engine `live`."""
     if model is None:
         return live
     with _lock:

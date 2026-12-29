@@ -16,8 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import champion_gui_spec as cgs
+import play_engine
 from anchor_player import ANCHOR, AnchorPlayer
 from level_player import LevelPlayer, temp_spec_file
+from search_player import SearchPlayer
 from spec_env import SPEC_TO_ENV
 
 CHAMPION = "champion"  # Platzhalter: der Name kommt aus models/champion.txt
@@ -52,6 +54,7 @@ LEVELS = (
     # Alle Suchbudgets durch 16, ohne ST: so ist die Kante gemessen (par.23).
     DifficultyLevel(5, "Experte", "Sumsi denkt ein wenig voraus.",
                     "Sumsi", CHAMPION, 25, 1927, ("g4-b20s2-env00", 25)),
+    # Gemessen ohne ST, gespielt mit ST: der Unterschied geht im Intervall der Messung unter (par.27).
     DifficultyLevel(6, "Meister", "Sumsi denkt gründlich voraus. Der stärkste Gegner.",
                     "Sumsi", CHAMPION, FULL_SIMS, 2211, ("g4-b20s2-env00", 400)),
 )
@@ -138,39 +141,60 @@ def level_spec(level: DifficultyLevel, models_dir: Path, champion: str) -> dict:
 
 
 class LevelOpponent:
-    """Gegner einer Stufe fuer EINE Partie: laedt Netz und Spec in die Partie und fuehrt die KI-Schritte aus."""
+    """Gegner einer Stufe fuer EINE Partie. Die Partie laeuft in der lebenden Engine `live`; das Netz rechnet in seiner eigenen
+    (`play_engine.py`) auf Kopien der Stellung und nennt nur Zuege (par.26)."""
 
-    def __init__(self, engine_module, game, level: DifficultyLevel, models_dir: Path, champion: str,
-                 champion_path: Path | None):
+    def __init__(self, live, game, level: DifficultyLevel, models_dir: Path, champion: str, champion_path: Path | None):
         self.level = level
         self.model = model_name(level, champion)
         self.spec: dict | None = None
-        self._player = None
+        self._seat: int | None = None
         model_path = level_net_path(level, models_dir, champion_path)
         if model_path is None:
-            self._player = AnchorPlayer(engine_module, models_dir, level.sims, game.seed())
+            self._player = AnchorPlayer(live, models_dir, level.sims, game.seed())
             return
         self.spec = level_spec(level, models_dir, champion)
-        game.load_net(str(model_path))
+        engine = play_engine.engine_for(self.model, models_dir, live)
+        self._new_search = lambda: SearchPlayer(engine, live, model_path, self.spec, level.sims or FULL_SIMS, game.seed())
+        if level.sims:
+            self._player = self._new_search()
+            return
         with temp_spec_file(self.spec) as path:
-            game.load_search_spec(path)
-            self._player = LevelPlayer(engine_module, model_path, path, level.sims or FULL_SIMS, game.seed())
-
-    def step_sims(self, state: dict) -> int:
-        """Suchmenge des anstehenden Entscheids. Ohne Suche: Menge der ANALYSE (Debugger), der Zug selbst sucht nicht."""
-        base = self.level.sims or FULL_SIMS
-        return base if self.spec is None else cgs.arena_sims(state, self.spec, base)
+            self._player = LevelPlayer(engine, model_path, path, FULL_SIMS, game.seed(), live)
 
     def place_start_tile(self, game, player: int) -> dict:
+        self._seat = player
         return self._player.place_start_tile(game, player)
 
-    def step(self, game, c_puct: float) -> dict:
-        """Ein KI-Schritt, Rueckgabe wie `ai_step_net_json`."""
-        drafting = game.phase() == "drafting"
-        if self.model is None or (self.level.sims == 0 and drafting):
-            move = self._player.step(game) if drafting else self._player.tiling_step(game)
-            return {"applied": True, "action": {"type": move["type"], "move": move}, "done": game.is_over()}
-        return json.loads(game.ai_step_net_json(self.step_sims(json.loads(game.state_json())), c_puct, True))
+    def step(self, game) -> dict:
+        """Ein KI-Schritt im Schema von `ai_step_net_json`. `debug` ist eine Liste: je Schritt beim Legen und je
+        Teilentscheid einer Suche ein Eintrag. Eintraege mit `decision` rechnet erst `explain` nach."""
+        self._seat = game.current_player()
+        debug, log_text = [], None
+        if game.phase() != "drafting":
+            move = self._player.tiling_step(game)
+            if self.model is not None:
+                debug = [_tiling_debug(move, self._seat)]
+        else:
+            positions = getattr(self._player, "positions", {})
+            known = len(positions)
+            move = self._player.step(game)
+            decisions = list(positions)[known:]
+            debug = [{"decision": n, "current_player": self._seat, "ai_player": self._seat, "moves": []} for n in decisions]
+            if decisions:
+                log_text = lambda: "\n".join(self._player.explain(n)["log_text"] for n in decisions)
+        return {"applied": True, "action": {"type": move["type"], "move": move}, "done": game.is_over(),
+                "debug": debug, "log_text": log_text}
+
+    def explain(self, entry: dict) -> dict:
+        """Eintrag des Debuggers mit nachgerechneter Suche."""
+        rest = {k: v for k, v in entry.items() if k != "decision"}
+        return {**rest, **self._player.explain(entry["decision"])["debug"]}
+
+    def analyse(self, game) -> dict:
+        """Analyse der Stellung fuer den Debugger, ohne Zug. Ohne Suche rechnet sie trotzdem mit voller Menge."""
+        player = self._player if self.level.sims else self._new_search()
+        return player.analyse(game, self._seat)
 
     def rating_anchor(self, estimate) -> tuple[float, bool, str]:
         """(Elo, geschaetzt?, Knoten) wie `player_profiles.estimate_ai_anchor`, das als `estimate` hereinkommt."""
@@ -180,3 +204,17 @@ class LevelOpponent:
             if elo is not None and not is_estimate:
                 return elo, False, node
         return float(self.level.elo), True, f"Stufe {self.level.id} ({self.level.name})"
+
+
+def _tiling_debug(move: dict, player: int) -> dict:
+    """Zeile des Debuggers fuer einen Schritt beim Legen: es gibt keinen Suchbaum, nur den gespielten Schritt."""
+    kind = move["type"]
+    if kind == "tiling":
+        text = f"Tiling R{move['pattern_row'] + 1} → Slot({move['slot_row']},{move['slot_col']}) Sp{move['space_index']}"
+    else:
+        text = f"Chips R{move['pattern_row'] + 1}" if kind == "use_chips" else "Tiling beenden"
+    category = {"tiling": "tiling", "use_chips": "chip"}.get(kind, "pass")
+    return {"current_player": player, "ai_player": player, "value": None, "win_pct": None, "has_net": False,
+            "simulations": 0, "num_actions": 1, "max_depth": 0, "ai_action": 0, "tree": None,
+            "moves": [{"action_id": 0, "type": kind, "description": text, "category": category, "mcts_visits": 0,
+                       "mcts_share": 1.0, "mcts_q": None, "mcts_win_pct": None, "max_depth": 0, "chosen": True}]}
