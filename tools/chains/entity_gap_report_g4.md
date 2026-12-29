@@ -132,7 +132,7 @@ noch Punkte liegen.
      ausgespielt, Einheit Punkte Margin je Stellung, Fehler ueber 400 Partie-Paare): der gewaehlte Strafzug ist BESSER
      als der beste billigere Steinzug. Leiste +0,97 (SE 0,31, z 3,10; 540 Stellungen), Startspielerstein +1,77 (SE 0,60,
      z 2,96; 211 Stellungen). Die Lesart "Tausch, nicht Fehler" ist damit fuer Runde 5 gemessen; der dort als vermeidbar
-     gezaehlte Teil (1,1 Punkte je Brett) ist kein Verlust. Nicht gemessen: Runde 2 bis 4. Nachtraeglicher Hinweis ohne
+     gezaehlte Teil (1,1 Punkte je Brett) ist kein Verlust. Runde 2 bis 4: Nachtrag 2026-12-29 unten. Nachtraeglicher Hinweis ohne
      Urteil: Ueberlauf-Zuege der Sonnenphase in Runde 5 zeigen in die andere Richtung (-1,05, z -1,56, 176 Stellungen).
    - **Nachtrag 2026-12-28, Herkunft des erzwungenen Teils** (beschreibend, `PREREG_floor_choice_twin_probe.md` par.9;
      t164 / t168, alle Runden, Punkte je Brett-Runde): keine Nullsumme (in 65 % der Partie-Runden zahlt keine Seite
@@ -140,7 +140,10 @@ noch Punkte liegen.
      (Champion 0,55 gegen 0,30 und 0,69 gegen 0,37). Der Vorsprung des Champions sitzt in Runde 2 und 3 (gegen Champion-1
      0,70 gegen 1,60 und 0,47 gegen 1,46) und kommt aus der Haeufigkeit (0,87 erzwungene Zuege je Brett gegen 1,53). Die
      Enge ist drei eigene Zuege vor dem Rundenende schon sichtbar (4,5 freie Zuege gegen rund 10 in Runden ohne Zwang).
-     Runde 2 bis 4 des Wertvergleichs sind vorregistriert (par.8), der Lauf (rund 55 CPU-Stunden) wartet auf Maschinenzeit.
+   - **Nachtrag 2026-12-29, Wertvergleich in Runde 2 bis 4** (dieselbe Prereg, par.8f; 2.043 Stellungen aus t164 und t168, je
+     eine Welt, Punkte Margin je Stellung): auch dort ist der gewaehlte Strafzug BESSER. Leiste +1,92 (SE 0,45, z 4,32; 1.262
+     Stellungen), Startspielerstein +3,39 (SE 0,68, z 5,00; 781). Ueberlauf aus dem Sonnenbereich: kein Unterschied
+     nachgewiesen (-0,18, SE 1,05; 247). Der gewaehlte Teil ist damit in R2 bis R5 kein Hebel.
    - **Chips in R5 (im Code nachgesehen):** der Vorrat ist in R5 leer (16 nach dem Aufbau von R1, `engine/src/state.rs`
      Z.1020; 0 am Ende von drei nachgespielten Partien). Die Suche mischt die verdeckten Fabrik-Chips nur untereinander
      (`engine/src/net_mcts/determinize.rs` Z.134-157) und kennt in R5 damit, WELCHE Chips noch liegen, nicht wo. Sie zieht
@@ -237,8 +240,8 @@ Abgleich gegen den Bestand ueber den Index, die drei Lese-Agenten und Greps; "ni
 (Abschnitt 2.3 Nr. 2) liegt die Obergrenze des am Zug Vermeidbaren bei 3,5 Punkten je Brett, und dieser Teil ist bei
 schwaecheren Seiten gleich gross; der Teil, der die Staerken trennt, entsteht vor dem Zug. Der Wertvergleich
 "gewaehlter Strafzug gegen besten billigeren Zug" ist fuer Runde 5 gefahren (`PREREG_floor_choice_twin_probe.md` par.7): der
-gewaehlte Zug ist besser (Leiste z 3,10, Startspielerstein z 2,96). Am Zug ist in Runde 5 also nichts zu holen; offen bleiben
-Runde 2 bis 4 und der erzwungene Teil.
+gewaehlte Zug ist besser (Leiste z 3,10, Startspielerstein z 2,96). Runde 2 bis 4 (par.8f, 2026-12-29) ergibt
+dasselbe (z 4,32 und 5,00). An gewaehlten Strafzuegen ist in Runde 2 bis 5 also nichts zu holen; offen bleibt der erzwungene Teil.
 
 ## 4. Prognose (HERLEITUNG, keine Messung)
 

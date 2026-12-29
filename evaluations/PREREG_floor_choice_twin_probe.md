@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Ist ein gewaehlter Strafzug des Champions (Strafleiste oder Startspielerstein, obwohl ein billigerer Steinzug erlaubt war) im Ausgang schlechter als der beste billigere Steinzug? | Beleg: Runde 5 entschieden (par.7): NEIN, der gespielte Zug ist besser, Leiste +0,97 Punkte Margin je Stellung (z 3,10; 540 Stellungen), Startspielerstein +1,77 (z 2,96; 211). Runde 2 bis 4 vorregistriert (par.8), Lauf auf der zweiten Maschine (par.8e) wartet auf Maschinenzeit. Erzwungener Teil beschrieben (par.9): keine Nullsumme, wer den letzten Steinzug der Runde macht, zahlt rund doppelt. -->
-<!-- OFFEN: Lauf Runde 2 bis 4 auf der zweiten Maschine (par.8e), wartet auf Nutzer (Maschinenzeit); Verdikt nach par.8c -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Ist ein gewaehlter Strafzug des Champions (Strafleiste oder Startspielerstein, obwohl ein billigerer Steinzug erlaubt war) im Ausgang schlechter als der beste billigere Steinzug? | Beleg: NEIN, in Runde 5 (par.7) und Runde 2 bis 4 (par.8f) ist der gespielte Zug besser: R2 bis R4 Leiste +1,92 Punkte Margin je Stellung (z 4,32; 1.262 Stellungen), Startspielerstein +3,39 (z 5,00; 781). Kein Hebel gegen gewaehlte Strafzuege. Ueberlauf aus dem Sonnenbereich bleibt ohne Nachweis (-0,18, z -0,17). Erzwungener Teil nur beschrieben (par.9). -->
+<!-- OFFEN: keine -->
 # Zwillings-Sonde: gewaehlter Strafzug gegen den besten billigeren Zug (Runde 5)
 
 ## par.0 Herkunft
@@ -201,7 +201,7 @@ der wahre Wert kann also tiefer liegen. Das ist ein Hinweis fuer eine eigene Mes
   gewinnt durch diese Wahl.
 - Der Startspielerstein in Runde 5 ist kein Fehler, obwohl er dort nur kostet: die Alternative ohne ihn ist im Mittel 1,77
   Punkte schlechter.
-- Nicht gemessen: Runde 2 bis 4 (par.2), und der erzwungene Teil, der vor dem Zug entsteht.
+- In diesem Lauf nicht gemessen: Runde 2 bis 4 (Ergebnis in par.8f), und der erzwungene Teil, der vor dem Zug entsteht (par.9).
 - Die Grenzen aus par.5 gelten weiter. Insbesondere spielt in beiden Armen dieselbe Suche weiter; ein Fehler, den Suche und
   Netz in der Fortsetzung gemeinsam machen, ist so nicht sichtbar.
 
@@ -285,6 +285,60 @@ Arbeitsanweisung: `tools/chains/floor_choice_twin_r234_remote.md`; Dateiliste mi
 - Referenzlauf: 432 s mit 6 Prozessen, 1.758 CPU-Sekunden, kein Fehler, GEBREMST (starke Nebenlast, keine Planungsgroesse).
 - Ein vorzeitig beendeter Lauf ist eine Zufallsstichprobe nur INNERHALB der gerade laufenden Arena: t164 wird zuerst ganz
   ausgespielt, dann t168 (Einschraenkung zu par.8b).
+
+### par.8f Ergebnis Runde 2 bis 4 (2026-12-29)
+
+Artefakt `evaluations/artifacts/floor_choice_twin_probe_g4_champion_r234.json` (Zeilenprotokoll daneben), gerechnet auf der
+zweiten Maschine. Abnahme: Pruefsummen beider Seiten gleich; Vergleichslauf GRUEN (10 Zeilen, 0 Abweichungen); 2.043 von 2.043
+geplanten Stellungen, keine doppelt, 4.086 Ausspielungen, 0 Fehler, 0 Fortsetzungen; alle gespielten Zuege im Log bestaetigt;
+Bretter 394 / 396 und Stellungen je Klasse wie in par.8b. Mittel, Standardfehler und z der drei Urteilsklassen sind aus dem
+Zeilenprotokoll unabhaengig nachgerechnet und gleich.
+
+**Verdikt nach par.8c.** D = Margin nach dem gespielten Zug minus Margin nach der Alternative, Punkte je Stellung,
+Standardfehler ueber 400 Partie-Paare:
+
+| Klasse | Stellungen | je Brett | D | SE | z | 95-%-Intervall | eigene Punkte | Gegnerpunkte |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `floor` | 1.262 | 1,60 | +1,92 | 0,45 | +4,32 | +1,05 bis +2,80 | +2,03 | +0,10 |
+| `start_stone` | 781 | 0,99 | +3,39 | 0,68 | +5,00 | +2,06 bis +4,71 | +2,61 | -0,77 |
+| `floor_sun` | 247 | 0,31 | -0,18 | 1,05 | -0,17 | -2,23 bis +1,88 | +0,58 | +0,76 |
+
+- **`floor` und `start_stone`: z >= +2, der gespielte Zug ist besser.** Die Idee, gewaehlte Strafen zu vermeiden, ist damit auch
+  fuer Runde 2 bis 4 widerlegt.
+- **`floor_sun`: kein Unterschied nachgewiesen, der Hinweis aus par.7c bleibt offen.** Groesste vertraegliche Einbusse: untere
+  Grenze mal Stellungen je Brett = rund 0,7 Punkte je Brett.
+
+**Beschreibend, ohne Urteil:**
+
+| Teilmenge | Stellungen | D | SE | z |
+| --- | --- | --- | --- | --- |
+| `floor` R2 / R3 / R4 | 327 / 425 / 510 | +2,40 / +2,39 / +1,23 | 1,10 / 0,81 / 0,57 | +2,19 / +2,96 / +2,14 |
+| `start_stone` R2 / R3 / R4 | 230 / 284 / 267 | +3,32 / +3,88 / +2,92 | 1,52 / 1,08 / 0,91 | +2,18 / +3,58 / +3,20 |
+| `floor` direkt / Ueberlauf | 387 / 875 | +1,84 / +1,96 | 0,80 / 0,55 | +2,31 / +3,56 |
+| `floor` Mondbereich | 1.015 | +2,44 | 0,50 | +4,86 |
+| `floor` t164 / t168 | 621 / 641 | +2,48 / +1,39 | 0,68 / 0,57 | +3,62 / +2,42 |
+| `start_stone` t164 / t168 | 399 / 382 | +2,90 / +3,90 | 0,96 / 0,95 | +3,00 / +4,12 |
+| `floor_sun` t164 / t168 | 133 / 114 | +1,32 / -1,92 | 1,47 / 1,48 | +0,90 / -1,30 |
+
+- Absolutes Niveau (eigene / Gegnerpunkte): `floor` 73,5 / 66,5 nach dem gespielten Zug, 71,5 / 66,4 nach der Alternative;
+  `start_stone` 75,4 / 67,0 und 72,8 / 67,8.
+- Nachtraegliche Pruefung auf eine benachteiligte Alternative: wo die Alternative mindestens 40 Besuche hatte, bleibt der
+  gespielte Zug vorn (`floor` +1,60, z 3,29, 1.110 Stellungen; `start_stone` +2,68, z 3,69, 652). Dasselbe gilt, wo sie keine
+  Stapel-Reihenfolge zu waehlen hatte (+2,02, z 4,31 und +4,22, z 5,12) und wo es nur einen Kandidaten gab (+2,47, z 2,77,
+  332 Stellungen und +7,06, z 2,28, 53).
+- Nachtraeglich: wo die Auswahl-Suche NICHT erneut den gespielten Zug waehlte, ist kein Vorteil nachgewiesen (`floor` +0,91,
+  z 0,76, 175 Stellungen; `start_stone` -1,08, z -0,63, 115).
+- Streuung von D ueber die Stellungen 16,5 (`floor`) und 18,9 (`start_stone`) Punkte, die Vorab-Rechnung nahm rund 16 an.
+
+**Grenzen.** Jede Stellung ist EINE Abweichung; Werte je Brett duerfen nicht zu einem Gesamtgewinn addiert werden, weil
+mehrere Stellungen aus derselben Partie stammen und die Ausspielungen sich ueberdecken. In beiden Armen spielt dieselbe Suche
+weiter (par.5): ein gemeinsamer Fehler von Suche und Netz bleibt unsichtbar. Reihen, Spalten und Punkte je Wertungsplatte sind
+nicht erfasst (par.8c).
+
+**Folge.** Kein Bau: gewaehlte Strafzuege sind in den Runden 2 bis 5 im Mittel kein Fehler, den man abstellen sollte. Runde 1 ist
+nicht gemessen. Die Sonde bleibt als Werkzeug (par.7e).
+
+Laufzeit: 37.232 s Wanduhr, 489.800 CPU-Sekunden, 16 Prozesse, GEBREMST (andere Programme offen).
 
 ## par.9 Herkunft der erzwungenen Strafzuege (beschreibend, 2026-12-28)
 
