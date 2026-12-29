@@ -77,22 +77,28 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 204 Dateien = 7 OFFEN + 174 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 210 Dateien = 13 OFFEN + 174 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (7)
+## OFFEN (13)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_adaptive_sims.md` | Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). |
+| `PREREG_bonus_chip_chance_node.md` | Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | gebaut und getestet, Default aus = gleiche Partien (par.4a); Kosten und Arena offen; Massstab ist Korrektheit, nicht Spielstaerke (par.1). |
+| `PREREG_bonus_chip_chance_node_precheck.md` | Aendert die gezogene Welt der verdeckten Bonusplaettchen den Zug des Champions oft und teuer genug, dass ein Zufallsknoten beim Aufdecken Spielstaerke verspricht? | noch keine Messung; Sonde gebaut (par.3), Leseregel par.5. |
 | `PREREG_bootstrap_value_removal.md` | Kann der Rundenend-Bootstrap `bootstrap_value` aus der Self-Play-Erzeugung entfallen, ohne dass das trainierte Netz schwaecher wird? | nichts trainiert. Er wirkt beim Margin-Kopf nur noch ueber die Ziele von `points` und `opp_points`, bestimmt sie dort aber in Runde 1 bis 4 fast allein (Korrelation 0,96 bis 0,99, par.3). Ersparnis 8,1 Prozent je gewoehnlicher Partie, rund 5,6 Prozent der g5-Rechenzeit (HERLEITUNG, par.4). Vergleich und Regel par.5 bis par.7; das Aufloesungsvermoegen ist schwach (par.8). |
 | `PREREG_corpus_diversity_watch.md` | Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | W1-W3 gebaut, Basislinie g2-g4 gerechnet (par.9): g4 gegen g3 keine Warnung, kein Zeichen in beiden Seeds; die Policy-Ziele in Runde 1 sind unter S deutlich schaerfer (0,53 gegen 0,64-0,71 nats), das ist allein kein Symptom. W4 nicht gerechnet. |
 | `PREREG_entity_deviation_excursion_benefit.md` | Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Ausflug: Nutzen in keiner der drei Groessen nachgewiesen, die Klasse entfaellt ab g5 (PREREG_entity_g4_experiment_plan.md par.12i). Weg C: Kontrast g4-b06/b07 gestrichen (par.12j dort), Nutzen ungemessen; Weg C umgebaut (Neuziehen an Zweierwahlen, PREREG_deviation_diversity_rebuild.md par.9), Neuerzeugung abgenommen; umgebaut gegen alt kein Unterschied, z +0,62 (par.12o dort). Weg C bleibt in g5 mit Knopf (Nutzer 2026-12-26, par.12). |
 | `PREREG_entity_g5_plan.md` | Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). |
+| `PREREG_factory_permutation_augmentation.md` | Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | nur vorbereitet, nichts gebaut oder gemessen. Zuerst die billige Vorpruefung, ob das Netz heute ueberhaupt auf die Platznummer reagiert (par.4), dann ein Trainingsarm gegen g5-b01 (par.5). |
 | `PREREG_gpu_selfplay_collector.md` | Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Prototyp gebaut und gemessen: 512 Partien, 2,47 gegen 3,14 s je Partie, 1,27-fach, also zwischen den Grenzen von par.5 (Nutzer entscheidet). Rechnet gleich, Kennzahlen unauffaellig; stabil erst mit getrennten Speicherbereichen je Faden (par.7). |
 | `PREREG_native_kernel_wallclock.md` | Wie viel Wanduhr je Partie sparen zwei Umbauten am Rechenkern der eigenen Netz-Inferenz, die Paar-Kachel (gleiche Zahlen) und halb so grosse Gewichte (f16, gerundete Zahlen), in Self-Play und Arena? | Paar-Kachel BESTANDEN und in der Linie (par.9): alle Vergleichspartien gleich, Arena 1,20-mal so schnell (7,79 auf 6,47 s je Partie), Self-Play CPU-Zeit 1,25-fach unter Nebenlast. f16 nicht gebaut, wartet auf das Tempo-Tor (par.6). |
+| `PREREG_net_search_design_review.md` | Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. |
+| `PREREG_round5_leaf_exactness.md` | Wie weit liegt der Netzwert am Ende des Draftings in Runde 5 vom ausgerechneten Endstand weg, und lohnt es, dort den Loeser statt des Netzes zu fragen? | Messung vorbereitet, nicht gelaufen. Vorhandene Endspiel-Daten sprechen fuer einen kleinen Gewinn (par.2). |
+| `PREREG_selfplay_move_rule.md` | Soll das Self-Play den gespielten Zug nach der Gumbel-Regel waehlen (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Zaehlvergleich vorbereitet, nicht gelaufen (par.3). Das g5-Rezept nutzt die heutige Regel. |
 
 ## ENTSCHIEDEN (174)
 

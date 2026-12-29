@@ -1,0 +1,50 @@
+<!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet, Default aus = gleiche Partien (par.4a); Kosten und Arena offen; Massstab ist Korrektheit, nicht Spielstaerke (par.1). -->
+<!-- OFFEN: Kosten je Zug; gepaarte Arena gegen Rueckschritt -->
+
+# Vorregistrierung: Zufallsknoten beim Aufdecken eines Bonusplaettchens
+
+**Angelegt 2026-12-29.** Bauauftrag des Nutzers *"Ja, bauen"*, auf die Frage nach dem Bau unabhaengig vom Ergebnis der
+Vorpruefung (`PREREG_bonus_chip_chance_node_precheck.md`), zuerst als abschaltbare Option.
+
+## par.1 Massstab
+
+Nutzer: *"solang die suche weiss dass es unsicher ist und dementsprechend agiert ist es ok"*, und *"ich erwart mir keine
+staerke, aber korrekter waere es zumindest so"*. Geprueft wird also, dass kein Zug davon abhaengt, welche Verteilung der
+Plaettchen die Suche geraten hat. Ein Staerkegewinn ist keine Bedingung.
+
+## par.2 Bauform
+
+`engine/src/net_mcts/chip_chance.rs`, Spec-Feld je Seite `chip_chance` (0 oder 1, fehlt = aus), ohne Env-Knopf.
+
+- Deckt ein Zug mindestens ein Plaettchen auf, fuehrt seine Kante auf einen Zufallsknoten ohne Netzaufruf, an der Wurzel wie
+  in der Tiefe.
+- Jeder Besuch zieht die Farben aus allen noch verdeckten Plaettchen (Vorrat und Fabriken), ohne Zuruecklegen bis zum vollen
+  Umlauf; deckt ein Zug mehrere auf, wird je Besuch unabhaengig gezogen. Gleiche Farben teilen sich einen Ausgang.
+- Wert = Besuchsmittelwert der Ausgaenge. Keine Obergrenze fuer Ausgaenge: sie waere wieder falsche Gewissheit.
+- Sind alle verdeckten Plaettchen farbgleich, ist der Ausgang sicher und die Kante bleibt gewoehnlich.
+
+Nicht erfasst: das Nachfuellen zur naechsten Runde. Der Baum endet am Ende des Draftings.
+
+## par.3 Preis, den die Bauform hat (Herleitung, ungemessen)
+
+Das Sim-Budget unter einem aufdeckenden Zug verteilt sich auf mehrere Ausgaenge, die Suche sieht dort weniger tief. Dazu
+kommt je neuer Kante eine Zustandskopie fuer die Frage, ob der Zug aufdeckt.
+
+## par.4 Pruefungen, in dieser Reihenfolge
+
+1. **Unabhaengigkeit** (`tree_does_not_depend_on_the_guessed_chips`): andere Verteilung des Verdeckten, gleicher Such-Seed,
+   Baum bitgleich. Das ist der Massstab aus par.1.
+2. **Buchfuehrung** (`outcomes_partition_visits_and_keep_the_hidden_multiset`, `draws_follow_the_hidden_shares`).
+3. **Default aus heisst bitgleich:** Zuege des Champions ohne das Feld vor und nach dem Bau gleich; Anker-Invarianz.
+4. **Vorpruefungs-Sonde mit Feld an:** im Arm `chip` muss der Zugwechsel 0 sein, nicht nur klein.
+5. **Kosten je Zug**, exklusiv gemessen.
+6. **Gepaarte Arena** Champion mit gegen ohne Feld, nur als Schutz vor einem Rueckschritt. Umfang und Schwelle werden vor
+   dem Start hier festgelegt. Default in der Champion-Spec bleibt bis dahin aus.
+
+### par.4a Pruefung (2026-12-30)
+
+- **Rust-Tests:** `cargo test --release --lib`, 574 gruen, 1 rot (naechster Punkt), 6 ausgelassen; darunter die drei Tests des Zufallsknotens.
+- **Default aus = gleiche Partien:** die Netz-Paritaet (3 Partien, 8 Simulationen, Champion g4-b20s2) wich ab, weil ihre Pruefsumme das am selben Tag ausgebaute Record-Feld
+  `moon_order_target` mitzaehlte. Gegenprobe: der Stand `414ba3f6` ergibt OHNE dieses Feld `93fd232744b4f7c7`, der neue Stand ebenso. Vergleichsdatei darum neu erzeugt.
+- **Anker:** Drift gegen `hv1_engine2` ROT ab Schritt 0 allein durch dasselbe Feld; mit nur diesem Feld ausgenommen GRUEN (1.755 Schritte). Konservierung `hv1_anchor_seg2` GRUEN
+  (1.763 Schritte). Wheel-SHA-256 `e2b8bec05f63d4de`, es enthaelt auch den ausgeschalteten Karten-Sammler; nicht installiert.

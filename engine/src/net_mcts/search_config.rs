@@ -404,6 +404,9 @@ pub struct SearchConfig {
     /// [`stack_chance_step`]). Spec-Feld je Seite (`stack_chance`, OPTIONAL, 0
     /// oder 1 als Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
     pub stack_chance: bool,
+    /// Zufallsknoten beim Aufdecken eines Bonusplaettchens (`chip_chance.rs`, `PREREG_bonus_chip_chance_node.md`).
+    /// Spec-Feld je Seite (`chip_chance`, OPTIONAL, 0 oder 1 als Zahl), ohne Env-Knopf. `false` = Bestand.
+    pub chip_chance: bool,
     /// Lineare Stauchung/Streckung des NETZ-Blattwerts DIESER SEITE je Runde
     /// (`PREREG_entity_value_metric_validation.md` par.7c, Messinstrument der
     /// Kalibrierungs-Arena g2-b66; KEIN Rezept-Knopf). `None` = Bestand: der
@@ -440,7 +443,7 @@ pub struct SearchConfig {
     /// Faktor ist dann wirkungslos.
     pub leaf_value_round_scale: Option<[f64; 5]>,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
-    /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
+    /// (`PREREG_tree_reuse.md` par.2, gebaut in `reuse.rs`). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
     /// keinem Suchpfad gelesen. `true` wirkt NUR im Arena-Agenten
     /// (`self_play::NetArenaAgent`, Einstieg [`net_search_drafting_action_reuse`]);
@@ -452,7 +455,7 @@ pub struct SearchConfig {
     /// dasselbe Muster wie [`Self::r5_net_solver`].
     pub tree_reuse: bool,
     /// Teilbaum-Wiederverwendung auch in Runde 5 (`PREREG_tree_reuse.md` par.2,
-    /// par.5.4 ENTSCHIEDEN 2026-10-06, ENTWURF, ungebaut). Wirkt NUR bei
+    /// par.5.4 ENTSCHIEDEN 2026-10-06). Wirkt NUR bei
     /// `tree_reuse == true`: `true` (Default) = Runde 5 wird mitgenommen, `false`
     /// = Runde 5 sucht frisch und haelt keinen Baum (Ausschluss ueber
     /// `round5::applies` in [`net_search_drafting_action_reuse`]). Der
@@ -620,6 +623,7 @@ impl SearchConfig {
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
             stack_chance: false,
+            chip_chance: false,
             // KEIN Env-Knopf (Kalibrierungs-Arena par.7c): nur ueber das Spec-Feld.
             leaf_value_round_scale: None,
             tree_reuse: read_tree_reuse_env(),
@@ -712,6 +716,8 @@ impl SearchConfig {
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
             "stack_chance",
+            // PREREG_bonus_chip_chance_node.md: Zufallsknoten beim Aufdecken eines Plaettchens.
+            "chip_chance",
             // PREREG_entity_value_metric_validation.md par.7c: Blattwert-Skala je Runde.
             "leaf_value_round_scale",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
@@ -1292,18 +1298,16 @@ impl SearchConfig {
             }
         };
         // par.4 K6b: OPTIONAL, 0 oder 1 als ZAHL; fehlt es, Bestand (`false`).
-        let stack_chance = match obj.get("stack_chance") {
-            None => false,
-            Some(v) => {
-                let x = v
-                    .as_f64()
-                    .ok_or_else(|| format!("Spec-Datei {path}: 'stack_chance' ist keine Zahl"))?;
-                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
-                    return Err(format!("Spec-Datei {path}: 'stack_chance' muss 0 oder 1 sein, ist {x}"));
-                }
-                x == 1.0
+        let flag01 = |name: &str| -> Result<bool, String> {
+            let Some(v) = obj.get(name) else { return Ok(false) };
+            let x = v.as_f64().ok_or_else(|| format!("Spec-Datei {path}: '{name}' ist keine Zahl"))?;
+            if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                return Err(format!("Spec-Datei {path}: '{name}' muss 0 oder 1 sein, ist {x}"));
             }
+            Ok(x == 1.0)
         };
+        let stack_chance = flag01("stack_chance")?;
+        let chip_chance = flag01("chip_chance")?;
         // par.7c (Kalibrierungs-Arena): OPTIONAL; fehlt es oder sind alle fuenf
         // Faktoren genau 1,0, Bestand (`None`, frueher Ausstieg im Blattpfad).
         let leaf_value_round_scale = parse_leaf_value_round_scale(path, obj.get("leaf_value_round_scale"))?;
@@ -1392,6 +1396,7 @@ impl SearchConfig {
             tiling_leaf_ctx: None,
             floor_shaping_w,
             stack_chance,
+            chip_chance,
             leaf_value_round_scale,
             tree_reuse,
             tree_reuse_round5,

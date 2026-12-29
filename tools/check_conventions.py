@@ -961,6 +961,9 @@ OPTIONAL_FLAG_FIELD_RE = re.compile(r'spec_flag\(\s*"([^"]+)"')
 # zurueckgibt. Fehlen ist auch hier kein Abweisungsgrund.
 OPTIONAL_PARSER_FIELD_RE = re.compile(r'parse_\w+\(\s*\w+\s*,\s*obj\.get\(\s*"([^"]+)"\s*\)\s*\)')
 
+# Sechste Bauform (2026-12-29, `stack_chance`, `chip_chance`): `flag01("<name>")`, 0 oder 1 als Zahl; fehlt das Feld, aus.
+OPTIONAL_FLAG01_FIELD_RE = re.compile(r'flag01\(\s*"([^"]+)"')
+
 
 # Zurueckgebaute Huellen-Felder: der Spec-Leser nimmt sie bei Gewicht 0 an
 # (`net_mcts/removed_envelope_fields.rs`), sie sind also nicht "unbekannt". Specs mit Gewicht
@@ -1008,7 +1011,8 @@ def _spec_optional_fields() -> set[str]:
     text = NET_MCTS_PATH.read_text(encoding="utf-8", errors="replace")
     return set(OPTIONAL_FIELD_RE.findall(text)) | set(OPTIONAL_ARRAY_FIELD_RE.findall(text)
         + OPTIONAL_HELPER_FIELD_RE.findall(text) + OPTIONAL_FLAG_FIELD_RE.findall(text)
-        + OPTIONAL_PARSER_FIELD_RE.findall(text))
+        + OPTIONAL_PARSER_FIELD_RE.findall(text)
+        + OPTIONAL_FLAG01_FIELD_RE.findall(text))
 
 
 def warn_live_specs_match_known_fields(staged_only: bool, staged_files: set[str]) -> None:

@@ -275,7 +275,8 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
     let mut kids = Vec::with_capacity(actions.len());
     for act in &actions {
         let chance = is_dice_chance_edge(std::slice::from_ref(&root_two), 0, act)
-            || is_stack_chance_edge(std::slice::from_ref(&root_two), 0, act, &cfg_two);
+            || is_stack_chance_edge(std::slice::from_ref(&root_two), 0, act, &cfg_two)
+            || !chip_reveal_factories(&state, act, &cfg_two).is_empty();
         let mut g = Game { state: state.clone() };
         if !apply_tree_action(&mut g, act, &cfg_two) {
             kids.push(json!({"action_id": crate::self_play::action_to_id_direct(&state, act), "ok": false}));

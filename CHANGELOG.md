@@ -18,6 +18,15 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
   rejected, and the log of a running game stays redacted until the engine says the game is over.
 - Server: every request that changes a game waits for the previous one, so a game can no longer be rated twice; coach
   feedback switched on during a game now counts as help and leaves that game unrated.
+- The free heuristic opponent of the API now searches a guessed world instead of the real hidden dome tiles and bonus
+  chips. Difficulty level 1 (the frozen anchor) is unchanged.
+- Search: optional chance node for revealed bonus chips (`chip_chance`, off by default; games are unchanged without it).
+- Training: the policy target is now the search distribution itself; it was squared before. Window and file caches are
+  rebuilt, and policy losses are not comparable with earlier runs.
+- Self-play no longer computes the moon order target, and training caches no longer store it: no network has learned it
+  since the moon head was removed. Old records and caches stay readable.
+- Training: a window cache built from replaced files of the same name, a validation list that does not match `val_frac`
+  and a resume with a changed value target now stop with a message.
 - Faster native network inference: two positions share one pass over the weights; results are bit-identical (`2394f94a`).
 
 ## v2.0-alpha-g4 (2026-12-28) -- champion `g4-b20s2` ("Sumsi"), engine 2.0.0

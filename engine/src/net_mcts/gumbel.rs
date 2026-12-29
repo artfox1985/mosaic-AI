@@ -8,11 +8,11 @@ use super::*;
 // Abschnitt): selbst nach den Widening-/Tiebreak-Fixes verteilt PUCT sein
 // Sim-Budget bei ~150-195 Kandidaten in Runde 1 extrem duenn. Gumbel-Top-m +
 // Sequential Halving konzentriert das Budget gezielt auf wenige Kandidaten
-// statt "1 Besuch auf 150". Alle Formeln unten exakt aus der DeepMind-mctx-
+// statt "1 Besuch auf 150". Die Formeln unten folgen der DeepMind-mctx-
 // Referenzimplementierung (github.com/google-deepmind/mctx: seq_halving.py,
-// qtransforms.py, action_selection.py, policies.py) uebernommen, NICHT nur
-// aus der Paper-Prosa rekonstruiert -- siehe Plan-Dokument fuer die volle
-// Herleitung/Quellenlage.
+// qtransforms.py, action_selection.py, policies.py). GEWOLLTE ABWEICHUNG bei
+// sigma: keine Min-Max-Skalierung der Q und c_scale 1,0 statt 0,1, siehe
+// `GUMBEL_C_VISIT`.
 
 /// Gewicht der Q-Komponente relativ zum Log-Prior in Gumbel-Scores (§3 des
 /// Plans): `σ(q) = (c_visit + max_N) · c_scale · q`. Paper-Werte (NICHT
@@ -387,7 +387,7 @@ pub(super) fn update_im_value_backup(nodes: &mut [Node], nid: usize) {
     // (Erwartungswert), nicht das Maximum.
     let stack_weights =
         if is_stack_chance_kind(&nodes[nid].dice) { Some(stack_chance_child_weights(nodes, nid)) } else { None };
-    if nodes[nid].dice == DiceNodeKind::Chance || stack_weights.is_some() {
+    if matches!(nodes[nid].dice, DiceNodeKind::Chance | DiceNodeKind::ChipRevealChance(_)) || stack_weights.is_some() {
         let (mut sum, mut n) = ([0.0f64; 2], 0.0f64);
         for (k, &c) in nodes[nid].children.iter().enumerate() {
             // K6: am Stapel-Zufallsknoten gewichtet die Wahrscheinlichkeit des
@@ -704,7 +704,8 @@ pub struct GumbelPhaseCandidate {
     pub opp_points_forecast: Option<f32>,
     /// PREREG_reachability_target.md par.6 ("Ordnung gegen das Praedikat
     /// selbst"): Nachfolgezustand nach Anwenden dieses Kandidatenzugs, als
-    /// Frontend-JSON (`state_to_json`, `scoring_confirmed=false` -- in der
+    /// JSON mit exakten Feldern (`state_to_json_exact`, damit eine Folgesuche
+    /// die Teilzug-Knoten kennt; `scoring_confirmed=false` -- in der
     /// Drafting-Phase ohne Wirkung). Rein additiv: kostet nur bei
     /// `collect_trace=true` einen weiteren `state_to_json`-Aufruf je
     /// Kandidat, Self-Play/Arena rufen weiterhin immer mit `trace=None`.

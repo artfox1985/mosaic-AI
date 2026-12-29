@@ -399,7 +399,7 @@ pub(super) fn rebalance_stack_chance_value(nodes: &mut [Node], nid: usize) {
 
 /// Legt einen K6-Ausgang an (ein Netzaufruf) und gibt seinen Index zurueck.
 #[allow(clippy::too_many_arguments)]
-fn push_stack_outcome<R: Rng + ?Sized>(
+pub(super) fn push_stack_outcome<R: Rng + ?Sized>(
     net_policy: &Net,
     net_value: Option<&Net>,
     nodes: &mut Vec<Node>,

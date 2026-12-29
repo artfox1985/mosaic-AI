@@ -538,7 +538,7 @@ je Entscheid bzw. Q-Differenz in Gewinnwahrscheinlichkeit. Keine Schwelle: Frage
 
 **Frage 3 (Wirkung), GEAENDERT 00:30 vor dem Lauf:** Spec-Feld je Seite `tau_tiebreak_q` (0 = Bestand,
 byte-gleich; 1 = im tau-Zweig Gleichstand der Besuche nach Q brechen, wie der `deterministic`-Zweig; 2 =
-unter den Halving-Ueberlebenden das hoechste Q, Gumbel-MuZero-Form). Die urspruenglich geplante gepaarte
+unter den Halving-Ueberlebenden das hoechste Q; NICHT die Gumbel-MuZero-Regel, berichtigt 2026-12-30). Die urspruenglich geplante gepaarte
 Arena ist UNTAUGLICH: der Arena-Pfad (`net_arena_choose_action`, self_play.rs:4975 ->
 `net_search_drafting_action`, :4994) laeuft nie durch den tau-Zweig der Erzeugung, beide Arme waeren
 zuggleich (Agent-Befund, vom Koordinator an den Zeilen geprueft). Stattdessen dieselbe Anordnung, in der der
@@ -591,7 +591,7 @@ Partie (CI Block-Bootstrap ueber Dateien), Punkte und Marge je Partie, Kennzahle
 
 **Leseregel: BEIDE Modi bestehen** (CI ganz ueber 0,50, Marge > 0); nach Regel geht der Modus mit der hoeheren
 Siegquote als Vorschlag ins v35-Sockel-Rezept: **Modus 2** (die Intervalle ueberlappen fast vollstaendig; Modus 2
-ist zugleich die Gumbel-MuZero-Form der Endauswahl). Lesart: der Bestand der Erzeugung (argmax Besuche, Gleichstand
+ist NICHT die Gumbel-MuZero-Form der Endauswahl, die Prior und Gumbel-Wert mitrechnet; berichtigt 2026-12-30, `PREREG_net_search_design_review.md` par.2). Lesart: der Bestand der Erzeugung (argmax Besuche, Gleichstand
 = erster Eintrag, par.5e) verschenkt gegen dieselbe Suche mit Q-Stichentscheid drei von vier Partien und 15 bis 18
 Punkte; die Verengung von Tor 1 (par.7 Anlass) hat damit einen benannten Mitverursacher: der Generator spielte seit
 `tau_argmax_from_move` 1 unter seiner eigenen Suche. Das Policy-ZIEL war davon nie betroffen (completed-Q), nur die

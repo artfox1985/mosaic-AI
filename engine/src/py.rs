@@ -916,8 +916,9 @@ impl PyGame {
         let n = drafting_actions(&self.game.state).len();
         let sims = dynamic_sims(simulations, n);
         let mut rng = self.debug_rng();
+        let view = self.heuristic_view(&mut rng);
         let (_chosen, analysis) = search_with_tree(
-            &self.game.state,
+            &view,
             sims,
             AI_C,
             &mut rng,
@@ -1055,6 +1056,15 @@ impl PyGame {
     fn debug_rng(&self) -> StdRng {
         StdRng::seed_from_u64(self.seed ^ 0xDEB0_6DEB_06DE_B06D)
     }
+    /// Stellung fuer die Heuristik-Suche der GUI, Verdecktes neu gezogen: `mcts::build_tree` mischt selbst nicht und saehe
+    /// sonst die echten Stapelplatten und Bonusplaettchen (Review 2026-12-28, M6). Dieselbe Funktion wie an der Wurzel der
+    /// Netzsuche. NUR hier: die Heuristik der Arenen und der eingefrorene Anker bleiben, wie sie gemessen sind.
+    fn heuristic_view(&self, rng: &mut StdRng) -> GameState {
+        let mut view = self.game.state.clone();
+        let viewer = view.current_player;
+        net_mcts::determinize_hidden_information_for(&mut view, viewer, rng);
+        view
+    }
     /// Drafting-Zug per MCTS (mit Debug-Baum). `log=true` schneidet den exakten
     /// Such-Trace mit und hängt ihn als `log_text` an.
     fn ai_drafting_step(&mut self, simulations: u32, log: bool) -> PyResult<String> {
@@ -1110,8 +1120,9 @@ impl PyGame {
             // Hv1 -- Bestandsverhalten also bit-identisch (`net_mcts.rs`
             // `from_env` setzt die Variante bewusst fest, s. dortiger
             // Kommentar).
+            let view = self.heuristic_view(&mut search_rng);
             let (chosen, a) = crate::mcts::search_with_tree_variant(
-                &self.game.state,
+                &view,
                 sims,
                 AI_C,
                 &mut search_rng,
@@ -1477,6 +1488,38 @@ mod tests {
     use crate::tile::TileColor::Rot;
     use rand::rngs::StdRng;
     use rand::SeedableRng;
+
+    /// M6: die Heuristik der GUI sieht eine geratene Welt. Zwei Partien, die sich nur im Verdeckten unterscheiden, geben ihr
+    /// denselben Kuppelstapel; die Menge der verdeckten Plaettchen bleibt, ihre Verteilung nicht.
+    #[test]
+    fn heuristic_view_hides_what_the_player_cannot_know() {
+        let hidden = |s: &GameState| -> Vec<usize> {
+            let in_factories = s.factories.iter().filter(|f| !f.bonus_chip_revealed).filter_map(|f| f.bonus_chip.as_ref());
+            s.bonus_chip_pool.iter().chain(in_factories).map(|c| c.chip_id).collect()
+        };
+        let (mut twins, mut chips_moved) = (0, 0);
+        for seed in 0..40u64 {
+            let Some((a, b)) = crate::stack_stop_tests::unknown_twins(seed) else { continue };
+            let views: Vec<GameState> = [a, b]
+                .into_iter()
+                .map(|g| {
+                    let mut game = test_game("a", "b", seed);
+                    game.game = g;
+                    let view = game.heuristic_view(&mut StdRng::seed_from_u64(seed));
+                    let (mut before, mut after) = (hidden(&game.game.state), hidden(&view));
+                    chips_moved += usize::from(before != after);
+                    before.sort_unstable();
+                    after.sort_unstable();
+                    assert_eq!(before, after, "seed {seed}: Menge der verdeckten Plaettchen");
+                    view
+                })
+                .collect();
+            let ids = |s: &GameState| s.dome_tile_pool.iter().map(|t| t.tile_id).collect::<Vec<_>>();
+            assert_eq!(ids(&views[0]), ids(&views[1]), "seed {seed}: echter Stapel scheint durch");
+            twins += 1;
+        }
+        assert!(twins >= 4 && chips_moved > 0, "{twins} Zwillinge, {chips_moved} mit neuen Plaettchen");
+    }
 
     /// `PyGame::new` gibt seit Befund 4 ein `PyResult` zurueck. Kein `unwrap`/
     /// `expect` auf dem `PyErr` (dessen Debug-Ausgabe braucht den Interpreter,

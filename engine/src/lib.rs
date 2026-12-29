@@ -1258,8 +1258,12 @@ fn net_drafting_policy_states_json_batch(
 /// Forward-Pass (`compute_root_value_debug`), sonst keine Änderung an
 /// Auswahl/Backprop/RNG-Verbrauch (Paritätstest siehe `net_mcts.rs`-
 /// Testmodul, `gumbel_trace_collection_does_not_change_search`).
+///
+/// `root_noise` (PREREG_selfplay_move_rule.md): `true` = Gumbel-Zufall an der
+/// Wurzel wie im Self-Play; Default `false` = Bestand.
 #[pyfunction]
-#[pyo3(signature = (state_json, model_path, sims=500, c_puct=1.5, seed=None, spec=None))]
+#[pyo3(signature = (state_json, model_path, sims=500, c_puct=1.5, seed=None, spec=None, root_noise=false))]
+#[allow(clippy::too_many_arguments)]
 fn net_search_state_json_trace(
     state_json: String,
     model_path: String,
@@ -1267,6 +1271,7 @@ fn net_search_state_json_trace(
     c_puct: f64,
     seed: Option<u64>,
     spec: Option<String>,
+    root_noise: bool,
 ) -> PyResult<String> {
     use pyo3::exceptions::PyValueError;
     use rand::rngs::StdRng;
@@ -1277,7 +1282,12 @@ fn net_search_state_json_trace(
 
     let parsed: serde_json::Value = serde_json::from_str(&state_json)
         .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
+    // Wie in `net_search_state_json`: mit exakten Feldern exakt, samt Teilzug-Knoten (`extended_action_nodes`).
+    let state = if parsed.get("dome_pool_order_exact").is_some() {
+        crate::serialize::json_to_state_exact(&parsed).map_err(PyValueError::new_err)?
+    } else {
+        crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?
+    };
 
     let net = crate::net::Net::load_auto(&model_path)
         .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
@@ -1286,9 +1296,9 @@ fn net_search_state_json_trace(
     // Seiten-Felder ohne Env-Knopf (Knotenart-Sims, K6, ...) in der Sonde wirken. Ohne `spec`
     // genau der Bestandsaufruf (`from_env`), bitgleich.
     let (_chosen, analysis) = match spec {
-        None => crate::net_mcts::net_search_with_tree(&net, &state, sims, c_puct, false, &mut rng, None, true),
+        None => crate::net_mcts::net_search_with_tree(&net, &state, sims, c_puct, root_noise, &mut rng, None, true),
         Some(path) => crate::net_mcts::net_search_with_tree_with_config(
-            &net, &state, sims, c_puct, false, &mut rng, None, true,
+            &net, &state, sims, c_puct, root_noise, &mut rng, None, true,
             resolve_search_config(Some(path))?,
         ),
     };

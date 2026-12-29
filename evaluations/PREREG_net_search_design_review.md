@@ -1,0 +1,82 @@
+<!-- STATUS: OFFEN | Frage: Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Beleg: Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. -->
+<!-- OFFEN: Runde 5 Endstand (eigene Prereg); Zugwahl im Self-Play (eigene Prereg); Zombies ausbauen (par.4); Training und Netz (par.3 Nr. 5 bis 7) ohne Plan -->
+
+# Fachreview Netz und Suche (2026-12-29)
+
+## par.1 Auftrag und Pruefstand
+
+Nutzer 2026-12-29: *"lass ein fachmann review laufen über die netz architektur samt suche ob es sonst noch themen gibt die nicht state of the art sind oder die
+für ein stirnrunzeln sorgen würden. vielleicht haben wir noch ein paar zombies"*. Nutzer 2026-12-30: *"schreib das review in einer prereg auf. auch die kleineren
+punkte"*.
+
+Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachgelesen, Fundstelle steht dabei. **[P]** = Angabe des Pruefers, nicht nachgelesen.
+**[H]** = Herleitung. Kein Fund ist als Staerkeverlust gemessen.
+
+## par.2 Hauptfunde
+
+1. **Runde 5: Netzwert, wo der Endstand ausrechenbar ist. [G]** Endet das Drafting der Runde 5 im Suchbaum, schaetzt das Netz (`engine/src/net_mcts/node.rs`,
+   `make_node`), obwohl danach nur noch Legen und Endwertung folgen (`engine/src/round5.rs`, `leaf_value`). Eigene Prereg: `PREREG_round5_leaf_exactness.md`.
+2. **Zugwahl im Self-Play ist nicht die Gumbel-Regel. [G]** Bei `tau_tiebreak_q` 2 gewinnt unter den Kandidaten, die das Halving ueberlebt haben, der mit dem
+   hoechsten Suchwert Q (`engine/src/self_play/action_choice.rs`, `survivor_best_q_index`, `tau_tiebreak_index`). Arena und GUI rechnen die Netz-Empfehlung mit ein (`gumbel_final_root_action` in
+   `engine/src/net_mcts/gumbel.rs`).
+   - **Doku war falsch:** `PREREG_asymmetric_selfplay.md` nannte Modus 2 "Gumbel-MuZero-Form"; an beiden Stellen berichtigt.
+   - **Bekannt:** Modus 2 schlug den alten Stand der Erzeugung klar (dort, Leseregel "BEIDE Modi bestehen"). Ein Vergleich mit der echten Gumbel-Regel wurde
+     nicht gefunden; ein Nachteil ist also nicht belegt.
+   - **Vorgeschichte** (Zufall in der Zugwahl kostete Spalten, Vielfalt war kein Mangel): `PREREG_selfplay_move_rule.md` par.2.
+   - **Reichweite:** betrifft nur den gespielten Zug, nicht das Policy-Ziel; das steht vorher fest (`net_drafting_policy.rs`).
+3. **Policy-Ziel wird quadriert. [G]** Bis 2026-12-30 galt `POLICY_TARGET_SHARPEN_EXPONENT = 2.0` (`engine/py/neural_net.py`), angewandt in `engine/py/corpus_build.py`. Die Suche liefert schon eine
+   verbesserte Verteilung; das Quadrieren schaerft sie ein zweites Mal. Es stammt aus der Heuristik-Zeit. Nutzer 2026-12-29: *"ich denk die policy ziele sind noch
+   artefakte"*. Rueckbau als eigene Aenderung, weil er das naechste Netz veraendert.
+
+## par.3 Kleinere Punkte
+
+1. **Teilzuege verwerfen den Suchbaum. [P]** Fuer einen Teilzug wie die Drehung einer Kuppelplatte startet die Suche neu und wirft weg, was sie eben gerechnet
+   hat. Ob das schadet, ist ungemessen. `tree_reuse` wirkt nur im Arena-Agenten (Doku des Felds in `search_config.rs`, **[G]**).
+   Betroffen sind in der Erzeugung alle Teilzuege (Nutzer 2026-12-30: *"die kuppelrotation. der mondstapel. und der verdeckte stapel"*): Drehung 64, Mondreihenfolge 96, Schritte am verdeckten Stapel 200,
+   reine Platzwahl 400 Simulationen (`models/g5_generation.spec.json`, **[G]**). Baum-Uebernahme nur in `drafting_agents.rs` gefunden, nicht in der Self-Play-Zugwahl **[G]**. Am verdeckten Stapel
+   passt der alte Baum nach dem Aufdecken echter Platten nur noch zum Teil (Herleitung).
+2. **Skalierung der Suchwerte. [G]** Der Kopf von `gumbel.rs` behauptete, alle Formeln seien exakt aus der Referenz (mctx) uebernommen. Bei sigma stimmt das nicht: ohne
+   Min-Max-Skalierung und mit `c_scale` 1,0 statt des Bibliothekswerts 0,1. Die Abweichung ist gewollt und bei `GUMBEL_C_VISIT` begruendet; der Kopf ist berichtigt.
+3. **Veraltete Kommentare. [G]** `search_config.rs` nennt `tree_reuse` "ungebaut", obwohl der Pfad in `reuse.rs` existiert (berichtigt). `net.rs` spricht noch von der PUCT-Suche und
+   nennt `points` ungelesen; diese Datei ist gerade in fremder Bearbeitung.
+4. **Implicit Minimax rechnet bei Gewicht 0 mit. [G]** `update_im_value_backup` laeuft bei jedem Backup, die Mischung gibt bei Gewicht 0 den Suchwert unveraendert
+   zurueck. Kosten ungemessen, Wirkung keine.
+5. **Symmetrie der Fabriken ungenutzt. [P]** Eine Vertauschung der Fabriken aendert das Spiel nicht, wird im Training aber nicht zum Vermehren der Daten verwendet. Suche nach
+   einem solchen Schritt in `train.py` und `engine/py`: kein Treffer. Ob das Netz die Symmetrie schon durch seinen Aufbau hat, ist nicht geprueft.
+6. **Lernrate faellt nicht aus. [P]** `lr_t_max` 12 bei 4 Epochen: der Cosinus-Plan bricht frueh ab. Es war im g4-Plan ein bewusster Faktor
+   (`PREREG_entity_g4_experiment_plan.md`, Arm g4-b02 mit 8 und 8, **[G]**); dort zuerst das Ergebnis lesen.
+7. **Kein Gradient Clipping. [G]** Suche nach `clip_grad` und `grad_norm` in den Python-Dateien: kein Treffer. Ein Schaden ist nicht bekannt.
+8. **Tessas Originalspec laeuft nicht auf der lebenden Engine. [G]** `envelope_search_c` 1.0 ist ein ausgebautes Feld (`removed_envelope_fields.rs`), sein eingefrorenes Wheel ist
+   dafuer noetig.
+
+## par.4 Zombies
+
+**Tot, wird ausgebaut:**
+
+- **Mond-Ziel** `moon_order_target` (`engine/src/self_play/moon_order.rs`) **[G]**: AUSGEBAUT 2026-12-30, noch nicht kompiliert. Je Zug wurden bis zu sechs
+  Reihenfolgen mit dem Loeser bewertet, fuer ein Ziel, das kein aktuelles Netz lernt. Zuege unveraendert **[H]**: hoechstens drei Reststeine, also hoechstens sechs
+  Reihenfolgen, und erst darueber zog die Funktion eine Zufallszahl. Alte Korpora und Caches bleiben lesbar, das Feld wird uebergangen.
+- **PUCT-Pfad** (`net_mcts.rs`, `best_puct` in `gumbel.rs`) **[G]**: `USE_GUMBEL_SEARCH` ist fest `true`. Wartet, bis der parallele Bau in denselben Suchdateien fertig ist.
+- **`chip_policy_prior`** (`chip_policy.rs`) **[G]**; das Python-Gegenstueck `chip_policy_target.py` lebt.
+- **Spec-Felder ohne Leser in der Suche** **[G]**: `root_noise`, `action_temp`, `tau_argmax_from_move`, `deviate_prob`, `deviate_candidates`. Die gleichnamigen Umgebungsvariablen leben.
+- **PyO3-Bindungen ohne Aufrufer** in versionierten .py- und .ps1-Dateien **[G]**: `tiling_projection_values_from_json`, `tiling_s0_compare_batch_json`, `profiling_snapshot`, `profiling_reset`, `tiling_candidates_json`,
+  `advance_after_tiling_json`, `autoplay_to_next_round_and_resample_json`, `net_leaf_children_states_json_batch`.
+- **Fest abgeschaltete Konstanten** **[G]**: `ROUND_TRANSITION_SAMPLING`, `SHUFFLE_STACK_PEEK_IN_SEARCH`, `BATCH_ROOT_EXPANSION`, `POINTS_UTILITY_WEIGHT`.
+
+**Verdacht, erst das Verdikt der jeweiligen Prereg lesen [P]:** `round_est_*`, `special_unlock_*`, Mehrfach-Determinisierung, `score_utility_*`, `implicit_minimax_alpha`, `long_row_init_shaping_w`,
+`POINTS_UTILITY_W`/`AGGR_LAMBDA`, `VALUE_CAL_A/B`, `TILING_SELECT`, `TILING_PUNKTE_W`, `margin_form_teacher`, `--rtv`, `round_net_sims`, `return_order_mode` 1/2, iterativer Runde-5-Loeser, `STACK_DRAW_RESERVATION`,
+`points_dist`, Margin-Bloecke "feed". Beim iterativen Loeser ist zu beachten: `r5_exact_endgame_probe.py` und `round5_leaf_exactness_probe.py` benutzen ihn **[G]**.
+
+**Sieht alt aus, wird gebraucht [P]:** Koepfe `points`/`opp_points`, WDL- und 2D-Pfad, `floor_shaping`, `tree_reuse`, `prior_only_rounds`, `tau_tiebreak_q`, `dome_dice*`, `deviate*`.
+
+**Regeln fuer den Ausbau:** kein Zug darf sich aendern (Anker-Invarianz, Bitgleichheit der Suche); ausgebaute Pflichtfelder der Specs brauchen eine Vertraeglichkeit wie
+`removed_envelope_fields.rs`; alte Korpora muessen lesbar bleiben.
+
+## par.5 Reihenfolge
+
+1. Quadrieren des Policy-Ziels: AUSGEBAUT 2026-12-30 (Marke `policy_raw_v1` in beiden Cache-Schluesseln). Wirkung auf die Staerke ungemessen; der Einfluss steckt
+   im naechsten Training und ist dort mit den uebrigen Aenderungen vermengt.
+2. Mond-Ziel, dann PUCT-Pfad, dann die uebrigen toten Teile.
+3. Messung Runde 5 nach eigener Prereg.
+4. Zugwahl im Self-Play: eigene Prereg `PREREG_selfplay_move_rule.md`.
+5. Uebrige Punkte aus par.3 nur auf Nutzer-Wort.

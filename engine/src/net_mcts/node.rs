@@ -169,6 +169,10 @@ pub(super) enum DiceNodeKind {
     /// K6: Ausgang am Aufhoeren, Schluessel = sortierte `tile_id`s der
     /// gezogenen Platten.
     StackStopOutcome(Vec<usize>),
+    /// Zufallsknoten hinter einem Zug, der Bonusplaettchen aufdeckt (`chip_chance.rs`); Inhalt = Fabrik-Indizes.
+    ChipRevealChance(Vec<usize>),
+    /// Ausgang dort, Schluessel = Farben der aufgedeckten Plaettchen.
+    ChipRevealOutcome(RevealedColors),
 }
 
 /// K6: Typ der obersten Stapelplatte nach einer Ziehung (Ausgang am Ziehen).

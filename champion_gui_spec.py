@@ -44,6 +44,7 @@ SIDE_FIELDS = (
     "pcr_cheap_node_kinds",
     "tiling_value_select",
     "stack_chance",
+    "chip_chance",
     "leaf_value_round_scale",
     "two_pass_symmetric",
     "two_pass_max_depth",
