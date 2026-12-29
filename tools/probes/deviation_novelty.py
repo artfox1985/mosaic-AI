@@ -299,7 +299,7 @@ def main(argv=None) -> int:
                 idx = torch.arange(start + a, min(start + a + args.batch, stop), dtype=torch.long)
                 b = ds.get_batch(idx)
                 b, value_w, *_ = split_batch_extras(b, ds, dev, False)
-                (planes, states, targets_p, _tv, masks, _mo, pol_w, _pts, rnds, _op, _om, _vwdl,
+                (planes, states, targets_p, _tv, masks, pol_w, _pts, rnds, _op, _om, _vwdl,
                  outcome) = prepare_base_batch(b, ds, dev, "2d", False)
                 heads = dict(zip(names, model(planes, states)))
                 j = slice(a, a + idx.numel())

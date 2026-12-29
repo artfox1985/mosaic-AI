@@ -329,7 +329,7 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     `not basename.startswith(neural_net.LEGACY_STRETCHED_PREFIXES)`.
 
     Alles Uebrige ist per Datei wirksam und steht darum hier: Schema- und
-    Aktionszahlen, Sharpen-Exponent, TD_LAMBDA, Value-Ziel-Variante, Encoder,
+    Aktionszahlen, Form des Policy-Ziels, TD_LAMBDA, Value-Ziel-Variante, Encoder,
     Bitpacking, ignore_ptv, f32,
     Arm-K-Bootstrap-Kohaerenz.
     """
@@ -350,7 +350,6 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
 
     NUM_ACTIONS = _nn.NUM_ACTIONS
     VALUE_SCHEMA_VERSION = _nn.VALUE_SCHEMA_VERSION
-    POLICY_TARGET_SHARPEN_EXPONENT = _nn.POLICY_TARGET_SHARPEN_EXPONENT
     TD_LAMBDA = _nn.TD_LAMBDA
     _IGNORE_PTV = _nn._IGNORE_PTV
     import corpus_dataset as _cd
@@ -359,7 +358,8 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     material = (
         "filecache_v1|" + basename
         + "|" + str(INPUT_SIZE) + "|" + str(NUM_ACTIONS) + "|" + str(VALUE_SCHEMA_VERSION)
-        + "|" + str(POLICY_TARGET_SHARPEN_EXPONENT) + "|" + str(TD_LAMBDA)
+        # wie im Fenster-Schluessel (`corpus_dataset.py`): Policy-Ziel nicht mehr quadriert (vorher "2.0")
+        + "|policy_raw_v1|" + str(TD_LAMBDA)
         + "|" + str(value_target_variant) + "|" + str(encoder)
         # Ablations-Schalter der Spezialfeld-Kanaele (PREREG_special_tile_yield.md
         # par.6 P1, Arm v29-b02). MUSS im Schluessel stehen: b02 trainiert auf

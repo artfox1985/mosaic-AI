@@ -42,10 +42,12 @@ BOOTSTRAP_KNOBS = ("MOSAIC_BOOTSTRAP_SOURCE", "MOSAIC_BOOTSTRAP_MARGIN_SCALE",
 # Neu gesetzt 2026-12-28 (beide Schluessel): `featsrc_rust` steht immer im Material, seit der
 # Python-Merkmalsbauer entfernt ist; die Werte sind die, die der Code davor mit
 # MOSAIC_FEATURES_FROM_RUST=1 lieferte.
+# Neu gesetzt 2026-12-30 (beide Schluessel): `policy_raw_v1` statt des Exponenten, seit das
+# Quadrieren des Policy-Ziels ausgebaut ist (PREREG_net_search_design_review.md).
 LEGACY_KEYS = {
-    "stock": ({}, ("250c9622f0b9", "fd545d0619b9")),
+    "stock": ({}, ("00a6846f65c4", "cc1aa3aa2214")),
     "b04_margin_20": ({"MOSAIC_BOOTSTRAP_SOURCE": "margin", "MOSAIC_BOOTSTRAP_MARGIN_SCALE": "20"},
-                      ("59890bca58cb", "15c1f2f5e63a")),
+                      ("d4a17108c398", "b9fb045e662c")),
 }
 def env_with(**env):
     clean = {k: v for k, v in os.environ.items() if k not in BOOTSTRAP_KNOBS}

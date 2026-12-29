@@ -257,10 +257,9 @@ class S2CacheBuild(unittest.TestCase):
         self.assertEqual(float(d_off["policy_weights"][i]), 0.0)
         self.assertEqual(float(d_on["policy_weights"][i]), 1.0)
         pol = d_on["policies"][i].astype(np.float64)
-        e = corpus_dataset.POLICY_TARGET_SHARPEN_EXPONENT
         want = np.zeros(config.NUM_ACTIONS)
         for c, p in probs.items():
-            want[c] = p ** e
+            want[c] = p
         want /= want.sum()
         self.assertTrue(np.allclose(pol, want, atol=1e-3), (np.flatnonzero(pol), pol[np.flatnonzero(pol)]))
         self.assertEqual(sorted(np.flatnonzero(pol).tolist()), sorted(probs))

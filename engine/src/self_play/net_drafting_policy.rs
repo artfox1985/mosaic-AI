@@ -206,8 +206,7 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
         // wie im `deterministic`-Zweig oben, der dieselben Werte unangetastet
         // laesst. RNG-Verbrauch: der `weighted_index`-Zug (ein
         // `rng.random_range`-Aufruf) entfaellt in diesem Zweig -- das
-        // verschiebt den RNG-Strom nachfolgender Ziehungen (z.B.
-        // `moon_order_target`) gegenueber dem Default-Lauf, ist aber
+        // verschiebt den RNG-Strom nachfolgender Ziehungen gegenueber dem Default-Lauf, ist aber
         // unschaedlich: dieser Zweig ist nur erreichbar, wenn die Env-Var
         // explizit gesetzt ist (Nicht-Default). Bei AUS (Default, `None`)
         // bleibt dieser `else if` immer falsch -- Parität gilt nur fuer

@@ -43,7 +43,6 @@ from neural_net import (  # einseitig, siehe Modulkopf
     PLANES_BINARY_BITS,
     PLANES_PACKED_ROW_BYTES,
     PLANES_RAW_VALUE_BYTES,
-    POLICY_TARGET_SHARPEN_EXPONENT,
     RANKING_TOPK,
     TD_LAMBDA,
     VALUE_SCALE,
@@ -282,6 +281,7 @@ CACHE_COMPRESSION = {"compression": "gzip", "compression_opts": 1}
 
 CACHE_KEY_ATTR = "mosaic_cache_key"            # md5[:12], identisch zum Dateinamen-Key
 CACHE_KEY_FULL_ATTR = "mosaic_cache_key_full"  # voller md5-Hexdigest (Waechter-Vergleich)
+FILE_SIZES_ATTR = "mosaic_file_sizes_md5"
 CACHE_KEY_ATTRS_VERSION = 1
 
 
@@ -531,7 +531,7 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     # VOR dem Caching eingerechnet (siehe unten), ein Lambda-Sweep haette
     # also stillschweigend den Cache der ersten je Dateiliste gebauten
     # Lambda-Variante wiederverwendet und NICHTS gemessen. Jetzt Teil des
-    # Keys, gleiche Stelle wie POLICY_TARGET_SHARPEN_EXPONENT.
+    # Keys.
     # value_target_variant (Task #84) genau dieselbe Falle: der rtv-
     # Override wird ebenfalls VOR dem Caching eingerechnet -- ohne diesen
     # String im Key wuerden "nortv"/"nortv_r1" stillschweigend den
@@ -614,7 +614,9 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     key_files = list(files) if _legacy_full_paths else [os.path.basename(f) for f in files]
     cache_key_material = (
         str(key_files) + str(INPUT_SIZE) + str(NUM_ACTIONS) + str(VALUE_SCHEMA_VERSION)
-        + str(POLICY_TARGET_SHARPEN_EXPONENT) + str(TD_LAMBDA) + str(value_target_variant)
+        # Policy-Ziel = Ausgabe der Suche. Bis 2026-12-30 stand hier der Exponent 2.0, mit dem es quadriert wurde;
+        # die Marke trennt neue Caches von den alten.
+        + "+policy_raw_v1" + str(TD_LAMBDA) + str(value_target_variant)
         + "+rounds_v1+own_v1"
         # "+bsnative_default_v1" (2026-08-27, PREREG_heuristic_v2_long_rows.md
         # par.3b.3 Punkt 3): der bootstrap_native-Status ist eine
@@ -852,6 +854,17 @@ def mosaic_env_fingerprint() -> str:
     return ";".join(f"{k}={v}" for k, v in paare)
 
 
+def window_files_fingerprint(files) -> str | None:
+    """MD5 ueber Name und Groesse der Fensterdateien, None wenn eine fehlt. Der Fenster-Schluessel kennt nur die Namen:
+    eine neu erzeugte Datei gleichen Namens traefe sonst still den alten Cache. Nicht IM Schluessel, denn das entwertete
+    alle vorhandenen Monolithe."""
+    import hashlib
+    try:
+        return hashlib.md5("|".join(f"{os.path.basename(f)}:{os.path.getsize(f)}" for f in files).encode()).hexdigest()
+    except OSError:
+        return None
+
+
 def stamp_cache_key_attrs(hf, wk: WindowCacheKey) -> None:
     """Praegt einem offenen (schreibbaren) HDF5-Cache seinen Fenster-Schluessel
     als DATEI-Attribute auf. Gegenstueck: `verify_cache_file`.
@@ -865,6 +878,9 @@ def stamp_cache_key_attrs(hf, wk: WindowCacheKey) -> None:
     hf.attrs[CACHE_KEY_FULL_ATTR] = wk.key_full
     hf.attrs["mosaic_cache_key_attrs_version"] = CACHE_KEY_ATTRS_VERSION
     hf.attrs["mosaic_files_n"] = len(wk.files)
+    _sizes = window_files_fingerprint(wk.files)
+    if _sizes is not None:
+        hf.attrs[FILE_SIZES_ATTR] = _sizes
     # Diagnose: erste/letzte Datei des Fensters. Bei einem Schluessel-Streit
     # ist "welche Dateiliste war das?" die erste Frage, und die Dateiliste
     # selbst passt nicht ins Attribut (s.o.).
@@ -918,7 +934,7 @@ def verify_cache_file(path: str, wk: WindowCacheKey, *, label: str = "--cache-fi
     # Fehlt eines, waere die Folge ein nackter KeyError mitten im Laden statt
     # einer Aussage darueber, was mit der Datei nicht stimmt (haeufigster Fall:
     # abgebrochenes Zusammenfuegen).
-    _required = {"states", "policies", "values", "moon_order_targets"}
+    _required = {"states", "policies", "values"}
     _missing = sorted(_required - keys)
     if _missing or not ({"masks", "masks_packed"} & keys):
         raise SystemExit(
@@ -970,6 +986,12 @@ def verify_cache_file(path: str, wk: WindowCacheKey, *, label: str = "--cache-fi
             f"Namen liegen.\n"
             f"   Diagnose ueber ALLE Monolithen (Name gegen Inhalt, Besitzer, Waisen):\n"
             f"     python -X utf8 -u tools/cache_doctor.py")
+    # Caches von vor dem 2026-12-29 tragen das Attribut nicht und laden wie bisher.
+    _built, _now = _text(attrs.get(FILE_SIZES_ATTR)), window_files_fingerprint(wk.files)
+    if _built and _now and _built != _now:
+        raise SystemExit(
+            f"❌ {label}: '{path}' wurde aus Dateien gleichen Namens, aber anderer Groesse gebaut -- ABBRUCH.\n"
+            f"   Mindestens eine Korpusdatei ist seitdem ersetzt worden. Cache neu bauen (Datei vorher wegraeumen).")
     # Umgebungs-Fingerabdruck (2026-09-16): SELBST ERHOBEN, keine kuratierte Liste.
     # Weicht er ab, hat der Cache unter anderen MOSAIC_*-Variablen gebaut als dieser
     # Lauf sie setzt. Das ist nicht automatisch falsch -- viele beruehren die Daten
@@ -1420,7 +1442,7 @@ class MosaicDataset(Dataset):
 
     def __getitem__(self, idx):
         base = (self.states[idx], self.policies[idx], self.values[idx], self.masks[idx],
-                self.moon_order_targets[idx], self.policy_weights[idx], self.points_forecast[idx],
+                self.policy_weights[idx], self.points_forecast[idx],
                 self.rounds[idx],
                 # K7 (2026-11-30): `ownership` (frueher hier) und
                 # `endgame_margin`/`endgame_mask` (frueher hinter `wdl_outcome`)
@@ -1476,7 +1498,7 @@ class MosaicDataset(Dataset):
     # Index-Reihenfolge, Dtype bleibt) -- die Bitidentitaet gegen den
     # Bestandspfad belegt Fall E des Resume-Tests vom 2026-09-06
     # (Ergebnis in docs/working_rules.md; der Treiber ist am 2026-09-20 entfallen).
-    _BATCH_FIELDS = ("states", "policies", "values", "masks", "moon_order_targets",
+    _BATCH_FIELDS = ("states", "policies", "values", "masks",
                      "policy_weights", "points_forecast", "rounds",
                      "opp_points_forecast", "opp_points_mask", "values_wdl", "wdl_outcome",
                      "ranking_action_ids", "ranking_child_q", "ranking_mask")

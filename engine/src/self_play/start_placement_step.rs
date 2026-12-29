@@ -234,7 +234,6 @@ pub(super) fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     m.insert(STATE_EXACT_FIELDS_KEY.into(), exact_fields);
     m.insert("policy".into(), policy_json);
     m.insert("valid_actions".into(), valid_json);
-    m.insert("moon_order_target".into(), Value::Null);
     m.insert("player".into(), json!(recorded_player));
     // par.9b: eine GESTREUTE Setzung ist kein Policy-Ziel -- sonst lernt der
     // Kopf, die Zufallswahl zu imitieren. Die Value-Labels bleiben gueltig,

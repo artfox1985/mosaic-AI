@@ -183,16 +183,16 @@ def split_batch_extras(batch, dataset, device, keep_value_subsample):
 
 def prepare_base_batch(batch, dataset, device, encoder, pre_unpacked):
     """Basis-Tupel (nach `split_batch_extras`) entpacken und aufs Geraet bringen. Gibt `(planes,
-    states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points, rounds,
-    targets_opp_points, opp_mask, targets_v_wdl, wdl_outcome)` zurueck; `moon_targets` und
-    `rounds` bleiben wie im Bestand auf dem Quellgeraet (die Verbraucher holen sie selbst)."""
+    states, targets_p, targets_v, masks, pol_w, targets_points, rounds,
+    targets_opp_points, opp_mask, targets_v_wdl, wdl_outcome)` zurueck; `rounds`
+    bleibt wie im Bestand auf dem Quellgeraet (die Verbraucher holen es selbst)."""
     # MosaicDataset liefert planes VORAN, dann das Basis-Tupel
     # (`corpus_dataset.py::MosaicDataset.__getitem__`). Die Felder
     # opp_points/WDL/Ranking existieren immer, werden nur ggf. nicht im
     # Loss genutzt (die Ranking-Felder gar nicht mehr: Arm entfernt). K7 (2026-11-30): ownership und endgame_margin/-mask
     # sind entfallen, der flache Encoder ebenso (encoder ist hier immer "2d").
     if encoder == "2d":
-        (planes, states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points,
+        (planes, states, targets_p, targets_v, masks, pol_w, targets_points,
          rounds, targets_opp_points, opp_mask,
          targets_v_wdl, wdl_outcome,
          _rank_ids, _rank_q, _rank_mask) = batch
@@ -229,7 +229,7 @@ def prepare_base_batch(batch, dataset, device, encoder, pre_unpacked):
     wdl_outcome = wdl_outcome.to(device)
     masks     = masks.to(device).float()
     pol_w     = pol_w.to(device)
-    return (planes, states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points,
+    return (planes, states, targets_p, targets_v, masks, pol_w, targets_points,
             rounds, targets_opp_points, opp_mask, targets_v_wdl, wdl_outcome)
 
 

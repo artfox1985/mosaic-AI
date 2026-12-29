@@ -12,8 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "engine" / "py"))
 from config import DATA_DIR, MODELS_DIR, VALUE_WEIGHT, POINTS_WEIGHT
-from neural_net import (TD_LAMBDA, POLICY_TARGET_SHARPEN_EXPONENT,
-                        VALUE_SCHEMA_VERSION)
+from neural_net import (TD_LAMBDA, VALUE_SCHEMA_VERSION)
 # `tools.recipe_config` liegt unter der Repo-Wurzel; die steht beim Start von
 # train.py ohnehin in sys.path. Angehaengt statt vorangestellt, damit nichts
 # anderes ueberdeckt wird, wenn ein Werkzeug aus einem anderen Ordner importiert.
@@ -272,7 +271,6 @@ def write_train_manifest(version_name, cli_args, corpus_composition, run_timesta
         "engine_config": _engine_config(),
         "python_constants": {
             "TD_LAMBDA": TD_LAMBDA,
-            "POLICY_TARGET_SHARPEN_EXPONENT": POLICY_TARGET_SHARPEN_EXPONENT,
             "VALUE_WEIGHT": VALUE_WEIGHT,
             "POINTS_WEIGHT": POINTS_WEIGHT,
             "VALUE_SCHEMA_VERSION": VALUE_SCHEMA_VERSION,

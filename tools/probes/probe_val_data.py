@@ -127,6 +127,6 @@ def batches(ds, rows, batch, device):
         idx = rows[i:i + batch]
         b = ds.get_batch(idx)
         b, *_ = split_batch_extras(b, ds, device, True)
-        (planes, states, _tp, _tv, masks, _mo, pol_w, _pts, rnds, _op, _om, _vw, outcome) = \
+        (planes, states, _tp, _tv, masks, pol_w, _pts, rnds, _op, _om, _vw, outcome) = \
             prepare_base_batch(b, ds, device, "2d", False)
         yield planes, states, masks, pol_w, outcome, rnds

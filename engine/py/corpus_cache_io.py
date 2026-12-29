@@ -282,7 +282,6 @@ def load_window_cache(ds, cache_path_h5, *, margin_dist_active,
             ds.masks = torch.from_numpy(hf['masks_packed'][:])  # [N,51] uint8, gepackt
         else:
             ds.masks = torch.from_numpy(hf['masks'][:])         # [N,406] uint8, Bestandsformat
-        ds.moon_order_targets = torch.from_numpy(hf['moon_order_targets'][:])
         for marker, names, fallback in _DEFAULTED_GROUPS:
             if marker in hf:
                 for name in names:
@@ -325,7 +324,7 @@ def load_window_cache(ds, cache_path_h5, *, margin_dist_active,
 # Attributname am Datensatz; einzige Ausnahme `masks` (Dataset `masks_packed`
 # bei gepacktem Format).
 _CORE_FIELDS = (
-    "states", "policies", "values", "masks", "moon_order_targets", "policy_weights",
+    "states", "policies", "values", "masks", "policy_weights",
     "points_forecast", "rounds", "root_q", "root_q_mask", "opp_points_forecast",
     "opp_points_mask", "values_wdl", "wdl_outcome", "ranking_action_ids",
     "ranking_child_q", "ranking_mask",

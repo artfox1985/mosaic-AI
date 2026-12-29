@@ -59,7 +59,8 @@ FILES = [
 # Chronik"), und die den eigentlichen Satz darueber zu ueberdecken drohte.
 # 484772bf96fb -> 2e2186944d1a am 2026-12-28: `featsrc_rust` statt `featsrc_record`, seit der
 # Python-Merkmalsbauer entfernt ist (der Wert, den MOSAIC_FEATURES_FROM_RUST=1 davor lieferte).
-KEY_WITH_SWITCH_OFF = "2e2186944d1a"
+# 2e2186944d1a -> 9fddedac79bd am 2026-12-30: `policy_raw_v1` statt des Policy-Exponenten.
+KEY_WITH_SWITCH_OFF = "9fddedac79bd"
 
 
 class WindowCacheKeyPlanesAblationTest(unittest.TestCase):

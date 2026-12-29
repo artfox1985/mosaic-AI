@@ -28,20 +28,20 @@ def _step(phase="drafting", **extra):
 
 class PolicyTargetTests(unittest.TestCase):
     CASES = [
-        # (Name, Eintraege, n_actions, sharpen, erwartete Rohsumme, erwartete Summe, {Index: Wert})
-        # p^2 normiert: 0,5625 / 0,625 = 0,9; 0,0625 / 0,625 = 0,1
-        ("sum_and_sharpen", [{"action": {"id": 1}, "prob": 0.75}, {"action": {"id": 2}, "prob": 0.25}],
-         5, 2.0, 1.0, 1.0, {1: 0.9, 2: 0.1}),
+        # (Name, Eintraege, n_actions, erwartete Rohsumme, erwartete Summe, {Index: Wert})
+        # die Verteilung der Suche kommt unveraendert an
+        ("search_target_unchanged", [{"action": {"id": 1}, "prob": 0.75}, {"action": {"id": 2}, "prob": 0.25}],
+         5, 1.0, 1.0, {1: 0.75, 2: 0.25}),
         # gleiche ID addiert, dann normiert; Rohsumme bleibt unnormiert
         ("raw_sum_reported_unnormalized", [{"action": {"id": 0}, "prob": 0.5}, {"action": {"id": 0}, "prob": 0.2}],
-         3, 1.0, 0.7, 1.0, {0: 1.0}),
-        ("zero_mass_stays_zero", [{"action": {"id": 0}, "prob": 0.0}], 3, 2.0, 0.0, 0.0, {}),
+         3, 0.7, 1.0, {0: 1.0}),
+        ("zero_mass_stays_zero", [{"action": {"id": 0}, "prob": 0.0}], 3, 0.0, 0.0, {}),
     ]
 
     def test_policy_target_per_case(self):
-        for name, entries, n, sharpen, raw_exp, sum_exp, values in self.CASES:
+        for name, entries, n, raw_exp, sum_exp, values in self.CASES:
             with self.subTest(case=name):
-                t, raw = ta.policy_target(entries, _ids, n, sharpen)
+                t, raw = ta.policy_target(entries, _ids, n)
                 self.assertAlmostEqual(raw, raw_exp)
                 self.assertAlmostEqual(float(t.sum()), sum_exp, places=6)
                 for idx, val in values.items():

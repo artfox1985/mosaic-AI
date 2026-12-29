@@ -158,8 +158,9 @@ from train_manifest import (policy_carrier_report, corpus_composition,
                             write_train_manifest, append_train_cache_file,
                             _SELFPLAY_FILENAME_RE)
 from corpus_dataset import MosaicDataset, _bootstrap_coherence_mode
-from neural_net import (
-    Mosaic2DNet, MosaicEntityNet, POLICY_TARGET_SHARPEN_EXPONENT,
+from val_pool import val_pool_error
+from neural_net import (TD_LAMBDA,
+    Mosaic2DNet, MosaicEntityNet,
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
     named_outputs, drop_retired_head_keys,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch,
@@ -170,7 +171,7 @@ from neural_net import (
 # E3 (2026-12-20): Tuerme-Netz zurueckgebaut, Waechter im Baustein.
 from retired_towers import retired_env_error, retired_towers_checkpoint_error, retired_towers_option_error
 # Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
-from file_cache_key import _margin_dist_key
+from file_cache_key import TD_LAMBDA_DEFAULT, _bootstrap_margin_scale_key, _margin_dist_key
 from config import MARGIN_K_MIN, MARGIN_K_MAX
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 from row_mask import apply_row_mask, row_mask_config_error, row_mask_manifest_fields  # g4-b06/b07/b15/b16
@@ -446,7 +447,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         _batch, s_line_parts = lpx.pop_line_parts(_batch, dataset, device)
         (_batch, s_value_w, s_teacher_ref, s_value_sub, s_margin_mix,
          s_margin_eff, s_margin_now) = split_batch_extras(_batch, dataset, device, True)
-        (planes, states, targets_p, targets_v, masks, _moon, pol_w, targets_points,
+        (planes, states, targets_p, targets_v, masks, pol_w, targets_points,
          s_rounds, targets_opp_points, s_opp_mask,
          targets_v_wdl, s_wdl_outcome) = prepare_base_batch(_batch, dataset, device, encoder,
                                                             _pre_unpacked)
@@ -509,7 +510,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 (_v_batch, v_value_w, v_teacher_ref, _v_sub, v_margin_mix,
                  v_margin_eff, v_margin_now) = split_batch_extras(_v_batch, val_dataset, device,
                                                                   False)
-                (v_planes, v_states, v_targets_p, v_targets_v, v_masks, _vmoon, v_pol_w,
+                (v_planes, v_states, v_targets_p, v_targets_v, v_masks, v_pol_w,
                  v_targets_points, v_rounds, v_targets_opp_points, v_opp_mask,
                  v_targets_v_wdl, v_wdl_outcome) = prepare_base_batch(_v_batch, val_dataset,
                                                                       device, encoder, False)
@@ -1325,19 +1326,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _pool = [f for f in all_files if _re.search(_val_pool_rx, _os.path.basename(f))]
             _rest = [f for f in all_files if not _re.search(_val_pool_rx, _os.path.basename(f))]
             n_val = max(1, round(len(all_files) * val_frac))
-            if len(_pool) < n_val:
-                raise SystemExit(
-                    f"MOSAIC_VAL_POOL trifft nur {len(_pool)} Dateien, gebraucht werden "
-                    f"{n_val} fuer val_frac={val_frac}. Entweder den Regex weiten oder "
-                    f"val_frac senken -- ein stillschweigend kleinerer Val-Split waere "
-                    f"ein anderes Mass als das registrierte.")
+            if (_pool_err := val_pool_error(_val_pool_rx, len(_pool), n_val, val_frac)) is not None:
+                raise SystemExit(_pool_err)
             shuffled = _pool[:]
             random.Random(20260707).shuffle(shuffled)
             val_files = sorted(shuffled[:n_val])
             train_files = sorted(shuffled[n_val:] + _rest)
             print(f"🔒 MOSAIC_VAL_POOL: Val-Split aus {len(_pool)} von {len(all_files)} "
-                  f"Kandidaten gezogen ({n_val} Val-Dateien); die uebrigen "
-                  f"{len(_rest)} gehen garantiert ins Training.")
+                  f"Kandidaten gezogen ({n_val} Val-Dateien); ins Training gehen "
+                  f"{len(_pool) - n_val} uebrige Kandidaten und {len(_rest)} weitere Dateien.")
         else:
             shuffled = all_files[:]
             random.Random(20260707).shuffle(shuffled)
@@ -2076,7 +2073,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     for _knob, _value, _default in (
             ("exclude_round5", bool(exclude_round5), False),
             ("opp_points_head", bool(opp_points_head), False),
-            ("head_warmstart", bool(head_warmstart), True)):
+            ("head_warmstart", bool(head_warmstart), True),
+            # Zieldefinition aus der Umgebung (Review 2026-12-28, L6): aendert die Value-Ziele, nicht die Zeilenzahl.
+            ("td_lambda", TD_LAMBDA, TD_LAMBDA_DEFAULT),
+            ("bootstrap_margin_scale", _bootstrap_margin_scale_key(), None),
+            ("bootstrap_coherence", _bootstrap_coherence_mode(), "off")):
         if _value != _default:
             _resume_fingerprint[_knob] = _value
     start_epoch = 0

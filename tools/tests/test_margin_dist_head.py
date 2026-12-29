@@ -479,7 +479,7 @@ class LossWeighting(unittest.TestCase):
         m_star = torch.randint(-12, 13, (b,), generator=g).float()
         m_star = torch.where(m_star == 0, torch.ones_like(m_star), m_star)
         base = (planes, states, tp, torch.zeros(b, 1), torch.ones(b, NUM_ACTIONS),
-                torch.full((b, 3), -1.0), torch.ones(b), torch.rand(b, 1, generator=g),
+                torch.ones(b), torch.rand(b, 1, generator=g),
                 r, torch.rand(b, 1, generator=g), torch.ones(b),
                 torch.rand(b, generator=g), (m_star > 0).float(),
                 torch.zeros(b, 4, dtype=torch.long), torch.zeros(b, 4), torch.zeros(b, 4))
@@ -791,7 +791,7 @@ class RoundBlocks(unittest.TestCase):
         from neural_net import named_outputs
         b, planes, states = self._inputs(rounds, seed)
         h = named_outputs(net, net(planes, states))
-        l_r, w_r = margin_round_block_loss(h["margin_round_logits"], b[16], b[17], b[12],
+        l_r, w_r = margin_round_block_loss(h["margin_round_logits"], b[15], b[16], b[11],
                                            self.K_MIN, self.K_MAX, True, rounds)
         return l_r, w_r, h, b
 
@@ -819,7 +819,7 @@ class RoundBlocks(unittest.TestCase):
             net = _rb_net("feed", self.K_MIN, self.K_MAX).train()
             net.zero_grad()
             _, _, h, b = self._block_loss(net, rounds)
-            loss, _ = margin_dist_loss(h["margin_logits"], b[16], b[17], b[12], self.K_MIN,
+            loss, _ = margin_dist_loss(h["margin_logits"], b[15], b[16], b[11], self.K_MIN,
                                        self.K_MAX, True)
             loss.backward()
             for name, p in net.named_parameters():
@@ -847,13 +847,13 @@ class RoundBlocks(unittest.TestCase):
         b = self.lw._batch(9, side_mix=True, subsample=True)
         torch.manual_seed(2)
         logits = torch.randn(self.lw.B, 4, self.K_MAX - self.K_MIN + 1)
-        rounds, mix, sub = b[8], b[18], b[19]
+        rounds, mix, sub = b[7], b[17], b[18]
         rw = (torch.rand(self.lw.B) + 0.5) * sub
-        l_r, w_r = margin_round_block_loss(logits, b[16], b[17], b[12], self.K_MIN, self.K_MAX,
+        l_r, w_r = margin_round_block_loss(logits, b[15], b[16], b[11], self.K_MIN, self.K_MAX,
                                            True, rounds, rw, side_mix=mix)
         for r in range(1, 5):
             sel = rounds == r
-            ref, w_ref = margin_dist_loss(logits[sel, r - 1], b[16][sel], b[17][sel], b[12][sel],
+            ref, w_ref = margin_dist_loss(logits[sel, r - 1], b[15][sel], b[16][sel], b[11][sel],
                                           self.K_MIN, self.K_MAX, True, rw[sel], side_mix=mix[sel])
             if w_ref > 0:
                 self.assertAlmostEqual(float(l_r[r - 1]), float(ref), places=5)

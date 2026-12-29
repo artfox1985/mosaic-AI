@@ -1660,7 +1660,7 @@ fn pcr_decide_full_extremes_are_deterministic_over_many_draws() {
         // aufgerufen wurde.
         let a: f64 = rng.random();
         let b: f64 = rng_control.random();
-        assert_eq!(a, b, "PCR aus darf keinen RNG-Wert verbrauchen (sonst verschiebt es moon_order_target/weighted_index)");
+        assert_eq!(a, b, "PCR aus darf keinen RNG-Wert verbrauchen (sonst verschiebt es weighted_index)");
     }
 
     {

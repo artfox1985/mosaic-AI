@@ -333,13 +333,13 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                     // `d.policy` bleibt die Besuchsverteilung der regulaeren
                     // Suche (die ohnehin gelaufen ist), es entsteht kein
                     // zweiter Datensatzstrom und keine zweite Partie. Muss VOR
-                    // der Record-Vorbereitung stehen: `moon_order_target` und
-                    // der Spaltenbau-Trace lesen `d.chosen`, und beide sollen
-                    // die TATSAECHLICH gespielte Aktion beschreiben.
+                    // der Record-Vorbereitung stehen: der Spaltenbau-Trace liest
+                    // `d.chosen` und soll die TATSAECHLICH gespielte Aktion
+                    // beschreiben.
                     // Zufallsquelle: eigener, aus `game_seed` abgeleiteter
                     // Strom (siehe `deviation_site`) -- die Kandidatenziehung
                     // verschiebt weder den Partie-RNG noch den Such-RNG dieses
-                    // Halbzugs, aus dem gleich `moon_order_target` zieht.
+                    // Halbzugs.
                     // WAECHTER (Koordinator 2026-09-07, nach dem Bau-Bericht): greift der
                     // Bauer-/Kuppel-Vorzug, ist `d.policy` ein EIN-HOT-Demonstrationsziel
                     // auf genau die vorgezogene Aktion (`NetSelfPlayAgent::decide`, oben).
@@ -437,17 +437,12 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             }
                         }
                     }
-                    // Record-Vorbereitung VOR dem Apply (moon_order_target
-                    // zieht aus dem Such-RNG, `state_to_json` liest den
-                    // Vor-Zustand) -- exakt die Bestandsreihenfolge.
+                    // Record-Vorbereitung VOR dem Apply: `state_to_json` liest den
+                    // Vor-Zustand.
                     // `state_exact_fields`: die exakten Zusatzfelder desselben
                     // Vor-Zustands, NEBEN `state` (reines Lesen, kein RNG).
-                    let (moon_t, state_json) = if recording {
-                        let mt = moon_order_target(&game.state, &d.chosen, player, &mut search_rng);
-                        (mt, Some((state_to_json(&game.state, true), state_exact_fields_json(&game.state))))
-                    } else {
-                        (None, None)
-                    };
+                    let state_json = recording
+                        .then(|| (state_to_json(&game.state, true), state_exact_fields_json(&game.state)));
                     let round_before = game.state.round_number;
                     // par.11: Erzeugungs-Streuung der Rueckgabe-Reihenfolge.
                     // NUR im aufzeichnenden Zweig (`recording`) -- ein
@@ -586,10 +581,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         m.insert(
                             "valid_actions".into(),
                             Value::Array(valid_actions.expect("recording setzt valid_actions")),
-                        );
-                        m.insert(
-                            "moon_order_target".into(),
-                            moon_t.map(|v| json!(v)).unwrap_or(Value::Null),
                         );
                         m.insert("player".into(), json!(player));
                         // K8 (g3 par.7): Seed des Such-RNG DIESES Entscheids

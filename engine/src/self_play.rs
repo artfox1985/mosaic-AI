@@ -3,7 +3,7 @@
 //! Spielt komplette Partien auf der Rust-Engine (Drafting per MCTS, Tiling per
 //! exaktem DFS-Solver) und liefert je Zug einen Trainings-Record im **selben**
 //! Format wie `self_play.py` (state = `serialize_state`-kompatibles JSON,
-//! `policy`/`valid_actions` im **agent_env-Schema**, `moon_order_target`,
+//! `policy`/`valid_actions` im **agent_env-Schema**,
 //! `scores`, `winner`, `player`, `game_id`). Ein schlankes Python-`self_play.py`
 //! pickled die Records — `train.py` und das Pickle-Format bleiben unverändert.
 //!
@@ -34,7 +34,7 @@ use crate::net_mcts::{
     net_effective_sims, net_search_drafting_action,
     SearchConfig,
 };
-use crate::moves::{Action, DrawFromStackMove, Move, PlaceAction, TakeAction, TakeSource};
+use crate::moves::{Action, DrawFromStackMove, TakeAction, TakeSource};
 use crate::round_end::{
     apply_bonus_chips_with, can_complete_row_with_chips, generate_tiling_actions,
     row_has_open_matching_slot,
@@ -44,7 +44,7 @@ use crate::serialize::state_to_json;
 use crate::state::{GameState, Phase};
 use crate::tile::TileColor;
 use crate::tiling_solver::{
-    best_first_step_exact_or_valued, best_first_step_exact_or_valued_with_tiebreak, solve_round_final_score,
+    best_first_step_exact_or_valued, best_first_step_exact_or_valued_with_tiebreak,
     TilingStep,
 };
 
@@ -62,7 +62,6 @@ mod hidden_reshuffle;
 mod label_sampling;
 mod leaf_sample;
 mod loop_config;
-mod moon_order;
 mod net_drafting_policy;
 mod net_game;
 mod played_action;
@@ -71,6 +70,7 @@ mod round_transition;
 mod stack_draw;
 mod start_placement;
 mod start_placement_step;
+mod sun_color_counts;
 mod tau_tiebreak;
 mod tiling_config_step;
 mod tiling_resolve;
@@ -93,7 +93,6 @@ use hidden_reshuffle::*;
 pub(crate) use label_sampling::*;
 pub(crate) use leaf_sample::*;
 use loop_config::*;
-use moon_order::*;
 pub(crate) use net_drafting_policy::*;
 use net_game::*;
 pub(crate) use played_action::*;
@@ -102,6 +101,7 @@ pub(crate) use round_transition::*;
 pub(crate) use stack_draw::*;
 pub(crate) use start_placement::*;
 pub(crate) use start_placement_step::*;
+use sun_color_counts::*;
 pub(crate) use tau_tiebreak::*;
 pub(crate) use tiling_config_step::*;
 pub(crate) use tiling_resolve::*;

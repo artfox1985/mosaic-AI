@@ -122,7 +122,6 @@ pub(super) fn tiling_step_with_variant<R: Rng + ?Sized>(
     m.insert(STATE_EXACT_FIELDS_KEY.into(), exact_fields);
     m.insert("policy".into(), policy);
     m.insert("valid_actions".into(), Value::Array(valid_actions));
-    m.insert("moon_order_target".into(), Value::Null);
     m.insert("player".into(), json!(pi));
     m.insert("tiling_choice".into(), tiling_choice);
     m

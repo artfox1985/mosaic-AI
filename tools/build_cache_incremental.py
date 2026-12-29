@@ -14,7 +14,7 @@ Gedanke -- Parallelisierung und Memoisierung auf derselben Zerlegung.
 
 DIE SCHLUESSELTEILUNG ist die heikle Stelle (par.6) und liegt in
 `neural_net.per_file_cache_key`:
-  je DATEI  -> Inhalt des Blocks: Schema, Encoder, Sharpen, Value-Variante,
+  je DATEI  -> Inhalt des Blocks: Schema, Encoder, Value-Variante,
                Konjunktion/Reachability, Bitpacking, ignore_ptv, f32 UND der
                AUFGELOESTE Traegerstatus dieser Datei;
   je FENSTER -> welche Dateien, Manifest als Ganzes, Train/Val-Split: steht

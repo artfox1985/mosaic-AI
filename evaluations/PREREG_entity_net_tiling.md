@@ -319,7 +319,7 @@ plan das wir auf die zweitmaschine schieben"*.
   Paritaets-Fixture, Anker.
 - **ENTSCHIEDEN (Nutzer 2026-12-08: *"schaerfung so lassen. bau bleibt vorerst im worktree"*):** (1) das S2-Ziel wird
   wie jedes andere Policy-Ziel des Datensatzbaus mit `POLICY_TARGET_SHARPEN_EXPONENT` (2,0) geschaerft, keine
-  Sonderregel. (2) Der zusammengefuehrte Bau wird vorerst NICHT in den Hauptarbeitsbaum gespielt: der Umstieg auf
+  Sonderregel; UEBERHOLT 2026-12-30: die Schaerfung ist fuer alle Policy-Ziele ausgebaut, `PREREG_net_search_design_review.md` par.2 Nr. 3. (2) Der zusammengefuehrte Bau wird vorerst NICHT in den Hauptarbeitsbaum gespielt: der Umstieg auf
   `NUM_ACTIONS` 451 macht alle vorhandenen Monolithen und Datei-Bloecke unbrauchbar, und in g2 stehen noch
   Trainings auf dem 415er-Stand an. Wiedervorlage: Einspielen, sobald der Nutzer es freigibt; davor die
   Konfliktrunde mit dem Bau der Kalibrierungs-Arena in `net_mcts.rs` (sechs benannte Stellen plus eine Zeile im

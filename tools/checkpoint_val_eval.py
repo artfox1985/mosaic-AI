@@ -447,7 +447,7 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                     planes, rest = batch[0], batch[1:]
                 else:
                     planes, rest = None, batch
-                (states, targets_p, targets_v, masks, _moon, pol_w, _t_points, rounds,
+                (states, targets_p, targets_v, masks, pol_w, _t_points, rounds,
                  _t_opp, _opp_mask, targets_v_wdl, wdl_outcome,
                  _rk_ids, _rk_q, _rk_mask) = rest
                 if ds.bitpacked:

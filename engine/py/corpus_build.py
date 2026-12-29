@@ -53,7 +53,6 @@ from chip_stage_target import (chip_stage_target_enabled, chip_conditional_targe
 from corpus_io import load_records_fh as _load_records_fh
 from neural_net import (
     LEGACY_STRETCHED_PREFIXES,
-    POLICY_TARGET_SHARPEN_EXPONENT,
     RANKING_TOPK,
     V20_CARRIER_SHORTCUT_PREFIXES,
     VALUE_SCALE,
@@ -73,7 +72,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
 
     `arrays`: dict Feldname -> numpy-Array (Schluessel = Dataset-Name im Cache,
     gleich dem Attributnamen am `MosaicDataset`): states, policies, values,
-    masks, moon_order_targets, policy_weights, points_forecast, rounds, root_q,
+    masks, policy_weights, points_forecast, rounds, root_q,
     root_q_mask, opp_points_forecast, opp_points_mask, values_wdl, wdl_outcome,
     ranking_action_ids, ranking_child_q, ranking_mask; dazu die Knopf-Felder
     margin_eff_final, margin_now, value_weights und planes
@@ -84,7 +83,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
     dann tragen die Records `pol_w` ohne Traeger-Maske. `margin_counts`: Zaehlung
     der Bootstrap-Quellen je Runde oder None (ohne gesetzte Quelle).
     """
-    _CIDX = {'blau':0,'gelb':1,'rot':2,'schwarz':3,'türkis':4}
     # Arm K EINMAL je Korpus-Aufbau aufloesen (nicht je Record): der
     # Knopf ist eine Zieldefinition, keine Schleifen-Groesse. Die
     # Ansage im Log ist Pflicht -- ein Label-Umbau, den man dem Lauf
@@ -122,7 +120,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
         # par.19.4 (b14a) ohne Quellenwechsel waere zulaessig; die
         # Zeile macht den Knopf im Log sichtbar.
         print(f"🔧 TD_LAMBDA={td_lambda} (MOSAIC_TD_LAMBDA, Bestand 0.5).", flush=True)
-    states_l, policies_l, values_l, masks_l, moon_l = [], [], [], [], []
+    states_l, policies_l, values_l, masks_l = [], [], [], []
     polw_l = []  # Policy-Loss-Gewicht je Sample (1=Drafting, 0=Tiling/Start)
     points_l = []  # Aux-Ziel: Punktestand-Prognose (siehe VALUE_SCHEMA_VERSION oben)
     rounds_l = []  # Rundennummer je Sample (Task #15 B: rundenselektive Loss-Gewichtung)
@@ -436,10 +434,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                     t_policy[action_to_id(pe["action"])] += pe["prob"]
                 s = t_policy.sum()
                 if s > 0: t_policy /= s
-                if POLICY_TARGET_SHARPEN_EXPONENT != 1.0:
-                    t_policy = np.power(t_policy, POLICY_TARGET_SHARPEN_EXPONENT, dtype=np.float32)
-                    s2 = t_policy.sum()
-                    if s2 > 0: t_policy /= s2
                 policies_l.append(t_policy)
 
                 mask = np.zeros(NUM_ACTIONS, dtype=np.float32)
@@ -463,17 +457,14 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                 # fuer jeden Record, Ziel und Maske unveraendert.
                 # S2 (par.4i): `chooser == "s2"` liefert unter demselben Knopf die
                 # volle completed-Q-Verteilung ueber die Zell-IDs
-                # (`tiling_cell_policy_distribution`); geschaerft wie jedes andere
-                # Policy-Ziel oben (POLICY_TARGET_SHARPEN_EXPONENT, beim One-hot
-                # wirkungslos).
+                # (`tiling_cell_policy_distribution`), unveraendert uebernommen
+                # wie jedes Policy-Ziel oben.
                 _cell_target = tiling_cell_policy_distribution(step) if tiling_cell_policy else None
                 if _cell_target is not None:
                     _cell_probs, _cell_legal = _cell_target
                     t_policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
                     for _cid, _p in _cell_probs.items():
                         t_policy[_cid] = _p
-                    if POLICY_TARGET_SHARPEN_EXPONENT != 1.0:
-                        t_policy = np.power(t_policy, POLICY_TARGET_SHARPEN_EXPONENT, dtype=np.float32)
                     _cs = t_policy.sum()
                     if _cs > 0:
                         t_policy /= _cs
@@ -488,15 +479,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                     chip_stage_apply_root(_chip_tgt, policies_l[-1], mask)
                 _chip_hit = _chip_tgt is not None or (chip_policy and chip_policy_apply(step, policies_l[-1], mask))
                 masks_l.append(mask)
-
-                moon_target = np.full(5, -1.0, dtype=np.float32)
-                moon_order = step.get("moon_order_target", None)
-                if moon_order:
-                    for rank, color_name in enumerate(moon_order):
-                        c_idx = _CIDX.get(color_name, -1)
-                        if c_idx >= 0:
-                            moon_target[c_idx] = float(rank)
-                moon_l.append(moon_target)
 
                 # Policy-Loss nur für ECHTE Drafting-Schritte: Tiling/Start-
                 # Steps sind one-hot Solver-/Heuristik-Züge, die das Netz nie
@@ -647,7 +629,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
                 rounds_l.append(np.int8(step["state"].get("round", 0)))
                 if _chip_tgt is not None:  # S3: Teilschritt-Zeilen, kopieren die Wurzel-Zeile (par.4i-h-7)
                     chip_stage_append_rows(_chip_tgt, dict(
-                        states=states_l, policies=policies_l, masks=masks_l, polw=polw_l, moon=moon_l,
+                        states=states_l, policies=policies_l, masks=masks_l, polw=polw_l,
                         values=values_l, points=points_l, rounds=rounds_l, planes=planes_l,
                         opp_points=opp_points_l, opp_points_mask=opp_points_mask_l,
                         root_q=root_q_l, root_q_mask=root_q_mask_l, value_wdl=value_wdl_l,
@@ -692,7 +674,6 @@ def build_record_arrays(files, *, encoder, value_target_variant,
     policies_np  = np.array(policies_l,  dtype=_f);         del policies_l
     values_np    = np.array(values_l,    dtype=np.float32); del values_l
     masks_np     = np.array(masks_l,     dtype=np.uint8);   del masks_l
-    moon_np      = np.array(moon_l,      dtype=np.float32); del moon_l
     polw_np      = np.array(polw_l,      dtype=np.float32); del polw_l
     points_np    = np.array(points_l,    dtype=np.float32); del points_l
     rounds_np    = np.array(rounds_l,    dtype=np.int8);    del rounds_l
@@ -720,7 +701,7 @@ def build_record_arrays(files, *, encoder, value_target_variant,
 
     arrays = {
         "states": states_np, "policies": policies_np, "values": values_np,
-        "masks": masks_np, "moon_order_targets": moon_np, "policy_weights": polw_np,
+        "masks": masks_np, "policy_weights": polw_np,
         "points_forecast": points_np, "rounds": rounds_np,
         "root_q": root_q_np, "root_q_mask": root_q_mask_np,
         "opp_points_forecast": opp_points_np, "opp_points_mask": opp_points_mask_np,

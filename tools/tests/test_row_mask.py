@@ -30,7 +30,6 @@ class FakeDataset:
         self.targets_v = torch.rand(N, 1, generator=g)
         self.policy_weights = torch.tensor([1.0, 1, 0, 1, 1, 1, 0, 1])
         self.value_weights = torch.tensor([1.0, 1, 1, 0, 1, 1, 1, 1]) if value_weights else None
-        self.moon_order_targets = torch.zeros(N, 5)
 
     def __len__(self):
         return N

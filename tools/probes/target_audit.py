@@ -106,9 +106,9 @@ def class_of(basename: str) -> str:
     return m.group("cls") if m else "unknown"
 
 
-def policy_target(entries, action_to_id, num_actions: int, sharpen: float):
+def policy_target(entries, action_to_id, num_actions: int):
     """Nachbildung von corpus_dataset.py:1951-1960: Masse je Aktions-ID addieren, auf Summe 1
-    normieren (nur bei Summe > 0), dann p^sharpen und erneut normieren. Rueckgabe (np.ndarray float32,
+    normieren (nur bei Summe > 0). Caches vor 2026-12-30 enthalten noch das quadrierte Ziel. Rueckgabe (np.ndarray float32,
     Rohsumme der `prob`-Felder)."""
     import numpy as np
     t = np.zeros(num_actions, dtype=np.float32)
@@ -119,11 +119,6 @@ def policy_target(entries, action_to_id, num_actions: int, sharpen: float):
     s = t.sum()
     if s > 0:
         t /= s
-    if sharpen != 1.0:
-        t = np.power(t, sharpen, dtype=np.float32)
-        s2 = t.sum()
-        if s2 > 0:
-            t /= s2
     return t, raw
 
 
@@ -424,7 +419,7 @@ def main() -> int:
     import mosaic_rust as mr
     from corpus_io import load_records
     import neural_net as nn_mod
-    from neural_net import action_to_id, POLICY_TARGET_SHARPEN_EXPONENT
+    from neural_net import action_to_id
     from config import NUM_ACTIONS
     import corpus_dataset as cd
     from margin_booked_features import pending_settlement_deductions, margin_booked_values
@@ -459,8 +454,7 @@ def main() -> int:
 
     print(f"Fenster {args.file_list}: {len(files)} Dateien; Stichprobe {args.n_games} Partien, "
           f"je Datei hoechstens {args.games_per_file}, Seed {args.seed}", flush=True)
-    print(f"Trainings-Env: {train_env}; ignore_ptv={ignore_ptv}, Buchung im Training={booked_in_training}, "
-          f"Schaerfung={POLICY_TARGET_SHARPEN_EXPONENT}", flush=True)
+    print(f"Trainings-Env: {train_env}; ignore_ptv={ignore_ptv}, Buchung im Training={booked_in_training}", flush=True)
 
     def sample_progress(n, b):
         print(f"  Stichprobe {n}/{args.n_games} (zuletzt {b})", flush=True)
@@ -659,7 +653,7 @@ def main() -> int:
                 dev.add("Z3.policy_prob_invalid", "policy.prob", b, gid, i, "endlich, >= 0",
                         [pe.get("prob") for pe in entries], step)
                 continue
-            t, raw = policy_target(entries, action_to_id, NUM_ACTIONS, POLICY_TARGET_SHARPEN_EXPONENT)
+            t, raw = policy_target(entries, action_to_id, NUM_ACTIONS)
             t_raw, _ = policy_target(entries, action_to_id, NUM_ACTIONS, 1.0)
             c["z3_records"] += 1
             if pol_w > 0:
@@ -719,7 +713,7 @@ def main() -> int:
     cache_report = None
     if args.cache_file:
         cache_report = compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, NUM_ACTIONS,
-                                     POLICY_TARGET_SHARPEN_EXPONENT, ignore_ptv, m_now_with,
+                                     ignore_ptv, m_now_with,
                                      booked_in_training)
 
     # ---- Kennzahlen -------------------------------------------------------------------------------------
@@ -768,7 +762,7 @@ def main() -> int:
                        "partien": sample_meta},
         "umgebung": {"train_recipe": None if args.no_train_env else args.train_recipe, "env": train_env,
                      "ignore_policy_target_valid": ignore_ptv, "buchung_im_training": booked_in_training,
-                     "policy_target_sharpen": POLICY_TARGET_SHARPEN_EXPONENT, "num_actions": NUM_ACTIONS},
+                     "num_actions": NUM_ACTIONS},
         "toleranzen": {"policy_summe": POLICY_SUM_TOL, "illegale_masse": ILLEGAL_MASS_TOL,
                        "cache_policy_abs": CACHE_POLICY_TOL},
         "z1": {
@@ -816,7 +810,7 @@ def main() -> int:
     return 0
 
 
-def compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, num_actions, sharpen,
+def compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, num_actions,
                   ignore_ptv, m_now_with, booked_in_training) -> dict:
     """Vergleicht die Stichproben-Records mit den Zeilen eines gebauten Caches. Zeilenfolge: die Dateien von
     `--cache-order-list` hintereinander, je Datei alle Records in Dateireihenfolge (corpus_dataset.py:1597-1640,
@@ -878,7 +872,7 @@ def compare_cache(args, sample, data_dir, load_fn, dev, np, cd, action_to_id, nu
                     if float(mnow[j]) != want:
                         dev.add("C.margin_now", "margin_now", b, gid, j, want, float(mnow[j]), step)
                 if pol is not None and step.get("policy"):
-                    t, _ = policy_target(step["policy"], action_to_id, num_actions, sharpen)
+                    t, _ = policy_target(step["policy"], action_to_id, num_actions)
                     diff = float(np.abs(pol[j].astype(np.float32) - t).max())
                     if diff > CACHE_POLICY_TOL:
                         dev.add("C.policies", "policies (max abs)", b, gid, j, 0.0, diff, step)

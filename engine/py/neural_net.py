@@ -809,17 +809,6 @@ MARGIN_ROUND_BLOCK_MODES = ("none", "leaf", "feed")
 #                `tools/offline_diagnosis.py::load_val_samples`.
 VALUE_TARGET_VARIANTS = ("default", "nortv", "nortv_r1")
 
-# Policy-Ziel-Schärfung (Experiment, 2026-07-19): die rohen MCTS-Visit-Anteile
-# (`step["policy"]`s `prob`-Werte, Heuristik-Selfplay) sind selbst oft recht
-# flach (Stone-only-Diagnose: Ø Max-Prob nur 0.503, 41.7% "sehr flach") --
-# das gemessene Policy-Top-1 des trainierten Netzes (61.8%) liegt nah an
-# dieser Ziel-eigenen Unschärfe, nicht klar darunter (siehe
-# project_v8d_value_head_root_cause-Memory). Exponent >1 schärft die
-# Ziel-Verteilung vor dem Training nach (p → p^k, renormiert), OHNE neues
-# Self-Play zu brauchen -- reiner Trainings-Loss-Hebel auf dem bestehenden
-# Korpus. 1.0 = unveraendert (bisheriges Verhalten).
-POLICY_TARGET_SHARPEN_EXPONENT = 2.0
-
 
 # ENTPACK-STRATEGIE (Micro-Benchmark 2026-08-07, synthetisch, Batch=256,
 # 200 Batches, 1 Thread -- echte Trainings-/Self-Play-Prozesse liefen

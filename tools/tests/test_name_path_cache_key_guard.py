@@ -49,8 +49,6 @@ def _write_cache(path, *, window_key=None, stamped_key=None, rows=3):
         hf.create_dataset("policies", data=np.zeros((rows, 4), dtype=np.float32))
         hf.create_dataset("values", data=np.zeros(rows, dtype=np.float32))
         hf.create_dataset("masks", data=np.zeros((rows, 4), dtype=np.uint8))
-        hf.create_dataset("moon_order_targets",
-                          data=np.full((rows, 5), -1.0, dtype=np.float32))
         if window_key is not None:
             corpus_dataset.stamp_cache_key_attrs(hf, window_key)
         if stamped_key is not None:
@@ -76,6 +74,19 @@ class TestNamePathCacheKeyGuard(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_replaced_corpus_file_aborts(self):
+        """Gleicher Dateiname, anderer Inhalt: der Schluessel bleibt gleich, die Groesse verraet es."""
+        _write_cache(self.cache_path, window_key=self.wk)
+        corpus_dataset.verify_cache_file(self.cache_path, self.wk)
+        with open(self.wk.files[0], "wb") as f:
+            f.write(b"neu")
+        with self.assertRaises(SystemExit) as ctx:
+            corpus_dataset.verify_cache_file(self.cache_path, self.wk)
+        self.assertIn("anderer Groesse", str(ctx.exception))
+        with h5py.File(self.cache_path, "a") as hf:  # Bestand ohne das Attribut laedt weiter
+            del hf.attrs[corpus_dataset.FILE_SIZES_ATTR]
+        corpus_dataset.verify_cache_file(self.cache_path, self.wk)
 
     def test_foreign_key_under_correct_name_aborts(self):
         """Der Kern: die Datei liegt unter dem RICHTIGEN Namen, traegt aber

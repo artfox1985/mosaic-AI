@@ -44,7 +44,7 @@ DATA_KNOBS = {
     "VALUE_SCHEMA_VERSION": "Aufbau der Wertziele",
     "TD_LAMBDA": "Bootstrap-Blend wird VOR dem Caching eingerechnet",
     "value_target_variant": "rtv/nortv-Override wird VOR dem Caching eingerechnet",
-    "POLICY_TARGET_SHARPEN_EXPONENT": "Form des Policy-Ziels",
+    "policy_raw_v1": "Policy-Ziel nicht mehr quadriert (seit 2026-12-30)",
     "_special_planes_off_key": "Ablation der Spezialfeld-Kanaele 77/78 (v29-b02)",
     "policy_carrier_set": "welche Dateien Policy tragen -- anderer Traegersatz, andere Ziele",
     "LEGACY_STRETCHED_PREFIXES": "entstauchte gegen native Bootstrap-Ziele",

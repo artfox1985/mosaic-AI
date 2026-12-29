@@ -17,7 +17,7 @@ use super::*;
 /// gesetzt, wird je ECHTEM Drafting-Entscheid (`actions.len() > 1`, exakt
 /// dieselbe Bedingung wie die bestehende Ein-Aktion-Kurzschluss-Zeile) EIN
 /// Münzwurf aus `rng` gezogen (also aus dem PARTIE-EIGENEN, per Spiel-Seed
-/// deterministischen RNG-Strom -- gleiches Muster wie `moon_order_target`/
+/// deterministischen RNG-Strom -- gleiches Muster wie
 /// `weighted_index` weiter unten, keine separate/neue Zufallsquelle): mit
 /// Wahrscheinlichkeit `p` eine Voll-Suche (`base_sims`, Policy-Ziel wie
 /// bisher verlaesslich), sonst eine guenstige Suche (`pcr_cheap_sims`,

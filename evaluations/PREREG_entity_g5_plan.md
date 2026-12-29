@@ -107,7 +107,7 @@ rund 1 bis 1,2 h.
 | Sims-Vorschau am Erzeuger | GELAUFEN 2026-12-28 (par.8): die Simulationszahl bleibt |
 | Rueckblick, was g4 von der Suche aufgenommen hat | GELAUFEN 2026-12-28 (par.8): 14,3 und 12,2 Prozent |
 | Probe-Chunks | Hauptmaschine bestanden (par.8), zweite Maschine offen |
-| Trainingsrezept | nicht gebaut; Vorlage Klasse b20 in `models/entity_g4_train_late.recipe.json`, neu sind Fenster, Cache, Val-Pool, `val_frac`, Linien-Teile und Startnetze, fuer g5-b02 `entity_layers` 4 |
+| Trainingsrezept | nicht gebaut; Vorlage Klasse b20 in `models/entity_g4_train_late.recipe.json`, neu sind Fenster, Cache, Val-Pool, `val_frac`, Linien-Teile und Startnetze, fuer g5-b02 `entity_layers` 4; seit 2026-12-30 lernt JEDES neue Training auf der unveraenderten Suchverteilung statt auf ihrem Quadrat: Policy-Verlust nicht mit g4 vergleichbar, Datei-Bloecke entstehen neu |
 | Netz-Audit | nach Fenster und Cache; `tools/probes/input_block_ablation.py` (Wirkungs-Inventur) ist mit Commit `b7c16ac9` entfernt und muesste aus der Historie zurueck |
 | Vielfalt-Waechter | nach der Korpus-Abnahme; Vergleichsbasis `corpus_diversity_watch_baseline.json` liegt |
 

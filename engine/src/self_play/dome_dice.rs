@@ -582,7 +582,6 @@ fn dice_place_record(state: &GameState, targets: &DiceSearchTargets) -> Map<Stri
     m.insert(STATE_EXACT_FIELDS_KEY.into(), state_exact_fields_json(state));
     m.insert("policy".into(), Value::Array(policy.clone()));
     m.insert("valid_actions".into(), Value::Array(actions.iter().map(|a| action_to_env_dict(state, a)).collect()));
-    m.insert("moon_order_target".into(), Value::Null);
     m.insert("player".into(), json!(state.current_player));
     if let Some(rq) = root_q {
         m.insert("root_q".into(), json!(rq));
