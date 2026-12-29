@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: nichts gebaut. Kartentest mit g4-b20s2: 40.000 Stellungen je Sekunde bei Buendel 128, 67.000 bei 256, 83.000 bei 512 (par.2), der Prozessor schafft rund 26.000 (par.3); Obergrenze grob das Doppelte (HERLEITUNG). Bauform par.4, Regel par.5. -->
-<!-- OFFEN: Prototyp bauen samt Download der ONNX-Runtime fuer CUDA, Nutzer-Freigabe; Entscheid ueber groesseres Netz erst nach dem Prototyp (par.6) -->
+<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut und gemessen: 512 Partien, 2,47 gegen 3,14 s je Partie, 1,27-fach, also zwischen den Grenzen von par.5 (Nutzer entscheidet). Rechnet gleich, Kennzahlen unauffaellig; stabil erst mit getrennten Speicherbereichen je Faden (par.7). -->
+<!-- OFFEN: Ausbau fuer die Erzeugung, wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); lange Chunks messen; Laufzeit-DLLs mitliefern; Entscheid ueber groesseres Netz (par.6) -->
 # Vorregistrierung: Self-Play mit Grafikkarte und Sammler
 
 **Angelegt 2026-12-29, VOR jedem Bau.** Nutzer 2026-12-29: *"wir machen beides. ein agent holt den cuda code zurück"*, *"jedes prozent zählt"*, *"ein umstellen der
@@ -64,3 +64,50 @@ die bleiben auf dem Prozessor. Neben einem Training steht die Karte nicht frei z
 - **Taugt sie nicht:** schlankeres Netz fuer den Prozessor. 97 Prozent der 2,54 Mio Gewichte liegen hinter dem Token-Teil. Token vor der Fusion von 48 auf 16
   verdichten: rund 23 Prozent weniger Gewichte, rund 1,07-fach; Breite 256 statt 512: rund 55 Prozent weniger, rund 1,17-fach (HERLEITUNG). Gegenbeleg fuer die
   halbe Breite: `PREREG_entity_capacity_probe.md` par.2, an einem nicht schmal trainierten Netz.
+
+## par.7 Ergebnis (2026-12-30, Netz g4-b20s1, g5-Form, RTX 3060, Ryzen 5 3600X)
+
+**Abweichungen von par.4:** die Weiche sitzt in `Net::native_rows` (alle `Net::eval*`-Wege eines Entity-Netzes); ein zweiter Faden verteilt die Antworten; je
+Buendelgroesse gibt es eine Sitzung mit CUDA-Aufzeichnung, weil rund 300 einzeln angestossene Schritte rund 3 ms je Buendel kosteten (Buendel 128: 4,41 auf 2,19 ms).
+Der Chunk war 512 bei 256 gleichzeitigen Partien, also das Zweifache statt des Vierfachen.
+
+| Schritt aus par.5 | Befund |
+| --- | --- |
+| 1 Rechnet gleich | bestanden: groesste Abweichung 2,14e-4 an 625 echten Zeilen (erlaubt 1e-3) |
+| 2 Aus bleibt gleich | bestanden: 10.252 Records aus 50 Partien gleich zum Bestand, in allen verglichenen Laeufen, auch mit getrennten Speicherbereichen |
+| 3 Tempo | 512 von 512 Partien fertig, **2,47 s je Partie** (1.264 s); Prozessor direkt danach, exklusiv, 50 Partien, 10 Faeden: **3,14 s**. **1,27-fach** |
+| 4 Partien plausibel | bestanden: siehe unten; 50.306 gegen 50.471 Netzaufrufe je Partie |
+
+Der Vergleich mit 128 gleichzeitigen Partien liegt nur aus frueheren, eingebrochenen oder gebremsten Laeufen vor und fehlt damit fuer Schritt 3.
+
+**Streuung des Prozessors:** dieselben 50 Partien brauchten am selben Abend 3,16 / 4,31 / 6,05 / 4,19 s (Bestand) und 3,80 / 3,14 s (getrennte Bereiche). Ein Teil
+lief neben fremder Last; der 6,05-Lauf ist nicht erklaert (Protokoll zeigt keine fremde Last). Verglichen wird mit dem schnellsten Wert, das ist die vorsichtige
+Lesart; gegen 4,19 s waere es das 1,70-Fache.
+
+**Auslauf:** im Dauerbetrieb rechnet die Karte rund 47.000 Zeilen je Sekunde, der Prozessor rund 31.000 (98.500 Zeilen je Partie durch 3,14 s). In den letzten rund
+200 s laufen immer weniger Partien. HERLEITUNG, nicht gemessen: bei 2.048 Partien je Chunk rund 2,2 s je Partie, also rund 1,4-fach. Dagegen steht der Speicher:
+512 Partien geben 2,0 GB Records, der Prozess belegte in einem frueheren Lauf 17 GB.
+
+**Kennzahlen** (Prozessor n = 50, Karte n = 512 Partien; Mittel je Seite, Endstand der Partie):
+
+| Groesse | Prozessor | Karte | z |
+| --- | --- | --- | --- |
+| Punkte | 68,79 | 68,21 | -0,30 |
+| Abstand zum Gegner | 15,70 | 14,89 | -0,47 |
+| belegte Brettfelder | 18,63 | 18,64 | +0,07 |
+| lange Reihen fertig | 2,95 | 2,93 | -0,27 |
+| volle Spalten / hoechste Spalte | 1,18 / 5,74 | 1,17 / 5,76 | -0,17 / +0,30 |
+| Strafpunkte | 6,51 | 6,32 | -0,44 |
+
+Punkte je Wertungsplatte 0 bis 7: Prozessor 0,88 / 10,50 / 0,71 / 6,08 / 10,05 / 9,91 / -8,47 / 0,26, Karte 0,70 / 9,93 / 0,41 / 6,36 / 10,12 / 9,11 / -8,55 / 0,17.
+Mit n = 50 auf der Prozessorseite sind nur grobe Abweichungen auszuschliessen.
+
+**Drei Fehler auf dem Weg dorthin:**
+
+1. **Einbruch auf ein Siebtel nach einigen Minuten** (zwei Laeufe, 256 gleichzeitig: 247 Partien in den 45-Minuten-Alarm). Alle Partien lebten, aber weder Karte
+   noch Prozessor waren ausgelastet. Mit eigenem Windows-Heap je Faden statt des gemeinsamen Prozess-Heaps verschwand der Einbruch (ein Lauf, 21 min, Buendel
+   durchgehend 230 bis 255 Zeilen). Der Mechanismus dahinter, eine Sperre fuer groessere Bloecke, ist HERLEITUNG.
+2. **Offene Schlange zwischen Rechnen und Verteilen** liess Antworten auflaufen; jetzt ohne Puffer, und jede Partie gibt ihre Eingaben selbst frei.
+3. **Absturz beim Entladen des Netzes**: die Speicherverwalter der Karte wurden vor ihren Puffern freigegeben. Behoben, dreimal Laden und Entladen in einem Prozess.
+
+Artefakt: `evaluations/artifacts/gpu_selfplay_collector_20261230_summary.json`.

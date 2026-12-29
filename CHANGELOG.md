@@ -18,7 +18,7 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
   rejected, and the log of a running game stays redacted until the engine says the game is over.
 - Server: every request that changes a game waits for the previous one, so a game can no longer be rated twice; coach
   feedback switched on during a game now counts as help and leaves that game unrated.
-- Faster native network inference: two positions share one pass over the weights; results are bit-identical.
+- Faster native network inference: two positions share one pass over the weights; results are bit-identical (`2394f94a`).
 
 ## v2.0-alpha-g4 (2026-12-28) -- champion `g4-b20s2` ("Sumsi"), engine 2.0.0
 
