@@ -7,7 +7,8 @@
 # Abbruch bei: MOSAIC_*-Variablen in der Shell, belegter Maschine, vorhandenen Dateien einer Klasse (nicht neu starten,
 # sondern fortsetzen), fehlenden Eingaengen, weniger als 100 GB frei. Ohne Pipe, ohne Umleitung.
 # Statusdatei logs/g5_generation_<Name>.status ("laeuft <Klasse> seit", "fertig", "FEHLER"); Laufzeit im Lauf-Manifest.
-# Fortsetzen: -ResumeGames <Rest> -ResumeSeed <Basis + fertige Chunks> gelten fuer die ERSTE genannte Klasse.
+# Fortsetzen: -ResumeGames <Rest> -ResumeSeed <naechster freier Seed> gelten fuer die ERSTE genannte Klasse. Den Seed nennt
+# python selfplay_seed_log.py <version> --data-dir <Ordner>; NICHT aus der Zahl fertiger Chunks rechnen (Retry verschiebt ihn).
 # -Threads / -Chunk: Maschinenanpassung (docs/additional_machine.md Abschnitt 0a), 0 = Rezeptwert.
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s1-policy,s1-dice" -Name main [-DryRun]
 param(
@@ -35,8 +36,13 @@ foreach ($k in $order) {
     $c = $recipe.classes.$k
     if (-not $c) { $problems += "Klasse $k fehlt im Rezept"; continue }
     foreach ($f in @($c.model, $c.spec)) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
-    if ($ResumeSeed -gt 0 -and $k -eq $order[0]) { continue }
     $dir = if ($c.env -and $c.env.MOSAIC_DATA_DIR) { $c.env.MOSAIC_DATA_DIR } else { "data" }
+    if ($ResumeSeed -gt 0 -and $k -eq $order[0]) {
+        $free = & python selfplay_seed_log.py $c.version --data-dir $dir
+        if ($LASTEXITCODE -ne 0) { $problems += "Klasse ${k}: kein Seed-Protokoll in $dir, Fortsetzen nicht pruefbar" }
+        elseif ([int]$free -ne $ResumeSeed) { $problems += "Klasse ${k}: -ResumeSeed $ResumeSeed, naechster freier Seed ist $free" }
+        continue
+    }
     $have = @(Get-ChildItem $dir -Filter "selfplay_$($c.version)_*.pkl" -ErrorAction SilentlyContinue)
     if ($have.Count -gt 0) { $problems += "Klasse $k hat schon $($have.Count) Dateien in $dir (fortsetzen statt neu starten)" }
 }

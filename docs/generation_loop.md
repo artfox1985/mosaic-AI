@@ -285,16 +285,23 @@ Die Regel "fertige Dateien nie loeschen, nur den Rest nachziehen" (samt Ausnahme
 bei geaenderter Suche) steht in `working_rules.md`, Abschnitt "Training und
 Korpus"; hier das Verfahren.
 
-Der Seed eines Chunks ist `base_seed + chunk_idx` (`self_play.py:374`, in dieser
-Sitzung gelesen); der Rust-Worker sieht nur diesen Seed. Ein neuer Lauf mit
-`--games <Gesamt minus fertige Partien> --seed <base_seed + Zahl fertiger Chunks>`
-und sonst identischen Argumenten erzeugt die fehlenden Chunks Feld fuer Feld
-identisch (belegt 2026-09-04 an zwei Partien des toten Chunks 5 gegen Chunk 0 des
-Tail-Laufs, `evaluations/night_run_20260902.md`; Beleg dort nicht neu gelesen).
-Voraussetzungen: `--chunk` == `--per-file` (Datei = Chunk), Suche und Wheel
-unveraendert, und der Abbruch lag NICHT hinter einem Retry: ein Retry erhoeht
-`chunk_idx` und verschiebt den Seed (`self_play.py:418`, `:439`); ob das
-Verfahren dann noch gilt, ist ungeprueft.
+Der Seed eines Chunks ist `base_seed + chunk_idx`; der Rust-Worker sieht nur diesen Seed. `chunk_idx` zaehlt
+VERSUCHE: nach einem haengenden Chunk laufen alle folgenden mit verschobenem Seed. "Basis + Zahl fertiger Chunks"
+trifft dann einen schon gespielten Seed und erzeugt dieselben Partien noch einmal.
+
+Darum schreibt `self_play.py` je Klasse `seedlog_<version>.jsonl` in den Datenordner (`selfplay_seed_log.py`): ein
+Eintrag je Chunk, dessen Partien in den Korpus gehen. Den Seed zum Fortsetzen nennt
+
+```
+python selfplay_seed_log.py <version> --data-dir data
+```
+
+und der Rest laeuft mit `--games <Gesamt minus fertige Partien> --seed <dieser Wert>` und sonst identischen
+Argumenten. Ein `--seed`, ab dem schon gespielte Chunks liegen, bricht vor der ersten Partie ab. Ohne Retry vor dem
+Abbruch sind es dieselben Chunks wie im ungestoerten Lauf, Feld fuer Feld identisch (belegt 2026-09-04 an zwei Partien
+des toten Chunks 5 gegen Chunk 0 des Tail-Laufs, `evaluations/night_run_20260902.md`; Beleg nicht neu gelesen);
+Voraussetzung: Suche und Wheel unveraendert. Klassen, die vor dem 2026-12-29 erzeugt wurden, haben kein Protokoll:
+dort prueft nichts, die Retry-Meldungen stehen nur in der Ausgabe des Laufs.
 
 Handgriff: fertige Dateien am g-Suffix zaehlen (nicht aus der Rate hochrechnen);
 Reste `.progress_*_cN.jsonl` und `.heartbeat_*_cN.json` des toten Chunks liegen

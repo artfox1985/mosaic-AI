@@ -61,7 +61,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_g
 Im Terminal starten, nicht als Hintergrundaufgabe einer Claude-Sitzung. Der Trockenlauf muss ohne `WARNUNG` durchgehen. Stand: `logs\g5_generation_second.status`.
 
 **Abbruch:** nicht neu starten, sondern fortsetzen: angebrochene Klasse zuerst nennen, dahinter die noch offenen, dazu
-`-ResumeGames <Rest> -ResumeSeed <Basis-Seed + fertige Chunks>` (Chunk 50 = 5 Dateien; Basis-Seeds stehen im Rezept). Im Zweifel anhalten, melden.
+`-ResumeGames <Rest> -ResumeSeed <Seed>`. Den Seed nennt `python selfplay_seed_log.py <version> --data-dir data` (Protokoll `data/seedlog_<version>.jsonl`);
+nicht aus der Zahl der Dateien rechnen, die Kette bricht bei einem anderen Wert ab. Im Zweifel anhalten, melden.
 
 ## 4. Abgabe
 

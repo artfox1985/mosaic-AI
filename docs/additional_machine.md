@@ -73,8 +73,8 @@ Was dabei zu beachten ist:
   von ihr abhaengen. Das ist HERLEITUNG aus dem Code, nicht gemessen. Deshalb laeuft der Bitgleich-Vergleich VOR der
   Erzeugung mit der Thread-Zahl, mit der erzeugt werden soll (g4: `entity_g4_wheel_bitcheck.ps1 -Threads <n>`); seine
   Chunk-Groesse bleibt die der Referenz. GRUEN belegt dann Wheel, Maschine und Thread-Zahl zugleich.
-- **Fortsetzen nach Abbruch:** "Zahl der fertigen Chunks" in Chunks der tatsaechlich benutzten Groesse zaehlen
-  (fertige Dateien geteilt durch Chunk/`per_file`).
+- **Fortsetzen nach Abbruch:** den Seed nennt `python selfplay_seed_log.py <version> --data-dir <Ordner>` (`docs/generation_loop.md`,
+  "Abgebrochenes Self-Play exakt fortsetzen"); nicht aus der Zahl der Dateien rechnen.
 - **Not-Deckel je Chunk** skaliert mit (Chunk / Threads) Wellen (`_chunk_timeout_secs` in `selfplay_worker.py`); eine
   Maschine mit wenigen Kernen bekommt automatisch einen laengeren Deckel, Haenger meldet der Herzschlag.
 - Laufzeiten aus einer anders eingestellten Maschine sind nicht mit denen der Hauptmaschine vergleichbar; im Bericht
@@ -162,8 +162,8 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_tessa.recipe.json --cla
 - Die Ausgabe landet in `data/` als `selfplay_<version>_<zeit>_g<n>.pkl` plus ein Lauf-Manifest
   `data/manifest_<version>_*.json` (mit Laufzeit).
 - Der Rezept-Waechter muss beim Start gruen melden; sonst Abbruch und Meldung.
-- Bricht ein Lauf ab: nur den fehlenden Rest nachziehen, mit `--games <Rest>` und `--seed <Basis + Zahl der
-  fertigen Chunks>` (Chunk-Seed = Basis + Chunk-Index, 10 Partien je Chunk). Nie einen Lauf mit demselben
+- Bricht ein Lauf ab: nur den fehlenden Rest nachziehen, mit `--games <Rest>` und dem Seed aus
+  `python selfplay_seed_log.py <version> --data-dir <Ordner>`. Nie einen Lauf mit demselben
   Seed doppelt erzeugen.
 - Waehrend der Erzeugung keine andere Rechenlast auf der Maschine (CLAUDE.md, "Messungen laufen EXKLUSIV").
 
@@ -267,8 +267,8 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json 
 python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json --class value-excursion
 ```
 
-Abbruch: nur den Rest nachziehen, `--games <Rest>` und `--seed <Basis + Zahl der fertigen Chunks>` (chunk 50, also je
-Chunk 50 Partien). Ruecktransport wie Teil 1, Abschnitt 4 (Hashliste auf der zweiten Maschine, Abholen und
+Abbruch: nur den Rest nachziehen, `--games <Rest>` und dem Seed aus
+`python selfplay_seed_log.py <version> --data-dir <Ordner>`. Ruecktransport wie Teil 1, Abschnitt 4 (Hashliste auf der zweiten Maschine, Abholen und
 Vergleich auf der Hauptmaschine), mit diesen Mustern:
 
 ```

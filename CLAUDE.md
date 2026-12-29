@@ -403,6 +403,21 @@ SICHTBAR sein.** Wer einen Lauf über mehr als ein paar Minuten baut, gibt ihm
 einen Fortschrittszähler mit `flush=True`; eine Sonde, die nur am Ende druckt,
 ist auch bei sauberem Start blind.
 
+## Self-Play fortsetzen: nächster freier Seed aus dem Protokoll (Nutzer-Anweisung 2026-12-29)
+
+**Nie "Basis + fertige Chunks" rechnen.** Der Seed zählt VERSUCHE, nicht fertige Chunks. Nach einem Retry
+und einem späteren Abbruch liefen sonst schon benutzte Seeds noch einmal, und dieselben Partien lägen
+doppelt im Korpus. Das fällt später kaum auf.
+
+- **Handgriff:** den nächsten freien Seed je Klasse (`<version>`) aus dem Seed-Protokoll nehmen:
+  `python selfplay_seed_log.py <version> --data-dir data`. Einen kleineren oder schon benutzten Seed lehnt
+  `self_play.py` bei ausdrücklichem `--seed` ab; das nicht umgehen.
+- **Kein Protokoll vorhanden** (Lauf vor 2026-12-29, andere Maschine): nicht raten, sondern die benutzten
+  Seeds aus dem Lauf-Log belegen. Das Protokoll `seedlog_<version>.jsonl` wandert mit den Korpusdateien mit.
+- **Neue Erzeugungswege** (Kette, Skript, zweite Maschine) schreiben jeden Versuch VOR dem Speichern ins Protokoll.
+
+Ablauf: `docs/generation_loop.md`.
+
 ## Laufzeiten messen, nicht schätzen (Nutzer-Anweisung 2026-08-25)
 
 **Jeder Messlauf schreibt seine Dauer in sein eigenes Artefakt.** Geschätzte

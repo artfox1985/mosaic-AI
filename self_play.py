@@ -87,6 +87,7 @@ if __name__ == "__main__":
 
 from config import DATA_DIR, MODELS_DIR, BASE_DIR
 from selfplay_manifest import _write_run_manifest, _append_laufzeit
+from selfplay_seed_log import record_seed, seed_error, seed_log_path
 from corpus_io import dump_records, load_records
 from selfplay_knobs import (SelfPlayKnobs, _resolve_model_path,  # noqa: F401 (Re-Export)
                             resolve_cli_knobs, resolve_knobs, start_banner)
@@ -222,6 +223,10 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     run_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     prefix = f"{version_name}{('_' + tag) if tag else ''}_{run_timestamp}"
     base_seed = seed if seed is not None else _random.randint(0, 2**31 - 1)
+    seed_log = seed_log_path(DATA_DIR, f"{version_name}{('_' + tag) if tag else ''}")
+    # Nur ein ausdruecklicher Seed kann eine Wiederholung sein; ohne --seed ist er zufaellig.
+    if seed is not None and (_seed_problem := seed_error(seed_log, seed)):
+        raise SystemExit(f"❌ {_seed_problem}")
     chunk = max(1, chunk)
     per_file = max(1, per_file)
 
@@ -386,6 +391,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             t_chunk = time.time()  # nur Anzeige: Dauer dieses Chunk-Versuchs
             # Seeding: pos_offset=done haelt die Stellungs-Zuordnung global.
             raw, progress_path, heartbeat_path = make_chunk(n, chunk_idx, pos_offset=done)
+            chunk_seed = base_seed + chunk_idx
             chunk_idx += 1  # Seed für den nächsten Versuch (auch bei Retry) ändert sich immer.
             if raw is None:
                 # Chunk gehängt/getötet -- Task #71: statt den GESAMTEN Chunk zu
@@ -398,6 +404,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                 if recovered:
                     print(f"  ♻️  {len(recovered)} Trajektorien aus dem unterbrochenen Chunk "
                           f"({n} angeforderte Partien) gerettet -- fordere nur den Rest neu an.")
+                    record_seed(seed_log, chunk_seed, len(recovered))
                     _absorb_games(recovered)
                     consecutive_failures = 0  # echter Fortschritt zählt nicht als Fehlschlag
                     continue
@@ -430,7 +437,9 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             steps = [s for s in steps if "leaf_sample_records" not in s]
 
             # Chunk in Spiele aufteilen und je `per_file` Spiele eine .pkl schreiben.
-            _absorb_games(_group_by_game(steps))
+            _games = _group_by_game(steps)
+            record_seed(seed_log, chunk_seed, len(_games))
+            _absorb_games(_games)
             if leaf_records:
                 _flush_leaf_samples(leaf_records, version_name, tag, done)
 
