@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: Vorpruefung: das Netz hat die Gleichheit nicht gelernt, beim Umnummerieren wechselt in 32 Prozent der Stellungen der beste Zug (par.4a). Trainingsarm auf dem g4-Fenster vom Nutzer freigegeben (par.5a). -->
-<!-- OFFEN: Training g4-b24s1 und s2 (par.5a); Arena gegen g4-b20 -->
+<!-- OFFEN: Training g4-b24s2 (par.5a); Arena t185 und Verdikt ueber 80 Bloecke -->
 
 # Vorregistrierung: die vier kleinen Fabriken im Training vertauschen
 
@@ -83,13 +83,32 @@ Urspruenglich gegen g5-b01 geplant. Nutzer 2026-12-30: Training jetzt, auf dem v
 - **Korpusdateien:** 3.827 der 6.167 Partiedateien aus dem Tagesstand `9a916abc` zurueckgeholt; Kette und Blockstufen verlangen sie, auch wenn der Cache liegt.
 - **Vergleich:** Arena gegen g4-b20 je Seed (`tools/chains/entity_g4_cell_arena.ps1 -Cell b24`), 200 Paare je Seed, Block 5, feste Laenge, @400, Form des Champions, Tags t184 / t185,
   Seeds 20261528 / 20261529. Es entscheidet die Margin je Partie, gepoolt ueber 80 Bloecke.
-- **Leseregel:** z >= 3 wird Grundform, 2 <= z < 3 knapp und Nutzer-Entscheid, z < 2 bleibt ohne Vertauschen und der Knopf wird samt `MOSAIC_POLICY_TARGET_SQUARED` ausgebaut.
+- **Leseregel:** z >= 3 wird Grundform, 2 <= z < 3 knapp und Nutzer-Entscheid, z < 2 bleibt ohne Vertauschen und der Knopf wird samt `MOSAIC_POLICY_TARGET_SQUARED` ausgebaut
+  (letzteres erst nach g4-b25, falls der Nutzer diesen Arm freigibt: `PREREG_shared_factory_weights.md` par.5).
 - **Nebenbei berichtet, ohne Entscheidungsgewicht:** Val-Verluste gegen g4-b20 (gleicher Val-Cache, direkt vergleichbar), par.4 am neuen Netz, die sechs Standard-Kennzahlen.
 - **Kosten:** g4-b20 brauchte 14.857 / 13.203 s je Seed (GEBREMST), dazu zwei Arenen zu rund 1 bis 1,2 h.
 - **Erwartung (Annahme):** kleiner Gewinn, weil das Fenster gross ist und viele Nummerierungen ohnehin vorkommen. Ein Verlust waere moeglich, wenn 4 Epochen fuer die zusaetzliche Vielfalt
   nicht reichen.
 
+### par.5b Erste Haelfte: Arena t184, Seed 1 (2026-12-30), noch kein Verdikt
+
+g4-b24s1 gegen g4-b20s1, 200 Paare, 400 Partien, 40 Bloecke, @400. Artefakte `evaluations/artifacts/g4_b24_t184_p2_*`. Die Leseregel greift erst mit t185.
+
+| Groesse, je Seite und Partie | mit Vertauschen | ohne | Unterschied (Block-z) |
+| --- | --- | --- | --- |
+| Siege | 200 | 200 | 0 |
+| Margin, Punkte | +0,56 | -0,56 | +0,56 je Partie (0,7) |
+| Eigene Punkte | 71,50 | 70,94 | +0,56 (0,7) |
+| Volle Spalten | 1,363 | 1,338 | +0,025 |
+| Spalten mit mindestens 4 | 2,34 | 2,41 | -0,07 |
+| Lange Reihen | 3,06 | 3,06 | 0 |
+| Strafleiste, Punkte | 8,07 | 8,15 | -0,08 (-0,2) |
+| Endwertung (Platten), Punkte | 11,07 | 11,28 | -0,21 (-0,7) |
+
+Je Wertungsplatte kein Unterschied ueber |z| 1,5 (groesster: Eckplatten -0,30, z -1,5).
+
 ## par.6 Verworfene Wege
 
-- **Gleichheit fest ins Netz bauen** (gemeinsame Gewichte je Fabrik): sauberer, aber neue Netzform, kein Warmstart, Rechenkern der Engine muesste mit. Erst sinnvoll, wenn par.5 traegt.
+- **Gleichheit fest ins Netz bauen** (gemeinsame Gewichte je Fabrik): hier nicht verfolgt, seit 2026-12-30 eigene Prereg
+  `PREREG_shared_factory_weights.md` (Grund: Ordnung im Aufbau, unabhaengig vom Ausgang von par.5; teilweiser Warmstart moeglich).
 - **Beim Spielen ueber Nummerierungen mitteln:** vervielfacht die Netzkosten je Stellung.

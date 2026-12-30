@@ -367,6 +367,8 @@ genau die Sorte Detail, die eine Uebergabe unbemerkt weitertraegt.
   Messwerten: STATUS, Abschnitt "ARCHITEKTUR: B -> C -> A gefahren".
 - **Geprueft oder markiert. Kein Drittes.** REGEL 0, Wortlaut in `CLAUDE.md`
   ganz oben.
+- **Saubere, nachvollziehbare Architektur ist ein eigener Grund** (Nutzer 2026-12-30), auch ohne Gewinn bei Tempo oder Spielstaerke;
+  "hat halt funktioniert" rechtfertigt keine zusammengesteckten Module. Wortlaut: `../CLAUDE.md`, "Saubere Architektur ist ein eigener Grund".
 
 ## Geschlossene Wege (nicht neu vorschlagen)
 

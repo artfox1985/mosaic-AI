@@ -162,6 +162,20 @@ ist braucht in keiner prereg oder sonstigen notizen stehen. im chat kannst mich 
 - **Fehlerbehandlung** Implementiere defensive Programmierung für alle Benutzer- und KI-Eingaben.
 - **KI-Gegner** Priorisiere Lesbarkeit und Wartbarkeit der Heuristiken gegenüber komplexen, schwer debugbaren Optimierungen.
 
+## Saubere Architektur ist ein eigener Grund (Nutzer-Anweisung 2026-12-30)
+
+*"geht nicht immer darum ob es schneller oder besser spielt. ich will ebenfalls eine saubere nachvollziehbare aufbau
+der architektur. keinen spagetti code oder wild zusammengesteckte module weil das halt funktioniert hat."* Gilt fuer
+den Code UND fuer die Netzform.
+
+- **Struktur zaehlt fuer sich.** Ein Umbau, der Ordnung bringt, braucht keinen Gewinn bei Tempo oder Spielstaerke. "Bringt keine Elo"
+  ist kein Gegenargument; "hat halt funktioniert" ist kein Grund, zusammengesteckte Module oder Altteile zu behalten.
+- **Der Aufbau muss erklaerbar sein:** ein Modul, eine Zustaendigkeit, ein Weg je Aufgabe. Was das Spiel fest vorgibt (etwa: die Nummer
+  einer kleinen Fabrik ist egal), gehoert nach Moeglichkeit in die Bauform, nicht in angelernte Beispiele.
+- **Kosten offen nennen** (Warmstart weg, Engine-Umbau, neues Leitersegment); abwaegen und entscheiden tut der Nutzer.
+- **Die Pruefungen bleiben:** Tests, Anker-Invarianz, bitgleich, wo sich nichts aendern soll, und eine Arena gegen Rueckschritt,
+  wo sich das Spiel aendert.
+
 ## Ausfuehrungsdateien wachsen nicht mit jedem Arm (Nutzer-Anweisung 2026-12-13)
 
 **Ausfuehrungsdateien** sind die Ablaufsteuerungen: `train.py`, `self_play.py`,

@@ -438,7 +438,8 @@ eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekomme
   (`PREREG_entity_line_parts_value_head.md`). b20 Korpus ohne ST mit Linien-Teilen (g4-Plan par.12k). b21 Lambda-Sweep, Zusatzpunkt
   0,7 in Runde 4 und 5 (`PREREG_entity_g4_lambda_sweep.md` par.9). b22 TD-Bootstrap im Hauptkopf (g4-Plan par.12v). b23 reserviert:
   g4-b20 ohne `bootstrap_value` im Ziel (`PREREG_bootstrap_value_removal.md`). b24 kleine Fabriken
-  im Training vertauscht (`PREREG_factory_permutation_augmentation.md`). Naechste freie Nummer: `g4-b25`.
+  im Training vertauscht (`PREREG_factory_permutation_augmentation.md`). `g4-b25`: vorgemerkt fuer gemeinsame Gewichte je Fabrik und je Kuppelplatte
+  (`PREREG_shared_factory_weights.md`, nicht freigegeben). Naechste freie Nummer: `g4-b26`.
 
 ## g5 (reserviert 2026-12-28, Generationswechsel g4 -> g5)
 

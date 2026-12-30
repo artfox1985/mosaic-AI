@@ -945,6 +945,11 @@ Der Layer um `plate_builder.rs`, `column_build.rs` (heute `completability.rs`) u
 deutsch benannt (86 von 113, 43 von 73, 34 von 51 Funktionen), und neu gebaute Bausteine haben
 die Konvention fortgeschrieben statt sie zu brechen.
 
+### Saubere Architektur ist ein eigener Grund
+
+2026-12-30: gemeinsame Gewichte fuer die vier kleinen Fabriken wurden nur danach beurteilt, ob sie Tempo oder Spielstaerke
+bringen; restliche Altteile der Suche blieben "wegen geringen Nutzens" liegen. Der Nutzer: Ordnung ist selbst der Nutzen.
+
 ### Ausfuehrungsdateien wachsen nicht mit jedem Arm
 
 `train.py` wuchs von 168.532 Bytes (2026-09-01) auf 386.386 Bytes (2026-12-13), `train()` allein
