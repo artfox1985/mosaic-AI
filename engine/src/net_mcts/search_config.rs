@@ -3,6 +3,7 @@
 use super::*;
 use super::removed_envelope_fields::{check_removed_envelope_fields, is_removed_envelope_field};
 use super::removed_round_transition_leaf::{check_removed_round_transition_leaf, REMOVED_ROUND_TRANSITION_LEAF_FIELD};
+use super::removed_search_fields::{check_removed_search_fields, is_removed_search_field};
 
 // ── PREREG_implicit_minimax_backup.md par.1: Implicit-Minimax-Backup-Knopf
 // (Baier/Winands). PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot):
@@ -153,8 +154,7 @@ pub struct SearchConfig {
     /// Zaehlung (sie waere per Konstruktion 0).
     ///
     /// Wirkt an allen Blattstellen der Netzsuche (`make_node`,
-    /// `batched_expand_root_candidates`, Variante-B-Blatt ueber
-    /// [`net_leaf_eval_with`]). Die SearchConfig-freien Label-Pfade
+    /// ST-Blatt, [`net_leaf_eval_with`]). Die SearchConfig-freien Label-Pfade
     /// ([`net_leaf_eval`]) folgen dem Env-Knopf, nicht diesem Feld. Weichen
     /// beide ab, warnt `self_play::run_net_self_play` beim Start
     /// ([`single_pass_split_warning`], Code-Review 2026-10-02 Befund 22c);
@@ -323,16 +323,6 @@ pub struct SearchConfig {
     /// vereinheitlichten Spielschleife, NICHT `py.rs` und Referee. Spec-Feld je
     /// Seite (`tiling_policy`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_policy: bool,
-    /// Netz-Tiling Stufe S3 DIESER SEITE (`PREREG_entity_net_tiling.md`
-    /// par.4i-h-7): Chip-Prior fuer eine gefuehrte Suche ueber das Tiling.
-    /// `false` = Bestand. `true` markiert die Seite als Nutzerin der
-    /// Chip-/Aufhoer-IDs 451..466 ([`crate::chip_policy`]); wirkt nur bei Netzen
-    /// mit Policy-Breite >= [`CHIP_POLICY_MIN_POLICY_WIDTH`]
-    /// ([`net_supports_chip_policy`], Auswertung `chip_policy::chip_prior_net`).
-    /// GEBAUT, NICHT VERDRAHTET: kein Spielpfad liest das Feld heute, es ist der
-    /// Haken fuer die gefuehrte Suche. Spec-Feld je Seite (`chip_policy_prior`,
-    /// OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
-    pub chip_policy_prior: bool,
     /// Netz-Tiling Stufe S2 DIESER SEITE (`PREREG_entity_net_tiling.md` par.4i,
     /// par.4i-a, Arm g2-b23): Sims der Minisuche im Tiling. `0` = Bestand (aus).
     /// `> 0`: in Runde 1-4 waehlt die Netzseite die ZELLE eines
@@ -487,51 +477,18 @@ pub struct SearchConfig {
     /// Default (`from_env`, `search_config_off`) ist `Hv1` -- der Elo-Anker.
     pub heuristic_variant: crate::mcts::HeuristicVariant,
 
-    // -- Stilmittel der Schwierigkeitsstufen (Schritt 1b) -----------------
+    // -- Stilmittel der Schwierigkeitsstufen ------------------------------
     //
     // PREREG_difficulty_levels.md par.4.2 und par.12c Bauplan Weg A: eine
-    // Stufe ist eine Spec-Datei, die GUI und Arena GLEICH lesen. Dafuer
-    // muessen die Stilmittel Felder der Spec werden statt Parameter des
-    // Suchaufrufs und Env-Knoepfe der Self-Play-Schleife.
-    //
-    // ALLE sechs sind OPTIONAL mit bestandserhaltendem Default -- dieselbe
-    // Begruendung wie bei `round_est_c` weiter oben: die
-    // eingefrorenen Artefakt-Specs und die lebenden `models/*.spec.json`
-    // tragen sie nicht, und mit dem Default beschreibt eine Spec ohne sie
-    // bitgenau das Verhalten, das sie schon immer beschrieben hat.
-    //
-    // NOCH NICHT VERDRAHTET (Schritt 1c): die Felder werden gelesen, aber von
-    // den Suchaufrufen noch nicht benutzt -- `root_noise` und `sims` sind dort
-    // weiter Parameter, Temperatur und Weg C leben weiter in der
-    // Self-Play-Schleife. Schritt 1b ist bewusst davon getrennt, weil er fuer
-    // sich bestandserhaltend ist: die Netz-Paritaets-Fixture darf sich danach
-    // NICHT aendern.
+    // Stufe ist eine Spec-Datei, die GUI und Arena GLEICH lesen. Von den
+    // Stilmitteln steht nur `sims` in der Spec; Wurzelrauschen, Temperatur und
+    // Weg C sind Parameter bzw. Env-Knoepfe der Self-Play-Schleife
+    // (`removed_search_fields.rs`).
     /// Simulationszahl DIESER Stufe. `None` = nicht gesetzt, der Aufrufer
     /// entscheidet wie bisher. Bewusst `Option` statt einer 0 als Sentinel:
     /// null Simulationen ist kein sinnvoller Wert, und ein Sentinel verdeckte
     /// den Unterschied zwischen "nicht gesetzt" und "gesetzt".
     pub sims: Option<u32>,
-    /// Wurzelrauschen DIESER Stufe. `None` = nicht gesetzt, der Aufrufer
-    /// entscheidet (die GUI ruft heute `false`).
-    pub root_noise: Option<bool>,
-    /// Temperatur-MODUS der Zugwahl, kein Faktor: 0 = rohe Besuchszahlen
-    /// (bitidentisch), 1 = Staffel wie im Heuristik-Pfad, 2 = glatte Form.
-    /// Env-Default ueber [`action_temp_mode`]. Achtung: "argmax" ist NICHT
-    /// der Wert 0 dieses Feldes, sondern das Feld darunter -- die beiden
-    /// Regler sitzen an verschiedenen Stellen (par.12c).
-    pub action_temp: u8,
-    /// Ab diesem Halbzug argmax statt Besuchs-Sampling; 0 = aus.
-    /// Env-Default ueber [`tau_argmax_from_move`].
-    pub tau_argmax_from_move: u32,
-    /// Weg C: Wahrscheinlichkeit je Partie, dass GENAU EIN Drafting-Zug von
-    /// der Suche abweicht; 0.0 = aus, dann wird keine einzige Zusatz-
-    /// Zufallszahl gezogen. Env-Default ueber `self_play::deviate_prob`.
-    pub deviate_prob: f64,
-    /// Weg C: wie viele legale Aktionen an der Abweichungsstelle gezogen
-    /// werden. Default 6, nicht 0 -- wirkt nur bei `deviate_prob > 0`.
-    /// Env-Default ueber `self_play::deviate_candidates`.
-    pub deviate_candidates: u32,
-
     /// Klasse W, Zufallsknoten im Baum (`PREREG_asymmetric_selfplay.md`
     /// par.3b): Spielerindex der Wuerfel-Seite dieser Partie. `Some(d)`: an
     /// JEDEM Knoten (auch der Wurzel), an dem `d` zieht und
@@ -618,8 +575,6 @@ impl SearchConfig {
             tiling_value_select: false,
             // KEIN Env-Knopf (par.4i-b S1): nur ueber das Spec-Feld.
             tiling_policy: false,
-            // KEIN Env-Knopf (par.4i-h-7 S3): nur ueber das Spec-Feld.
-            chip_policy_prior: false,
             // KEIN Env-Knopf (par.4i S2): nur ueber das Spec-Feld.
             tiling_search_sims: 0,
             // KEIN Env-Knopf (par.4i-c SR5): nur ueber das Spec-Feld.
@@ -642,18 +597,8 @@ impl SearchConfig {
             // Ein prozessweiter Schalter waere fuer eine Partie mit zwei
             // Varianten unbrauchbar -- er gaelte fuer beide Seiten oder keine.
             heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
-            // Stilmittel (Schritt 1b): `sims` und `root_noise` haben keinen
-            // Env-Knopf -- sie sind heute Parameter des Suchaufrufs und bleiben
-            // hier `None`, so wie `heuristic_variant` hart auf `Hv1` steht. Die
-            // vier anderen erben ihren heutigen Env-Default ueber die
-            // bestehenden Getter, damit `from_env` weiter genau das
-            // beschreibt, was der Prozess ohne Spec tut.
+            // `sims` hat keinen Env-Knopf: heute Parameter des Suchaufrufs.
             sims: None,
-            root_noise: None,
-            action_temp: action_temp_mode(),
-            tau_argmax_from_move: tau_argmax_from_move().unwrap_or(0) as u32,
-            deviate_prob: crate::self_play::deviate_prob(),
-            deviate_candidates: crate::self_play::deviate_candidates() as u32,
             // Klasse W (par.3b): ebenso nur von der Erzeugung gesetzt.
             dome_dice_side: None,
             dome_dice_last_round: None,
@@ -714,8 +659,6 @@ impl SearchConfig {
             "tiling_value_select",
             // PREREG_entity_net_tiling.md par.4i-b S1: Zellwahl per Netz-Policy.
             "tiling_policy",
-            // PREREG_entity_net_tiling.md par.4i-h-7 S3: Chip-Prior der gefuehrten Tiling-Suche.
-            "chip_policy_prior",
             // PREREG_entity_net_tiling.md par.4i S2: Sims der Tiling-Minisuche.
             "tiling_search_sims",
             // PREREG_entity_net_tiling.md par.4i-c SR5: Runde-5-Tiling per Abschluss-Aufzaehlung.
@@ -740,15 +683,11 @@ impl SearchConfig {
             "heuristik_variante",
             // Stilmittel der Stufen (Schritt 1b, par.4.2).
             "sims",
-            "root_noise",
-            "action_temp",
-            "tau_argmax_from_move",
-            "deviate_prob",
-            "deviate_candidates",
         ];
         for key in obj.keys() {
             if !KNOWN_FIELDS.contains(&key.as_str())
                 && !is_removed_envelope_field(key)
+                && !is_removed_search_field(key)
                 && key != REMOVED_ROUND_TRANSITION_LEAF_FIELD
             {
                 return Err(format!(
@@ -761,6 +700,8 @@ impl SearchConfig {
         check_removed_envelope_fields(path, obj)?;
         // Entfernte Blatt-Variante B: angenommen, solange der Wert 0 ist.
         check_removed_round_transition_leaf(path, obj)?;
+        // Ausgebaute Altfelder der Suche (PREREG_net_search_design_review.md par.4).
+        check_removed_search_fields(path, obj)?;
         let get_required = |name: &str| -> Result<f64, String> {
             obj.get(name)
                 .ok_or_else(|| format!("Spec-Datei {path}: Feld '{name}' fehlt"))?
@@ -1212,21 +1153,6 @@ impl SearchConfig {
                 x == 1.0
             }
         };
-        // par.4i-h-7 S3: OPTIONAL, 0 oder 1 als ZAHL wie `tiling_policy`; fehlt es, Bestand.
-        let chip_policy_prior = match obj.get("chip_policy_prior") {
-            None => false,
-            Some(v) => {
-                let x = v.as_f64().ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'chip_policy_prior' ist keine Zahl")
-                })?;
-                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'chip_policy_prior' muss 0 oder 1 sein, ist {x}"
-                    ));
-                }
-                x == 1.0
-            }
-        };
         // par.4i S2: OPTIONAL, ganze Zahl 0..=MAX als ZAHL; fehlt es, Bestand (0).
         let tiling_search_sims = match obj.get("tiling_search_sims") {
             None => 0,
@@ -1329,38 +1255,6 @@ impl SearchConfig {
         // par.7c (Kalibrierungs-Arena): OPTIONAL; fehlt es oder sind alle fuenf
         // Faktoren genau 1,0, Bestand (`None`, frueher Ausstieg im Blattpfad).
         let leaf_value_round_scale = parse_leaf_value_round_scale(path, obj.get("leaf_value_round_scale"))?;
-        let root_noise = match obj.get("root_noise") {
-            None => None,
-            Some(v) => Some(
-                v.as_bool()
-                    .ok_or_else(|| format!("Spec-Datei {path}: 'root_noise' ist kein Bool"))?,
-            ),
-        };
-        // Das Feld ist u8, der Helfer liefert u32 -- der Cast steht hier und
-        // nicht im Helfer, damit der Helfer fuer alle Zahlenfelder gilt.
-        let action_temp = spec_u32("action_temp", 0.0, 2.0)?
-            .map(|v| v as u8)
-            .unwrap_or_else(action_temp_mode);
-        let tau_argmax_from_move = spec_u32("tau_argmax_from_move", 0.0, 1_000_000.0)?
-            .unwrap_or_else(|| tau_argmax_from_move().unwrap_or(0) as u32);
-        let deviate_prob = match obj.get("deviate_prob") {
-            None => crate::self_play::deviate_prob(),
-            Some(v) => {
-                let x = v
-                    .as_f64()
-                    .ok_or_else(|| format!("Spec-Datei {path}: 'deviate_prob' ist keine Zahl"))?;
-                if !(0.0..=1.0).contains(&x) {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'deviate_prob' muss in [0, 1] liegen, ist {x}"
-                    ));
-                }
-                x
-            }
-        };
-        // Untergrenze 2 wie `self_play::sanitize_deviate_candidates`: unter zwei
-        // Kandidaten gibt es nichts zu filtern, das waere keine Abweichungsregel.
-        let deviate_candidates = spec_u32("deviate_candidates", 2.0, 1_000_000.0)?
-            .unwrap_or_else(|| crate::self_play::deviate_candidates() as u32);
         // Code-Review 2026-10-02 Befund 22a: `r5_net_sims` wirkt nur, wenn die
         // NETZSUCHE Runde 5 spielt (`r5_adjusted_base_sims`); bei
         // `r5_net_solver` an uebernimmt der Loeser, und das Feld war bis dahin
@@ -1407,7 +1301,6 @@ impl SearchConfig {
             early_stop,
             tiling_value_select,
             tiling_policy,
-            chip_policy_prior,
             tiling_search_sims,
             round5_tiling_enumeration,
             tiling_leaf_enumeration,
@@ -1422,11 +1315,6 @@ impl SearchConfig {
             tree_reuse_round5,
             heuristic_variant,
             sims,
-            root_noise,
-            action_temp,
-            tau_argmax_from_move,
-            deviate_prob,
-            deviate_candidates,
             // Klasse W (par.3b, par.5d): kein Spec-Feld (Env-Knoepfe der
             // Erzeugung, damit der Rezept-Waechter aussagekraeftig bleibt).
             dome_dice_side: None,

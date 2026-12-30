@@ -5,7 +5,7 @@
 Knopf `MOSAIC_CHIP_POLICY` (nur "1"): beim Cache-Bau bekommen Tiling-Records mit
 `tiling_choice.chooser == "s0"` und Chip- oder Aufhoer-Schritt ein Policy-Ziel
 ueber die IDs der Chip-Stufe, `pol_w = 1`. Ohne Knopf aendert dieses Modul
-nichts. Die Aktions-IDs und ihre Begruendung stehen in `engine/src/chip_policy.rs`
+nichts. Die Aktions-IDs und ihre Begruendung stehen in `engine/src/features.rs`
 (Spiegel der Konstanten hier; Spiegeltest `tools/tests/test_chip_policy_target.py`).
 
 IDs: Reihe `395 + row` (Bestand `use_chips`), Aufhoeren `1` (Bestand
@@ -31,7 +31,7 @@ nur Anteil A: One-hot auf `1`, Maske `1` und alle legalen Reihen-IDs.
 
 Der Softmax-Verlust ueber die Vereinigung beider Anteile ist kein gemeinsamer
 Wahrscheinlichkeitsraum; die Verwendung als Prior normiert je Stufe NEU auf den
-in der Stufe legalen IDs (`chip_policy::chip_prior`). Das Gelernte je Anteil ist
+in der Stufe legalen IDs (eine gefuehrte Tiling-Suche, die das taete, ist nicht gebaut). Das Gelernte je Anteil ist
 die bedingte Verteilung innerhalb ihrer Menge, das ist, was der Prior braucht.
 Grenze (HERLEITUNG, nicht gemessen): die Art-Verteilung ist eine Randverteilung
 ueber die Schritte der Auswahl, nicht je Teilschritt bedingt.
@@ -102,8 +102,8 @@ def _chips_complete(s: int, cb: int, missing: int) -> bool:
 def chip_kind_options(hand, row_color, missing) -> list[tuple[int, ...]]:
     """Alle Chip-Mengen (aufsteigende Art-Tupel), die eine Reihe mit `missing`
     freien Feldern und Farbe `row_color` komplettieren, aus der Hand `hand`
-    (Liste von `{"colors": [...]}`). Spiegel von `chip_policy.rs::chip_kind_options`
-    ueber `round_end.rs::chip_allocations`. Leer bei unbekanntem Chip."""
+    (Liste von `{"colors": [...]}`). Entspricht den Art-Tupeln von
+    `round_end.rs::chip_allocations`. Leer bei unbekanntem Chip."""
     kinds = []
     for chip in hand:
         k = chip_kind_of_colors(chip.get("colors") or [])

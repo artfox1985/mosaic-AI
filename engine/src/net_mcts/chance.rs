@@ -235,7 +235,7 @@ pub(super) fn dice_chance_step<R: Rng + ?Sized>(
     child_state.log.clear();
     let ply = child_ply(nodes, cid, player);
     let mut child = make_node_at(
-        net_policy, net_value, child_state, Some(cid), None, 0.0, player, rng, search_config,
+        net_policy, net_value, child_state, Some(cid), None, 0.0, player, search_config,
         ply,
     );
     child.dice = DiceNodeKind::Outcome(roll);
@@ -399,7 +399,7 @@ pub(super) fn rebalance_stack_chance_value(nodes: &mut [Node], nid: usize) {
 
 /// Legt einen K6-Ausgang an (ein Netzaufruf) und gibt seinen Index zurueck.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn push_stack_outcome<R: Rng + ?Sized>(
+pub(super) fn push_stack_outcome(
     net_policy: &Net,
     net_value: Option<&Net>,
     nodes: &mut Vec<Node>,
@@ -407,13 +407,12 @@ pub(super) fn push_stack_outcome<R: Rng + ?Sized>(
     child_state: GameState,
     act: Action,
     kind: DiceNodeKind,
-    rng: &mut R,
     search_config: &SearchConfig,
 ) -> usize {
     let mover = nodes[cid].state.current_player;
     let ply = child_ply(nodes, cid, mover);
     let mut child = make_node_at(
-        net_policy, net_value, child_state, Some(cid), Some(act), 0.0, mover, rng,
+        net_policy, net_value, child_state, Some(cid), Some(act), 0.0, mover,
         search_config, ply,
     );
     child.dice = kind;
@@ -492,7 +491,6 @@ pub(super) fn stack_chance_step<R: Rng + ?Sized>(
             child_state,
             Action::DrawStackPeek,
             DiceNodeKind::StackDrawOutcome(got),
-            rng,
             search_config,
         );
         note_stack_chance(root_player, |d| d.draw_new += 1);
@@ -532,7 +530,6 @@ pub(super) fn stack_chance_step<R: Rng + ?Sized>(
         child_state,
         Action::StopDrawStack,
         DiceNodeKind::StackStopOutcome(key),
-        rng,
         search_config,
     );
     note_stack_chance(root_player, |d| d.stop_new += 1);

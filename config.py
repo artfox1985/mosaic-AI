@@ -105,7 +105,7 @@ LEGACY_INPUT_SIZE = INPUT_SIZE - _SOLVER_INPUT_DELTA
 # S3 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-h-7): 451 -> 467 (451..465 Chip-Arten, 466 Abschluss der
 # Chip-Auswahl, engine/py/chip_policy_target.py), NUR mit dem Knopf MOSAIC_CHIP_POLICY=1 in der Umgebung bei Prozessstart.
 # Ohne Knopf bleibt der Raum 451 breit (Gewichte, Cache-Schluessel und Caches unveraendert). Rust-Seite:
-# net_mcts.rs NUM_ACTIONS = 467 (Tor CHIP_POLICY_MIN_POLICY_WIDTH), also NUM_ACTIONS_CHIP hier.
+# net_mcts.rs NUM_ACTIONS = 467, also NUM_ACTIONS_CHIP hier.
 NUM_ACTIONS_BASE = 451
 NUM_ACTIONS_CHIP = 467
 NUM_ACTIONS = NUM_ACTIONS_CHIP if os.environ.get("MOSAIC_CHIP_POLICY") == "1" else NUM_ACTIONS_BASE

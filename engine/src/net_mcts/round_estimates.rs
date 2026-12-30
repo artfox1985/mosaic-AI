@@ -82,8 +82,7 @@ pub const ROUND_EST_B_PROFILE_DEFAULT: [f64; 4] = [3.0, 8.0, 10.0, 12.0];
 /// baut). Es bleiben Schluesselbau plus HashMap-Treffer. Den FEATURE-Wert
 /// wiederzuverwenden waere der teurere und schlechtere Weg: er steht als
 /// `f32`, durch 100 geteilt, an einem layout-abhaengigen Index eines Puffers,
-/// den `node_from_net_outputs` gar nicht uebergeben bekommt (und im
-/// gebuendelten Wurzel-Pfad erst recht nicht), und er enthaelt die Busse
+/// den `node_from_net_outputs` gar nicht uebergeben bekommt, und er enthaelt die Busse
 /// nicht. Bei `MOSAIC_TILING_CACHE=0` waeren es zwei echte Solverlaeufe je
 /// Blatt -- nur dann greift das Kostentor par.5 Punkt 3.
 pub(crate) fn round_estimate_points(state: &GameState, pi: usize) -> f64 {

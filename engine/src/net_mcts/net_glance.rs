@@ -17,8 +17,7 @@ use super::*;
 
 /// Einzelblick fuer einen exakten Drafting-Zustand (`PyGame.state_json_exact`-Schema).
 /// Die Priors sind NICHT renormiert (wie [`root_prior_raw`]); Verbraucher normieren selbst.
-pub(crate) fn net_glance_report(net: &Net, cfg: &SearchConfig, state_json: &str, seed: u64) -> Result<Value, String> {
-    use rand::SeedableRng as _;
+pub(crate) fn net_glance_report(net: &Net, cfg: &SearchConfig, state_json: &str) -> Result<Value, String> {
     let parsed: Value = serde_json::from_str(state_json).map_err(|e| format!("state_json: JSON-Parse-Fehler: {e}"))?;
     let state = crate::serialize::json_to_state_exact(&parsed)?;
     if state.phase != Phase::Drafting || state.players.iter().any(|p| p.start_tile_pending) {
@@ -26,8 +25,7 @@ pub(crate) fn net_glance_report(net: &Net, cfg: &SearchConfig, state_json: &str,
     }
     let mover = state.current_player;
     let actions = drafting_actions(&state);
-    let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-    let node = make_node(net, None, state.clone(), None, None, 0.0, 1 - mover, &mut rng, cfg);
+    let node = make_node(net, None, state.clone(), None, None, 0.0, 1 - mover, cfg);
     let win_p = node.win_p_leaf[mover];
     let priors = root_prior_raw(std::slice::from_ref(&node));
     let mut missing = 0usize;
@@ -98,7 +96,7 @@ mod tests {
         let states = drafting_states(6);
         assert!(states.len() >= 4, "zu wenige Stellungen: {}", states.len());
         for st in &states {
-            let rep = net_glance_report(&net, &cfg, &exact_json(st), 7).expect("Bericht");
+            let rep = net_glance_report(&net, &cfg, &exact_json(st)).expect("Bericht");
             let n = drafting_actions(st).len();
             assert_eq!(rep["n_actions"].as_u64().unwrap() as usize, n);
             assert_eq!(rep["actions"].as_array().unwrap().len(), n);
@@ -107,9 +105,8 @@ mod tests {
             // Nicht renormiert (wie `root_prior_raw`, Verbraucher normieren selbst): die Summe liegt nahe, aber
             // nicht genau bei 1 (Testnetz 2026-12-23: 0,988).
             assert!(sum > 0.5 && sum <= 1.0 + 1e-3, "Priorsumme {sum}");
-            let mut rng = rand::rngs::StdRng::seed_from_u64(7);
             let mover = st.current_player;
-            let node = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut rng, &cfg);
+            let node = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &cfg);
             assert_eq!(rep["win_p"].as_f64().unwrap().to_bits(), node.win_p_leaf[mover].to_bits());
         }
     }
@@ -119,12 +116,12 @@ mod tests {
         let net = Net::load_auto(crate::net::test_champion_model_path().to_str().unwrap()).expect("Netz");
         let cfg = SearchConfig::from_env();
         let st = &drafting_states(1)[0];
-        let a = net_glance_report(&net, &cfg, &exact_json(st), 1).unwrap();
-        let b = net_glance_report(&net, &cfg, &exact_json(st), 1).unwrap();
+        let a = net_glance_report(&net, &cfg, &exact_json(st)).unwrap();
+        let b = net_glance_report(&net, &cfg, &exact_json(st)).unwrap();
         assert_eq!(a, b);
-        assert!(net_glance_report(&net, &cfg, "{", 1).is_err());
+        assert!(net_glance_report(&net, &cfg, "{").is_err());
         let mut tiling = st.clone();
         tiling.phase = Phase::Tiling;
-        assert!(net_glance_report(&net, &cfg, &exact_json(&tiling), 1).is_err());
+        assert!(net_glance_report(&net, &cfg, &exact_json(&tiling)).is_err());
     }
 }

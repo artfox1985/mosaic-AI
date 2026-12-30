@@ -32,6 +32,7 @@ from spec_env import (  # noqa: E402
     REMOVED_ENVELOPE_WEIGHTS,
     REMOVED_FIELDS,
     REMOVED_ROUND_TRANSITION_LEAF_FIELD,
+    REMOVED_UNREAD_FIELDS,
     SPEC_TO_ENV,
     UNMAPPED_ON_PURPOSE,
     apply_spec_env,
@@ -119,6 +120,16 @@ class ApplySpecEnv(unittest.TestCase):
         for field in REMOVED_ENVELOPE_WEIGHTS:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 apply_spec_env(zero | {field: 0.5}, environ={})
+
+    def test_removed_search_fields_are_harmless_and_the_chip_prior_is_an_error(self):
+        """Die nie gelesenen Felder setzen nichts, mit jedem Wert; der Chip-Prior laedt nur mit 0."""
+        spec = {k: 1 for k in REMOVED_UNREAD_FIELDS} | {"chip_policy_prior": 0}
+        env = {}
+        report = apply_spec_env(spec, environ=env)
+        self.assertEqual((env, report["gesetzt"], report["unbekannt"]), ({}, [], []))
+        self.assertEqual(len(report["uebergangen"]), len(spec))
+        with self.assertRaises(ValueError):
+            apply_spec_env({"chip_policy_prior": 1}, environ={})
 
     def test_existing_environment_against_the_spec(self):
         """(Fall, Kwargs, erwarteter Wert in der Umgebung, erwartete Meldung `gesetzt`,

@@ -106,7 +106,7 @@
 //! Nur für den Trainingsziel-Pfad gedacht (`self_play.rs`), NICHT für die
 //! Live-Suche (`net_mcts.rs`) -- selbst Runde 3s günstigste Kette wäre dort
 //! (Runden-End-Knoten entstehen bei jedem Baum-Ast, nicht nur ~4x/Partie)
-//! klar zu teuer. Gleiches Gating-Prinzip wie `ROUND_TRANSITION_SAMPLING`.
+//! klar zu teuer.
 
 use std::time::{Duration, Instant};
 

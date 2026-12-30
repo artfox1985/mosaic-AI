@@ -53,7 +53,7 @@ pub(crate) fn prior_only_action<R: Rng + ?Sized>(
         determinize_root_for(&mut root_state, None, rng);
     }
     let root_player = root_state.current_player;
-    let root = make_node(net, None, root_state, None, None, 0.0, root_player, rng, cfg);
+    let root = make_node(net, None, root_state, None, None, 0.0, root_player, cfg);
     root_prior_raw(std::slice::from_ref(&root))
         .into_iter()
         .fold(None, |best: Option<(Action, f64)>, (a, p)| match best {
@@ -83,7 +83,7 @@ mod tests {
             assert!(prior_only_action(&net, &g.state, &mut rng, &base).is_none());
             assert!(prior_only_action(&net, &g.state, &mut rng, &later).is_none());
             let exact = crate::serialize::state_to_json_exact(&g.state, false).to_string();
-            let glance = net_glance_report(&net, &base, &exact, seed).expect("Einzelblick");
+            let glance = net_glance_report(&net, &base, &exact).expect("Einzelblick");
             let best = glance["actions"]
                 .as_array()
                 .unwrap()

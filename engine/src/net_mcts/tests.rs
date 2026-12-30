@@ -485,7 +485,7 @@ fn leaf_sampler_other_value_source_and_value_on_real_tree() {
         let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
         for (cfg, single) in [(&off, false), (&on, true)] {
             let mut t = StdRng::seed_from_u64(300 + gi);
-            let nodes = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t, None, true, cfg);
+            let nodes = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t, None, cfg);
             assert!(nodes.len() > 1, "Spiel {gi}: Testaufbau, der Baum muss expandieren");
             // Reservoir groesser als jeder Baum: alle Kandidaten in Knotenreihenfolge.
             leaf_sampler_install(100_000, 1);
@@ -743,7 +743,6 @@ fn search_config_off() -> SearchConfig {
         early_stop: None,
         tiling_value_select: false,
         tiling_policy: false,
-        chip_policy_prior: false,
         tiling_search_sims: 0,
         round5_tiling_enumeration: false,
         tiling_leaf_enumeration: false,
@@ -762,15 +761,9 @@ fn search_config_off() -> SearchConfig {
         // wirkungslos, die Konfiguration bleibt also "nichts ist an".
         tree_reuse_round5: TREE_REUSE_ROUND5_DEFAULT,
         heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
-        // Stilmittel (Schritt 1b) ebenfalls AUS. Bewusst LITERALE statt
-        // der Env-Getter: dieser Helfer beschreibt eine Konfiguration, in
+        // Ebenfalls LITERAL: dieser Helfer beschreibt eine Konfiguration, in
         // der nichts an ist, und darf nicht von der Umgebung abhaengen.
         sims: None,
-        root_noise: None,
-        action_temp: 0,
-        tau_argmax_from_move: 0,
-        deviate_prob: 0.0,
-        deviate_candidates: 6,
         // Klasse W: Bestand (kein Zufallsknoten).
         dome_dice_side: None,
         dome_dice_last_round: None,
@@ -906,7 +899,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     assert_eq!(SearchConfig::from_env().leaf_value_round_scale, None, "kein Env-Knopf, Bestand aus");
     assert_eq!(search_config_off().leaf_value_round_scale, None);
     assert!(!SearchConfig::from_env().tiling_policy, "kein Env-Knopf, Bestand aus");
-    assert!(!SearchConfig::from_env().chip_policy_prior, "kein Env-Knopf, Bestand aus");
     assert!(!SearchConfig::from_env().round5_tiling_enumeration, "kein Env-Knopf, Bestand aus");
     assert!(!SearchConfig::from_env().tiling_leaf_enumeration, "kein Env-Knopf, Bestand aus");
     assert!(!SearchConfig::from_env().tiling_leaf_round5, "kein Env-Knopf, Bestand aus");
@@ -996,15 +988,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             }),
         ),
         spec_row("tiling_policy 0", spec_min(r#", "tiling_policy": 0"#), SpecExpect::Accept(|_, c| !c.tiling_policy)),
-        // ── par.4i-h-7 S3: chip_policy_prior ──
-        spec_row("chip_policy_prior fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_policy_prior)),
-        spec_row(
-            "chip_policy_prior 1",
-            spec_min(r#", "chip_policy_prior": 1"#),
-            SpecExpect::Accept(|b, c| {
-                c.chip_policy_prior && !c.tiling_policy && SearchConfig { chip_policy_prior: false, ..*c } == *b
-            }),
-        ),
         // ── par.4i-c SR5: round5_tiling_enumeration, unabhaengig von tiling_value_select ──
         spec_row(
             "round5_tiling_enumeration fehlt: Bestand",
@@ -1285,7 +1268,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         ],
     );
     bad_value_rows(&mut rows, "tiling_policy", &BAD_FLAG);
-    bad_value_rows(&mut rows, "chip_policy_prior", &BAD_FLAG);
     bad_value_rows(&mut rows, "round5_tiling_enumeration", &BAD_FLAG);
     bad_value_rows(&mut rows, "tiling_leaf_enumeration", &BAD_FLAG);
     bad_extra_rows(
@@ -1485,12 +1467,9 @@ fn leaf_value_round_scale_acts_on_node_leaf_value_on_real_net() {
     let mut moved = 0usize;
     for st in &states {
         let mover = st.current_player;
-        let mut r1 = StdRng::seed_from_u64(7);
-        let mut r2 = StdRng::seed_from_u64(7);
-        let mut r3 = StdRng::seed_from_u64(7);
-        let base = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut r1, &off);
-        let again = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut r2, &off);
-        let scaled = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut r3, &on);
+        let base = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &off);
+        let again = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &off);
+        let scaled = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &on);
         for p in 0..2 {
             assert_eq!(base.leaf_value[p].to_bits(), again.leaf_value[p].to_bits(), "Bestand deterministisch");
             assert_eq!(base.win_p_leaf[p].to_bits(), scaled.win_p_leaf[p].to_bits(), "win_p_leaf unberuehrt");
@@ -1545,20 +1524,18 @@ fn tiling_leaf_off_or_out_of_scope_is_bit_identical() {
     let mut rng6 = StdRng::seed_from_u64(6);
     let drafting = (0..20u64).find_map(|t| random_drafting_state(t, 4, &mut rng6)).expect("Drafting-Stellung");
     let r5_tiling = round5_tiling_leaf_with_choices(0);
-    // (Fall, Stellung, Konfiguration mit Knopf, RNG-Seed, auch raw_value vergleichen)
-    let cases: Vec<(&str, GameState, SearchConfig, u64, bool)> = vec![
-        ("Kontext ohne Knopf", leaf.clone(), ctx_only, 9, false),
-        ("Knopf ohne Kontext", leaf, on_no_ctx, 9, false),
-        ("Runde 5 ohne H2", r5_leaf, on_ctx, 5, false),
-        ("Drafting-Knoten", drafting, on_ctx, 5, false),
-        ("Runde-5-Tiling-Blatt, H2 aus", r5_tiling, on_ctx, 5, true),
+    // (Fall, Stellung, Konfiguration mit Knopf, auch raw_value vergleichen)
+    let cases: Vec<(&str, GameState, SearchConfig, bool)> = vec![
+        ("Kontext ohne Knopf", leaf.clone(), ctx_only, false),
+        ("Knopf ohne Kontext", leaf, on_no_ctx, false),
+        ("Runde 5 ohne H2", r5_leaf, on_ctx, false),
+        ("Drafting-Knoten", drafting, on_ctx, false),
+        ("Runde-5-Tiling-Blatt, H2 aus", r5_tiling, on_ctx, true),
     ];
-    for (label, state, cfg, seed, check_raw) in cases {
+    for (label, state, cfg, check_raw) in cases {
         let _ = take_tiling_leaf_diag();
-        let mut r_plain = StdRng::seed_from_u64(seed);
-        let plain = make_node(&net, None, state.clone(), None, None, 0.0, 0, &mut r_plain, &off);
-        let mut r_cfg = StdRng::seed_from_u64(seed);
-        let with = make_node(&net, None, state, None, None, 0.0, 0, &mut r_cfg, &cfg);
+        let plain = make_node(&net, None, state.clone(), None, None, 0.0, 0, &off);
+        let with = make_node(&net, None, state, None, None, 0.0, 0, &cfg);
         assert_eq!(plain.leaf_value, with.leaf_value, "{label}: Bestand");
         if check_raw {
             assert_eq!(plain.raw_value, with.raw_value, "{label}: raw_value");
@@ -1581,12 +1558,11 @@ fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
         let en = crate::tiling_enumeration::enumerate_tiling_completions(&base, owner);
         assert!(!en.budget_exhausted && !en.cap_hit);
         // Erwartung: jeder Abschluss als EINZELNER Blattknoten, Maximum je Besitzer.
-        let mut rng = StdRng::seed_from_u64(3);
         let vals: Vec<[f64; 2]> = en
             .completions
             .iter()
             .map(|c| {
-                make_node(&net, None, c.final_state.clone(), None, None, 0.0, 0, &mut rng, &off).leaf_value
+                make_node(&net, None, c.final_state.clone(), None, None, 0.0, 0, &off).leaf_value
             })
             .collect();
         let (best_i, _) = vals
@@ -1595,8 +1571,8 @@ fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
             .fold((0usize, f64::MIN), |(bi, bv), (i, v)| if v[owner] > bv { (i, v[owner]) } else { (bi, bv) });
         let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner }), ..off };
         let _ = take_tiling_leaf_diag();
-        let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &cfg);
-        let plain = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &off);
+        let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &cfg);
+        let plain = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &off);
         for p in 0..2 {
             // Batch gegen Einzelaufruf: Paritaet bis auf Rundung (net.rs eval_batch_matches_n_single_evals).
             assert!(
@@ -1643,9 +1619,8 @@ fn tiling_leaf_round5_takes_the_best_final_score_completion() {
         base.current_player = owner;
         let (en, _) = crate::self_play::enumerate_round5_adaptive(&base, owner);
         let (best_i, _) = crate::tiling_enumeration::select_completion_by_final_score(&en.completions, owner).unwrap();
-        let mut rng = StdRng::seed_from_u64(3);
         let expect =
-            make_node(&net, None, en.completions[best_i].final_state.clone(), None, None, 0.0, 0, &mut rng, &off);
+            make_node(&net, None, en.completions[best_i].final_state.clone(), None, None, 0.0, 0, &off);
         let cfg = SearchConfig {
             tiling_leaf_enumeration: true,
             tiling_leaf_round5: true,
@@ -1653,7 +1628,7 @@ fn tiling_leaf_round5_takes_the_best_final_score_completion() {
             ..off
         };
         let _ = take_tiling_leaf_diag();
-        let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &cfg);
+        let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &cfg);
         for p in 0..2 {
             assert!(
                 (node.leaf_value[p] - expect.leaf_value[p]).abs() < 1e-4,
@@ -1689,8 +1664,7 @@ fn round5_exact_leaf_uses_the_solved_margin_of_both_boards() {
                 tiling_leaf_ctx: Some(TilingLeafCtx { owner: ctx_owner }),
                 ..off
             };
-            let mut rng = StdRng::seed_from_u64(3);
-            let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &cfg);
+            let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &cfg);
             assert_eq!((node.leaf_value, node.own_leaf_value, node.im_value), (expect, expect, expect));
             assert!((node.leaf_value[0] + node.leaf_value[1] - 1.0).abs() < 1e-12);
             assert_eq!(node.win_p_leaf[0] > 0.5, expect[0] > 0.5);
@@ -1845,8 +1819,7 @@ fn spec_warning_helpers_warn_only_on_mismatch() {
 }
 
 /// E1: bei `single_pass_other_val = true` laeuft an KEINER Blattstelle ein
-/// geflippter zweiter Pass (`net_leaf_eval_with`, `make_node`, gebuendelte
-/// Wurzel-Expansion), und der Blattwert ist per Konstruktion eine
+/// geflippter zweiter Pass (`net_leaf_eval_with`, `make_node`, Suchbaum), und der Blattwert ist per Konstruktion eine
 /// Nullsumme `v0 + v1 == 1`. Bei `false` (Bestand) laeuft er je Blatt.
 /// Der Mover-Wert ist in beiden Modi derselbe Pass (Toleranz wie
 /// `eval_pair` gegen zwei Einzelaufrufe, 1e-5).
@@ -1873,20 +1846,18 @@ fn single_pass_leaf_skips_the_flipped_pass_and_is_zero_sum() {
             "Spiel {gi}: Mover-Wert muss in beiden Modi derselbe sein: {v_on:?} gegen {v_off:?}"
         );
 
-        let mut r_on = StdRng::seed_from_u64(gi);
-        let _ = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut r_on, &on);
+        let _ = make_node(&net, None, state.clone(), None, None, 0.0, cp, &on);
         assert_eq!(take_other_pass_calls(), 0, "Spiel {gi}: make_node mit Knopf an ohne zweiten Pass");
-        let mut r_off = StdRng::seed_from_u64(gi);
-        let _ = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut r_off, &off);
+        let _ = make_node(&net, None, state.clone(), None, None, 0.0, cp, &off);
         assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: make_node im Bestand mit genau einem");
 
-        // Ganzer Baum inkl. gebuendelter Wurzel-Expansion.
+        // Ganzer Baum.
         let mut t_on = StdRng::seed_from_u64(100 + gi);
-        let nodes = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t_on, None, true, &on);
+        let nodes = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t_on, None, &on);
         assert!(nodes.len() > 1, "Spiel {gi}: Testaufbau, der Baum muss expandieren");
         assert_eq!(take_other_pass_calls(), 0, "Spiel {gi}: Suche mit Knopf an ohne zweiten Pass");
         let mut t_off = StdRng::seed_from_u64(100 + gi);
-        let _ = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t_off, None, true, &off);
+        let _ = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t_off, None, &off);
         assert!(take_other_pass_calls() > 0, "Spiel {gi}: Suche im Bestand rechnet zweite Paesse");
         checked += 1;
     }
@@ -1910,9 +1881,9 @@ fn two_pass_symmetric_leaf_is_zero_sum_average_of_both_passes() {
         let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
         let cp = state.current_player;
         take_other_pass_calls();
-        let n_off = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &off);
+        let n_off = make_node(&net, None, state.clone(), None, None, 0.0, cp, &off);
         assert_eq!(take_other_pass_calls(), 1);
-        let n_sym = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &sym);
+        let n_sym = make_node(&net, None, state.clone(), None, None, 0.0, cp, &sym);
         assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: S rechnet wie Z genau einen zweiten Pass");
         let lv = n_sym.leaf_value;
         assert!((lv[0] + lv[1] - 1.0).abs() < 1e-12, "Spiel {gi}: Summe != 1: {lv:?}");
@@ -1942,7 +1913,7 @@ fn two_pass_max_depth_limits_second_pass_by_ply() {
         let mk = |cfg: &SearchConfig, ply: u32| {
             take_other_pass_calls();
             let n = make_node_at(
-                &net, None, state.clone(), Some(0), None, 0.0, cp, &mut StdRng::seed_from_u64(gi), cfg, ply,
+                &net, None, state.clone(), Some(0), None, 0.0, cp, cfg, ply,
             );
             (n.leaf_value, take_other_pass_calls())
         };
@@ -1977,11 +1948,11 @@ fn two_pass_max_depth_tree_matches_stock_and_depth_zero_is_root_only() {
     for gi in 0..6u64 {
         let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
         let visits = |nodes: &[Node]| nodes.iter().map(|n| n.visits).collect::<Vec<_>>();
-        let a = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, true, &off);
-        let b = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, true, &huge);
+        let a = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, &off);
+        let b = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, &huge);
         assert_eq!(visits(&a), visits(&b), "Spiel {gi}: d gross muss den Bestand ergeben");
         take_other_pass_calls();
-        let z = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, true, &zero);
+        let z = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, &zero);
         assert!(z.len() > 1);
         assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: d=0 nur die Wurzel hat einen zweiten Pass");
         // child_ply auf dem Baum von `a`: Wurzelkinder 1, Wechsel des Akteurs zaehlt.
@@ -2383,7 +2354,7 @@ fn win_p_leaf_source_per_net_kind_on_real_nets() {
     let mut differs = 0usize;
     for st in &states {
         let mover = st.current_player;
-        let node = make_node(&wdl, None, st.clone(), None, None, 0.0, 1 - mover, &mut rng, &cfg);
+        let node = make_node(&wdl, None, st.clone(), None, None, 0.0, 1 - mover, &cfg);
         let raw = node.raw_value.expect("Netzblatt hat raw_value");
         assert_eq!(node.win_p_leaf[mover].to_bits(), value_to_win_prob(&[raw]).to_bits(), "WDL bitgleich");
         let (_, wdl_value, _, _, _, _) = wdl.eval_ex(&crate::features::features_for_net(&wdl, st)).expect("eval_ex");
@@ -2392,7 +2363,7 @@ fn win_p_leaf_source_per_net_kind_on_real_nets() {
         let (_, value, _, _, _, _) =
             margin.eval_ex(&crate::features::features_for_net(&margin, st)).expect("eval_ex");
         assert_eq!(value.len(), 2, "Margin-Zeile [value, value_p]");
-        let node = make_node(&margin, None, st.clone(), None, None, 0.0, 1 - mover, &mut rng, &cfg);
+        let node = make_node(&margin, None, st.clone(), None, None, 0.0, 1 - mover, &cfg);
         // par.5d: beide Netze ohne `value_m1`/`value_m2` -> keine Margin-Momente.
         assert_eq!(node.margin_leaf, None, "Bestandsnetz ohne Momente");
         let got = node.win_p_leaf[mover];
@@ -2759,7 +2730,7 @@ fn leaf_children_report_modes_share_mover_pass() {
         let Some(state) = random_drafting_state(t, 2 + (t % 7) as u32, &mut rng) else { continue };
         let n_actions = drafting_actions(&state).len();
         let sj = crate::serialize::state_to_json_exact(&state, true).to_string();
-        let rep = leaf_children_report(&net, &cfg, &sj, 7 + t).expect("Blattbericht");
+        let rep = leaf_children_report(&net, &cfg, &sj).expect("Blattbericht");
         assert_eq!(rep["children"].as_array().unwrap().len(), n_actions);
         assert_eq!(rep["two"]["raw_value"], rep["one"]["raw_value"], "Mover-Pass t={t}");
         assert!(rep["two"]["other_raw_value"].is_number() || rep["two"]["other_raw_value"].is_null());

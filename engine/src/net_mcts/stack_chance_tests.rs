@@ -16,7 +16,7 @@ fn cfg(on: bool) -> SearchConfig {
 
 fn tree(net: &Net, st: &GameState, sims: u32, seed: u64, c: &SearchConfig) -> Vec<Node> {
     let mut rng = StdRng::seed_from_u64(seed);
-    build_gumbel_tree_inner(net, None, st, sims, false, &mut rng, None, false, c)
+    build_gumbel_tree_inner(net, None, st, sims, false, &mut rng, None, c)
 }
 
 /// Zustand nach zwei verdeckten Ziehungen (Wurzel {Ziehen, Aufhoeren}),

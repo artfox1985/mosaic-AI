@@ -105,11 +105,7 @@ pub(super) fn root_margin_moments(m1_sum: f64, m2_sum: f64, n: u64) -> Option<(f
 /// (leer bei jedem Netz ohne `opp_points`-ONNX-Output, siehe
 /// `net.rs::eval_ex`/`has_opp_head`). Ablauf, drei Stufen:
 ///   1. `w = points_utility_w() == 0.0` (Default) -> Early-Out, exakt
-///      dieselbe Formel wie VOR diesem Task (`POINTS_UTILITY_WEIGHT` bleibt
-///      dabei unangetastet als eigener, stehen gelassener toter Pfad -- der
-///      aktuell IMMER 0 beitraegt, `legacy_blended` ist also numerisch
-///      identisch zu `wr`). Byte-identisches Bestandsverhalten, KEIN
-///      zusaetzlicher Rechenpfad.
+///      die reine Win-Prob `wr`. KEIN zusaetzlicher Rechenpfad.
 ///   2. `w>0`, aber `opp_points` leer (Legacy-Modell ohne den Kopf) ->
 ///      verhaelt sich wie `w=0` (einmalige Warnung statt stillem Ignorieren).
 ///   3. `w>0` UND `opp_points` vorhanden -> `opp_aware_points_utility`
@@ -150,23 +146,12 @@ pub(super) fn blended_leaf_win_prob_with(
     // Task #30: Skalen-Korrektur auf `wr`, VOR jeder weiteren Verwendung --
     // `points`/`opp_points` bleiben unkorrigiert (siehe Funktionskommentar).
     let wr = calibrate_win_prob_with(value_to_win_prob(value), cal_a, cal_b);
-    if points.is_empty() {
+    if points.is_empty() || w == 0.0 {
         return wr;
-    }
-    let pts = value_to_win_prob(points);
-    // Alter (toter) KataGo-Blend -- `POINTS_UTILITY_WEIGHT` ist konstant 0.0
-    // (siehe dortiger GETESTET-Kommentar), dieser Ausdruck ist also aktuell
-    // IMMER numerisch `wr`. Bewusst weiter berechnet (nicht durch `wr`
-    // ersetzt), damit die Konstante an dieser Stelle sichtbar referenziert
-    // bleibt, falls sie je rekalibriert wird.
-    let legacy_blended = (1.0 - POINTS_UTILITY_WEIGHT) * wr + POINTS_UTILITY_WEIGHT * pts;
-
-    if w == 0.0 {
-        return legacy_blended;
     }
     if opp_points.is_empty() {
         warn_missing_opp_head_once();
-        return legacy_blended;
+        return wr;
     }
     let pts_raw = points.first().copied().unwrap_or(0.0) as f64;
     let opp_raw = opp_points.first().copied().unwrap_or(0.0) as f64;

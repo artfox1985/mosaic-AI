@@ -2,60 +2,11 @@
 
 use super::*;
 
-/// Kuppelstapel-Determinisierung im Suchbaum (Fund 6, externer Hinweis,
-/// 2026-07-20) -- mischt `dome_tile_pool` bei jedem simulierten
-/// `DrawStackPeek` neu (siehe Kommentar an der Aufrufstelle in
-/// `build_net_tree`), statt die ECHTE, im realen Spiel verdeckte oberste
-/// Platte zu lesen.
-///
-/// GETESTET (2026-07-20, v9b_domeonly + Struktur-Fixes + Floor-Shaping
-/// W=0.3, 150 Sims, n=100, KEIN Early-Stop): 9:91 (9% Siege), Score 21.9
-/// vs. 43.9, Floor 18.8 vs. 12.1 -- SCHLECHTER als ohne diesen Fix (17%
-/// Siege). Theoretisch gut begründet (entfernt Orakel-Wissen), aber die
-/// Neumischung erhöht offenbar eher die Varianz der Suche (jeder simulierte
-/// Ast sieht eine andere Ziehung) als dass sie echte Verzerrung beseitigt --
-/// bei nur 150 Sims/Zug zu teuer. Auf `false` zurückgesetzt (Original-
-/// Verhalten); Code bleibt verfügbar.
-pub const SHUFFLE_STACK_PEEK_IN_SEARCH: bool = false;
-
-/// Buendelt die ERSTMALIGE Expansion ALLER Top-m-Kandidaten an der Gumbel-
-/// Wurzel (Perf-Auftrag, 2026-08-02: die 1,46x-2D-Inferenzkosten druecken)
-/// in EINEM `Net::eval_batch`-Aufruf statt `m_prime` einzelner
-/// `make_node`-Netz-Evals -- siehe `batched_expand_root_candidates`.
-/// Standardmaessig AUS (gleiches Muster wie
-/// `MIRROR_OTHER_VAL` etc. -- neue, noch nicht arena-validierte
-/// Sucheigenschaft), Arena-A/B folgt VOR einer Aktivierung.
-///
-/// Numerisch THEORETISCH nicht ganz kostenlos beim Umschalten: die
-/// per-Kandidat-Blattwerte selbst sind batch-invariant (Toleranz 1e-5,
-/// siehe `net::eval_batch_matches_n_single_evals` -- derselbe
-/// Praezedenzfall wie `eval_pair`), und die WURZEL-Aggregate
-/// (`nodes[0].value`/`.visits`) KOENNTEN in den letzten Bits abweichen,
-/// weil Gleitkomma-Summation nicht assoziativ ist und die Kandidaten-
-/// Expansionsreihenfolge sich relativ zu den anschliessenden Tiefen-
-/// Besuchen verschiebt (batched: ALLE `m_prime` Kandidaten zuerst, dann
-/// deren weitere Besuche; unbatcht: je Kandidat Erstbesuch + weitere
-/// Besuche EINGESCHACHTELT, bevor der naechste Kandidat drankommt) --
-/// GEMESSEN (2026-08-02, Paritaetstest
-/// `batched_root_expansion_matches_sequential_within_tolerance`, gegen
-/// `v19_2d_best` UND ein flaches Modell, sims=400/m_prime=16) war das
-/// Ergebnis aber tatsaechlich BIT-IDENTISCH (nicht nur innerhalb Toleranz)
-/// -- kein beobachtbarer Effekt in der Praxis, die Toleranz im Test bleibt
-/// trotzdem als Sicherheitsmarge stehen (kein Anspruch auf Bit-Identitaet
-/// ueber alle Hardware-/tract-Versionen hinweg).
-/// RNG-Verbrauch bleibt in der Standardkonfiguration UNVERAENDERT (siehe
-/// `batched_expand_root_candidates`-Doku): `SHUFFLE_STACK_PEEK_IN_SEARCH`
-/// und `ROUND_TRANSITION_SAMPLING` (beide Default `false`) sind die
-/// einzigen `rng`-Verbrauchsstellen zwischen Expansion und Tiefenbesuch --
-/// bei `SHUFFLE_STACK_PEEK_IN_SEARCH=true` faellt die Aufrufstelle
-/// zusaetzlich auf den unbatchten Pfad zurueck (siehe dort), um die
-/// RNG-Reihenfolge nicht zu verschieben.
-pub const BATCH_ROOT_EXPANSION: bool = false;
-
-/// Wurzel-Determinisierung (Nutzer-Vorschlag, 2026-07-20 -- Ersatz für
-/// `SHUFFLE_STACK_PEEK_IN_SEARCH`s In-Tree-Neumischung): statt bei JEDEM
-/// simulierten Peek/Chip-Reveal neu zu mischen (nachweislich MEHR
-/// Such-Varianz als Bias-Korrektur, siehe dortiger Kommentar -- und für den
+/// Wurzel-Determinisierung (Nutzer-Vorschlag, 2026-07-20 -- Ersatz für die
+/// frühere In-Tree-Neumischung bei jedem simulierten `DrawStackPeek`, ausgebaut
+/// 2026-12-30): statt bei JEDEM simulierten Peek/Chip-Reveal neu zu mischen
+/// (gemessen schlechter, 17 % -> 9 % Siege bei 150 Sims, also MEHR
+/// Such-Varianz als Bias-Korrektur -- und für den
 /// Kuppelstapel-Fall ohnehin irrelevant, siehe Bindungs-Check: der
 /// Value-Head sieht `pending_stack_draw` architektonisch nie), wird hier
 /// EINMAL pro Zugsuche (`build_net_tree`s Wurzel-Erzeugung) eine plausible,

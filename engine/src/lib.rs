@@ -17,7 +17,6 @@ use serde_json::json;
 /// Gebuendelte Umgebung fuer PPO (PREREG_ppo_entity_training.md par.3 Punkt 1).
 pub mod board;
 pub mod chip_memory;
-pub mod chip_policy;
 pub mod chip_stage;
 pub mod dome;
 pub mod entity_infer;
@@ -755,8 +754,7 @@ fn engine_config_json() -> String {
     use crate::net_mcts::{
         ACTIVE_LEAF, DECOUPLE_NET_SIMS_FROM_ACTIONS, DETERMINIZE_ROOT_HIDDEN_INFO,
         FLOOR_SHAPING_WEIGHT, GUMBEL_TOP_M, LeafEval, MIRROR_OTHER_VAL, NUM_ACTIONS,
-        POINTS_UTILITY_WEIGHT, POLICY_MASS_CUTOFF, ROUND_TRANSITION_SAMPLING,
-        SHUFFLE_STACK_PEEK_IN_SEARCH, VALUE_OPP_EPSILON,
+        POLICY_MASS_CUTOFF, VALUE_OPP_EPSILON,
         aggr_lambda, points_utility_w, value_cal_a, value_cal_b,
     };
     let active_leaf = match ACTIVE_LEAF {
@@ -778,7 +776,9 @@ fn engine_config_json() -> String {
         "gumbel_c_scale": crate::net_mcts::gumbel_c_scale(),
         "decouple_net_sims_from_actions": DECOUPLE_NET_SIMS_FROM_ACTIONS,
         "floor_shaping_weight": FLOOR_SHAPING_WEIGHT,
-        "points_utility_weight": POINTS_UTILITY_WEIGHT,
+        // Feste Werte (Konstanten ausgebaut, PREREG_net_search_design_review.md par.4): die
+        // Felder bleiben, weil alte Rezepte und Manifeste sie vergleichen.
+        "points_utility_weight": 0.0,
         // Task #28 (PREREG_task28_aggression.md): LAUFZEIT-Nachfolger von
         // `points_utility_weight` (siehe dortiger Kommentar) -- INITIAL aus
         // `MOSAIC_POINTS_UTILITY_W`/`MOSAIC_AGGR_LAMBDA` gelesen, danach per
@@ -895,7 +895,7 @@ fn engine_config_json() -> String {
         "tree_reuse": crate::net_mcts::read_tree_reuse_env(),
         // PREREG_tree_reuse.md par.2/par.5.4: ebenso, Runde 5 im Reuse (Default an).
         "tree_reuse_round5": crate::net_mcts::read_tree_reuse_round5_env(),
-        "shuffle_stack_peek_in_search": SHUFFLE_STACK_PEEK_IN_SEARCH,
+        "shuffle_stack_peek_in_search": false,
         // Ablation der Spezialfeld-Kanaele (PREREG_special_tile_yield.md par.6 P1,
         // Arm v29-b02). Gehoert ins Lauf-Manifest, weil er den EINGANG des Netzes
         // aendert -- ein Trainingslauf, der ihn stillschweigend an oder aus hatte,
@@ -927,7 +927,7 @@ fn engine_config_json() -> String {
         // Variable still uebergehen wuerde. Gleiche OnceLock-Reihenfolge wie oben.
         "deviate_min_legal": crate::self_play::deviate_min_legal(),
         "determinize_root_hidden_info": DETERMINIZE_ROOT_HIDDEN_INFO,
-        "round_transition_sampling": ROUND_TRANSITION_SAMPLING,
+        "round_transition_sampling": false,
         "policy_mass_cutoff": POLICY_MASS_CUTOFF,
         "round_transition_n_samples_search": crate::round_transition::N_SAMPLES_SEARCH,
         "bootstrap_horizon_rounds": crate::round_transition_deep::BOOTSTRAP_HORIZON_ROUNDS,
@@ -2211,7 +2211,8 @@ fn apply_action_states_json_batch(
 /// Einzelblick je exaktem Drafting-Zustand: Siegwahrscheinlichkeit des Netzes aus Sicht des Ziehenden
 /// (`Node::win_p_leaf`, bei Margin-Netzen `value_p`) und Prior jeder legalen Aktion im `action_to_dict`-Schema
 /// (`net_mcts::net_glance`, `PREREG_excursion_move_choice.md` par.4 Nr. 2). Kein Suchlauf, rein additiv.
-/// Rueckgabe je Zustand ein JSON-String oder `{"error": ...}`.
+/// Rueckgabe je Zustand ein JSON-String oder `{"error": ...}`. `seeds` (ein Wert je Zustand) wird nur auf
+/// die Laenge geprueft: der Einzelblick zieht keinen Zufall.
 #[pyfunction]
 #[pyo3(signature = (states_json, model_path, seeds, spec=None, threads=0))]
 fn net_glance_states_json_batch(
@@ -2229,13 +2230,13 @@ fn net_glance_states_json_batch(
     let net = crate::net::Net::load_auto(&model_path)
         .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
     let cfg = resolve_search_config(spec)?;
-    let one = |s: &String, d: &u64| -> String {
-        match crate::net_mcts::net_glance_report(&net, &cfg, s, *d) {
+    let one = |s: &String| -> String {
+        match crate::net_mcts::net_glance_report(&net, &cfg, s) {
             Ok(v) => v.to_string(),
             Err(e) => json!({ "error": e }).to_string(),
         }
     };
-    let run = || -> Vec<String> { states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect() };
+    let run = || -> Vec<String> { states_json.par_iter().map(one).collect() };
     if threads == 0 {
         return Ok(run());
     }
@@ -2645,8 +2646,8 @@ mod contract_stamp_tests {
     /// Netz-Tilings (`PREREG_entity_net_tiling.md` par.4i-h-7), `NUM_ACTIONS`
     /// 451 -> 467 (15 Chip-Arten-IDs und die Abschluss-ID hinten angehaengt),
     /// sonst nichts (Gegenprobe mit 451 reproduziert `38924f14344daf15`).
-    /// 451er-Netze bleiben spielbar: der Chip-Prior haengt am Tor
-    /// `net_mcts::CHIP_POLICY_MIN_POLICY_WIDTH` (467).
+    /// 451er-Netze bleiben spielbar: kein Spielpfad fragt
+    /// die IDs 451..466 ab.
     #[test]
     fn contract_hash_matches_pinned_literal() {
         assert_eq!(

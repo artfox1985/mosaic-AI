@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Beleg: Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. -->
-<!-- OFFEN: Runde 5 Endstand (eigene Prereg); uebrige Zombies ausbauen: chip_policy_prior, Spec-Felder ohne Leser, abgeschaltete Konstanten (par.4); Training und Netz (par.3 Nr. 5 bis 7) ohne Plan -->
+<!-- OFFEN: Training und Netz (par.3 Nr. 5 bis 7) ohne Plan -->
 
 # Fachreview Netz und Suche (2026-12-29)
 
@@ -55,6 +55,9 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
    dafuer noetig.
 
 ## par.4 Zombies
+
+**Ausgebaut 2026-12-30** (Nutzer: *"dann mach das"*): `chip_policy_prior`, die fuenf Spec-Felder ohne Leser und die vier festen Konstanten samt ihren toten Zweigen. Alte Spec-Dateien laden weiter
+(`engine/src/net_mcts/removed_search_fields.rs`). 584 Rust-Tests gruen, die Netz-Paritaet ohne neue Vergleichsdatei. Anker und Partienvergleich laufen mit dem naechsten Wheel.
 
 **Tot, wird ausgebaut:**
 

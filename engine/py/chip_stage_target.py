@@ -12,7 +12,7 @@ Dann ersetzt dieses Ziel die Beutel-Randverteilung aus `chip_policy_target.py`:
   Eingang = derselbe Zustand mit Block (Reihe, bisher genommene `chosen[:i]`,
   Hand), Ziel = die NAECHSTE ID (`451 + chosen[i]`, nach dem letzten Chip der
   Abschluss `466`), Maske = die legalen Folge-IDs
-  (`chip_policy.rs::next_legal_ids`: Arten, die eine gueltige Chip-Menge mit
+  (`next_legal_ids`: Arten, die eine gueltige Chip-Menge mit
   Praefix `chosen[:i]` fortsetzen, und `466`, wenn das Praefix selbst gueltig ist).
 
 Ein Aufhoer-Record bleibt eine Wurzel-Zeile (One-hot `1`), ohne Teilschritte.
@@ -40,7 +40,7 @@ def chip_stage_target_enabled() -> bool:
 
 
 def next_legal_ids(options, partial) -> list[int]:
-    """Spiegel von `chip_policy.rs::next_legal_ids`."""
+    """Legale naechste IDs nach dem Praefix `partial`: fortsetzende Arten, plus Abschluss, wenn `partial` gueltig ist."""
     n = len(partial)
     ids = set()
     for o in options:

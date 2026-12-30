@@ -50,17 +50,16 @@ use crate::tiling_solver::{best_first_step_exact, TilingStep};
 /// Brettkomplexität. NICHT empirisch kalibriert -- `round5.rs` hatte einen
 /// ersten Kalibrierungsversuch, der auf einem künstlich billigen Testbrett
 /// beruhte und in echten Self-Play-Spielen ~75x zu langsam war (siehe dortiger
-/// Modul-Kommentar). Vor einer Aktivierung in der Live-Suche (`net_mcts.rs`)
-/// MUSS dieser Wert gegen echte, per Self-Play erreichte Rundenenden neu
+/// Modul-Kommentar). Die Netzsuche ruft das Sampling nicht (ausgebaut 2026-12-30);
+/// vor einem Einbau dort MUSS dieser Wert gegen echte, per Self-Play erreichte Rundenenden neu
 /// vermessen werden, nicht gegen ein synthetisches Testbrett.
 pub const TIME_BUDGET: Duration = Duration::from_millis(50);
 /// Zusätzlicher Deckel für den Fall extrem billiger Samples (Sicherheitsnetz,
 /// nicht der primäre Cutoff).
 pub const MAX_SAMPLES_HARD_CAP: u32 = 64;
 
-/// Anzahl Samples für die Live-Suche (`net_mcts.rs`, Phase 2 -- noch nicht
-/// aktiviert). Klein gehalten, da dieser Pfad potenziell sehr oft (einmal je
-/// im Suchbaum erzeugtem Runden-End-Knoten) durchlaufen wird.
+/// Kleine Sample-Zahl (einst fuer die Netzsuche gedacht, dort ausgebaut
+/// 2026-12-30). Leser: Tests und `engine_config_json`.
 pub const N_SAMPLES_SEARCH: u32 = 8;
 /// Anzahl Samples für die Trainingsziel-Konstruktion (Self-Play,
 /// `self_play.rs::play_net_self_play_game`). Läuft nur ~4x je Partie (einmal

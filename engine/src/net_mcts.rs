@@ -63,6 +63,7 @@ mod node_sims_diag;
 mod prior_player;
 mod removed_envelope_fields;
 mod removed_round_transition_leaf;
+mod removed_search_fields;
 mod reuse;
 mod root_report;
 mod round5_exact_leaf;
@@ -125,8 +126,7 @@ pub use tiling_leaf::*;
 ///
 /// + 15 Chip-Arten-IDs und 1 Abschluss-ID des Tilings (S3, par.4i-h-7,
 /// `features::chip_kind_action_id`, `CHIP_CONFIRM_ACTION_ID`) = **467**
-/// (2026-12-17). Ein 451er-Netz hat fuer 451..466 keinen Eintrag und bekommt
-/// den Chip-Prior nicht ([`net_supports_chip_policy`]).
+/// (2026-12-17). Nur Trainingsziel; kein Spielpfad fragt 451..466 ab.
 pub(crate) const NUM_ACTIONS: usize = 467;
 
 /// Mindest-Policy-Breite fuer die Zusatzknoten Weg A / R3 (IDs 406..413).
@@ -179,23 +179,6 @@ pub(crate) fn net_supports_tiling_policy(net: &Net) -> bool {
     net.policy_width().is_some_and(|w| w >= TILING_POLICY_MIN_POLICY_WIDTH)
 }
 
-/// Mindest-Policy-Breite fuer die Chip-Entscheide im Tiling (S3,
-/// `PREREG_entity_net_tiling.md` par.4i-h-7): die 15 Chip-Arten-IDs und die
-/// Abschluss-ID 451..466 ([`crate::features::CHIP_CONFIRM_ACTION_ID`]). Eigene
-/// Konstante nach dem Muster von [`TILING_POLICY_MIN_POLICY_WIDTH`].
-pub(crate) const CHIP_POLICY_MIN_POLICY_WIDTH: usize = crate::features::CHIP_CONFIRM_ACTION_ID + 1;
-const _: () = assert!(CHIP_POLICY_MIN_POLICY_WIDTH == NUM_ACTIONS);
-const _: () = assert!(CHIP_POLICY_MIN_POLICY_WIDTH == 467);
-
-/// Tor des Chip-Priors an EINER Stelle: `true` genau dann, wenn das Netz einen
-/// Policy-Kopf mit mindestens [`CHIP_POLICY_MIN_POLICY_WIDTH`] Ausgaengen hat.
-/// Ein 451er-Netz (S1), 415er-Netz, Tessa (414) oder ein Netz mit unlesbarer
-/// Ausgangsform bekommt den Chip-Prior nicht, auch wenn die Spec
-/// `chip_policy_prior` setzt: es hat fuer 451..466 keine Logits.
-pub(crate) fn net_supports_chip_policy(net: &Net) -> bool {
-    net.policy_width().is_some_and(|w| w >= CHIP_POLICY_MIN_POLICY_WIDTH)
-}
-
 /// Logit einer Aktions-ID fuer die Prior-Bildung, mit dem K2-Rueckfall fuer
 /// schmale Netze: hat das Netz fuer "aufhoeren" (414) keinen Ausgang, bekommt
 /// es ein VIRTUELLES Logit = logsumexp ueber die eindeutigen Wahl-IDs, die nach
@@ -235,173 +218,6 @@ fn virtual_stop_logit(state: &GameState, logits: &[f32]) -> f32 {
     }
     let s: f64 = xs.iter().map(|&x| ((x - m) as f64).exp()).sum();
     m + s.ln() as f32
-}
-
-/// Gumbel-AlphaZero-Baumaufbau (siehe Modul-Kommentar "Gumbel AlphaZero" für
-/// die volle Herleitung). Wurzel: Gumbel-Top-m + Sequential Halving. Tiefe≥1 (Paket 2
-/// des Speed-Bündels, 2026-07-22): `gumbel_select_child` über
-/// `children ∪ untried` OHNE Progressive-Widening-Cap -- die mctx-Auswahlregel
-/// selbst entscheidet, ob deszendiert oder ein neuer Kandidat expandiert wird
-/// (frueher erzwang ein fester Widening-Cap die Expansion, bevor überhaupt
-/// zwischen Kindern gewählt wurde, siehe `descend_and_backprop`).
-/// `add_root_noise = false` (Arena/Produktion) schaltet die Gumbel-Samples ab
-/// (alle g(a) = 0.0): Top-m und Halving ranken dann rein nach
-/// `ln(prior) + σ(Q̂)` -- deterministisch, äquivalent zu mctx
-/// `gumbel_scale=0`. Self-Play ruft mit `true` und behält die echte
-/// Gumbel-Exploration (G1, Vollaudit 2026-07-21).
-///
-/// `trace` (Task #95, Anforderung 2/3): NUR wenn `Some`, wird zusätzlich ein
-/// granularer Trace (Top-m-Auswahl, jede Halving-Phase, finale Zugwahl)
-/// gesammelt -- ausschließlich additive Lesezugriffe auf ohnehin berechnete
-/// Werte, KEINE Änderung an Auswahl/Backprop/RNG-Verbrauch (siehe
-/// Paritätstest).
-/// Buendelt die ERSTMALIGE Expansion ALLER `candidates.len()` Top-m-
-/// Kandidaten an der Gumbel-Wurzel in EINEM `Net::eval_batch`-Aufruf (Perf-
-/// Auftrag, 2026-08-02, siehe `BATCH_ROOT_EXPANSION`-Doku) statt
-/// `candidates.len()` einzelner `make_node`-Netz-Evals. NUR fuer den
-/// `same_net`-Fall gedacht (Aufrufer prueft das) -- diese Funktion selbst
-/// geht implizit davon aus, dass EIN Netz (`net_policy`) sowohl Policy- als
-/// auch Value-Quelle ist (identisch zu `make_node`s `same_net=true`-Zweig).
-///
-/// Baut je erfolgreich expandiertem Kandidaten einen [`Node`] (ueber
-/// `node_from_net_outputs`, DIESELBE Konstruktionslogik wie der unbatchte
-/// Pfad -- kein Doppelpflege-Risiko), haengt ihn an `nodes[0].children` und
-/// setzt `candidate_node[ci] = Some(cid)` -- ABSICHTLICH OHNE den
-/// Erstbesuch-Backprop (`nodes[cid].visits` bleibt `0`, Frisch-Knoten-
-/// Default): der Aufrufer (`build_gumbel_tree`s `visit_candidate!`-Makro)
-/// erkennt `visits==0` und holt den Backprop beim naechsten reguraeren
-/// Besuch nach -- dadurch bleibt die `budget_used`/`extra`-Buchhaltung der
-/// Sequential-Halving-Phasenschleife UNVERAENDERT (jeder Kandidat zaehlt
-/// weiterhin genau EINEN Sim fuer seinen Erstbesuch, exakt wie im unbatchten
-/// Pfad -- nur WANN der Netz-Eval passiert, nicht WIE VIELE Sims er kostet,
-/// aendert sich).
-///
-/// Fehlgeschlagene `apply_drafting`-Versuche werden wie im unbatchten Pfad
-/// stillschweigend uebersprungen (`candidate_node[ci]` bleibt `None`).
-///
-/// RNG/Determinismus: siehe `BATCH_ROOT_EXPANSION`-Doku -- in der
-/// Standardkonfiguration (`SHUFFLE_STACK_PEEK_IN_SEARCH=false`,
-/// `ROUND_TRANSITION_SAMPLING=false`) verbraucht `node_from_net_outputs`
-/// gar kein `rng`, die Aufrufreihenfolge ist daher irrelevant; der
-/// `SHUFFLE_STACK_PEEK_IN_SEARCH=true`-Fall wird an der Aufrufstelle
-/// zusaetzlich ausgeschlossen (fällt auf den unbatchten Pfad zurück).
-fn batched_expand_root_candidates<R: Rng + ?Sized>(
-    net_policy: &Net,
-    net_value: Option<&Net>,
-    root_state: &GameState,
-    candidates: &[(Action, f32, f64)],
-    nodes: &mut Vec<Node>,
-    candidate_node: &mut [Option<usize>],
-    rng: &mut R,
-    search_config: &SearchConfig,
-) {
-    let mover = root_state.current_player;
-    // E1: dieselbe Bedingung wie in `make_node` -- `node_from_net_outputs`
-    // erwartet `other_pass` genau dann, wenn der Knopf aus ist.
-    // Wurzelkinder haben Tiefe 1 (`two_pass_max_depth`).
-    let need_other_pass = ACTIVE_LEAF == LeafEval::Net && !search_config.single_pass_at(1);
-
-    struct Pending {
-        ci: usize,
-        action: Action,
-        prior: f32,
-        child_state: GameState,
-        terminal: bool,
-    }
-    let mut pending: Vec<Pending> = Vec::with_capacity(candidates.len());
-    for (ci, (act, prior, _g)) in candidates.iter().enumerate() {
-        // Klasse W (par.3b): die Sammelkante ist kein anwendbarer Zug; sie
-        // bleibt `None` und wird im unbatchten Zweig als Zufallsknoten angelegt.
-        if is_dice_chance_edge(nodes, 0, act)
-            || is_stack_chance_edge(nodes, 0, act, search_config)
-            || !chip_reveal_factories(root_state, act, search_config).is_empty()
-        {
-            continue;
-        }
-        crate::profiling::note_gamestate_clone();
-        let mut g = Game { state: root_state.clone() };
-        // Kein `SHUFFLE_STACK_PEEK_IN_SEARCH`-Zweig hier -- die Aufrufstelle
-        // schaltet den Batch-Pfad bei aktivem Toggle komplett ab (siehe
-        // Funktionskommentar), diese Funktion wird dann nie erreicht.
-        if apply_tree_action(&mut g, act, search_config) {
-            let mut child_state = g.state;
-            child_state.log.clear();
-            let terminal = child_state.phase != Phase::Drafting;
-            pending.push(Pending { ci, action: act.clone(), prior: *prior, child_state, terminal });
-        }
-    }
-    if pending.is_empty() {
-        return;
-    }
-
-    let feats: Vec<Vec<f32>> = pending
-        .iter()
-        .map(|p| {
-            crate::profiling::timed(crate::profiling::note_features_ns, || {
-                crate::features::features_for_net(net_policy, &p.child_state)
-            })
-        })
-        .collect();
-    let feats_refs: Vec<&[f32]> = feats.iter().map(|v| v.as_slice()).collect();
-    let n = pending.len();
-    // Task #28: `eval_batch_ex` statt `eval_batch` -- liest zusaetzlich den
-    // optionalen `opp_points`-Kopf je Zeile (leer bei jedem Netz ohne den
-    // Kopf), sonst BYTE-IDENTISCH.
-    let outputs = crate::profiling::timed_net_eval(n, || net_policy.eval_batch_ex(&feats_refs)).unwrap_or_else(
-        |_| {
-            // A1: EIN fehlgeschlagener Aufruf zaehlt 1, nicht n (Grundmenge
-            // ist der Aufruf, siehe `NET_EVAL_FAILURES`).
-            note_net_eval_failure();
-            (0..n)
-                .map(|_| (vec![0.0; NUM_ACTIONS], Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()))
-                .collect()
-        },
-    );
-
-    let other_outputs: Vec<Option<(Vec<f32>, Vec<f32>, Vec<f32>)>> = if need_other_pass {
-        note_other_pass();
-        let other_feats: Vec<Vec<f32>> = pending
-            .iter()
-            .map(|p| {
-                let mut flipped = p.child_state.clone();
-                flipped.current_player = 1 - p.child_state.current_player;
-                crate::features::features_for_net_other_view(net_policy, &flipped)
-            })
-            .collect();
-        let other_feats_refs: Vec<&[f32]> = other_feats.iter().map(|v| v.as_slice()).collect();
-        let other_out = crate::profiling::timed_net_eval(n, || net_policy.eval_batch_ex(&other_feats_refs))
-            .unwrap_or_else(|_| {
-                note_net_eval_failure(); // A1 (ein Aufruf = 1, siehe oben)
-                (0..n).map(|_| (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())).collect()
-            });
-        other_out
-            .into_iter()
-            .map(|(_, o_value, _, o_points, o_opp_points, _o_own)| Some((o_value, o_points, o_opp_points)))
-            .collect()
-    } else {
-        (0..n).map(|_| None).collect()
-    };
-
-    for (idx, p) in pending.into_iter().enumerate() {
-        let (logits, value, moon, points, opp_points, _ownership) = outputs[idx].clone();
-        let other_pass = other_outputs[idx].clone();
-        let mut child = node_from_net_outputs(
-            net_policy, net_value, p.child_state, Some(0), Some(p.action), p.prior, mover,
-            p.terminal, logits, value, moon, points, opp_points, other_pass, rng,
-            search_config,
-        );
-        // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
-        apply_tiling_leaf_enumeration(
-            &mut child, net_policy, net_value, need_other_pass, rng, search_config,
-        );
-        let cid = nodes.len();
-        nodes.push(child);
-        nodes[0].children.push(cid);
-        candidate_node[p.ci] = Some(cid);
-        // BEWUSST kein Backprop hier -- siehe Funktionskommentar
-        // (`visits==0` bleibt der Marker fuer "expandiert, aber Erstbesuch
-        // noch nicht gezaehlt", nachgeholt vom `visit_candidate!`-Makro).
-    }
 }
 
 /// Eine einzelne Tiefe-≥1-Deszension + Backprop, beginnend bei einem
@@ -509,16 +325,12 @@ fn descend_and_backprop<R: Rng + ?Sized>(
         let mover = nodes[nid].state.current_player;
         crate::profiling::note_gamestate_clone();
         let mut g = Game { state: nodes[nid].state.clone() };
-        if SHUFFLE_STACK_PEEK_IN_SEARCH && act == Action::DrawStackPeek {
-            // par.7 Variante A: aus Sicht des ziehenden Spielers (`mover`).
-            crate::state::determinize_dome_pool(&mut g.state, Some(mover), rng);
-        }
         if apply_tree_action(&mut g, &act, search_config) {
             let mut child_state = g.state;
             child_state.log.clear();
             let ply = child_ply(nodes, nid, mover);
             let child = make_node_at(
-                net_policy, net_value, child_state, Some(nid), Some(act), prior, mover, rng,
+                net_policy, net_value, child_state, Some(nid), Some(act), prior, mover,
                 search_config, ply,
             );
             let cid = nodes.len();
@@ -554,7 +366,7 @@ fn build_gumbel_tree_for<R: Rng + ?Sized>(
     viewer: Option<usize>,
 ) -> Vec<Node> {
     build_gumbel_tree_inner_for(
-        net_policy, net_value, state, sims, add_root_noise, rng, trace, BATCH_ROOT_EXPANSION, search_config, viewer,
+        net_policy, net_value, state, sims, add_root_noise, rng, trace, search_config, viewer,
         None, None,
     )
 }
@@ -573,23 +385,11 @@ fn determinize_root_for<R: Rng + ?Sized>(state: &mut GameState, viewer: Option<u
     }
 }
 
-/// Eigentliche Implementierung von [`build_gumbel_tree_for`], mit
-/// `batch_root_expansion` als LAUFZEIT-Parameter statt der globalen
-/// `BATCH_ROOT_EXPANSION`-Konstante (Perf-Auftrag, 2026-08-02) -- einziger
-/// Zweck: der Paritaetstest
-/// `batched_root_expansion_matches_sequential_within_tolerance` kann so
-/// BEIDE Pfade (batched/unbatcht) mit IDENTISCHEM Seed direkt gegeneinander
-/// vergleichen, ohne die Konstante zur Testlaufzeit umschalten zu muessen
-/// (waere bei einem `const` ohnehin nicht moeglich). `build_gumbel_tree_for`
-/// selbst bleibt die STABILE Aufrufstellen-Signatur -- reicht nur
-/// `BATCH_ROOT_EXPANSION`s aktuellen (Default `false`) Wert durch.
+/// Betrachterlose Form von [`build_gumbel_tree_inner_for`] fuer die Tests; der
+/// Produktionspfad geht ueber [`build_gumbel_tree_for`].
 /// `search_config` (PREREG_agent_encapsulation.md par.4 Punkt 4, Pilot-
 /// Migration): einzige Konsument-Stelle ist `gumbel_select_child` ueber
 /// `descend_and_backprop`, siehe dort.
-///
-/// Seit 2026-09-26 (Betrachter-Parameter, Review-Befund #8) nur noch die
-/// betrachterlose Form fuer die Tests; der Produktionspfad geht ueber
-/// [`build_gumbel_tree_inner_for`].
 #[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn build_gumbel_tree_inner<R: Rng + ?Sized>(
@@ -600,15 +400,33 @@ fn build_gumbel_tree_inner<R: Rng + ?Sized>(
     add_root_noise: bool,
     rng: &mut R,
     trace: Option<&mut GumbelTrace>,
-    batch_root_expansion: bool,
     search_config: &SearchConfig,
 ) -> Vec<Node> {
     build_gumbel_tree_inner_for(
-        net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config, None,
+        net_policy, net_value, state, sims, add_root_noise, rng, trace, search_config, None,
         None, None,
     )
 }
 
+/// Gumbel-AlphaZero-Baumaufbau (siehe Modul-Kommentar "Gumbel AlphaZero" für
+/// die volle Herleitung). Wurzel: Gumbel-Top-m + Sequential Halving. Tiefe≥1 (Paket 2
+/// des Speed-Bündels, 2026-07-22): `gumbel_select_child` über
+/// `children ∪ untried` OHNE Progressive-Widening-Cap -- die mctx-Auswahlregel
+/// selbst entscheidet, ob deszendiert oder ein neuer Kandidat expandiert wird
+/// (frueher erzwang ein fester Widening-Cap die Expansion, bevor überhaupt
+/// zwischen Kindern gewählt wurde, siehe `descend_and_backprop`).
+/// `add_root_noise = false` (Arena/Produktion) schaltet die Gumbel-Samples ab
+/// (alle g(a) = 0.0): Top-m und Halving ranken dann rein nach
+/// `ln(prior) + σ(Q̂)` -- deterministisch, äquivalent zu mctx
+/// `gumbel_scale=0`. Self-Play ruft mit `true` und behält die echte
+/// Gumbel-Exploration (G1, Vollaudit 2026-07-21).
+///
+/// `trace` (Task #95, Anforderung 2/3): NUR wenn `Some`, wird zusätzlich ein
+/// granularer Trace (Top-m-Auswahl, jede Halving-Phase, finale Zugwahl)
+/// gesammelt -- ausschließlich additive Lesezugriffe auf ohnehin berechnete
+/// Werte, KEINE Änderung an Auswahl/Backprop/RNG-Verbrauch (siehe
+/// Paritätstest).
+///
 /// Rumpf von [`build_gumbel_tree_inner`] mit optionalem Betrachter der
 /// Wurzel-Determinisierung ([`determinize_root_for`]), also die
 /// Informationsmenge des Suchenden.
@@ -633,7 +451,6 @@ fn build_gumbel_tree_inner_for<R: Rng + ?Sized>(
     add_root_noise: bool,
     rng: &mut R,
     trace: Option<&mut GumbelTrace>,
-    batch_root_expansion: bool,
     search_config: &SearchConfig,
     viewer: Option<usize>,
     retained_root: Option<Vec<Node>>,
@@ -643,7 +460,7 @@ fn build_gumbel_tree_inner_for<R: Rng + ?Sized>(
     // Zeitmessung bei MOSAIC_PROFILE_SELFPLAY=1, sonst ein Durchreichen.
     crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::GumbelSearch, || {
         build_gumbel_tree_inner_for_body(
-            net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config,
+            net_policy, net_value, state, sims, add_root_noise, rng, trace, search_config,
             viewer, retained_root, survivors_out,
         )
     })
@@ -658,7 +475,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     add_root_noise: bool,
     rng: &mut R,
     mut trace: Option<&mut GumbelTrace>,
-    batch_root_expansion: bool,
     search_config: &SearchConfig,
     viewer: Option<usize>,
     retained_root: Option<Vec<Node>>,
@@ -678,7 +494,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     let search_config = &tiling_leaf_config;
     let mut nodes = match retained_root {
         None => {
-            vec![make_node(net_policy, net_value, root_state, None, None, 0.0, root_player, rng, search_config)]
+            vec![make_node(net_policy, net_value, root_state, None, None, 0.0, root_player, search_config)]
         }
         Some(retained) => retained,
     };
@@ -792,32 +608,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     }
     let mut current: Vec<usize> = (0..candidates.len()).collect();
 
-    // Perf-Auftrag (2026-08-02): gebuendelte Erstexpansion ALLER Kandidaten
-    // in EINEM Netz-Batch-Aufruf statt `candidates.len()` einzelner Evals,
-    // siehe `BATCH_ROOT_EXPANSION`-Doku. NUR wenn (a) der Toggle aktiv ist,
-    // (b) mehr als 1 Kandidat da ist (bei genau 1 gibt's nichts zu
-    // buendeln, der `candidates.len()<=1`-Zweig unten bleibt unberuehrt),
-    // (c) Policy- und Value-Netz IDENTISCH sind (Hybrid-Pfad, Task #88,
-    // faellt weiterhin auf den unbatchten Pfad zurueck -- ausserhalb des
-    // Scopes dieses Auftrags) und (d) `SHUFFLE_STACK_PEEK_IN_SEARCH` AUS
-    // ist (sonst wuerde die geaenderte Kandidaten-Reihenfolge den
-    // RNG-Verbrauch verschieben, siehe `BATCH_ROOT_EXPANSION`-Doku).
-    let same_net_for_batching = net_value.is_none_or(|v| std::ptr::eq(v, net_policy));
-    // Tree Reuse: kein gebuendelter Erstausbau, einige Kandidaten existieren
-    // schon (`!reused` ist im Bestand immer wahr).
-    if batch_root_expansion
-        && candidates.len() > 1
-        && same_net_for_batching
-        && !SHUFFLE_STACK_PEEK_IN_SEARCH
-        && !reused
-    {
-        let root_state = nodes[0].state.clone();
-        batched_expand_root_candidates(
-            net_policy, net_value, &root_state, &candidates, &mut nodes, &mut candidate_node, rng,
-            search_config,
-        );
-    }
-
     // Expandiert (falls nötig) und simuliert EINEN weiteren Besuch für
     // Kandidat `ci` (Index in `candidates`/`candidate_node`).
     macro_rules! visit_candidate {
@@ -843,14 +633,8 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                     descend_and_backprop(net_policy, net_value, &mut nodes, cid, rng, search_config)
                 }
                 Some(cid) => {
-                    // Perf-Auftrag (2026-08-02): per `batched_expand_root_candidates`
-                    // bereits per Batch-Netz-Eval expandiert (Node existiert,
-                    // `leaf_value` bereits berechnet), aber NOCH NICHT als
-                    // Besuch gezaehlt (`visits==0`, Frisch-Knoten-Default) --
-                    // hier NUR den Erstbesuch-Backprop nachholen, KEIN
-                    // zweiter Netz-Eval (identische Backprop-Logik wie im
-                    // `None`-Zweig unten, ohne die dortige vorangehende
-                    // Netz-/Expansionsarbeit, die schon erledigt ist).
+                    // Bestehendes Kind ohne Besuch: nur den Erstbesuch-Backprop
+                    // nachholen, KEIN zweiter Netz-Eval.
                     note_tiling_leaf_arrival(search_config, &nodes[cid]);
                     backprop_path(&mut nodes, cid);
                 }
@@ -874,15 +658,11 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                     let mover = nodes[0].state.current_player;
                     crate::profiling::note_gamestate_clone();
                     let mut g = Game { state: nodes[0].state.clone() };
-                    if SHUFFLE_STACK_PEEK_IN_SEARCH && act == Action::DrawStackPeek {
-                        // par.7 Variante A: aus Sicht des ziehenden Spielers.
-                        crate::state::determinize_dome_pool(&mut g.state, Some(mover), rng);
-                    }
                     if apply_tree_action(&mut g, &act, search_config) {
                         let mut child_state = g.state;
                         child_state.log.clear();
                         let child = make_node(
-                            net_policy, net_value, child_state, Some(0), Some(act), prior, mover, rng,
+                            net_policy, net_value, child_state, Some(0), Some(act), prior, mover,
                             search_config,
                         );
                         let cid = nodes.len();
@@ -1253,7 +1033,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
     let retained_visits = start.as_ref().map(|n| n[0].visits);
     let mut survivors: Vec<usize> = Vec::new();
     // Gleicher Rumpf wie `build_net_tree` -> `build_gumbel_tree_for` (Betrachter
-    // `None`, `BATCH_ROOT_EXPANSION`), nur mit Startbaum und Ueberlebenden.
+    // `None`), nur mit Startbaum und Ueberlebenden.
     let nodes = build_gumbel_tree_inner_for(
         net,
         None,
@@ -1262,7 +1042,6 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         false,
         rng,
         None,
-        BATCH_ROOT_EXPANSION,
         search_config,
         None,
         start,

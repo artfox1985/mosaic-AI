@@ -101,9 +101,6 @@ UNMAPPED_ON_PURPOSE = {
     # S1 (PREREG_entity_net_tiling.md par.4i-b): Zellwahl des Netzes im Tiling, je Seite nur ueber die Spec
     # (net_mcts.rs SearchConfig.tiling_policy, ausdruecklich OHNE Env-Knopf), wie tiling_value_select.
     "tiling_policy": "Seiten-Feld der Spec ohne Env-Knopf (S1-Zellwahl im Tiling)",
-    # S3 (PREREG_entity_net_tiling.md par.4i-h-7): Chip-Prior der gefuehrten Tiling-Suche, je Seite nur ueber die
-    # Spec (net_mcts.rs SearchConfig.chip_policy_prior, ausdruecklich OHNE Env-Knopf), wie tiling_policy.
-    "chip_policy_prior": "Seiten-Feld der Spec ohne Env-Knopf (S3-Chip-Prior der gefuehrten Tiling-Suche)",
     # S2 (PREREG_entity_net_tiling.md par.4i): Sims der Minisuche im Tiling, je Seite nur ueber die Spec
     # (net_mcts.rs SearchConfig.tiling_search_sims, ausdruecklich OHNE Env-Knopf), wie tiling_policy.
     "tiling_search_sims": "Seiten-Feld der Spec ohne Env-Knopf (S2-Minisuche im Tiling)",
@@ -119,11 +116,6 @@ UNMAPPED_ON_PURPOSE = {
     # `self_play.py` bzw. kommen in der GUI aus der Schwierigkeitsstufe. Ein
     # Env-Knopf waere eine zweite Quelle fuer dieselbe Groesse.
     "sims": "Stilmittel der Erzeugung, kommt als CLI-Flag bzw. aus der Stufe",
-    "root_noise": "Stilmittel der Erzeugung, CLI-Flag",
-    "action_temp": "Stilmittel der Erzeugung, CLI-Flag",
-    "tau_argmax_from_move": "Stilmittel der Erzeugung, CLI-Flag",
-    "deviate_prob": "Stilmittel der Erzeugung, CLI-Flag",
-    "deviate_candidates": "Stilmittel der Erzeugung, CLI-Flag",
     # Die naheliegende Variable MOSAIC_R5_NODE_BUDGET wirkt prozessweit (round5.rs node_budget):
     # auch auf die Heuristik-Bahn und das Label 4->5. Eine Spec, die sie setzte, aenderte also
     # mehr als ihre Seite; das Budget gilt darum NUR ueber das Spec-Feld.
@@ -174,7 +166,22 @@ REMOVED_ENVELOPE_FIELDS = REMOVED_ENVELOPE_WEIGHTS + (
 # Blatt-Variante B, zurueckgebaut 2026-12-28 (PREREG_round_transition_search_sampling.md par.17.9). Dieselbe Regel:
 # 0 ist wirkungslos, alles andere ein Fehler.
 REMOVED_ROUND_TRANSITION_LEAF_FIELD = "round_transition_leaf"
-REMOVED_FIELDS = REMOVED_ENVELOPE_FIELDS + (REMOVED_ROUND_TRANSITION_LEAF_FIELD,)
+# Ausgebaute Altfelder der Suche (PREREG_net_search_design_review.md par.4). Dieselbe Regel wie im Rust-Spec-Leser
+# (net_mcts/removed_search_fields.rs): der Chip-Prior nur mit 0; die fuenf nie gelesenen Felder mit jedem Wert.
+REMOVED_CHIP_POLICY_FIELD = "chip_policy_prior"
+REMOVED_UNREAD_FIELDS = ("root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob", "deviate_candidates")
+REMOVED_SEARCH_FIELDS = (REMOVED_CHIP_POLICY_FIELD,) + REMOVED_UNREAD_FIELDS
+
+REMOVED_FIELDS = REMOVED_ENVELOPE_FIELDS + (REMOVED_ROUND_TRANSITION_LEAF_FIELD,) + REMOVED_SEARCH_FIELDS
+
+
+def removed_chip_policy_error(spec: dict) -> str | None:
+    """Fehlertext, wenn die Spec den ausgebauten Chip-Prior einschaltet, sonst None."""
+    value = spec.get(REMOVED_CHIP_POLICY_FIELD, 0)
+    if value == 0:
+        return None
+    return (f"Spec schaltet den ausgebauten Chip-Prior ein ({REMOVED_CHIP_POLICY_FIELD}={value}); "
+            "sie braucht ein aelteres Wheel (PREREG_net_search_design_review.md par.4)")
 
 
 def removed_round_transition_leaf_error(spec: dict) -> str | None:
@@ -224,7 +231,8 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
     if not isinstance(spec, dict):
         spec = json.loads(open(spec, encoding="utf-8").read())
 
-    error = removed_envelope_error(spec) or removed_round_transition_leaf_error(spec)
+    error = (removed_envelope_error(spec) or removed_round_transition_leaf_error(spec)
+             or removed_chip_policy_error(spec))
     if error:
         raise ValueError(error)
 
@@ -243,6 +251,7 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
     on_purpose += [f"{k} (Huelle zurueckgebaut, Gewicht 0)" for k in sorted(spec) if k in REMOVED_ENVELOPE_FIELDS]
     if REMOVED_ROUND_TRANSITION_LEAF_FIELD in spec:
         on_purpose.append(f"{REMOVED_ROUND_TRANSITION_LEAF_FIELD} (Blatt-Variante B zurueckgebaut, 0)")
+    on_purpose += [f"{k} (ausgebautes Altfeld, ohne Wirkung)" for k in sorted(spec) if k in REMOVED_SEARCH_FIELDS]
     unknown = sorted(k for k in spec
                      if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS)
     return {

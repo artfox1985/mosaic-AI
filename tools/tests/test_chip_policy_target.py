@@ -6,7 +6,7 @@ Geprueft wird:
 1. Spiegel gegen den QUELLTEXT von `features.rs`/`net_mcts.rs` (kein Wheel als Wahrheit):
    Konstanten, `config.NUM_ACTIONS_CHIP` gleich Rust-`NUM_ACTIONS`, ohne Knopf bleibt
    `config.NUM_ACTIONS` 451. Die Chip-Art-Tabelle ist dieselbe wie im Rust-Test
-   `chip_policy::tests::chip_kind_table_pinned_for_python_mirror`, ebenso das Beispiel der
+   `features::tests::chip_kind_table_pinned_for_python_mirror`, dazu das Beispiel der
    Chip-Mengen (4 Rot und 1 Gelb, zwei fehlende Felder).
 2. `chip_policy_target.chip_policy_distribution`: Ziel nur bei Waehler "s0" und Chip- oder
    Aufhoer-Schritt mit offener Chip-Option; Maske; kein geratenes Ziel.

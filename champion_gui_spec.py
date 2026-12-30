@@ -31,7 +31,6 @@ from pathlib import Path
 # gegen `spec_env.UNMAPPED_ON_PURPOSE` (jedes "Seiten-Feld ..." dort muss hier stehen).
 SIDE_FIELDS = (
     "tiling_policy",
-    "chip_policy_prior",
     "tiling_search_sims",
     "round5_tiling_enumeration",
     "tiling_leaf_enumeration",
@@ -59,8 +58,6 @@ GUI_UNWIRED = {
     "tiling_policy": lambda v: bool(v),
     "tiling_search_sims": lambda v: bool(v) and v > 0,
     "round5_tiling_enumeration": lambda v: bool(v),
-    # S3 (PREREG_entity_net_tiling.md par.4i-h-7): geparst, aber von keinem Spielpfad gelesen.
-    "chip_policy_prior": lambda v: bool(v),
     # Netz ohne Suche (g4-Plan par.11d Nr. 7): greift in `net_search_drafting_action` (Arena, Self-Play),
     # die GUI sucht ueber `net_search_with_tree` (py.rs).
     "prior_only_rounds": lambda v: bool(v),

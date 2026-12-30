@@ -372,7 +372,7 @@ pub(super) fn build_untried_actions_dice(
 /// (per `std::ptr::eq`-Kurzschluss EIN `eval`/`eval_pair`-Aufruf). Seit dem
 /// Rueckbau der Hybrid-Arena (2026-12-28) setzt kein Sucheinstieg mehr ein
 /// zweites Netz.
-pub(super) fn make_node<R: Rng + ?Sized>(
+pub(super) fn make_node(
     net_policy: &Net,
     net_value: Option<&Net>,
     state: GameState,
@@ -380,7 +380,6 @@ pub(super) fn make_node<R: Rng + ?Sized>(
     action: Option<Action>,
     prior: f32,
     player_who_acted: usize,
-    rng: &mut R,
     search_config: &SearchConfig,
 ) -> Node {
     // Wurzel: Tiefe 0; jeder Knoten mit Elternknoten, dessen Tiefe der Aufrufer
@@ -388,7 +387,7 @@ pub(super) fn make_node<R: Rng + ?Sized>(
     // [`make_node_at`] mit [`child_ply`].
     let ply = u32::from(parent.is_some());
     make_node_at(
-        net_policy, net_value, state, parent, action, prior, player_who_acted, rng, search_config, ply,
+        net_policy, net_value, state, parent, action, prior, player_who_acted, search_config, ply,
     )
 }
 
@@ -417,7 +416,7 @@ pub(super) fn child_ply(nodes: &[Node], parent: usize, actor: usize) -> u32 {
 /// [`make_node`] mit ausdruecklicher Tiefe `ply` des neuen Knotens (nur fuer
 /// `two_pass_max_depth` relevant).
 #[allow(clippy::too_many_arguments)]
-pub(super) fn make_node_at<R: Rng + ?Sized>(
+pub(super) fn make_node_at(
     net_policy: &Net,
     net_value: Option<&Net>,
     state: GameState,
@@ -425,13 +424,12 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
     action: Option<Action>,
     prior: f32,
     player_who_acted: usize,
-    rng: &mut R,
     search_config: &SearchConfig,
     ply: u32,
 ) -> Node {
     let terminal = state.phase != Phase::Drafting;
     // `points` fließt bei ACTIVE_LEAF=Net jetzt in `blended_leaf_win_prob` mit
-    // ein (KataGo-Stil Score-Utility, siehe `POINTS_UTILITY_WEIGHT`-Kommentar).
+    // ein (Score-Utility, siehe `blended_leaf_win_prob`).
     //
     // Paket 1 (Inferenz-Batching, 2026-07-22): bei ACTIVE_LEAF=Net UND
     // `search_config.single_pass_other_val=false` (E1-Knopf aus, Bestand)
@@ -548,31 +546,23 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
     };
 
     let mut node = node_from_net_outputs(
-        net_policy, net_value, state, parent, action, prior, player_who_acted, terminal,
-        logits, value, moon, points, opp_points, other_pass, rng, search_config,
+        state, parent, action, prior, player_who_acted, terminal,
+        logits, value, moon, points, opp_points, other_pass, search_config,
     );
     // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
-    apply_tiling_leaf_enumeration(&mut node, net_policy, net_value, need_other_pass, rng, search_config);
+    apply_tiling_leaf_enumeration(&mut node, net_policy, net_value, need_other_pass, search_config);
     node
 }
 
 /// Baut einen [`Node`] aus BEREITS BERECHNETEN Netz-Rohausgaben
-/// (`logits`/`value`/`moon`/`points`/`other_pass`) -- reine Extraktion aus
-/// `make_node` (Perf-Auftrag, 2026-08-02: Gumbel-Wurzel-Kandidaten-
-/// Buendelung), KEINE Verhaltensaenderung: `make_node` ruft dies direkt im
-/// Anschluss an seinen eigenen (unveraendert EINZELNEN) Netz-Eval-Block auf.
-/// Der Sinn der Trennung: fuer eine GEBUENDELTE Wurzel-Kandidaten-Expansion
-/// (`batched_expand_root_candidates` unten) werden die Netz-Rohausgaben
-/// FUER ALLE KANDIDATEN GEMEINSAM per `Net::eval_batch` berechnet (EIN
-/// ONNX-Aufruf statt `m_prime` einzelner) -- die eigentliche Knoten-
-/// Konstruktion (Blattwert-Blending, Floor-Shaping,
-/// `build_untried_actions`, ...) bleibt dabei UNVERAENDERT dieselbe Funktion
-/// wie im unbatchten Pfad, angewandt auf JEDEN Kandidaten einzeln -- kein
-/// Doppelpflege-Risiko zwischen zwei Kopien derselben Logik.
+/// (`logits`/`value`/`moon`/`points`/`other_pass`); `make_node_at` ruft dies
+/// direkt im Anschluss an seinen Netz-Eval-Block auf.
+/// Der Sinn der Trennung: das ST-Blatt (`tiling_leaf.rs::eval_states_as_leaves`)
+/// berechnet die Netz-Rohausgaben fuer viele Endzustaende in EINEM Batch und baut
+/// daraus Knoten ueber DIESELBE Funktion -- kein Doppelpflege-Risiko zwischen zwei
+/// Kopien derselben Logik.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
-    net_policy: &Net,
-    net_value: Option<&Net>,
+pub(super) fn node_from_net_outputs(
     state: GameState,
     parent: Option<usize>,
     action: Option<Action>,
@@ -588,7 +578,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
     // Gegenstueck aus der geflippten Perspektive.
     opp_points: Vec<f32>,
     other_pass: Option<(Vec<f32>, Vec<f32>, Vec<f32>)>,
-    rng: &mut R,
     search_config: &SearchConfig,
 ) -> Node {
     let mut moon_scores = [0f32; 5];
@@ -653,7 +642,7 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
                     let mover_val = blended_leaf_win_prob(&value, &points, &opp_points);
                     // E1: `other_pass` ist genau dann `None`, wenn der Aufrufer mit
                     // demselben `search_config` den geflippten Pass ausgelassen hat
-                    // (`make_node`, `batched_expand_root_candidates`).
+                    // (`make_node`, `eval_states_as_leaves`).
                     let has_other_pass = other_pass.is_some();
                     let other_val = match other_pass {
                         None => 1.0 - mover_val,
@@ -793,42 +782,8 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
             let own_today_value = own_today_value
                 .map(|v| shape_leaf(scale_leaf_value_for_round(v, state.round_number, round_scale)));
 
-            // Rundenübergang (Phase wechselt von Drafting weg) per Chance-Node-
-            // Sampling statt Einzelwert bewerten -- siehe round_transition.rs
-            // fuer die Begruendung (verrauschtes Trainingsziel/Blattwert, da die
-            // Fabrik-Neubefuellung sonst nirgends als echter Zufallsknoten
-            // repraesentiert ist). Standardmaessig AUS (siehe Konstante unten) --
-            // erst nach einer Val-R²-Verbesserung im Trainingsziel-Pfad
-            // (self_play.rs::play_net_self_play_game) aktivieren.
-            // Ersetzt der Uebergangs-Zweig den Wert, gilt er fuer BEIDE
-            // Akkumulatoren (dort wird nicht gemischt -- der Bewerter ruft
-            // `net_leaf_eval_with` mit dem prozessweiten Blend).
-            if terminal && ROUND_TRANSITION_SAMPLING {
-                let v = match crate::round_transition::resolve_to_pre_chance(&state) {
-                    Some(pre) => crate::round_transition::sample_round_transition_value(
-                        &pre,
-                        crate::round_transition::N_SAMPLES_SEARCH,
-                        // Dead Code bei `ROUND_TRANSITION_SAMPLING=false` (Standard) --
-                        // faellt fuer eine spaetere Aktivierung konsistent auf den
-                        // Value-Net (falls Hybrid) statt Policy-Net zurueck.
-                        |s, _rng| {
-                            net_leaf_eval_with(
-                                net_value.unwrap_or(net_policy),
-                                s,
-                                search_config.single_pass_other_val,
-                            )
-                        },
-                        rng,
-                        std::time::Instant::now() + crate::round_transition::TIME_BUDGET,
-                    ),
-                    None => today_value, // defensiv, sollte durch das `terminal`-Gating nie vorkommen
-                };
-                // Stichproben-Mittel ueber Uebergaenge: keine Margin-Momente.
-                (v, v, v, None)
-            } else {
-                // Bestand: kein zweiter Wert, der Zweitakkumulator sieht denselben.
-                (today_value, own_today_value.unwrap_or(today_value), net_win_p, net_margin)
-            }
+            // Kein zweiter Wert: der Zweitakkumulator sieht denselben.
+            (today_value, own_today_value.unwrap_or(today_value), net_win_p, net_margin)
         }
         LeafEval::Dfs => {
             let v = crate::profiling::timed(crate::profiling::note_dfs_eval_ns, || {

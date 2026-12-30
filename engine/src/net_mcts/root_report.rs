@@ -210,10 +210,9 @@ fn leaf_node_readout(
     net: &Net,
     cfg: &SearchConfig,
     state: GameState,
-    rng: &mut rand::rngs::StdRng,
 ) -> (Node, Value) {
     let cp = state.current_player;
-    let node = make_node(net, None, state, None, None, 0.0, 1 - cp, rng, cfg);
+    let node = make_node(net, None, state, None, None, 0.0, 1 - cp, cfg);
     let js = json!({
         "leaf_value": [node.leaf_value[0], node.leaf_value[1]],
         "raw_value": node.raw_value, "other_raw_value": node.other_raw_value,
@@ -260,7 +259,7 @@ fn leaf_state_features(state: &GameState) -> Value {
 /// Verbraucher liest die Seite des Wurzelziehenden. `chance_edge` markiert Kanten, die die Suche als Zufallsknoten
 /// ohne eigenen Netzaufruf fuehrt (Stapel-Ziehen/-Aufhoeren, Sammelkante Platte).
 #[cfg(test)]
-pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &str, seed: u64) -> Result<Value, String> {
+pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &str) -> Result<Value, String> {
     let parsed: Value = serde_json::from_str(state_json).map_err(|e| format!("state_json: JSON-Parse-Fehler: {e}"))?;
     let state = crate::serialize::json_to_state_exact(&parsed)?;
     if state.phase != Phase::Drafting || state.players.iter().any(|p| p.start_tile_pending) {
@@ -271,10 +270,8 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
     let mut cfg_one = *base;
     cfg_one.single_pass_other_val = true;
     let actions = drafting_actions(&state);
-    use rand::SeedableRng as _;
-    let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-    let (root_two, root_two_js) = leaf_node_readout(net, &cfg_two, state.clone(), &mut rng);
-    let (_root_one, root_one_js) = leaf_node_readout(net, &cfg_one, state.clone(), &mut rng);
+    let (root_two, root_two_js) = leaf_node_readout(net, &cfg_two, state.clone());
+    let (_root_one, root_one_js) = leaf_node_readout(net, &cfg_one, state.clone());
     let mut kids = Vec::with_capacity(actions.len());
     for act in &actions {
         let chance = is_dice_chance_edge(std::slice::from_ref(&root_two), 0, act)
@@ -288,8 +285,8 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
         let mut child = g.state;
         child.log.clear();
         let feats = leaf_state_features(&child);
-        let (_n2, two) = leaf_node_readout(net, &cfg_two, child.clone(), &mut rng);
-        let (_n1, one) = leaf_node_readout(net, &cfg_one, child, &mut rng);
+        let (_n2, two) = leaf_node_readout(net, &cfg_two, child.clone(),);
+        let (_n1, one) = leaf_node_readout(net, &cfg_one, child,);
         kids.push(json!({
             "action_id": crate::self_play::action_to_id_direct(&state, act),
             "kind": format!("{:?}", act).split('(').next().unwrap_or("").to_string(),

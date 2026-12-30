@@ -161,5 +161,5 @@ pub(super) fn chip_chance_step<R: Rng + ?Sized>(
     let mut child_state = g.state;
     child_state.log.clear();
     let kind = DiceNodeKind::ChipRevealOutcome(key);
-    Some((push_stack_outcome(net_policy, net_value, nodes, cid, child_state, act, kind, rng, search_config), true))
+    Some((push_stack_outcome(net_policy, net_value, nodes, cid, child_state, act, kind, search_config), true))
 }

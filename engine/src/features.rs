@@ -2441,6 +2441,13 @@ pub fn tiling_cell_action_id(slot_row: usize, slot_col: usize, space_index: usiz
     TILING_CELL_ACTION_ID_BASE + row6 * 6 + col6
 }
 
+// S3-Kodierung des Chip-Entscheids (Policy-Ziel in `engine/py/chip_policy_target.py`; kein
+// Spielpfad der Engine fragt diese IDs ab). Ein Entscheid ist eine Folge von Aktionen mit je
+// EINER ID: Reihe waehlen (`395 + row`, `use_chips`), je Chip die Art (`451 + kind`, in
+// AUFSTEIGENDER Art-Reihenfolge, damit jede Chip-Menge genau EINE Folge hat), Abschluss
+// (`466`). "Aufhoeren" ist `end_tiling` (ID 1) und bleibt bei offener Chip-Option legal,
+// solange keine Platzierung offen ist (`self_play::tiling_env_actions`).
+
 /// Erste Chip-Arten-ID des Tilings (S3, `PREREG_entity_net_tiling.md` par.4i-h-7):
 /// 15 IDs, eine je Chip-Art ([`bonus_chip_kind_from_sig`]), HINTER den 36
 /// Zell-IDs ANGEHAENGT (additive Regel), `NUM_ACTIONS` 451 -> 467.
@@ -3621,6 +3628,45 @@ mod tests {
             crate::net_mcts::NUM_ACTIONS,
             global_max + 1
         );
+    }
+
+    #[test]
+    fn chip_ids_are_appended_behind_cells_and_bijective() {
+        assert_eq!(CHIP_KIND_ACTION_ID_BASE, TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_COUNT);
+        assert_eq!(CHIP_KIND_ACTION_ID_BASE, 451);
+        assert_eq!(CHIP_CONFIRM_ACTION_ID, 466);
+        assert_eq!(crate::net_mcts::NUM_ACTIONS, CHIP_CONFIRM_ACTION_ID + 1);
+        for k in 0..CHIP_KIND_ACTION_COUNT {
+            let id = chip_kind_action_id(k).unwrap();
+            assert_eq!(chip_kind_of_action_id(id), Some(k));
+        }
+        assert_eq!(chip_kind_action_id(CHIP_KIND_ACTION_COUNT), None);
+        assert_eq!(chip_kind_of_action_id(CHIP_CONFIRM_ACTION_ID), None);
+        assert_eq!(chip_kind_of_action_id(450), None);
+        // Bestands-IDs unveraendert.
+        assert_eq!(action_to_id(&serde_json::json!({"type":"end_tiling"})), 1);
+        assert_eq!(action_to_id(&serde_json::json!({"type":"use_chips","pattern_row":2})), 397);
+    }
+
+    /// Dieselbe Tabelle steht im Python-Test `tools/tests/test_chip_policy_target.py`
+    /// (Spiegel `chip_policy_target.chip_kind_of_colors`).
+    #[test]
+    fn chip_kind_table_pinned_for_python_mirror() {
+        use crate::tile::TileColor::*;
+        let table: [(&[crate::tile::TileColor], usize); 8] = [
+            (&[Blau], 0),
+            (&[Gelb], 1),
+            (&[Rot], 2),
+            (&[Schwarz], 3),
+            (&[Tuerkis], 4),
+            (&[Blau, Gelb], 5),
+            (&[Blau, Rot], 6),
+            (&[Schwarz, Tuerkis], 14),
+        ];
+        for (cols, kind) in table {
+            let c = crate::dome::BonusChip { chip_id: 0, colors: cols.to_vec() };
+            assert_eq!(bonus_chip_kind_from_sig(crate::round_end::chip_sig(&c)), Some(kind), "{cols:?}");
+        }
     }
 
     /// S1 (`PREREG_entity_net_tiling.md` par.4i-b): die Zell-ID ist auf allen

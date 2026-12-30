@@ -160,9 +160,8 @@ pub(crate) fn normalize_score(score: f64) -> f64 {
 /// beide Fälle identisch. Öffentlich für den Netz-MCTS-Stufe-1-Modus
 /// (DFS-Blattbewertung + Netz-Priors).
 ///
-/// Bewusst NICHT mit `round_transition.rs`s Chance-Node-Sampling verdrahtet
-/// (im Unterschied zu `net_mcts.rs`s `LeafEval::Net`-Pfad, siehe dort
-/// `ROUND_TRANSITION_SAMPLING`): `player_total` liest `state.factories`
+/// Bewusst NICHT mit `round_transition.rs`s Chance-Node-Sampling verdrahtet:
+/// `player_total` liest `state.factories`
 /// nirgends, direkt nach einem Rundenübergang sind die Musterreihen frisch
 /// leer -- eine Stichprobe über verschiedene Fabrik-Neubefüllungen würde
 /// hier für praktisch jedes Sample denselben Wert liefern (reiner

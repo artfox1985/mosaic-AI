@@ -13,7 +13,7 @@ fn cfg(on: bool) -> SearchConfig {
 }
 
 fn tree(net: &Net, st: &GameState, seed: u64, on: bool) -> Vec<Node> {
-    build_gumbel_tree_inner(net, None, st, 96, false, &mut StdRng::seed_from_u64(seed), None, false, &cfg(on))
+    build_gumbel_tree_inner(net, None, st, 96, false, &mut StdRng::seed_from_u64(seed), None, &cfg(on))
 }
 
 /// Drafting-Stellungen, in denen mindestens ein Zug ein Plaettchen aufdeckt (zufaellig gespielt, ohne Netz).

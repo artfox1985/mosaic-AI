@@ -131,7 +131,7 @@ fn w_root_has_one_plate_edge_and_g_root_is_unchanged() {
     let st = w_state(12, Some(&net));
     let w = st.current_player;
     let mut rng = StdRng::seed_from_u64(1);
-    let nodes = build_gumbel_tree_inner(&net, None, &st, 64, false, &mut rng, None, false, &cfg(Some(w)));
+    let nodes = build_gumbel_tree_inner(&net, None, &st, 64, false, &mut rng, None, &cfg(Some(w)));
     let root_actions: Vec<Action> = nodes[0]
         .children
         .iter()
@@ -152,17 +152,14 @@ fn w_root_has_one_plate_edge_and_g_root_is_unchanged() {
     // G am Zug (gleiche Stellung, anderer Spieler): Wurzelkandidaten wie im Bestand.
     let mut st_g = st.clone();
     st_g.current_player = 1 - w;
-    let mk = |c: &SearchConfig| {
-        let mut r = StdRng::seed_from_u64(2);
-        make_node(&net, None, st_g.clone(), None, None, 0.0, 1 - w, &mut r, c)
-    };
+    let mk = |c: &SearchConfig| make_node(&net, None, st_g.clone(), None, None, 0.0, 1 - w, c);
     let (on, off) = (mk(&cfg(Some(w))), mk(&cfg(None)));
     assert!(on.dice_members.is_none());
     assert_eq!(format!("{:?}", on.untried), format!("{:?}", off.untried), "G-Wurzel unveraendert");
 
     // Im G-Baum: jeder offene W-Knoten fasst zusammen, Zufallsknoten entstehen.
     let mut rng = StdRng::seed_from_u64(3);
-    let g_nodes = build_gumbel_tree_inner(&net, None, &st_g, 400, false, &mut rng, None, false, &cfg(Some(w)));
+    let g_nodes = build_gumbel_tree_inner(&net, None, &st_g, 400, false, &mut rng, None, &cfg(Some(w)));
     let mut w_open = 0usize;
     for n in &g_nodes {
         if n.dice == DiceNodeKind::Decision && !n.terminal && dome_dice_chance_applies(&n.state, Some(w), None) {
@@ -231,7 +228,7 @@ fn w_tree_after_last_round_has_no_chance_nodes() {
     let w = st.current_player;
     let tree = |c: &SearchConfig| {
         let mut rng = StdRng::seed_from_u64(1);
-        build_gumbel_tree_inner(&net, None, &st, 64, false, &mut rng, None, false, c)
+        build_gumbel_tree_inner(&net, None, &st, 64, false, &mut rng, None, c)
     };
     let shape = |nodes: &[Node]| -> Vec<String> {
         nodes.iter().map(|n| format!("{:?}|{:?}|{}|{:?}", n.parent, n.action, n.visits, n.dice)).collect()
@@ -305,7 +302,7 @@ fn assigned_plate_has_exactly_one_outcome() {
     let w = st.current_player;
     let c = cfg(Some(w));
     let mut rng = StdRng::seed_from_u64(9);
-    let mut nodes = vec![make_node(&net, None, st, None, None, 0.0, w, &mut rng, &c)];
+    let mut nodes = vec![make_node(&net, None, st, None, None, 0.0, w, &c)];
     let pos = nodes[0].untried.iter().position(|(a, _)| is_dome_plate_action(a)).unwrap();
     let (act, prior) = nodes[0].untried.remove(pos);
     let cid = push_dice_chance_node(&mut nodes, 0, act, prior);
@@ -344,12 +341,12 @@ fn forced_pin_steps_leave_no_single_action_nodes_in_the_tree() {
             .count()
     };
     let mut rng = StdRng::seed_from_u64(10);
-    let on = build_gumbel_tree_inner(&net, None, &st, 200, false, &mut rng, None, false, &cfg(Some(w)));
+    let on = build_gumbel_tree_inner(&net, None, &st, 200, false, &mut rng, None, &cfg(Some(w)));
     assert_eq!(forced_single(&on), 0);
     assert!(on.iter().any(|n| matches!(n.dice, DiceNodeKind::Outcome(_))), "Ausgaenge vorhanden");
     set_dice_tree_features_for_test(Some(DiceTreeFeatures { forced_steps: false, widening: true }));
     let mut rng = StdRng::seed_from_u64(10);
-    let off = build_gumbel_tree_inner(&net, None, &st, 200, false, &mut rng, None, false, &cfg(Some(w)));
+    let off = build_gumbel_tree_inner(&net, None, &st, 200, false, &mut rng, None, &cfg(Some(w)));
     set_dice_tree_features_for_test(None);
     assert!(forced_single(&off) > 0, "ohne die Massnahme belegen Rotationsknoten eigene Knoten");
 }
@@ -399,7 +396,7 @@ fn chance_node_value_is_the_visit_mean_over_outcomes() {
     let w = st.current_player;
     let c = cfg(Some(w));
     let mut rng = StdRng::seed_from_u64(5);
-    let mut nodes = vec![make_node(&net, None, st, None, None, 0.0, w, &mut rng, &c)];
+    let mut nodes = vec![make_node(&net, None, st, None, None, 0.0, w, &c)];
     let pos = nodes[0].untried.iter().position(|(a, _)| is_dome_plate_action(a)).unwrap();
     let (act, prior) = nodes[0].untried.remove(pos);
     let cid = push_dice_chance_node(&mut nodes, 0, act, prior);
@@ -442,7 +439,7 @@ fn root_policy_target_splits_plate_mass_by_prior() {
     let st = w_state(15, Some(&net));
     let w = st.current_player;
     let mut rng = StdRng::seed_from_u64(6);
-    let nodes = build_gumbel_tree_inner(&net, None, &st, 64, false, &mut rng, None, false, &cfg(Some(w)));
+    let nodes = build_gumbel_tree_inner(&net, None, &st, 64, false, &mut rng, None, &cfg(Some(w)));
     let members = nodes[0].dice_members.clone().expect("Wurzel fasst zusammen");
     let policy = root_completed_q_policy(&nodes);
     let prior = root_prior_raw(&nodes);

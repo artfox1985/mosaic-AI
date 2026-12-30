@@ -211,12 +211,11 @@ pub(super) fn note_tiling_leaf_arrival(cfg: &SearchConfig, leaf: &Node) {
 /// geschieht NICHTS (Bestand, bitgleich). `need_other_pass`: wie beim Knoten
 /// selbst (E1), damit Abschluss und Bestand gleich viele Paesse sehen.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
+pub(super) fn apply_tiling_leaf_enumeration(
     node: &mut Node,
     net_policy: &Net,
     net_value: Option<&Net>,
     need_other_pass: bool,
-    rng: &mut R,
     search_config: &SearchConfig,
 ) {
     let Some(ctx) = search_config.tiling_leaf_ctx else { return };
@@ -227,7 +226,6 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     if !((1..=4).contains(&round) || (round == 5 && search_config.tiling_leaf_round5))
         || ctx.owner >= 2
         || ACTIVE_LEAF != LeafEval::Net
-        || ROUND_TRANSITION_SAMPLING
         || net_value.is_some_and(|v| !std::ptr::eq(v, net_policy))
     {
         return;
@@ -248,7 +246,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
         }
     }
     if round == 5 {
-        apply_tiling_leaf_round5(node, net_policy, need_other_pass, rng, search_config, owner);
+        apply_tiling_leaf_round5(node, net_policy, need_other_pass, search_config, owner);
         return;
     }
 
@@ -277,7 +275,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     let mut idx = 0usize;
     let states: Vec<GameState> = enumeration.completions.into_iter().map(|c| c.final_state).collect();
     let failed = eval_states_as_leaves(
-        states, net_policy, need_other_pass, node, rng, &leaf_cfg,
+        states, net_policy, need_other_pass, node, &leaf_cfg,
         |cand| {
             // S0-Regel (Rohwert, erster Gleichstand) nur zum Zaehlen der Abweichung.
             if let Some(raw) = cand.raw_value {
@@ -339,12 +337,11 @@ fn copy_leaf_values(node: &mut Node, best: &Node) {
 /// Gemeinsamer Kern von R1-R4 und H2. `true` = Netzfehler (gezaehlt), dann
 /// sind nicht alle Zustaende bewertet.
 #[allow(clippy::too_many_arguments)]
-fn eval_states_as_leaves<R: Rng + ?Sized>(
+fn eval_states_as_leaves(
     mut states: Vec<GameState>,
     net_policy: &Net,
     need_other_pass: bool,
     node: &Node,
-    rng: &mut R,
     leaf_cfg: &SearchConfig,
     mut visit: impl FnMut(Node),
 ) -> bool {
@@ -388,8 +385,8 @@ fn eval_states_as_leaves<R: Rng + ?Sized>(
             chunk.into_iter().zip(outputs).zip(other_outputs)
         {
             let cand = node_from_net_outputs(
-                net_policy, None, state, node.parent, None, 0.0, node.player_who_acted, true,
-                logits, value, moon, points, opp_points, other_pass, rng, leaf_cfg,
+                state, node.parent, None, 0.0, node.player_who_acted, true,
+                logits, value, moon, points, opp_points, other_pass, leaf_cfg,
             );
             visit(cand);
         }
@@ -403,11 +400,10 @@ fn eval_states_as_leaves<R: Rng + ?Sized>(
 /// Abschluss durch dieselbe Blattkette wie R1-R4. Ist die Menge auch nach der
 /// Eskalation unvollstaendig, gilt die gefundene Menge (gezaehlt, wie SR5);
 /// leer oder Netzfehler: Knoten bleibt Bestand (gezaehlt).
-fn apply_tiling_leaf_round5<R: Rng + ?Sized>(
+fn apply_tiling_leaf_round5(
     node: &mut Node,
     net_policy: &Net,
     need_other_pass: bool,
-    rng: &mut R,
     search_config: &SearchConfig,
     owner: usize,
 ) {
@@ -433,7 +429,7 @@ fn apply_tiling_leaf_round5<R: Rng + ?Sized>(
     let chosen = enumeration.completions.into_iter().nth(best_idx).map(|c| c.final_state);
     let mut best: Option<Node> = None;
     let failed = eval_states_as_leaves(
-        chosen.into_iter().collect(), net_policy, need_other_pass, node, rng, &leaf_cfg,
+        chosen.into_iter().collect(), net_policy, need_other_pass, node, &leaf_cfg,
         |cand| best = Some(cand),
     );
     let eval_us = t_eval.elapsed().as_micros() as u64;

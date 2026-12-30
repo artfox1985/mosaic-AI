@@ -12,7 +12,7 @@ use super::*;
 // `u` ist antisymmetrisch um `x0`: ein Blatt, das genau die Wurzelerwartung
 // haelt, bekommt `u = 0` und damit exakt den heutigen Blattwert. Der Term
 // wirkt NUR auf netzbewertete Blaetter (`node_from_net_outputs`); der
-// Round-5-Anker (`round5_anchor.rs`) und `POINTS_UTILITY_WEIGHT`/Task-#28-`w`
+// Round-5-Anker (`round5_anchor.rs`) und das Task-#28-`w`
 // bleiben unberuehrt (Waechter 1 und 2, par.10).
 
 /// Referenzsetzung `b = 20` Punkte (par.14.5 Punkt 2, Nutzer 2026-09-03).

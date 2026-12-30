@@ -357,7 +357,7 @@ mod tests {
     fn search(net: &Net, state: &GameState, config: &SearchConfig) -> (Vec<Node>, u64, u64) {
         let mut rng = StdRng::seed_from_u64(5);
         let before = search_simulations_executed();
-        let nodes = build_gumbel_tree_inner(net, None, state, SIMS, false, &mut rng, None, false, config);
+        let nodes = build_gumbel_tree_inner(net, None, state, SIMS, false, &mut rng, None, config);
         (nodes, rng.random::<u64>(), search_simulations_executed() - before)
     }
 

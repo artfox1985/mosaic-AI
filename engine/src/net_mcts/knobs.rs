@@ -33,46 +33,11 @@ pub enum LeafEval {
 /// anzufassen.
 pub const ACTIVE_LEAF: LeafEval = LeafEval::Net;
 
-/// Rundenübergang per Chance-Node-Sampling bewerten (`round_transition.rs`)
-/// statt eines einzelnen Netz-Blattwerts, nur wirksam bei `ACTIVE_LEAF=Net`.
-/// Standardmäßig AUS -- siehe `round_transition.rs`-Modul-Kommentar (Phase 2
-/// im Fahrplan, erst nach einer belegten Val-R²-Verbesserung über den
-/// Trainingsziel-Pfad aktivieren, siehe `evaluations/STATUS.md`). Eine
-/// Zeile hier auf `true` aktiviert die Live-Suche-Integration jederzeit
-/// wieder, ohne Funktionssignaturen anzufassen (gleiches Muster wie
-/// `ACTIVE_LEAF`).
-pub const ROUND_TRANSITION_SAMPLING: bool = false;
-
-/// KataGo-Stil geblendete Utility (siehe `project_v8d_value_head_root_cause`-
-/// Memory / `evaluations/STATUS.md`): `value_head`s R² ist stark rundenabhängig
-/// (~0.03 in Runde 1, ~0.62 in Runde 5) – die Suche vertraut ihm aber an jedem
-/// Blatt gleichermaßen. `points_head`/`points_forecast` (kontinuierliches
-/// Punktestand-Ziel, siehe `neural_net.py::VALUE_SCALE`/`VALUE_OPP_EPSILON`)
-/// generalisiert historisch durchgehend besser (R²≈0.33-0.44) als `value`.
-/// KataGo blendet genau so einen Score-basierten Utility-Term MIT der
-/// Sieg-Wahrscheinlichkeit in die tatsächliche, such-treibende Utility (nicht
-/// nur als Trainings-Nebenverlust) – siehe
-/// github.com/lightvector/KataGo/blob/master/docs/KataGoMethods.md. Gewicht
-/// hier bewusst ohne Vorab-Tuning auf 0.5 (gleichgewichtete Mischung) gesetzt;
-/// erster Test, mit echten Arena-Ergebnissen gegenkalibrieren (0.0 = alter
-/// reiner Value-Leaf-Zustand, 1.0 = reiner Points-Leaf).
-///
-/// GETESTET (2026-07-19, v9b_domeonly, 150 Sims, SPRT): weder 0.5 (1:14,
-/// Score 19.5 vs 49.7, Floor 27.0 vs 10.5) noch 1.0 (0:12, Score 14.2 vs
-/// 55.0, Floor 25.4 vs 10.1) schließen die Lücke zum 0.0-Baseline (0:12,
-/// Score 13.7-18.2 vs 44.4-46.8, Floor ~20-25) – Floor-Strafe bleibt bei
-/// ALLEN drei Werten im selben erhöhten Bereich, unabhängig von der
-/// Blattwert-Formel. Auf 0.0 zurückgesetzt (= vorheriger, besser abgesicherter
-/// Zustand); Code bleibt verfügbar für spätere Rekalibrierung, siehe
-/// `project_v8d_value_head_root_cause`-Memory für die volle Diskussion.
-pub const POINTS_UTILITY_WEIGHT: f64 = 0.0;
-
 // ── Task #28 (`evaluations/PREREG_task28_aggression.md`): Score-/Denial-
-// Utility -- LAUFZEIT-konfigurierbarer Nachfolger des toten `POINTS_UTILITY_
-// WEIGHT`-Blends oben (die Konstante bleibt bewusst stehen, siehe deren
-// GETESTET-Historie -- dieser neue Blend ERSETZT sie an der Blend-Stelle
-// `blended_leaf_win_prob`, loescht sie aber nicht). Unterschied zum alten
-// Blend: nicht nur EIGENE Punkte einmischen (das waere reine "Gier"), sondern
+// Utility -- LAUFZEIT-konfigurierbarer Nachfolger des frueheren
+// KataGo-Blends (Konstante `POINTS_UTILITY_WEIGHT` = 0.0, ausgebaut 2026-12-30; gemessen
+// ohne Nutzen, v9b_domeonly, 2026-07-19: weder 0.5 noch 1.0 schlossen die Luecke). Unterschied
+// zu jenem Blend: nicht nur EIGENE Punkte einmischen (das waere reine "Gier"), sondern
 // per separatem `opp_points`-Kopf explizit GEGNER-Punkte abziehen ("Denial"),
 // gewichtet mit `lambda_aggr`. Siehe PREREG Abschnitt "Minimal-invasiver
 // Zuschnitt" Punkt 4 fuer die volle Herleitung.
@@ -87,8 +52,7 @@ pub const POINTS_UTILITY_WEIGHT: f64 = 0.0;
 ///
 /// Die Konstante bleibt auf 0.0 stehen, statt die Formel umzuschreiben: dann
 /// degeneriert die Rueckgewinnung automatisch korrekt zu `own_pts = pts_raw`,
-/// UND `engine_config_json` zeigt die Aenderung an (dieselbe Praxis wie
-/// `POINTS_UTILITY_WEIGHT = 0.0` darueber). Ein Modell, das VOR Schema 20
+/// UND `engine_config_json` zeigt die Aenderung an. Ein Modell, das VOR Schema 20
 /// trainiert wurde, traegt den Anteil weiter im Kopf -- fuer solche Modelle
 /// waere 0.1 der richtige Wert, weshalb die Geschichte hier stehenbleibt.
 pub(crate) const VALUE_OPP_EPSILON: f64 = 0.0;
