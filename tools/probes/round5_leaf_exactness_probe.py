@@ -128,11 +128,11 @@ def playout(state: str, rng: random.Random) -> tuple[str, dict, str] | None:
             raise RuntimeError(glance["error"])
         actions = glance["actions"]
         action = rng.choices(actions, weights=[max(a["prior"] or 0.0, 1e-9) for a in actions])[0]["action"]
-        after = mr.apply_action_states_json_batch([state], [json.dumps(action)], 1)[0]
-        parsed = json.loads(after)
-        if "error" in parsed:
-            raise RuntimeError(parsed["error"])
-        if parsed["phase"] != "drafting":
+        result = json.loads(mr.apply_action_states_json_batch([state], [json.dumps(action)], 1)[0])
+        if "error" in result:
+            raise RuntimeError(result["error"])
+        after = result["state"] if isinstance(result["state"], str) else json.dumps(result["state"])
+        if json.loads(after)["phase"] != "drafting":
             return state, action, after
         state = after
     return None

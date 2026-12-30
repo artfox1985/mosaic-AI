@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Wie weit liegt der Netzwert am Ende des Draftings in Runde 5 vom ausgerechneten Endstand weg, und lohnt es, dort den Loeser statt des Netzes zu fragen? | Beleg: Messung vorbereitet, nicht gelaufen. Vorhandene Endspiel-Daten sprechen fuer einen kleinen Gewinn (par.2). -->
-<!-- OFFEN: Probelauf und Hauptlauf der Sonde (par.3); Entscheid ueber den Bau nach par.4 -->
+<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: der Loeser ist rund 15-mal genauer als das Netz (Fehler 0,007 gegen 0,107, par.5). Schalter gebaut, Default aus; ob es Punkte bringt, entscheidet die Arena (par.6). -->
+<!-- OFFEN: Arena t186 / t187 (par.6); Einschalten, Nutzer-Entscheid nach der Arena -->
 
 # Vorregistrierung: Runde 5, Endstand statt Netzwert am Ende des Suchbaums
 
@@ -55,3 +55,37 @@ Blattwert kann davon nur einen Teil holen (HERLEITUNG). Fruehere Entscheidungen 
    in der Arena bringt.
 3. **Bei Bau:** Spec-Feld, aus heisst bitgleich, Anker-Invarianz, Kosten je Zug, dann gepaarte Arena gegen dieselbe Spec ohne das Feld. Umfang vorher festlegen; Massstab ist
    die Teilloesung mit +0,52 Punkten.
+
+## par.5 Ergebnis der Messung (2026-12-30)
+
+Artefakt `evaluations/artifacts/round5_leaf_exactness.json`: 300 Partien, 1.200 Endstellen, 1.739 Paare. 2.547 s, 8 Prozesse, daneben nur das Training auf der Karte.
+Mittel mit 95-%-Intervall ueber Partien.
+
+| Groesse | Einheit | Wert |
+| --- | --- | --- |
+| Fehler des Netzes, Betrag | Skala des Suchwerts (0 bis 1), je Endstelle | 0,107 [0,097; 0,118], Median 0,051 |
+| Versatz des Netzes | dieselbe | +0,009 [-0,004; +0,021] |
+| falscher Sieger | Anteil der Endstellen | 10,9 % [9,0; 13,0] |
+| Fehler des Loesers (Deckel mal zehn) | Skala des Suchwerts | 0,007 [0,004; 0,011] |
+| dasselbe | Punkte beider Seiten zusammen | 0,47 [0,31; 0,65] |
+| Budget des Loesers gerissen | Anteil der Endstellen | 1,6 % |
+| Paare falsch geordnet | Anteil der Paare einer Partie | 15,2 % [13,4; 17,0] |
+| Preis falsch geordneter Paare | je Paar, Skala des Suchwerts / Punkte | 0,015 / 0,88 |
+
+- **Leseregel par.4 Nr. 1:** der Loeser ist klar genauer, ein Bau ist nicht ausgeschlossen. Nutzer-Entscheid 2026-12-30: *"Bauen und Arena"*.
+- **Einschraenkung:** gemessen ist das Netz auf der Stellung VOR dem Legen. Der Champion legt im Suchblatt heute schon das eigene Brett fertig (`tiling_leaf_round5` 1) und fragt das Netz danach.
+  Sein Fehler im Baum ist also kleiner als 0,107; um wie viel, ist nicht gemessen.
+- Die Sonde las die Antwort von `apply_action_states_json_batch` zuerst falsch (Stellung liegt unter `state`); vor dem Hauptlauf behoben, keine Zahl stammt von davor.
+
+## par.6 Schalter und Arena (festgelegt 2026-12-30, vor dem Start)
+
+- **Bau:** Spec-Feld `round5_exact_leaf` (0 oder 1, fehlt = aus), Baustein `engine/src/net_mcts/round5_exact_leaf.rs`. Der Grenzknoten der Runde 5 bekommt sigmoid(0,25 * Marge), beide Bretter
+  vom Loeser fertig gelegt, Gleichstand an den Halter des Startspielersteins. Die Zustands-Korrekturen des Blatts entfallen dort. Gilt nur mit `tiling_leaf_round5` 1. Keine Wanduhr im Pfad:
+  der Not-Deckel des Runde-5-Loesers gehoert zur Zugsuche, nicht zum Endstand.
+- **Arena:** Netz g4-b20s1 und g4-b20s2 je gegen sich selbst, Seite A `models/g4-b20_r5exact1.spec.json`, Seite B `models/g4-b20s2_leafeu.spec.json`, einziger Unterschied das Feld. Je 200 Paare,
+  feste Laenge, Block 5, @400, Tags t186 / t187, Seeds 20261530 / 20261531 (`entity_g4_cell_arena.ps1 -Cell r5exact`).
+- **Groesse:** Margin je Partie, A minus B, gepoolt ueber 80 Bloecke. Bezugsgroesse ist die Teilloesung mit +0,52 Punkten (SE 0,18).
+- **Leseregel:** z >= 2 Gewinn, Vorschlag zum Einschalten; z <= -2 Verlust, Schalter wird ausgebaut; dazwischen kein Nachweis, dann entscheidet der Nutzer nach Korrektheit und Kosten.
+- **Kosten:** CPU-Sekunden je Partie mit und ohne Schalter an denselben 10 Startstellungen wie in `PREREG_bonus_chip_chance_node.md` par.4c.
+- Berichtet werden auch die sechs Standard-Kennzahlen je Seite.
+- **Beim Einschalten zu beachten:** `difficulty_levels.py` nimmt den schwaecheren Stufen `tiling_leaf_round5` weg; das neue Feld muss dort mit in die Liste, sonst lehnt die Engine die Spec ab.
