@@ -10,11 +10,13 @@
 # Fortsetzen: -ResumeGames <Rest> -ResumeSeed <naechster freier Seed> gelten fuer die ERSTE genannte Klasse. Den Seed nennt
 # python selfplay_seed_log.py <version> --data-dir <Ordner>; NICHT aus der Zahl fertiger Chunks rechnen (Retry verschiebt ihn).
 # -Threads / -Chunk: Maschinenanpassung (docs/additional_machine.md Abschnitt 0a), 0 = Rezeptwert.
+# -Gpu: Netzauswertung auf der Grafikkarte, nur Hauptmaschine (PREREG_gpu_selfplay_collector.md); ohne -Threads / -Chunk
+# gelten dann 250 und 500. Vorher python tools/build_gpu_engine.py. Kein Training daneben.
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s1-policy,s1-dice" -Name main [-DryRun]
 param(
     [Parameter(Mandatory = $true)][string]$Classes,
     [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9_]+$')][string]$Name,
-    [int]$ResumeGames = 0, [int]$ResumeSeed = 0, [int]$Threads = 0, [int]$Chunk = 0, [switch]$DryRun
+    [int]$ResumeGames = 0, [int]$ResumeSeed = 0, [int]$Threads = 0, [int]$Chunk = 0, [switch]$Gpu, [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
@@ -22,6 +24,7 @@ New-Item -ItemType Directory -Force logs | Out-Null
 $recipePath = "models/entity_g5_generation.recipe.json"
 $status = "logs/g5_generation_$Name.status"
 if ($Threads -lt 0 -or ($Chunk -ne 0 -and ($Chunk -lt 10 -or $Chunk % 10 -ne 0))) { Write-Host "ABBRUCH: -Threads >= 0, -Chunk 0 oder ein Vielfaches von 10"; exit 2 }
+if ($Gpu) { if ($Threads -eq 0) { $Threads = 250 }; if ($Chunk -eq 0) { $Chunk = 500 } }
 if (($ResumeGames -gt 0) -ne ($ResumeSeed -gt 0)) { Write-Host "ABBRUCH: -ResumeGames und -ResumeSeed nur zusammen"; exit 2 }
 $recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
 $order = @($Classes -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -57,6 +60,7 @@ foreach ($k in $order) {
     if ($ResumeSeed -gt 0 -and $k -eq $order[0]) { $callArgs += @("--games", "$ResumeGames", "--seed", "$ResumeSeed") }
     if ($Threads -gt 0) { $callArgs += @("--threads", "$Threads") }
     if ($Chunk -gt 0) { $callArgs += @("--chunk", "$Chunk") }
+    if ($Gpu) { $callArgs += "--gpu" }
     if ($DryRun) { Write-Host "[DryRun] python $($callArgs -join ' ')"; continue }
     "laeuft $k seit $(Get-Date -Format s)" | Set-Content $status
     Write-Host "=== $(Get-Date -Format s) Start $k ==="

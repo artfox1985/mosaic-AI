@@ -13,6 +13,11 @@
 use pyo3::prelude::*;
 use serde_json::json;
 
+/// Nur im Bau fuer das Self-Play auf der Grafikkarte; jeder andere Bau behaelt den Speicherverwalter von Rust.
+#[cfg(all(feature = "gpu_collector", windows))]
+#[global_allocator]
+static ALLOCATOR: sharded_heap::ShardedHeap = sharded_heap::ShardedHeap;
+
 // Reiner Rust-Kern (PyO3-frei, mit `cargo test` testbar).
 /// Gebuendelte Umgebung fuer PPO (PREREG_ppo_entity_training.md par.3 Punkt 1).
 pub mod board;
@@ -32,6 +37,8 @@ pub mod margin_booked;
 pub mod mcts;
 pub mod moves;
 mod gpu_collector;
+#[cfg(all(feature = "gpu_collector", windows))]
+mod sharded_heap;
 pub mod net;
 pub mod net_mcts;
 pub mod pending_stage;

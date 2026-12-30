@@ -113,7 +113,10 @@ def _internal_game_timeout_secs(sims: int, has_model: bool) -> int:
 
 
 def _chunk_timeout_secs(n_games: int, threads: int, sims: int, has_model: bool) -> int:
-    workers = threads if threads and threads > 0 else (os.cpu_count() or 1)
+    # Mehr Faeden als Kerne (Grafikkarte: 250 Partien gleichzeitig) teilen sich die Kerne, jede Partie dauert entsprechend
+    # laenger. Es zaehlt darum hoechstens die Kernzahl.
+    cores = os.cpu_count() or 1
+    workers = min(threads, cores) if threads and threads > 0 else cores
     waves = -(-n_games // max(1, workers))  # ceil
     per_game = _internal_game_timeout_secs(sims, has_model)
     return max(MIN_CHUNK_TIMEOUT_SECS, waves * per_game * GAME_HANG_SAFETY_FACTOR)

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut. Heutiges Netz und Netz mit 4 Schichten rund 1,25-fach (par.7, par.9), 4 Schichten mit doppelter Breite 2,12-fach (par.9): der Fertigbau lohnt erst mit einem breiteren Netz. Freie Kerne mitrechnen lassen bringt beim heutigen Netz nichts (par.8). Rechnet gleich, Kennzahlen unauffaellig. -->
-<!-- OFFEN: Fertigbau und Training eines breiteren Netzes (par.9), wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); Laufzeit-DLLs mitliefern -->
+<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut. Heutiges Netz und Netz mit 4 Schichten rund 1,25-fach (par.7, par.9), 4 Schichten mit doppelter Breite 2,12-fach (par.9): Kartenfassung fuer die g5-Erzeugung gebaut (par.10, Nutzer 2026-12-30), Probelauf offen. Freie Kerne mitrechnen lassen bringt beim heutigen Netz nichts (par.8). Rechnet gleich, Kennzahlen unauffaellig. -->
+<!-- OFFEN: Probelauf der Kartenfassung ueber den echten Self-Play-Weg (par.10) -->
 # Vorregistrierung: Self-Play mit Grafikkarte und Sammler
 
 **Angelegt 2026-12-29, VOR jedem Bau.** Nutzer 2026-12-29: *"wir machen beides. ein agent holt den cuda code zurück"*, *"jedes prozent zählt"*, *"ein umstellen der
@@ -196,3 +196,42 @@ um 0,03 ab.
 zwei, gegen den Champion g4-b20 aber kein nachgewiesener Unterschied (g4-Plan, beide ERGEBNIS 2026-12-28).
 
 Artefakt: `evaluations/artifacts/gpu_selfplay_bigger_net_20261230_summary.json`.
+
+## par.10 Fertigbau fuer die g5-Erzeugung (2026-12-30, Nutzer: *"Ja, fertig bauen"*)
+
+**Warum schon mit dem heutigen Netz:** g5 wird mit g4-b20 erzeugt. Aus par.9 gerechnet (2,35 gegen 2,94 s je Partie) spart die Karte bei 20.000 gewoehnlichen Partien rund 3 von
+16 Stunden (HERLEITUNG). Der Gewinn zaehlt nur, wenn daneben kein Training auf der Karte ansteht.
+
+**Bauform:**
+
+| Teil | Ort |
+| --- | --- |
+| Kartenfassung als eigener Bau, das installierte Wheel bleibt unberuehrt | `tools/build_gpu_engine.py`, Ausgabe `engine/gpu_engine/` |
+| getrennte Speicherbereiche (par.7), nur in diesem Bau | `engine/src/sharded_heap.rs`, Feature `gpu_collector` (frueher `ort_cuda_probe`) |
+| Schalter und Vorab-Pruefung | `self_play.py --gpu`, `selfplay_gpu.py`; Kette `entity_g5_generation.ps1 -Gpu` (250 Partien gleichzeitig, Chunk 500) |
+
+- **Nachweis je Bau:** beide Fassungen spielen sechs Partien auf dem Prozessor, die Records muessen Zeichen fuer Zeichen gleich sein. Ohne diesen Nachweis gegen das GERADE installierte Wheel startet
+  `--gpu` nicht. Nach jedem Wheel-Wechsel ist also neu zu bauen. Erster Bau: 1.231 Records gleich.
+- **Das Mitrechnen freier Kerne (par.8) ist nicht uebernommen,** es brachte beim heutigen Netz nichts.
+- **Not-Deckel berichtigt:** `_chunk_timeout_secs` teilte durch die Fadenzahl. Mit 250 Faeden haette er einen Chunk von 500 Partien nach 1.200 s beendet, gemessen braucht er etwa so lange. Es zaehlt jetzt
+  hoechstens die Kernzahl; bis zur Kernzahl unveraendert.
+- **Rust-Tests:** 591 gruen, 0 rot, 6 ausgelassen ohne das Feature; mit Feature die zwei Tests von Sammler und Speicherbereichen gruen.
+
+**Probelauf, exklusiv, ueber `self_play.py` nach `data/probe_gpu_selfplay` (kein Korpus):**
+
+| Lauf | Partien | Seeds ab |
+| --- | --- | --- |
+| gewoehnliche Klasse, Karte, Chunk 500 | 2.000 | 20600000 |
+| gewoehnliche Klasse, Prozessor, Rezeptform | 200 | 20610000 |
+| Klasse mit vierfacher Suche in Runde 1 und 2, Karte | 500 | 20620000 |
+| dieselbe, Prozessor | 50 | 20630000 |
+
+**Bestanden, wenn alles gilt (Setzung vor dem Lauf):**
+
+1. Alle Partien vollstaendig, kein Chunk abgebrochen oder wiederholt.
+2. Der vierte Chunk ist hoechstens 10 Prozent langsamer als der erste (kein schleichender Einbruch).
+3. Der freie Speicher faellt nie unter 3 GB und sinkt nicht von Chunk zu Chunk.
+4. Karte mindestens 1,15-fach gegen den Prozessor in der gewoehnlichen Klasse, Wanduhr des ganzen Laufs.
+5. Kennzahlen je Seite ohne Abweichung ueber |z| = 3 gegen die Prozessorpartien.
+
+Faellt nur Punkt 4 durch, laeuft g5 auf dem Prozessor. Die Wuerfel-Klasse ist nicht im Probelauf (gleicher Rechenweg).

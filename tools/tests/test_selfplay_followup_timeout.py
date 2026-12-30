@@ -6,6 +6,7 @@ Ohne den Folgepartie-Knopf bleibt der Deckel gleich.
 """
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -24,6 +25,13 @@ class ChunkTimeoutTest(unittest.TestCase):
         # Kleinste Partie-Grenze 30 s mal Faktor 5 = 150 s, ueber der Untergrenze.
         self.assertEqual(_chunk_timeout_secs(1, 10, 10, False), 150)
         self.assertGreaterEqual(_chunk_timeout_secs(1, 10, 10, False), MIN_CHUNK_TIMEOUT_SECS)
+
+    def test_threads_beyond_cores_do_not_shorten(self):
+        # Grafikkarte: 250 Partien gleichzeitig teilen sich die Kerne. Mit 2 Wellen waeren es 1.200 s gewesen, ein
+        # gesunder Chunk braucht rund 1.200 s.
+        with mock.patch.object(selfplay_worker.os, "cpu_count", return_value=12):
+            self.assertEqual(_chunk_timeout_secs(500, 250, 400, False), 42 * 120 * 5)
+            self.assertEqual(_chunk_timeout_secs(500, 10, 400, False), 50 * 120 * 5)
 
     def test_scales_with_chunk_size(self):
         self.assertEqual(_chunk_timeout_secs(25, 10, 565, False), 3 * 169 * 5)

@@ -86,6 +86,7 @@ if __name__ == "__main__":
         raise SystemExit(f"❌ Rezept abgelehnt: {_e}")
 
 from config import DATA_DIR, MODELS_DIR, BASE_DIR
+from selfplay_gpu import activate_gpu_engine, gpu_config_error
 from selfplay_manifest import _write_run_manifest, _append_laufzeit
 from selfplay_seed_log import record_seed, seed_error, seed_log_path
 from corpus_io import dump_records, load_records
@@ -197,6 +198,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   dome_dice_place_eps: float = 0.0,
                   dome_dice_prior_temp: float = 0.0,
                   leaf_sample_k: int = 0,
+                  gpu: bool = False,
                   recipe_info: dict | None = None):
     # `recipe_info` (Rezeptdatei, docs/working_rules.md): None ohne Rezept,
     # sonst {"recipe": Recipe, "class": str|None, "overrides": dict} aus
@@ -217,6 +219,9 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # Alle Vorab-Pruefungen (Reihenfolge und Meldungen unveraendert) und die
     # Aufloesung der Modellpfade: selfplay_knobs.resolve_knobs.
     model, knobs = resolve_knobs(mode, model, knobs)
+    if gpu and (_gpu_problem := gpu_config_error(mode, chunk, threads)):
+        raise SystemExit(f"❌ {_gpu_problem}")
+    _gpu_engine = activate_gpu_engine() if gpu else None  # vor dem ersten Chunk-Prozess
 
     import random as _random
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -321,6 +326,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         "dome_dice_prior_temp": knobs.dome_dice_prior_temp,
         # par.7f: Blatt-Stichprobe (0 = aus); engine_config meldet `leaf_sample_k`.
         "leaf_sample_k": knobs.leaf_sample_k,
+        # Bau der Engine fuer die Grafikkarte (None = installiertes Wheel auf dem Prozessor).
+        "gpu": _gpu_engine,
     }, recipe=_recipe_block, engine_config=_worker_cfg)
 
     # Nur der Rust-Aufruf unterscheidet sich je Modus; Fortschritt/Gruppierung/
@@ -742,6 +749,10 @@ if __name__ == "__main__":
                              "Einstellungen der Hauptpartie ausgespielt; ein Record je Blatt nach "
                              "data/leafsample/leafsample_*.pkl, nie in den Korpus. 0 = AUS (Standard, "
                              "bitgleich). Nur --mode network. Setzt MOSAIC_LEAF_SAMPLE_K.")
+    parser.add_argument("--gpu", action="store_true",
+                        help="Netzauswertung auf der Grafikkarte (PREREG_gpu_selfplay_collector.md); "
+                             "braucht den Bau aus tools/build_gpu_engine.py. Gedacht fuer --threads 250 "
+                             "--chunk 500. Nur --mode network.")
     # Rezeptdatei: EIN zusaetzlicher Schritt statt `parser.parse_args()`. Ohne
     # --recipe ist `apply_to_parser` ein normaler parse_args (plus die zwei
     # Flags --recipe/--class), `_recipe_overrides` bleibt leer.
@@ -802,6 +813,7 @@ if __name__ == "__main__":
         dome_dice_place_eps=args.dome_dice_place_eps,
         dome_dice_prior_temp=args.dome_dice_prior_temp,
         leaf_sample_k=args.leaf_sample_k,
+        gpu=args.gpu,
         recipe_info=(None if _RECIPE_PRE is None else
                      {"recipe": _RECIPE_PRE["recipe"], "class": _RECIPE_PRE["class"],
                       "overrides": _recipe_overrides}),

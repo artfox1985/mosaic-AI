@@ -33,6 +33,8 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
   only records when it would have stopped.
 - Search: optional exact final score instead of the network value where the drafting of round 5 ends (`round5_exact_leaf`,
   off by default).
+- Self-play: `--gpu` evaluates the network on the graphics card, using a separate engine build (`tools/build_gpu_engine.py`); the
+  installed engine and all games without the option are unchanged.
 - Difficulty levels: every level now plays exactly the search settings its Elo was measured with; the Master level no longer uses
   the tiling enumeration at the search leaf.
 - Self-play: third value of `--tau-tiebreak-q` plays the original Gumbel rule (root noise + log prior + search value among

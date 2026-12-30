@@ -132,6 +132,8 @@ Desktop.ini
 # 6. Rust (PyO3-Crate unter engine/)
 # Build-Artefakte nicht versionieren; Cargo.lock bleibt drin (reproduzierbare Builds).
 /engine/target/
+# Bau fuer das Self-Play auf der Grafikkarte (tools/build_gpu_engine.py)
+/engine/gpu_engine/
 *.whl
 *.pyd
 *.xlsx

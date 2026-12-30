@@ -8,7 +8,7 @@
 //! 19-fach, `PREREG_gpu_inference_path.md` par.21). Waehrend die Karte rechnet, staut sich das naechste Buendel von selbst.
 //!
 //! Schalter `MOSAIC_GPU_COLLECTOR=1` (Default aus), braucht `MOSAIC_ENTITY_NATIVE=1` (Gegenprobe beim Laden) und einen
-//! Bau mit `--features ort_cuda_probe`. Fehlt etwas davon, ist das ein Ladefehler; ein Fehler waehrend des Laufs
+//! Bau mit `--features gpu_collector`. Fehlt etwas davon, ist das ein Ladefehler; ein Fehler waehrend des Laufs
 //! beendet den Prozess. Nie faellt der Lauf still auf den Prozessor zurueck.
 //!
 //! Die Ergebnisse haengen in den letzten Stellen von der Buendelgroesse ab, Partien sind also nicht Zug fuer Zug
@@ -25,7 +25,7 @@ const TOLERANCE: f32 = 1e-3;
 /// Groesstes Buendel. Darueber steigt der Durchsatz der Karte kaum noch (par.2).
 const MAX_BATCH_ROWS: usize = 512;
 /// Feste Buendelgroessen der Sitzungen; kleinere Buendel werden aufgefuellt.
-#[cfg(feature = "ort_cuda_probe")]
+#[cfg(feature = "gpu_collector")]
 const BATCH_SIZES: [usize; 7] = [32, 64, 128, 192, 256, 384, MAX_BATCH_ROWS];
 /// Abstand der Fortschrittszeilen auf stderr.
 const REPORT_EVERY: std::time::Duration = std::time::Duration::from_secs(20);
@@ -347,7 +347,7 @@ pub(crate) fn attach(
     Ok(Some(collector))
 }
 
-#[cfg(not(feature = "ort_cuda_probe"))]
+#[cfg(not(feature = "gpu_collector"))]
 fn cuda_backend(
     _path: &str,
     _planes_shape: [usize; 3],
@@ -356,12 +356,12 @@ fn cuda_backend(
     _opp_head_index: Option<usize>,
     _row_width: usize,
 ) -> Result<Backend, String> {
-    Err("MOSAIC_GPU_COLLECTOR=1, aber die Engine ist ohne das Feature ort_cuda_probe gebaut".into())
+    Err("MOSAIC_GPU_COLLECTOR=1, aber die Engine ist ohne das Feature gpu_collector gebaut".into())
 }
 
 /// Das ONNX mit EINEM Ausgang `packed`, der die gebrauchten Ausgaenge in der Reihenfolge von `RowShape` traegt. So geht
 /// je Buendel nur ein Block zurueck, und die Laufzeit wirft die uebrigen Koepfe selbst weg.
-#[cfg(feature = "ort_cuda_probe")]
+#[cfg(feature = "gpu_collector")]
 fn packed_model(path: &str, core: CoreOutputs, opp_head_index: Option<usize>, row_width: usize) -> Result<Vec<u8>, String> {
     use prost::Message;
     use tract_onnx::{pb, prelude::Framework};
@@ -403,7 +403,7 @@ fn packed_model(path: &str, core: CoreOutputs, opp_head_index: Option<usize>, ro
 /// Je Buendelgroesse eine Sitzung mit fester Batch-Achse und CUDA-Aufzeichnung (`with_cuda_graph`): die rund 300 Schritte
 /// des Netzes werden einmal aufgezeichnet und dann mit EINEM Aufruf abgespielt. Einzeln angestossen kosten sie rund 3 ms je
 /// Buendel, und das Anstossen stockt, sobald die Partien alle Kerne belegen (`PREREG_gpu_selfplay_collector.md` par.7).
-#[cfg(feature = "ort_cuda_probe")]
+#[cfg(feature = "gpu_collector")]
 fn cuda_backend(
     path: &str,
     planes_shape: [usize; 3],
@@ -429,7 +429,7 @@ fn cuda_backend(
 ///
 /// Die Feldfolge ist die Abbaufolge: Puffer geben sich an ihren Verwalter zurueck, der also nach ihnen und nach `binding`
 /// gehen muss, die Sitzung zuletzt. Andernfalls stuerzt der Prozess beim Entladen des Netzes ab.
-#[cfg(feature = "ort_cuda_probe")]
+#[cfg(feature = "gpu_collector")]
 struct CudaSession {
     rows: usize,
     host_planes: ort::value::Tensor<f32>,
@@ -444,12 +444,12 @@ struct CudaSession {
     session: ort::session::Session,
 }
 
-#[cfg(feature = "ort_cuda_probe")]
+#[cfg(feature = "gpu_collector")]
 fn ort_error(e: impl std::fmt::Display) -> String {
     format!("ONNX Runtime CUDA: {e}")
 }
 
-#[cfg(feature = "ort_cuda_probe")]
+#[cfg(feature = "gpu_collector")]
 impl CudaSession {
     fn open(model: &[u8], rows: usize, [c, h, w]: [usize; 3], flat: usize, row_width: usize) -> Result<Self, String> {
         Self::try_open(model, rows, [c, h, w], flat, row_width).map_err(ort_error)
