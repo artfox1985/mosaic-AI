@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut. Heutiges Netz und Netz mit 4 Schichten rund 1,25-fach (par.7, par.9), 4 Schichten mit doppelter Breite 2,12-fach (par.9): Kartenfassung fuer die g5-Erzeugung gebaut (par.10, Nutzer 2026-12-30), Probelauf offen. Freie Kerne mitrechnen lassen bringt beim heutigen Netz nichts (par.8). Rechnet gleich, Kennzahlen unauffaellig. -->
-<!-- OFFEN: Probelauf der Kartenfassung ueber den echten Self-Play-Weg (par.10) -->
+<!-- OFFEN: Probelauf der Kartenfassung als erster Teil der g5-Erzeugung (par.10), wartet auf Nutzer (Freigabe der Erzeugung) -->
 # Vorregistrierung: Self-Play mit Grafikkarte und Sammler
 
 **Angelegt 2026-12-29, VOR jedem Bau.** Nutzer 2026-12-29: *"wir machen beides. ein agent holt den cuda code zurück"*, *"jedes prozent zählt"*, *"ein umstellen der
@@ -217,8 +217,8 @@ Artefakt: `evaluations/artifacts/gpu_selfplay_bigger_net_20261230_summary.json`.
   hoechstens die Kernzahl; bis zur Kernzahl unveraendert.
 - **Rust-Tests:** 591 gruen, 0 rot, 6 ausgelassen ohne das Feature; mit Feature die zwei Tests von Sammler und Speicherbereichen gruen.
 
-**Der Probelauf ist zugleich der erste Teil der g5-Erzeugung (Nutzer 2026-12-30: *"denn probelauf kombinierst mit einem echten teil der erzeugung"*).** Freigegeben ist damit
-genau dieser Teil, 2.750 Partien; der Rest der Erzeugung braucht weiter ein eigenes Wort. Rezept, Netz, Suchform, Klassen und Seeds sind die der Erzeugung
+**Der Probelauf ist zugleich der erste Teil der g5-Erzeugung (Nutzer 2026-12-30: *"denn probelauf kombinierst mit einem echten teil der erzeugung"*).** Er startet
+erst mit der Freigabe der g5-Erzeugung (Nutzer 2026-12-30: *"den probelauf startest erst wenn die g5 erzeugung freigegeben ist"*). Kette: `tools/chains/gpu_selfplay_trial.sh`. Rezept, Netz, Suchform, Klassen und Seeds sind die der Erzeugung
 (`models/entity_g5_generation.recipe.json`), abweichend nur Partienzahl, Faeden und Chunk. Geschrieben wird exklusiv ueber `self_play.py` nach `data/g5_first_part`; erst nach bestandener Pruefung
 kommen Partien, Seed-Protokolle und Manifeste nach `data/`. So gelangt keine ungepruefte Partie in den Korpus.
 

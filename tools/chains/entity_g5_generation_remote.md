@@ -66,8 +66,8 @@ nicht aus der Zahl der Dateien rechnen, die Kette bricht bei einem anderen Wert 
 
 ## 4. Abgabe
 
-Erwartet: `g4-b20s2-policy` 1.800 Dateien, `g4-b20s2-dice-v2-r1` 200, `g4-b20s2-early4` 500. `s1-early4` NICHT auf der zweiten Maschine: der erste Teil dieser Klasse laeuft
-auf der Hauptmaschine (2026-12-30), ein zweiter Start ab demselben Seed gaebe doppelte Partien.
+Erwartet: `g4-b20s2-policy` 1.800 Dateien, `g4-b20s2-dice-v2-r1` 200, `g4-b20s2-early4` 500. `s1-early4` NICHT auf der zweiten Maschine: der Probelauf der Grafikkarte spielt den
+ersten Teil dieser Klasse auf der Hauptmaschine, ein zweiter Start ab demselben Seed gaebe doppelte Partien.
 
 ```
 Get-ChildItem data\selfplay_g4-b20s*.pkl | Get-FileHash | Select-Object Hash, @{n="Name";e={Split-Path $_.Path -Leaf}} | Export-Csv data\hashes_g5_second.csv -NoTypeInformation
