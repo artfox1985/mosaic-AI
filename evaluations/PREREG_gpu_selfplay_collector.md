@@ -217,14 +217,17 @@ Artefakt: `evaluations/artifacts/gpu_selfplay_bigger_net_20261230_summary.json`.
   hoechstens die Kernzahl; bis zur Kernzahl unveraendert.
 - **Rust-Tests:** 591 gruen, 0 rot, 6 ausgelassen ohne das Feature; mit Feature die zwei Tests von Sammler und Speicherbereichen gruen.
 
-**Probelauf, exklusiv, ueber `self_play.py` nach `data/probe_gpu_selfplay` (kein Korpus):**
+**Der Probelauf ist zugleich der erste Teil der g5-Erzeugung (Nutzer 2026-12-30: *"denn probelauf kombinierst mit einem echten teil der erzeugung"*).** Freigegeben ist damit
+genau dieser Teil, 2.750 Partien; der Rest der Erzeugung braucht weiter ein eigenes Wort. Rezept, Netz, Suchform, Klassen und Seeds sind die der Erzeugung
+(`models/entity_g5_generation.recipe.json`), abweichend nur Partienzahl, Faeden und Chunk. Geschrieben wird exklusiv ueber `self_play.py` nach `data/g5_first_part`; erst nach bestandener Pruefung
+kommen Partien, Seed-Protokolle und Manifeste nach `data/`. So gelangt keine ungepruefte Partie in den Korpus.
 
 | Lauf | Partien | Seeds ab |
 | --- | --- | --- |
-| gewoehnliche Klasse, Karte, Chunk 500 | 2.000 | 20600000 |
-| gewoehnliche Klasse, Prozessor, Rezeptform | 200 | 20610000 |
-| Klasse mit vierfacher Suche in Runde 1 und 2, Karte | 500 | 20620000 |
-| dieselbe, Prozessor | 50 | 20630000 |
+| `s1-policy`, Karte, Chunk 500 | 2.000 | 20500000 |
+| `s1-policy`, Prozessor, Rezeptform | 200 | naechster freier (Protokoll) |
+| `s1-early4`, Karte, Chunk 500 | 500 | 20504000 |
+| `s1-early4`, Prozessor | 50 | naechster freier (Protokoll) |
 
 **Bestanden, wenn alles gilt (Setzung vor dem Lauf):**
 
@@ -234,4 +237,5 @@ Artefakt: `evaluations/artifacts/gpu_selfplay_bigger_net_20261230_summary.json`.
 4. Karte mindestens 1,15-fach gegen den Prozessor in der gewoehnlichen Klasse, Wanduhr des ganzen Laufs.
 5. Kennzahlen je Seite ohne Abweichung ueber |z| = 3 gegen die Prozessorpartien.
 
-Faellt nur Punkt 4 durch, laeuft g5 auf dem Prozessor. Die Wuerfel-Klasse ist nicht im Probelauf (gleicher Rechenweg).
+Faellt nur Punkt 4 durch, zaehlen die Partien trotzdem und der Rest von g5 laeuft auf dem Prozessor. Faellt Punkt 1, 2 oder 3 durch, entscheidet die Ursache. Faellt Punkt 5 durch, bleiben die
+Kartenpartien aus dem Korpus. Die Wuerfel-Klasse ist nicht im Probelauf (gleicher Rechenweg).

@@ -50,12 +50,12 @@ Aufteilung nach Klassen, damit beide Maschinen aehnlich lange laufen (HERLEITUNG
 
 | Maschine | Klassen | Partien | Dauer |
 | --- | --- | --- | --- |
-| Hauptmaschine | `s1-policy`, `s1-dice` | 20.000 | rund 30 h |
-| zweite Maschine | `s2-policy`, `s2-dice`, `s2-early4`, `s1-early4` | 30.000 | rund 37 h |
+| Hauptmaschine | `s1-policy`, `s1-dice`, `s1-early4` | 25.000 | vor dem Start aus dem Probelauf der Karte rechnen (`PREREG_gpu_selfplay_collector.md` par.10) |
+| zweite Maschine | `s2-policy`, `s2-dice`, `s2-early4` | 25.000 | rund 27 h (HERLEITUNG, Plan par.3) |
 
 ```
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4,s1-early4" -Name second -Threads 16 -DryRun
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4,s1-early4" -Name second -Threads 16
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4" -Name second -Threads 16 -DryRun
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/chains/entity_g5_generation.ps1 -Classes "s2-policy,s2-dice,s2-early4" -Name second -Threads 16
 ```
 
 Im Terminal starten, nicht als Hintergrundaufgabe einer Claude-Sitzung. Der Trockenlauf muss ohne `WARNUNG` durchgehen. Stand: `logs\g5_generation_second.status`.
@@ -66,7 +66,8 @@ nicht aus der Zahl der Dateien rechnen, die Kette bricht bei einem anderen Wert 
 
 ## 4. Abgabe
 
-Erwartet: `g4-b20s2-policy` 1.800 Dateien, `g4-b20s2-dice-v2-r1` 200, `g4-b20s2-early4` 500, `g4-b20s1-early4` 500.
+Erwartet: `g4-b20s2-policy` 1.800 Dateien, `g4-b20s2-dice-v2-r1` 200, `g4-b20s2-early4` 500. `s1-early4` NICHT auf der zweiten Maschine: der erste Teil dieser Klasse laeuft
+auf der Hauptmaschine (2026-12-30), ein zweiter Start ab demselben Seed gaebe doppelte Partien.
 
 ```
 Get-ChildItem data\selfplay_g4-b20s*.pkl | Get-FileHash | Select-Object Hash, @{n="Name";e={Split-Path $_.Path -Leaf}} | Export-Csv data\hashes_g5_second.csv -NoTypeInformation

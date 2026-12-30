@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
-<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5); Startform nach g4-b25 und g4-b26 nachziehen (par.4, par.5) -->
+<!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); erster Teil der Erzeugung freigegeben, der Rest braucht ein eigenes Wort (par.5). -->
+<!-- OFFEN: erster Teil der Erzeugung, 2.750 Partien (par.5 Nr. 4); Start des Rests, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5); Startform nach g4-b25 und g4-b26 nachziehen (par.4, par.5) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
@@ -88,6 +88,8 @@ rund 1 bis 1,2 h.
    in Runde 1 und 2, ab Runde 3 unveraendert (Feld `search_sims`, 551 Records der Klasse early4). Die Fensterliste und das Trainingsrezept sind noch nicht gebaut.
 3. Je Klasse ein Probe-Chunk zu 50 Partien auf beiden Maschinen: Dauer, Korpuspruefung, Anteil der Tiefe.
 4. Start der Erzeugung NUR auf eigenes Nutzer-Wort. Stand 2026-12-28: der Nutzer startet g5 nicht so bald (*"nein g5 werden wir nicht so schnell starten"*).
+   **Erster Teil freigegeben (Nutzer 2026-12-30, zugleich Probelauf der Grafikkarte, `PREREG_gpu_selfplay_collector.md` par.10):** 2.200 Partien `s1-policy` und 550 `s1-early4`. Beide Klassen
+   gehoeren damit der Hauptmaschine; der Rest wird mit dem naechsten freien Seed aus dem Protokoll fortgesetzt. Alles Weitere wartet auf ein eigenes Wort.
 5. Der g5-Cache uebernimmt 13 statt 4 gezogene Kuppelplatten; gebaut und geprueft werden sie schon mit g4-b26 (Nutzer 2026-12-30: *"Ja, in b26 vorziehen"*; `PREREG_shared_factory_weights.md` par.8a, par.10).
    Das Record-Format bleibt, die Erzeugung haengt nicht daran. Wird g4-b25 oder g4-b26 Grundform, startet g5-b01 warm aus dieser Form statt aus g4-b20, und par.4 ist vor dem Training nachzuziehen.
 6. Korpus-Abnahme, Vielfalt-Waechter (`PREREG_corpus_diversity_watch.md`), Netz-Audit, Training, Arenen.
