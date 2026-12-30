@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut und gemessen: 512 Partien, 2,47 gegen 3,14 s je Partie, 1,27-fach, also zwischen den Grenzen von par.5 (Nutzer entscheidet). Rechnet gleich, Kennzahlen unauffaellig; stabil erst mit getrennten Speicherbereichen je Faden (par.7). -->
-<!-- OFFEN: Ausbau fuer die Erzeugung, wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); lange Chunks messen; Laufzeit-DLLs mitliefern; Entscheid ueber groesseres Netz (par.6) -->
+<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut, zwei lange Laeufe: 1,27-fach (par.7) und 1,19-fach, wenn freie Kerne mitrechnen (par.8), also zwischen den Grenzen von par.5; das Mitrechnen bringt nichts. Rechnet gleich, Kennzahlen unauffaellig. -->
+<!-- OFFEN: Ausbau trotz par.8 fertigstellen, wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); Laufzeit-DLLs mitliefern; Entscheid ueber groesseres Netz (par.6) -->
 # Vorregistrierung: Self-Play mit Grafikkarte und Sammler
 
 **Angelegt 2026-12-29, VOR jedem Bau.** Nutzer 2026-12-29: *"wir machen beides. ein agent holt den cuda code zurück"*, *"jedes prozent zählt"*, *"ein umstellen der
@@ -111,3 +111,33 @@ Mit n = 50 auf der Prozessorseite sind nur grobe Abweichungen auszuschliessen.
 3. **Absturz beim Entladen des Netzes**: die Speicherverwalter der Karte wurden vor ihren Puffern freigegeben. Behoben, dreimal Laden und Entladen in einem Prozess.
 
 Artefakt: `evaluations/artifacts/gpu_selfplay_collector_20261230_summary.json`.
+
+## par.8 Freie Kerne rechnen mit (2026-12-30, Nutzer: *"Ja, ausbauen"*)
+
+**Bauform (nur Testkopie):** bis zu n Partien rechnen ihre Netzanfragen gleichzeitig selbst auf dem Prozessor, alle uebrigen gehen an die Karte. Gedacht fuer die
+freien Kerne im Dauerbetrieb und fuer den Auslauf.
+
+**Kurzmessungen** (Fenster von rund 60 s ab Partiebeginn, 256 gleichzeitige Partien, Zeilen je Sekunde, je zwei Laeufe): n = 0: 45.300 (ein Lauf); n = 5: 44.400 / 55.700;
+n = 7: 58.600 / 46.300. Gleiche Einstellung, bis zu 25 Prozent Unterschied: solche Fenster taugen nicht zur Wahl von n.
+
+**Langer Lauf, exklusiv:** 640 Partien, 160 gleichzeitig, Chunk 320, n = 9.
+
+| | Karte + 9 auf dem Prozessor | Prozessor direkt danach (50 Partien, 10 Faeden) |
+| --- | --- | --- |
+| s je Partie | **2,57** (1.644 s) | **3,06** (153 s) |
+
+**1,19-fach, das Mitrechnen bringt also nichts** (par.7 ohne: 1,27-fach mit 256 gleichzeitig; je ein Lauf, der Unterschied der beiden ist nicht belegt).
+
+- **Warum:** der Prozess belegte im Dauerbetrieb 9 bis 11 von 12 logischen Kernen. Frei war dort kaum etwas; was die Kerne an Netz rechnen, fehlt der Suche, und die
+  Buendel werden kleiner (96 bis 119 statt 244 Zeilen). Der Durchsatz lag bei rund 44.000 Zeilen je Sekunde, nicht ueber den 47.000 aus par.7.
+- **Der Auslauf ist weg**, dafuer bleiben je Chunk rund 85 s mit einem einzigen Kern: Records schreiben und einlesen. HERLEITUNG: der groessere Teil davon ist die Messung
+  selbst (die Records werden dort zweimal gelesen und einmal geschrieben; 0,15 s je Partie und Lesen, gemessen neben Last). Er trifft beide Seiten gleich je Partie.
+- **Rechnet gleich:** groesste Abweichung 2,29e-4 an 1.218 Zeilen. Speicher bis 9,5 GB in Chunk 1, 16,3 GB am Ende von Chunk 2.
+- **Kennzahlen** (Prozessor n = 50, Karte n = 640; Mittel je Seite, z): Punkte 68,79 / 68,15 (-0,34); Abstand 15,70 / 15,41 (-0,17); belegte Brettfelder 18,63 / 18,67
+  (+0,31); lange Reihen fertig 2,95 / 2,93 (-0,19); volle Spalten 1,18 / 1,17 (-0,13); hoechste Spalte 5,74 / 5,76 (+0,40); Strafpunkte 6,51 / 6,39 (-0,28). Punkte je
+  Wertungsplatte 0 bis 7, Karte: 0,80 / 10,12 / 0,36 / 6,16 / 10,13 / 9,14 / -8,62 / 0,20.
+
+**Folge:** die Hochrechnungen auf 1,4-fach (par.7) und mehr sind damit nicht gestuetzt. Beim heutigen kleinen Netz begrenzt der Prozessor, der auch die Suche und das
+Zusammenstellen der Anfragen traegt. Ein groesseres Netz (par.6) verschiebt das Verhaeltnis zugunsten der Karte; gemessen ist das im Self-Play nicht.
+
+Artefakt: `evaluations/artifacts/gpu_selfplay_hybrid_20261230_summary.json`.

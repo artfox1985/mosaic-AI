@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01; das fruehe Suchende bei klaren Zuegen ist gebaut (Default aus) und nicht gemessen (par.7a), die Umverteilung ist nicht gebaut; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). -->
-<!-- OFFEN: Messplan fruehes Suchende dem Nutzer vorlegen (par.7a); Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
+<!-- OFFEN: Messung par.7b (Aufschlag in Runde 1 und 2) laufen lassen und auswerten; Messplan fuer die Arena dem Nutzer vorlegen (par.7a); Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag
@@ -123,3 +123,29 @@ Nutzer: *"sprich für die arena gut, für das self play evtl. als eigene klasse 
   Wheel-Bau steht aus.
 - **Grenze:** nur fuer die Arena geeignet. Die Self-Play-Zugwahl liest Besuchszahlen, die nach einem Abbruch anders verteilt sind.
 - **Naechster Schritt:** Messplan (erst Beobachtung, dann Kontroll-Arena mit gegen ohne Abbruch) dem Nutzer vorlegen, vorher keine Messung.
+
+### par.7b Messung fuer das Self-Play: normale Suche fertig, dann entscheiden (festgelegt 2026-12-30, vor dem Lauf)
+
+Nutzer: *"wollten wir es nicht im zusammenhang mit der vierfach suche verwenden?"*, danach *"ja, bereite die messung vor und starte sie"*.
+
+**Bauidee (nicht gebaut):** In Runde 1 und 2 laeuft zuerst die normale Suche der Erzeugung vollstaendig. Liegt ein Zug klar vorn, ist Schluss; Zug
+und Lernziel entstehen dann wie in der gewoehnlichen Klasse. Sonst folgt die vierfache Suche. Ein Abbruch der vierfachen Suche nach einem Viertel
+(par.7a) ist NICHT dasselbe: ihr Zeitplan verteilt die Besuche dann noch breit.
+
+- **Werkzeug:** `tools/probes/early_round_extension_probe.py`; Stellungen, Zugregel (`value`) und Richter aus `selfplay_move_rule_probe.py`.
+- **Netz und Suche:** g4-b20s2, `models/g5_generation.spec.json`, Zufall an der Wurzel an, Simulationen je Knotenart wie in der Erzeugung, vierfach = 4 mal so viele.
+- **Grundmenge:** Drafting-Entscheide mit mehr als einem Zug aus der g4-Validierung (Partien von g3-b31s1), 400 je Runde in Runde 1 und 2, je Partie
+  und Runde hoechstens einer. **Einheit** Entscheid, Intervalle ueber Partien.
+- **Je Stellung** zwei normale und zwei vierfache Suchen, vier verschiedene Seeds. Paar i = normale Suche i gegen vierfache Suche i.
+- **Groessen:** gleicher Zug normal gegen vierfach, dazu vierfach gegen vierfach als Rauschgrenze; `gain` der vierfachen Suche in Siegwahrscheinlichkeit
+  (Richter 2.260 Simulationen auf den Folgestellungen, 0 bei gleichem Zug); Abstand der Lernziele (halbe Summe der Betraege, Nachbildung aus der Spur).
+- **Signale:** Vorsprung im Suchwert (`q_lead`) und in ln(Prior) + sigma(Suchwert) (`score_lead`), beide nach der normalen Suche.
+- **Schwelle:** aus der einen Haelfte der Partien (Ziel-Anteile 0,3 bis 0,8), berichtet nur auf der anderen Haelfte.
+- **Leseregel** (auf der anderen Haelfte, je Signal):
+  1. Gibt es einen Ziel-Anteil von mindestens 0,4, bei dem der Verlust je Entscheid (Mittel) hoechstens 10 Prozent des `gain` der vierfachen Suche betraegt UND
+     der Abstand der Lernziele an den gestoppten Stellungen hoechstens das 1,25-fache des Abstands vierfach gegen vierfach: Vorschlag an den Nutzer, es zu bauen.
+  2. Ist der `gain` der vierfachen Suche selbst nicht von 0 zu trennen, ist die Messung fuer Punkt 1 zu grob; berichtet wird dann nur die Zuggleichheit.
+  3. Sonst: nicht bauen.
+- **Ersparnis** wird zweimal gerechnet: die vierfache Suche baut auf der normalen auf, oder sie beginnt von vorn.
+- **Grenzen:** Der Richter nutzt dasselbe Netz. Zwoelf Schwellen werden angesehen, ohne Korrektur. Die Baum-Uebernahme zwischen Zuegen ist nicht nachgebildet.
+- **Sechs Standard-Kennzahlen:** entfallen, es werden keine Partien gespielt.
