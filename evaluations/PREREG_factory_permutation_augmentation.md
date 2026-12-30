@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: nur vorbereitet, nichts gebaut oder gemessen. Zuerst die billige Vorpruefung, ob das Netz heute ueberhaupt auf die Platznummer reagiert (par.4), dann ein Trainingsarm gegen g5-b01 (par.5). -->
-<!-- OFFEN: Vorpruefung bauen und laufen lassen (par.4); Baustein samt Tests (par.3); Trainingsarm in g5, Nutzer-Entscheid offen (par.5) -->
+<!-- STATUS: OFFEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: nichts gemessen. Zuerst die billige Vorpruefung (Werkzeug gebaut), ob das Netz heute ueberhaupt auf die Platznummer reagiert (par.4), dann ein Trainingsarm gegen g5-b01 (par.5). -->
+<!-- OFFEN: Vorpruefung laufen lassen (par.4); Baustein samt Tests (par.3); Trainingsarm in g5, Nutzer-Entscheid offen (par.5) -->
 
 # Vorregistrierung: die vier kleinen Fabriken im Training vertauschen
 
@@ -40,12 +40,15 @@ Pflichttests:
 
 ## par.4 Vorpruefung: reagiert das Netz heute auf die Nummer?
 
-- **Grundmenge:** 500 Drafting-Stellungen (100 je Runde, aus verschiedenen Partien) des g4-Val-Fensters, Champion g4-b20s2. Einheit: eine Stellung. Keine Suche, nur das Netz.
-- **Je Stellung:** alle 24 Nummerierungen; Spannweite und Streuung des Werts in Punkten; Abstand der Policies nach dem Zurueckrechnen (halbe Summe der Betragsunterschiede);
-  Anteil der Stellungen, in denen der beste Zug wechselt.
-- **Vergleichsmass:** mittlerer Abstand derselben Groessen zwischen den beiden Trainings-Seeds g4-b20s1 und g4-b20s2 auf denselben Stellungen.
-- **Leseregel:** liegt die mittlere Streuung des Werts UND der mittlere Policy-Abstand unter einem Zehntel des Seed-Abstands, hat das Netz die Gleichheit praktisch gelernt: kein Training,
-  Prereg geschlossen. Sonst weiter zu par.5. Das Zehntel ist eine Setzung, kein Messwert.
+Werkzeug: `tools/probes/factory_permutation_probe.py`, Test `tools/tests/test_factory_permutation_probe.py`.
+
+- **Grundmenge:** 500 Drafting-Entscheide (100 je Runde, je Runde hoechstens einer je Partie) des g4-Val-Fensters, in denen sich mindestens zwei kleine Fabriken SICHTBAR unterscheiden;
+  sonst gibt es nichts zu vertauschen. Champion g4-b20s2. Einheit: eine Stellung. Keine Suche, nur das Netz.
+- **Je Stellung:** alle 24 Nummerierungen. Wert = Gewinnchance, mit der die Suche ein Blatt bewertet (0 bis 1). Abstand zweier Nummerierungen, gemittelt ueber alle Paare: Betrag beim Wert,
+  halbe Summe der Betragsunterschiede bei der Policy. Gleich aussehende Fabriken gelten dabei als dieselbe. Nebenbei: Spannweite des Werts, Anteil der Stellungen mit wechselndem bestem Zug.
+- **Vergleichsmass:** derselbe Abstand zwischen g4-b20s2 und g4-b20s1 bei gleicher Nummerierung, gemittelt ueber die 24.
+- **Leseregel:** Verhaeltnis der Mittel (Nummerierung durch Seed), 95-%-Intervall ueber Partien. Liegt die obere Grenze beim Wert UND bei der Policy unter 0,1, hat das Netz die Gleichheit
+  praktisch gelernt: kein Training, Prereg geschlossen. Sonst weiter zu par.5. Das Zehntel ist eine Setzung, kein Messwert.
 
 ## par.5 Trainingsarm (Start nur nach Nutzer-Entscheid)
 
