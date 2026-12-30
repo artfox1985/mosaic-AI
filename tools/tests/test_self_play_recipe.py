@@ -148,6 +148,14 @@ class Ordering(unittest.TestCase):
         for env in ("MOSAIC_TIE_MIRROR_P", "MOSAIC_LABEL_RNG_SPLIT"):
             self.assertIn(f'os.environ["{env}"]', exported)
 
+    def test_parser_and_knob_check_allow_the_same_tiebreak_modes(self):
+        """Eine neue Zugwahl-Regel im Parser muss auch `resolve_knobs` durchlassen, sonst
+        bricht der Lauf erst beim Start ab."""
+        action = next(a for a in fresh_parser()._actions if a.dest == "tau_tiebreak_q")
+        found = re.search(r"if tau_tiebreak_q not in \(([0-9, ]+)\)", KNOBS.read_text(encoding="utf-8"))
+        self.assertIsNotNone(found, "Pruefung in selfplay_knobs.py nicht gefunden")
+        self.assertEqual(sorted(action.choices), sorted(int(v) for v in found.group(1).split(",")))
+
 
 if __name__ == "__main__":
     unittest.main()
