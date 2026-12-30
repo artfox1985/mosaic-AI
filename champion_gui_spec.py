@@ -46,7 +46,7 @@ SIDE_FIELDS = (
     "stack_chance",
     "chip_chance",
     "chip_chance_sims_factor",
-    "chip_luck_correction",
+    "chip_probabilities",
     "early_stop",
     "leaf_value_round_scale",
     "two_pass_symmetric",

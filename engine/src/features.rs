@@ -645,6 +645,59 @@ pub const SOLVER_PROJECTION_START: usize = 794;
 /// Beginn des Spielerblocks (Punktestand, dann `estimated_score`) und seine Laenge.
 const PLAYER_BLOCK_START: usize = 88;
 const PLAYER_BLOCK_LEN: usize = 52;
+/// Stelle der fuenf Farbzaehler der gehaltenen Plaettchen im Spielerblock und ihre Normierung.
+const PLAYER_CHIP_COLORS: usize = 42;
+pub(crate) const HAND_CHIP_NORM: f32 = 4.0;
+/// Fabrikblock ab 35, zwoelf Werte je kleiner Fabrik, die fuenf Chip-Farben ab dem siebten.
+const FACTORY_BLOCK_START: usize = 35;
+const FACTORY_BLOCK_LEN: usize = 12;
+const FACTORY_CHIP_COLORS: usize = 7;
+
+/// Stellen im Netzeingang, die von den Farben der Bonusplaettchen abhaengen (im Drafting; geprueft gegen den Encoder in
+/// `net_mcts/chip_probability_tests.rs`).
+pub(crate) struct ChipFeatureSlots {
+    flat_start: usize,
+    player_len: usize,
+    hand: usize,
+    /// Zaehler der verdeckten Arten (`chip_memory.rs`), falls das Netz den Block hat.
+    pub hidden_kinds: Option<usize>,
+}
+
+impl ChipFeatureSlots {
+    pub fn factory(&self, i: usize) -> usize {
+        self.flat_start + FACTORY_BLOCK_START + i * FACTORY_BLOCK_LEN + FACTORY_CHIP_COLORS
+    }
+
+    /// `slot` 0 = Spieler am Zug, 1 = Gegner.
+    pub fn hand(&self, slot: usize) -> usize {
+        self.flat_start + PLAYER_BLOCK_START + slot * self.player_len + self.hand
+    }
+}
+
+pub(crate) fn chip_feature_slots(layout: crate::net::InputLayout, total_len: usize) -> ChipFeatureSlots {
+    let flat_width = match layout {
+        crate::net::InputLayout::Flat(n) => n,
+        crate::net::InputLayout::PlanesPlusFlat { flat, .. } => flat,
+        other => panic!("chip_feature_slots: InputLayout {other:?} ohne Flachvektor"),
+    };
+    assert!(
+        crate::chip_stage::chip_stage_base_width(flat_width).is_none(),
+        "chip_probabilities: der Block der Chip-Einzelwahl (chip_stage.rs) kennt keine Wahrscheinlichkeiten"
+    );
+    // Ohne Loeser-Werte faellt `estimated_score` weg, alles dahinter rueckt um eins vor.
+    let legacy = solver_free_legacy_width(flat_width);
+    let missing = usize::from(legacy.is_some());
+    let blocks = crate::pending_stage::flat_blocks(legacy.unwrap_or(flat_width));
+    let booked = if blocks.margin_booked { crate::margin_booked::MARGIN_BOOKED_VALUES } else { 0 };
+    ChipFeatureSlots {
+        flat_start: total_len - flat_width,
+        player_len: PLAYER_BLOCK_LEN - missing,
+        hand: PLAYER_CHIP_COLORS - missing,
+        hidden_kinds: blocks.chip_memory.then(|| {
+            total_len - booked - crate::chip_memory::CHIP_MEMORY_VALUES + crate::chip_memory::HIDDEN_KINDS_OFFSET
+        }),
+    }
+}
 
 /// Stellen der 92 Loeser-Werte im Vektor MIT ihnen, aufsteigend: `estimated_score` je Spieler
 /// (Spielerblock ab 88, Offset 1, Block 52 lang), dann die 90 Werte der Tiling-Projektion ab 794.
@@ -1603,7 +1656,7 @@ fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool, formula
                 }
             }
             for c in chip_cnt {
-                f.push(c / 4.0);
+                f.push(c / HAND_CHIP_NORM);
             }
 
             // Chip-Abschließbarkeit Reihen 1..5

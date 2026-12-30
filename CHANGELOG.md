@@ -8,8 +8,8 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
   without callers.
 - Search analysis reports `mean_depth`, the average number of moves looked ahead per simulation; experimental spec field
   `chip_chance_sims_factor` searches longer while bonus chips are still hidden (off by default).
-- Experimental spec field `chip_luck_correction` removes the luck of the guessed bonus chip from the value of a revealing move
-  without splitting the search (off by default).
+- Experimental spec field `chip_probabilities`: bonus chips revealed inside the search enter the network as probabilities
+  instead of a guessed color, and the end of drafting is averaged over the possible chips (off by default).
 - Removed dead search parts: the unused chip prior (`chip_policy_prior`), five spec fields no search ever read and four permanently
   disabled switches; games are unchanged and old spec files still load (`chip_policy_prior` only as 0).
 - Removed the old PUCT search path, which had been switched off since the Gumbel search, and eight engine bindings without callers.

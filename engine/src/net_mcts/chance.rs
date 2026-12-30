@@ -66,7 +66,7 @@ pub(super) fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Acti
         halving_best: None,
         dice: DiceNodeKind::Chance,
         dice_members: None,
-        chip_luck: None,
+        chip_draws: Vec::new(),
     };
     let cid = nodes.len();
     nodes.push(node);

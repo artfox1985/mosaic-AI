@@ -362,7 +362,7 @@ pub(super) fn gumbel_test_node(prior: f32, visits: u32, value: f64, current_play
         halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
-        chip_luck: None,
+        chip_draws: Vec::new(),
     }
 }
 
@@ -750,12 +750,13 @@ fn search_config_off() -> SearchConfig {
         tiling_leaf_round5: false,
         round5_exact_leaf: false,
         tiling_leaf_ctx: None,
+        unknown_chip_ids: 0,
         floor_shaping_w: FLOOR_SHAPING_WEIGHT,
         // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
         stack_chance: false,
         chip_chance: false,
         chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
-        chip_luck_correction: false,
+        chip_probabilities: false,
         leaf_value_round_scale: None,
         // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
         tree_reuse: false,
@@ -1248,8 +1249,8 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         spec_row("stack_chance 1", spec_min(r#", "stack_chance": 1"#), SpecExpect::Accept(|_, c| c.stack_chance)),
         spec_row("stack_chance 0", spec_min(r#", "stack_chance": 0"#), SpecExpect::Accept(|_, c| !c.stack_chance)),
         spec_row("chip_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_chance)),
-        spec_row("chip_luck_correction fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_luck_correction)),
-        spec_row("chip_luck_correction 1", spec_min(r#", "chip_luck_correction": 1"#), SpecExpect::Accept(|_, c| c.chip_luck_correction)),
+        spec_row("chip_probabilities fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_probabilities)),
+        spec_row("chip_probabilities 1", spec_min(r#", "chip_probabilities": 1"#), SpecExpect::Accept(|_, c| c.chip_probabilities)),
         spec_row("chip_chance 1", spec_min(r#", "chip_chance": 1"#), SpecExpect::Accept(|_, c| c.chip_chance)),
     ];
 
@@ -1346,7 +1347,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         }
     }
     bad_value_rows(&mut rows, "stack_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
-    bad_value_rows(&mut rows, "chip_luck_correction", &[("two", "2"), ("txt", r#""1""#)]);
+    bad_value_rows(&mut rows, "chip_probabilities", &[("two", "2"), ("txt", r#""1""#)]);
     bad_value_rows(&mut rows, "chip_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
 
     for row in &rows {

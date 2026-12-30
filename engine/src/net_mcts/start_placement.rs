@@ -279,7 +279,8 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         determinize_hidden_information_for(&mut root_state, pi, rng);
     }
     // par.4i-d ST: Besitzer = der setzende Spieler; bei Knopf aus Identitaet.
-    let tiling_leaf_config = with_tiling_leaf_context(search_config, pi, root_state.round_number);
+    let tiling_leaf_config =
+        with_unknown_chips(&with_tiling_leaf_context(search_config, pi, root_state.round_number), &root_state);
     let search_config = &tiling_leaf_config;
 
     let mut candidates: Vec<StartPlacementCandidate> = raw
@@ -347,7 +348,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
-        chip_luck: None,
+        chip_draws: Vec::new(),
     }];
     let mut candidate_node: Vec<Option<usize>> = vec![None; candidates.len()];
 

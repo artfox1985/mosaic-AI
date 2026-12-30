@@ -18,7 +18,7 @@ use crate::tile::TileColor;
 /// Farben der aufgedeckten Plaettchen in Fabrik-Reihenfolge, Schluessel eines Ausgangs.
 pub(super) type RevealedColors = Vec<Vec<TileColor>>;
 
-fn hidden_factories(state: &GameState) -> impl Iterator<Item = usize> + '_ {
+pub(super) fn hidden_factories(state: &GameState) -> impl Iterator<Item = usize> + '_ {
     state.factories.iter().enumerate().filter(|(_, f)| f.bonus_chip.is_some() && !f.bonus_chip_revealed).map(|(i, _)| i)
 }
 
@@ -101,7 +101,7 @@ pub(super) fn draw_kind<R: Rng + ?Sized>(kinds: &[(Vec<TileColor>, u32)], visits
 }
 
 /// Legt ein verdecktes Plaettchen mit `colors` in Fabrik `f`, durch Tausch: die Menge des Verdeckten bleibt gleich.
-pub(super) fn put_kind(state: &mut GameState, f: usize, colors: &[TileColor], skip: &[usize]) {
+fn put_kind(state: &mut GameState, f: usize, colors: &[TileColor], skip: &[usize]) {
     let matches = |c: &Option<BonusChip>| c.as_ref().is_some_and(|c| c.colors == colors);
     if matches(&state.factories[f].bonus_chip) {
         return;

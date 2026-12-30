@@ -429,24 +429,16 @@ pub(super) fn update_im_value_backup(nodes: &mut [Node], nid: usize) {
 /// aus fruaheren Besuchen (oder eben JETZT, auf demselben Pfad) korrekt
 /// gesetzt.
 pub(super) fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
-    let mut value = nodes[leaf_nid].leaf_value;
+    let value = nodes[leaf_nid].leaf_value;
     // Zweiter Akkumulator (Stichentscheid Modus 2), gleiche Perspektive wie
     // `value`. `own_leaf_value == leaf_value`, also `own_value_sum == value`.
-    let mut own = nodes[leaf_nid].own_leaf_value;
+    let own = nodes[leaf_nid].own_leaf_value;
     // Zweiter Wurzelwert: P(Sieg) des Blatts, gleiche Perspektive wie `value`.
-    let mut win_p = nodes[leaf_nid].win_p_leaf;
+    let win_p = nodes[leaf_nid].win_p_leaf;
     // Form-Feld (par.5d): Margin-Momente des Blatts, `None` = kein Beitrag.
     let margin = nodes[leaf_nid].margin_leaf;
     let mut cur = Some(leaf_nid);
     while let Some(i) = cur {
-        // Glueckskorrektur (`chip_luck.rs`): gilt ab dem aufdeckenden Zug nach oben. Im Bestand immer `None`.
-        if let Some(luck) = nodes[i].chip_luck {
-            for p in 0..2 {
-                value[p] += luck.value[p];
-                own[p] += luck.value[p];
-                win_p[p] += luck.win_p[p];
-            }
-        }
         nodes[i].visits += 1;
         nodes[i].value += value[nodes[i].player_who_acted];
         nodes[i].own_value_sum += own[nodes[i].player_who_acted];

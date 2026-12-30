@@ -48,7 +48,8 @@ use crate::tile::TileColor;
 mod chance;
 mod chip_chance;
 mod chip_chance_sims;
-mod chip_luck;
+mod chip_draft_end;
+mod chip_probability;
 mod depth_report;
 mod determinize;
 mod early_stop;
@@ -81,7 +82,8 @@ mod tiling_leaf;
 pub use chance::*;
 use chip_chance::*;
 pub(crate) use chip_chance_sims::*;
-use chip_luck::*;
+use chip_draft_end::*;
+use chip_probability::*;
 pub use determinize::*;
 pub use gumbel::*;
 pub use knobs::*;
@@ -331,14 +333,13 @@ fn descend_and_backprop<R: Rng + ?Sized>(
         crate::profiling::note_gamestate_clone();
         let mut g = Game { state: nodes[nid].state.clone() };
         if apply_tree_action(&mut g, &act, search_config) {
-            let mut child_state = g.state;
-            child_state.log.clear();
+            g.state.log.clear();
+            let child_state = first_chip_draw(g.state, search_config, nodes.len());
             let ply = child_ply(nodes, nid, mover);
-            let mut child = make_node_at(
+            let child = make_node_at(
                 net_policy, net_value, child_state, Some(nid), Some(act), prior, mover,
                 search_config, ply,
             );
-            attach_chip_luck(net_policy, net_value, &nodes[nid].state, &mut child, search_config, ply);
             let cid = nodes.len();
             nodes.push(child);
             nodes[nid].children.push(cid);
@@ -352,6 +353,10 @@ fn descend_and_backprop<R: Rng + ?Sized>(
         return;
     }
     note_tiling_leaf_arrival(search_config, &nodes[nid]);
+    if search_config.unknown_chip_ids != 0 {
+        let ply = nodes[nid].parent.map_or(0, |p| child_ply(nodes, p, nodes[nid].player_who_acted));
+        next_chip_draw(net_policy, net_value, &mut nodes[nid], search_config, ply);
+    }
     backprop_path(nodes, nid);
 }
 
@@ -497,7 +502,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     let root_player = root_state.current_player;
     // par.4i-d ST: Besitzer = Wurzelspieler (nicht `viewer`); bei Knopf aus Identitaet.
     let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
-    let search_config = &tiling_leaf_config;
+    let search_config = &with_unknown_chips(&tiling_leaf_config, &root_state);
     let mut nodes = match retained_root {
         None => {
             vec![make_node(net_policy, net_value, root_state, None, None, 0.0, root_player, search_config)]
@@ -665,13 +670,12 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                     crate::profiling::note_gamestate_clone();
                     let mut g = Game { state: nodes[0].state.clone() };
                     if apply_tree_action(&mut g, &act, search_config) {
-                        let mut child_state = g.state;
-                        child_state.log.clear();
-                        let mut child = make_node(
+                        g.state.log.clear();
+                        let child_state = first_chip_draw(g.state, search_config, nodes.len());
+                        let child = make_node(
                             net_policy, net_value, child_state, Some(0), Some(act), prior, mover,
                             search_config,
                         );
-                        attach_chip_luck(net_policy, net_value, &nodes[0].state, &mut child, search_config, 1);
                         let cid = nodes.len();
                         nodes.push(child);
                         nodes[0].children.push(cid);
@@ -1036,7 +1040,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         *retained = None;
         return net_search_drafting_action(net, state, sims, c_puct, false, rng, search_config);
     }
-    let (start, reuse_miss) = take_reuse_start(retained.take(), state);
+    let (start, reuse_miss) = take_reuse_start(retained.take().filter(|t| reuse_keeps_chip_knowledge(t, state, search_config)), state);
     let retained_visits = start.as_ref().map(|n| n[0].visits);
     let mut survivors: Vec<usize> = Vec::new();
     // Gleicher Rumpf wie `build_net_tree` -> `build_gumbel_tree_for` (Betrachter
@@ -1542,4 +1546,4 @@ mod stack_chance_tests;
 #[cfg(test)]
 mod chip_chance_tests;
 #[cfg(test)]
-mod chip_luck_tests;
+mod chip_probability_tests;

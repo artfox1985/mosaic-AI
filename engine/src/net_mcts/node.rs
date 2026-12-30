@@ -127,8 +127,8 @@ pub(super) struct Node {
     /// bzw. `children` unter ihrem Stellvertreter (der Plattenaktion mit dem
     /// hoechsten Prior). `None` im Bestand.
     pub(super) dice_members: Option<Vec<(Action, f32)>>,
-    /// Glueckskorrektur an einem aufdeckenden Zug (`chip_luck.rs`); `None` im Bestand.
-    pub(super) chip_luck: Option<ChipLuck>,
+    /// Bewertete Verteilungen unbekannter Bonusplaettchen an einer Endstellung (`chip_draft_end.rs`); leer im Bestand.
+    pub(super) chip_draws: Vec<ChipDraw>,
 }
 
 /// Klasse W, par.3b: Name der Baum-Regel fuer die W-Platten, im Lauf-Manifest
@@ -461,14 +461,14 @@ pub(super) fn make_node_at(
         // Unveraendert gegenueber vor Task #88 (Paritaets-Codepfad).
         let net = net_policy;
         let feats = crate::profiling::timed(crate::profiling::note_features_ns, || {
-            crate::features::features_for_net(net, &state)
+            chip_aware_features(net, &state, search_config)
         });
         if need_other_pass {
             crate::profiling::note_gamestate_clone();
             note_other_pass();
             let mut flipped = state.clone();
             flipped.current_player = 1 - state.current_player;
-            let other_feats = crate::features::features_for_net_other_view(net, &flipped);
+            let other_feats = chip_aware_features_other_view(net, &flipped, search_config);
             // Task #81: Batch=2 (`eval_pair`). Dies ist der DOMINANTE
             // Netz-Aufrufpfad (`same_net=true`, `need_other_pass=true` bei
             // `single_pass_other_val=false`, dem heutigen
@@ -507,7 +507,7 @@ pub(super) fn make_node_at(
         // unterschiedliche Layouts haben.
         let net_value = net_value.expect("same_net=false impliziert Some(..)");
         let feats_policy = crate::profiling::timed(crate::profiling::note_features_ns, || {
-            crate::features::features_for_net(net_policy, &state)
+            chip_aware_features(net_policy, &state, search_config)
         });
         let (logits, _p_value, moon, _p_points) = crate::profiling::timed_net_eval(1, || {
             net_policy.eval(&feats_policy).unwrap_or_else(|_| {
@@ -520,8 +520,8 @@ pub(super) fn make_node_at(
             note_other_pass();
             let mut flipped = state.clone();
             flipped.current_player = 1 - state.current_player;
-            let feats_value = crate::features::features_for_net(net_value, &state);
-            let other_feats_value = crate::features::features_for_net_other_view(net_value, &flipped);
+            let feats_value = chip_aware_features(net_value, &state, search_config);
+            let other_feats_value = chip_aware_features_other_view(net_value, &flipped, search_config);
             let (
                 (_v_logits, value, _v_moon, points, opp_points, _ownership),
                 (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
@@ -536,7 +536,7 @@ pub(super) fn make_node_at(
             });
             (logits, value, moon, points, opp_points, Some((o_value, o_points, o_opp_points)))
         } else {
-            let feats_value = crate::features::features_for_net(net_value, &state);
+            let feats_value = chip_aware_features(net_value, &state, search_config);
             let (_v_logits, value, _v_moon, points, opp_points, _ownership) = crate::profiling::timed_net_eval(1, || {
                 net_value.eval_ex(&feats_value).unwrap_or_else(|_| {
                     note_net_eval_failure(); // A1
@@ -837,6 +837,6 @@ pub(super) fn node_from_net_outputs(
         halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members,
-        chip_luck: None,
+        chip_draws: Vec::new(),
     }
 }

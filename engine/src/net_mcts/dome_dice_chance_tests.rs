@@ -383,7 +383,7 @@ pub(super) fn gumbel_like_node(state: GameState, player: usize) -> Node {
         halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
-        chip_luck: None,
+        chip_draws: Vec::new(),
     }
 }
 

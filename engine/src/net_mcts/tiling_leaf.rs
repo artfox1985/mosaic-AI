@@ -334,10 +334,10 @@ fn copy_leaf_values(node: &mut Node, best: &Node) {
 
 /// Bewertet Endzustaende wie Blaetter (Netz-Batches, optional Gegner-Pass,
 /// `node_from_net_outputs`) und reicht jeden Knoten in Reihenfolge an `visit`.
-/// Gemeinsamer Kern von R1-R4, H2 und der Glueckskorrektur (`chip_luck.rs`). `true` = Netzfehler (gezaehlt), dann
+/// Gemeinsamer Kern von R1-R4 und H2. `true` = Netzfehler (gezaehlt), dann
 /// sind nicht alle Zustaende bewertet.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn eval_states_as_leaves(
+fn eval_states_as_leaves(
     mut states: Vec<GameState>,
     net_policy: &Net,
     need_other_pass: bool,

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist geschrieben, noch nicht geprueft (par.6). Uebernommen wird sie, wenn die Arena keinen Rueckschritt zeigt; ein Gewinn ist keine Bedingung (par.1, par.4). -->
-<!-- OFFEN: Rust-Tests und Anker-Invarianz mit neuem Wheel (par.6); Kosten je Zug (par.6); Arena t194/t195 gegen Rueckschritt (par.4); Kombination mit dem Zufallsknoten bauen, sobald t194/t195 und der Tiefen-Test vorliegen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Uebernommen wird sie, wenn die Arena keinen Rueckschritt zeigt; ein Gewinn ist keine Bedingung (par.1, par.4). -->
+<!-- OFFEN: Arena t194/t195 gegen Rueckschritt (par.4); Kombination mit dem Zufallsknoten bauen, sobald t194/t195 und der Tiefen-Test vorliegen (par.7); nach der Uebernahme: Draftingende schneller rechnen (par.6) -->
 
 # Vorregistrierung: Glueckskorrektur beim Aufdecken eines Bonusplaettchens
 
@@ -95,19 +95,31 @@ Bauauftrag Nutzer 2026-12-30: *"Ja mach die Variante mit den Wahrscheinlichkeite
 - **Waehrend des Draftings** (`engine/src/net_mcts/chip_probability.rs`): die Suche merkt sich an der Wurzel, welche Plaettchen unbekannt sind. Deckt sie eines davon auf, steht im Netzeingang der Durchschnitt ueber alle an der
   Wurzel unbekannten: im Farbfeld der Fabrik, in der Hand und im Zaehler der verdeckten Arten. Weil die Farben dort linear eingehen, ist das genau der Durchschnitt der Eingaenge ueber alle Verteilungen, auch bei mehreren
   unbekannten Plaettchen. Kein zusaetzlicher Netzaufruf.
-- **Am Draftingende** (`engine/src/net_mcts/chip_luck.rs`): beim Legen zaehlt die echte Farbe. Die Endstellung wird fuer jede zyklische Verschiebung der n unbekannten Plaettchen bewertet (n ist 4 bis 20, gleiche Haende
-  nur einmal), der Durchschnitt ersetzt den Wert der geratenen Verteilung.
+- **Am Draftingende** (`engine/src/net_mcts/chip_draft_end.rs`): beim Legen zaehlt die echte Farbe. Jeder Besuch einer Endstellung bewertet eine andere Verteilung: die n unbekannten Plaettchen (4 bis 20) ruecken je
+  Besuch einen Platz weiter. Nach n Besuchen lag jedes genau einmal an jedem Platz, der Knotenwert ist dann der Durchschnitt; danach wiederholt sich die Reihe ohne neue Netzaufrufe. Nur einmal besuchte
+  Endstellungen kosten nichts extra. Womit ein Knoten beginnt, haengt an seiner Nummer, damit nicht alle denselben Irrtum teilen.
+- **Erste Fassung verworfen:** sie rechnete den ganzen Durchschnitt schon beim Anlegen jeder Endstellung und zog ihn beim Zurueckrechnen als Zuschlag nach. 10 Partien mit dem Feld auf einer Seite brauchten 209 statt
+  146 s (728 statt 566 CPU-s, 10 Threads, Seed 20261525, Training auf der Karte).
 - **Warum nicht die Korrektur aus par.2:** sie tauscht nur gegen noch verdeckte Plaettchen. Am Ende von Runde 5 liegt keines mehr verdeckt, dort haette sie nichts ausgeglichen (HERLEITUNG aus dem Code).
 - **Teilbaum-Wiederverwendung:** wurde seit der letzten Suche ein Plaettchen wirklich aufgedeckt, beginnt die Suche frisch. Der alte Baum rechnet noch mit Wahrscheinlichkeiten, obwohl die Farbe jetzt feststeht.
-- **Grenzen:** (1) im Baum reagiert der naechste Spieler nicht auf die Farbe, die er im Spiel saehe (par.5). (2) Am Draftingende bleibt ein Rest aus dem Zusammenspiel mehrerer Plaettchen. (3) Grenze (4) aus par.2 gilt weiter.
+- **Grenzen:** (1) im Baum reagiert der naechste Spieler nicht auf die Farbe, die er im Spiel saehe (par.5). (2) Am Draftingende traegt ein selten besuchter Knoten noch das Rauschen weniger
+  Verteilungen, und ueber die Verschiebungen gemittelt ist das Zusammenspiel mehrerer Plaettchen nur naeherungsweise. Die Margin-Momente der Wurzel sind jetzt mit erfasst; Grenze (4) aus par.2 entfaellt.
 
 **Pruefungen vor der Arena** (`engine/src/net_mcts/chip_probability_tests.rs`):
 
 1. `input_is_the_average_over_all_distributions`: jede Stelle des Eingangs gleicht dem Durchschnitt ueber alle Verschiebungen, fuer beide Blicke.
 2. `drafting_nodes_do_not_depend_on_the_guess`: der Wert haengt nicht vom Raten ab, ohne Feld nachweislich schon.
-3. `draft_end_is_balanced_over_the_guess`: der Ausgleich halbiert die Streuung ueber die geratenen Verteilungen mindestens. `tree_carries_the_balance_only_at_draft_ends`, `revealed_chip_ends_tree_reuse`.
+3. `draft_end_visits_average_over_the_distributions`: nach n Besuchen ist der Knotenwert der Durchschnitt ueber alle Verschiebungen. `tree_redraws_chips_only_at_draft_ends`, `revealed_chip_ends_tree_reuse`.
 4. Feld aus heisst gleiche Partien: 10 Partien Zug fuer Zug wie vor dem Bau; Anker-Invarianz.
 5. Kosten: dieselben 10 Partien mit und ohne Feld, exklusiv auf dem Prozessor.
+
+**Ergebnis (2026-12-30), Wheel SHA-256 `428c0473016f9351`:** Nr. 1 bis 4 GRUEN. Rust-Tests 593 gruen, 6 ausgelassen; ohne das Feld 10 Partien Zug fuer Zug wie vor dem Bau (Seed 20261525, Zufallsknoten-Zelle); Drift
+`hv1_engine2` GRUEN (1.755 Schritte, ohne `moon_order_target`), Konservierung `hv1_anchor_seg2` GRUEN.
+Das Wheel enthaelt ausser diesem Bau auch angefangene Aenderungen am Karten-Sammler (`gpu_collector.rs`, `sharded_heap.rs`, hinter einem Cargo-Feature, das hier aus ist); die Partien oben belegen, dass sie nichts aendern.
+
+**Kosten (Nr. 5):** 10 Partien, 10 Threads, Feld auf Seite A, Prozessor exklusiv, Training auf der Karte: 176,0 gegen 136,3 s, 660,5 gegen 517,4 CPU-s, also +28 Prozent CPU je Partie; auf beiden Seiten waere es
+rund das Doppelte (HERLEITUNG). n = 10 je Arm, die Partien selbst sind verschieden. Ursache ist vermutlich das Tiling-Blatt an mehrfach besuchten Endstellungen (nicht gemessen); eine Beschleunigung, die gleiche
+Endstellungen nur einmal rechnet, aenderte keinen Zug und kann nach der Arena kommen.
 
 ## par.7 Kombination mit dem Zufallsknoten (Idee, nichts gebaut, 2026-12-30)
 

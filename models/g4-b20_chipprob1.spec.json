@@ -37,5 +37,5 @@
   "tiling_leaf_enumeration": 1,
   "tiling_leaf_round5": 1,
   "round5_tiling_enumeration": 1,
-  "chip_luck_correction": 1
+  "chip_probabilities": 1
 }
