@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet (par.4a), aber die Arena zeigt einen klaren Rueckschritt: Margin -6,87 je Partie, z -12,0, 800 Partien (par.4d). Der Knoten bleibt aus. Ursache offen: die Gegenprobe erklaert den Verlust weder mit zu wenig Suche noch mit einem Fehler am Suchwert (par.4e). -->
-<!-- OFFEN: Test bei gleicher Suchtiefe auf der zweiten Maschine (par.5); danach Nutzer-Entscheid Reparatur oder Ausbau -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: bei gleich vielen Suchschritten ein klarer Rueckschritt, -6,87 je Partie, z -12,0 (par.4d); bei gleicher Suchtiefe nur noch -0,80, z -1,3 (par.5b), dafuer braucht er das 2- bis 4-Fache an Suche. Die geteilte Suche erklaert den Verlust, der Knoten bleibt aus. Nachfolger: Wahrscheinlichkeiten im Netzeingang (PREREG_bonus_chip_luck_correction.md). -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Zufallsknoten beim Aufdecken eines Bonusplaettchens
 
@@ -144,3 +144,28 @@ Wheel SHA-256 `e0443033a66e8265`, es enthaelt auch den Ausbau der Altteile der S
 - Partien Zug fuer Zug wie mit dem Wheel davor, je 10: g4-b20s1 mit gegen ohne Knoten (Seed 20261525), g4-b20s2 beidseits ohne Knoten (Seed 20261535).
 - Probelauf der Sonde mit 2 Partien (12 Stellungen, nur Werkzeugpruefung): Kontrolle GRUEN, Leiter reicht. Gemessene Faktoren 2 bis 4; bei zwei Stellungen je Runde ist das keine Messung, nur ein Anhalt fuer die Dauer.
 - **Beim Lesen des Suchpfads** (Anlegen, Ziehen, Rueckrechnung, Zugwahl am Zufallsknoten) fand sich kein Fehler. Das ersetzt die Messung nicht.
+
+### par.5b ERGEBNIS (2026-12-30): das Rechenbudget erklaert den Verlust
+
+Artefakte `chip_chance_depth_probe.json`, `g4_chipdepth_t192_*`, `g4_chipdepth_t193_*` (ZWEITMASCHINE, 14 Threads; Pruefsummen nach dem Kopieren gleich). Beide Seiten spielten MIT ST.
+
+**Teil 1**, 300 Stellungen aus 30 Partien, 60 je Runde. Suchfaktor fuer gleiche Tiefe, Runde 1 bis 5: 3 / 4 / 2 / 3 / 2. Ohne laengere Suche schaut die Seite mit Knoten 0,5 bis 1,1 Zuege weniger weit voraus (Runde 1: 3,72 gegen
+4,70). In 30 von 300 Stellungen reichte auch die 16-fache Suche nicht. Verlust der Wahl mit Knoten je Stellung, bewertet ohne / mit Knoten: bei gleich vielen Schritten +0,0010 / 0,0000 (beide Intervalle enthalten 0), bei
+gleicher Tiefe -0,0011 / -0,0016 (das zweite Intervall liegt unter 0, also zugunsten des Knotens). Dort sucht er allerdings laenger.
+
+**Teil 2**, Margin A minus B, Einheit Punkte je Partie, A mit Knoten und laengerer Suche:
+
+| Tag | Netz | Siege mit : ohne | Margin (SE) | z | Wanduhr |
+| --- | --- | --- | --- | --- | --- |
+| t192 | g4-b20s1 | 187 : 213 | -0,57 (1,00) | -0,6 | 6.754 s |
+| t193 | g4-b20s2 | 189 : 211 | -1,04 (0,73) | -1,4 | 6.386 s |
+| gepoolt, 800 Partien, 80 Bloecke | beide | 376 : 424 | **-0,80 (0,62)** | **-1,3** | |
+
+**Verdikt nach der Leseregel (-2 < z < 2):** kein Rueckstand mehr nachgewiesen, das Rechenbudget erklaert den Verlust aus par.4d. Ein kleiner Nachteil bis rund 2 Punkte ist damit nicht ausgeschlossen, ein Gewinn trotz zwei- bis
+vierfacher Suche aber auch nicht zu sehen. Die Bauart, die sich die Tiefe nicht aufteilt, ist `chip_probabilities`.
+
+Sechs Kennzahlen, Seite mit / ohne Knoten (t192; t193): eigene Punkte 71,4 / 71,9; 73,9 / 74,9. Strafleiste 8,08 / 8,04; 8,25 / 7,44. Volle Spalten 1,28 / 1,25; 1,32 / 1,35, Spalten >= 4 2,39 / 2,46; 2,40 / 2,42. Volle Reihen
+0,25 / 0,25; 0,24 / 0,24, Reihenfuellung 18,9 / 19,0; 19,0 / 19,1. Wertungsplatten gepoolt -0,26 (z -1,1), am deutlichsten Eckplatten -0,56 (z -2,5, n 158 Paare, eine von acht Pruefungen). Margin wie Tabelle.
+
+**Empfehlung, Nutzer-Entscheid:** `chip_chance` samt `chip_chance_sims_factor` ausbauen, die Kombination aus `PREREG_bonus_chip_luck_correction.md` par.7 nicht bauen. Der Zufallsknoten am Kuppelstapel (`stack_chance`) bleibt, er hat
+wenige Ausgaenge.

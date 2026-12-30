@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); vor der Uebernahme fehlt die Form ohne ST. -->
-<!-- OFFEN: Durchschnitt am Draftingende direkt in den Netzeingang (par.6a, par.6b); Arena ohne ST gegen Rueckschritt (par.6b); Kombination mit dem Zufallsknoten erst nach dem Tiefen-Test (par.7) -->
+<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); die Form ohne ST ist vorregistriert (par.6c). -->
+<!-- OFFEN: Durchschnitt am Draftingende bauen und pruefen (par.6c); Arena t200/t201 ohne ST (par.6c); Ausbau des Zufallsknotens chip_chance, Nutzer-Entscheid offen (par.7) -->
 
 # Vorregistrierung: Glueckskorrektur beim Aufdecken eines Bonusplaettchens
 
@@ -159,7 +159,22 @@ Nach der Leseregel (par.4) kein Rueckschritt; ein Verlust unter rund 1 Punkt je 
   (Zusammenhang: HERLEITUNG). An einem g4-Netz ist ST nie gegen "ohne ST" gemessen.
 - Faellt ST weg, geht der Durchschnitt auch am Draftingende direkt in den Netzeingang (par.6a, Hebel 1); Hebel 2 und 3 sind dann gegenstandslos.
 
+### par.6c Durchschnitt auch am Draftingende (geschrieben 2026-12-30, VOR Bau und Messung)
+
+Hebel 1 aus par.6a. Rechnet die Suche das Legen nicht selbst durch (kein ST, kein Runde-5-Loeser), bekommt das Netz auch an der Endstellung den Durchschnitt; der wiederholte Netzaufruf je Besuch entfaellt. Sonst bleibt
+`chip_draft_end.rs` zustaendig, die Form aus t194/t195 aendert sich nicht.
+
+- **Eine Stelle mehr als im Drafting:** "Reihe mit Plaettchen abschliessbar" haengt nicht linear an den Farben. Eingesetzt wird der Anteil der Verteilungen, in denen es geht; so ist der Eingang weiter an jeder Stelle der
+  genaue Durchschnitt (Test `input_is_the_average_over_all_distributions`, jetzt auch an Endstellungen).
+- **Vorpruefung:** die Netzantwort auf den Durchschnitt muss naeher als ein Drittel des Fehlers einer geratenen Verteilung am Durchschnitt der Antworten liegen (Leseregel par.5a; Test
+  `draft_end_average_input_matches_average_answer`, Netz des Champions, Endstellungen aus zufaellig weitergespielten Partien). Faellt sie durch, keine Arena.
+- **Vor der Arena:** Rust-Tests; ohne das Feld 10 Partien Zug fuer Zug gleich, ebenso mit dem Feld und ST; beide Anker; Kosten an den 10 Startstellungen.
+- **Arena:** Zelle `chipavg`, g4-b20 Seed 1 und 2 gegen sich selbst, beide Seiten ohne ST, Seite A mit `chip_probabilities` 1; Tags t200/t201, Arena-Seeds 20261544/20261545, je 200 Paare, Blockgroesse 5.
+- **Leseregel wie par.6b:** gepoolt z <= -2 ist ein Rueckschritt, das Feld bleibt aus; sonst Vorschlag Uebernahme, der Nutzer entscheidet. Dazu die sechs Standard-Kennzahlen und die Laufzeit.
+
 ## par.7 Kombination mit dem Zufallsknoten (Idee, nichts gebaut, 2026-12-30)
+
+**Nach dem Tiefen-Test (2026-12-30):** der Zufallsknoten bringt auch mit zwei- bis vierfacher Suche keinen Gewinn (`PREREG_bonus_chip_chance_node.md` par.5b: -0,80, z -1,3). Empfehlung: diese Kombination nicht bauen.
 
 Nutzer: *"Vielleicht lassen sich die zufallsknoten und meine Idee auch sinnvoll kombinieren. Um das beste aus beiden Welten zu bekommen."*
 
