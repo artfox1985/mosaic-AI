@@ -125,7 +125,7 @@ const MARGIN_FLAT_ROUND_INDEX: usize = 0;
 /// Skala der Runde im Flachvektor.
 const MARGIN_FLAT_ROUND_SCALE: f32 = 6.0;
 /// Steigung der Margin-Utility u(x) = sigmoid(k x) - 0,5 (par.4j, k = 0,25).
-const MARGIN_UTILITY_K: f32 = 0.25;
+pub(crate) const MARGIN_UTILITY_K: f32 = 0.25;
 /// Zahl der Rundenbloecke (A1: R1..R4, R5 liest den Hauptausgang).
 const MARGIN_ROUND_BLOCKS: usize = 4;
 

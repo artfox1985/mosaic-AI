@@ -114,6 +114,7 @@ UNMAPPED_ON_PURPOSE = {
     # Seite nur ueber die Spec (net_mcts.rs SearchConfig.tiling_leaf_enumeration, ausdruecklich OHNE Env-Knopf).
     "tiling_leaf_enumeration": "Seiten-Feld der Spec ohne Env-Knopf (ST, Tiling-Aufzaehlung im Suchblatt)",
     "tiling_leaf_round5": "Seiten-Feld der Spec ohne Env-Knopf (H2, ST in Runde 5)",
+    "round5_exact_leaf": "Seiten-Feld ohne Env-Knopf (PREREG_round5_leaf_exactness.md); wirkt nur ueber den Rust-Spec-Leser",
     # Stilmittel der Erzeugung (par.4.2): sie stehen als CLI-Flag an
     # `self_play.py` bzw. kommen in der GUI aus der Schwierigkeitsstufe. Ein
     # Env-Knopf waere eine zweite Quelle fuer dieselbe Groesse.

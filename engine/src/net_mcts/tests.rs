@@ -748,6 +748,7 @@ fn search_config_off() -> SearchConfig {
         round5_tiling_enumeration: false,
         tiling_leaf_enumeration: false,
         tiling_leaf_round5: false,
+        round5_exact_leaf: false,
         tiling_leaf_ctx: None,
         floor_shaping_w: FLOOR_SHAPING_WEIGHT,
         // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
@@ -1045,6 +1046,18 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             "tiling_leaf_enumeration 0",
             spec_min(r#", "tiling_leaf_enumeration": 0"#),
             SpecExpect::Accept(|_, c| !c.tiling_leaf_enumeration),
+        ),
+        // ── round5_exact_leaf ist nur zusammen mit tiling_leaf_round5 1 gueltig ──
+        spec_row("round5_exact_leaf fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.round5_exact_leaf)),
+        spec_row(
+            "round5_exact_leaf 1",
+            spec_min(r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 1, "round5_exact_leaf": 1"#),
+            SpecExpect::Accept(|_, c| c.round5_exact_leaf && c.tiling_leaf_round5),
+        ),
+        spec_row(
+            "round5_exact_leaf 1 ohne H2",
+            spec_min(r#", "tiling_leaf_enumeration": 1, "round5_exact_leaf": 1"#),
+            reject(&["round5_exact_leaf", "tiling_leaf_round5"]),
         ),
         // ── H2: tiling_leaf_round5 ist nur zusammen mit tiling_leaf_enumeration 1 gueltig ──
         spec_row("tiling_leaf_round5 fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.tiling_leaf_round5)),
@@ -1656,6 +1669,78 @@ fn tiling_leaf_round5_takes_the_best_final_score_completion() {
         assert_eq!(d[owner].rounds, [TilingLeafRound::default(); 4], "R1-R4 unberuehrt");
         assert_eq!(d[1 - owner], TilingLeafDiag::default());
     }
+}
+
+/// Exakter Endstand: Knotenwert = Nutzen der Loeser-Marge, fuer beide Besitzer gleich; Knopf aus aendert nichts.
+#[test]
+fn round5_exact_leaf_uses_the_solved_margin_of_both_boards() {
+    let net = load_test_net();
+    let off = search_config_off();
+    for owner in [0usize, 1] {
+        let leaf = round5_tiling_leaf_with_choices(owner);
+        let scores = super::round5_exact_leaf::final_scores(&leaf).expect("Endstand");
+        let margin = f64::from(scores[0] - scores[1]);
+        let expect = super::round5_exact_leaf::utility_of_margin(margin, leaf.first_player_next_round);
+        for ctx_owner in [0usize, 1] {
+            let cfg = SearchConfig {
+                tiling_leaf_enumeration: true,
+                tiling_leaf_round5: true,
+                round5_exact_leaf: true,
+                tiling_leaf_ctx: Some(TilingLeafCtx { owner: ctx_owner }),
+                ..off
+            };
+            let mut rng = StdRng::seed_from_u64(3);
+            let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &cfg);
+            assert_eq!((node.leaf_value, node.own_leaf_value, node.im_value), (expect, expect, expect));
+            assert!((node.leaf_value[0] + node.leaf_value[1] - 1.0).abs() < 1e-12);
+            assert_eq!(node.win_p_leaf[0] > 0.5, expect[0] > 0.5);
+        }
+        let _ = take_tiling_leaf_diag();
+    }
+}
+
+/// Der ausgerechnete Endstand ist der echte: Runde-5-Endstellungen mit der Legewahl der Aufzaehlung zu Ende gespielt.
+#[test]
+fn round5_exact_scores_match_the_game_played_out() {
+    use crate::game::TilingMove;
+    use crate::tiling_solver::TilingStep;
+    let mut rng = StdRng::seed_from_u64(5);
+    for seed in 0..12u64 {
+        let leaf = crate::round_transition::drive_to_round_tiling_leaf(seed, 5);
+        let expect = super::round5_exact_leaf::final_scores(&leaf).expect("Endstand");
+        let mut game = Game { state: leaf };
+        let mut guard = 0;
+        while game.state.phase == Phase::Tiling {
+            guard += 1;
+            assert!(guard < 100, "seed {seed}: Legen endet nicht");
+            let pi = game.state.current_player;
+            let (en, _) = crate::self_play::enumerate_round5_adaptive(&game.state, pi);
+            let (best, _) =
+                crate::tiling_enumeration::select_completion_by_final_score(&en.completions, pi).expect("Abschluss");
+            match en.completions[best].first_step.clone() {
+                TilingStep::Place(action) => {
+                    game.apply_single_tiling(pi, &action).expect("Platzierung");
+                }
+                TilingStep::Chips { row, chips } => {
+                    assert!(crate::round_end::apply_bonus_chips_with(&mut game.state.players[pi], row, &chips));
+                }
+                TilingStep::End => game.apply_tiling(&TilingMove::EndTiling { player: pi }, &mut rng).expect("Ende"),
+            }
+        }
+        assert_eq!(game.state.phase, Phase::End, "seed {seed}");
+        game.apply_end_scoring();
+        assert_eq!([game.state.players[0].score, game.state.players[1].score], expect, "seed {seed}");
+    }
+}
+
+/// Gleichstand geht an den Halter des Startspielersteins, sonst entscheidet allein die Marge.
+#[test]
+fn round5_exact_utility_breaks_ties_by_marker() {
+    let u = super::round5_exact_leaf::utility_of_margin;
+    assert_eq!(u(0.0, 0), u(1.0, 1));
+    assert_eq!(u(0.0, 1), u(-1.0, 0));
+    assert_eq!(u(7.0, 0), u(7.0, 1));
+    assert!(u(1.0, 1)[0] > 0.5 && u(-1.0, 0)[0] < 0.5);
 }
 
 /// Drei Zuege vor dem Ende des Draftings (zufaelliges Spiel), damit eine

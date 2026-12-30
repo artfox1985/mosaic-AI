@@ -381,6 +381,10 @@ pub struct SearchConfig {
     /// dieser mit dem Netz bewertet. Nur zusammen mit `tiling_leaf_enumeration`
     /// 1 gueltig. Spec-Feld je Seite (OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_leaf_round5: bool,
+    /// Runde 5: am Ende des Draftings der ausgerechnete Endstand beider Bretter statt des Netzwerts
+    /// (`round5_exact_leaf.rs`). Nur zusammen mit `tiling_leaf_round5` 1 gueltig; fuer Netze mit Margin-Kopf im Modus
+    /// `eu`, sonst passen die Skalen nicht. Spec-Feld je Seite (OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    pub round5_exact_leaf: bool,
     /// Pro-Suche-Kontext von ST, NICHT aus Spec oder Umgebung (gleiche Bauform
     /// wie [`SearchConfig::score_utility_root_margin`]). `None` heisst kein
     /// Kontext: das Blatt bleibt beim Bestand, auch wenn
@@ -623,6 +627,7 @@ impl SearchConfig {
             // KEIN Env-Knopf (par.4i-d ST): nur ueber das Spec-Feld.
             tiling_leaf_enumeration: false,
             tiling_leaf_round5: false,
+            round5_exact_leaf: false,
             tiling_leaf_ctx: None,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
@@ -719,6 +724,7 @@ impl SearchConfig {
             "tiling_leaf_enumeration",
             // PREREG_entity_net_tiling.md par.4i-h-5 H2: ST auch in Runde 5.
             "tiling_leaf_round5",
+            "round5_exact_leaf",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
@@ -1316,6 +1322,10 @@ impl SearchConfig {
         };
         let stack_chance = flag01("stack_chance")?;
         let chip_chance = flag01("chip_chance")?;
+        let round5_exact_leaf = flag01("round5_exact_leaf")?;
+        if round5_exact_leaf && !tiling_leaf_round5 {
+            return Err(format!("Spec-Datei {path}: 'round5_exact_leaf' 1 braucht 'tiling_leaf_round5' 1"));
+        }
         // par.7c (Kalibrierungs-Arena): OPTIONAL; fehlt es oder sind alle fuenf
         // Faktoren genau 1,0, Bestand (`None`, frueher Ausstieg im Blattpfad).
         let leaf_value_round_scale = parse_leaf_value_round_scale(path, obj.get("leaf_value_round_scale"))?;
@@ -1402,6 +1412,7 @@ impl SearchConfig {
             round5_tiling_enumeration,
             tiling_leaf_enumeration,
             tiling_leaf_round5,
+            round5_exact_leaf,
             tiling_leaf_ctx: None,
             floor_shaping_w,
             stack_chance,

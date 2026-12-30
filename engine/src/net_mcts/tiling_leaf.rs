@@ -235,6 +235,18 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     let owner = ctx.owner;
     note_tiling_leaf(owner, round, |r| r.nodes += 1);
     crate::tiling_dup_stats::note_frontier(&node.state, owner);
+    if round == 5 && search_config.round5_exact_leaf {
+        let t_exact = std::time::Instant::now();
+        let solved = round5_exact_leaf::apply_round5_exact_leaf(node);
+        let exact_us = t_exact.elapsed().as_micros() as u64;
+        note_tiling_leaf(owner, round, |r| {
+            r.completions += u64::from(solved);
+            r.enum_us += exact_us;
+        });
+        if solved {
+            return;
+        }
+    }
     if round == 5 {
         apply_tiling_leaf_round5(node, net_policy, need_other_pass, rng, search_config, owner);
         return;

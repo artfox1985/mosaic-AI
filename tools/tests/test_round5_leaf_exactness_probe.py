@@ -10,9 +10,10 @@ sys.path.insert(0, str(ROOT / "tools" / "probes"))
 import round5_leaf_exactness_probe as probe  # noqa: E402
 
 
-def leaf(game, margin, net, gap=(0, 0)):
-    return {"game": game, "margin": margin, "exact": probe.utility(margin, True), "net": net, "solver_gap": list(gap),
-            "solver_gap_utility": 0.0, "budget_hit": [False, gap[1] > 0]}
+def leaf(game, margin, net, solver_off=0, gap=(0, 0)):
+    return {"game": game, "margin": margin, "exact": probe.utility(margin, True), "net": net,
+            "solver_margin": margin + solver_off, "solver_error_utility": 0.0, "budget_gap": list(gap),
+            "budget_hit": [False, gap[1] > 0]}
 
 
 class Round5LeafExactnessTest(unittest.TestCase):
@@ -20,6 +21,10 @@ class Round5LeafExactnessTest(unittest.TestCase):
         self.assertAlmostEqual(probe.utility(7, True) + probe.utility(-7, False), 1.0)
         self.assertGreater(probe.utility(0, True), 0.5)
         self.assertAlmostEqual(probe.utility(0, True) + probe.utility(0, False), 1.0)
+
+    def test_standing_counts_floor_and_marker(self):
+        self.assertEqual(probe.standing({"score": 20, "floor": ["rot", "blau"], "marker": True}), 15)
+        self.assertEqual(probe.standing({"score": 20, "floor": [], "marker": False}), 20)
 
     def test_symmetric_value_uses_both_views(self):
         self.assertAlmostEqual(probe.symmetric_value(0.6, -0.6), 0.8)
@@ -32,9 +37,11 @@ class Round5LeafExactnessTest(unittest.TestCase):
         self.assertEqual([p["cost_points"] for p in pairs], [4, 4])
 
     def test_summary_reports_errors_and_solver_limit(self):
-        out = probe.summarize([leaf("a", 5, 0.4), leaf("a", -5, 0.2, gap=(0, 2)), leaf("b", 3, 0.9)], seed=1)
+        out = probe.summarize([leaf("a", 5, 0.4), leaf("a", -5, 0.2, solver_off=-3, gap=(0, 2)), leaf("b", 3, 0.9)], seed=1)
         self.assertAlmostEqual(out["wrong_winner"]["mean"], 1 / 3)
-        self.assertAlmostEqual(out["solver_gap_points"]["mean"], 2 / 3)
+        self.assertAlmostEqual(out["solver_error_points"]["mean"], 1.0)
+        self.assertAlmostEqual(out["solver_wrong"]["mean"], 1 / 3)
+        self.assertAlmostEqual(out["budget_gap_points"]["mean"], 2 / 3)
         self.assertEqual(out["pair_wrong"]["mean"], 0.0)
 
     def test_first_round5_position_once_per_game(self):

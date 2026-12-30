@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Runde 5, Ende des Draftings: wie weit liegt der Netzwert vom Endstand des Loesers weg?
+"""Runde 5, Ende des Draftings: wie weit liegt der Netzwert vom ausgerechneten Endstand weg?
 
 `evaluations/PREREG_round5_leaf_exactness.md`. Je Partie spielt der Prior des Champions ab der ersten Stellung der
 Runde 5 mehrfach bis zum Ende des Draftings (gezogen, ohne Suche). An jeder Endstelle stehen gegenueber:
 
 - Netzwert wie im Suchblatt des Champions: Ausgang `value` aus beiden Perspektiven, gemittelt (`two_pass_symmetric`);
-- Endstand des Runde-5-Loesers (beide Bretter fertig gelegt plus Endwertung), auf dieselbe Skala gebracht:
+- Endstand, beide Bretter per Aufzaehlung (zehnfacher Deckel) fertig gelegt, samt Strafen und Endwertung wie im Spiel
+  (`tiling_enumeration.rs::completion_final_score`), auf dieselbe Skala gebracht:
   sigmoid(MARGIN_UTILITY_K * Marge), Gleichstand = +-1 fuer den Halter des Startspielersteins.
 
-Dazu die Grenze des Loesers: Aufzaehlung des Tilings mit normalem und zehnfachem Deckel, je Seite.
+Dazu der Blattwert des Runde-5-Loesers gegen diesen Endstand (ihm fehlt die Strafe fuer Reihen, die erst durch das Legen
+ihren Platz verlieren) und was der normale Deckel der Aufzaehlung gegen den zehnfachen kostet, je Seite.
 
 Aufruf:
     python -X utf8 -u tools/probes/round5_leaf_exactness_probe.py --out evaluations/artifacts/round5_leaf_exactness.json
@@ -43,6 +45,8 @@ MODEL = "models/frozen_champions/g4-b20s2/model.onnx"
 SPEC = "models/frozen_champions/g4-b20s2/spec.json"
 SOLVER_BUDGET = 200_000
 MAX_STEPS = 80
+BROKEN_PENALTIES = (-1, -2, -3, -4)  # board.rs
+MARKER_PENALTY = -2  # board.rs, FIRST_PLAYER_MARKER_PENALTY
 _W: dict = {}
 
 
@@ -53,6 +57,11 @@ def utility(margin: float, holds_tiebreak: bool) -> float:
     if margin == 0:
         margin = 1.0 if holds_tiebreak else -1.0
     return 1.0 / (1.0 + math.exp(-MARGIN_UTILITY_K * margin))
+
+
+def standing(player: dict) -> int:
+    """Punktestand samt schon feststehender Strafleiste, vor dem Legen."""
+    return player["score"] + sum(BROKEN_PENALTIES[:len(player["floor"])]) + (MARKER_PENALTY if player["marker"] else 0)
 
 
 def symmetric_value(own: float, other: float) -> float:
@@ -83,9 +92,11 @@ def summarize(leaves: list[dict], seed: int) -> dict:
         "bias": lambda r: r["net"] - r["exact"],
         "abs_error": lambda r: abs(r["net"] - r["exact"]),
         "wrong_winner": lambda r: float((r["net"] > 0.5) != (r["exact"] > 0.5)),
-        "solver_gap_points": lambda r: float(sum(r["solver_gap"])),
-        "solver_gap_utility": lambda r: r["solver_gap_utility"],
-        "solver_budget_hit": lambda r: float(any(r["budget_hit"])),
+        "solver_error_points": lambda r: abs(r["solver_margin"] - r["margin"]),
+        "solver_error_utility": lambda r: r["solver_error_utility"],
+        "solver_wrong": lambda r: float(r["solver_margin"] != r["margin"]),
+        "budget_gap_points": lambda r: float(sum(r["budget_gap"])),
+        "budget_hit": lambda r: float(any(r["budget_hit"])),
     }
     out = {name: bootstrap(leaves, fn, seed) for name, fn in leaf_stats.items()}
     for name in ("wrong", "cost", "cost_points"):
@@ -166,23 +177,29 @@ def run_game(task: tuple) -> dict:
         if parsed["phase"] != "tiling" or parsed["round"] != 5:
             raise RuntimeError(f"unerwartete Endstelle: {parsed['phase']}, Runde {parsed['round']}")
         try:
-            mover_margin = _W["solver"].terminal_value(before, action)
+            mover_solver_margin = _W["solver"].terminal_value(before, action)
         except RuntimeError as error:
             if "nicht eindeutig" not in str(error):
                 raise
             skipped["Zug nicht eindeutig"] += 1
             continue
         # Alles aus Sicht von Spieler 0, damit Endstellen einer Partie vergleichbar sind.
-        margin = mover_margin if json.loads(before)["current_player"] == 0 else -mover_margin
+        solver_margin = mover_solver_margin if json.loads(before)["current_player"] == 0 else -mover_solver_margin
         net = net_value(leaf)
         net = net if parsed["current_player"] == 0 else 1.0 - net
         tiebreak = parsed["first_player_next_round"] == 0
         checks = [json.loads(_W["mr"].round5_enumeration_compare_from_json(leaf, p, 10)) for p in (0, 1)]
-        gaps = [max(0, c["gain_big"] or 0) for c in checks]
+        if any(c["enumeration_big"]["final_score"] is None for c in checks):
+            skipped["Aufzaehlung leer"] += 1
+            continue
+        scores = [standing(parsed["players"][p]) + checks[p]["enumeration_big"]["final_score"] for p in (0, 1)]
+        skipped["Stand unter 0"] += int(min(scores) < 0)  # nur gezaehlt: das Spiel klemmt bei 0, die Marge hier nicht
+        margin = float(scores[0] - scores[1])
         exact = utility(margin, tiebreak)
-        leaves.append({"game": game, "margin": margin, "exact": exact, "net": net, "solver_gap": gaps,
-                       "solver_gap_utility": abs(utility(margin + gaps[0] - gaps[1], tiebreak) - exact),
-                       "budget_hit": [c["bestand"]["budget_exhausted"] or c["bestand"]["leaf_cap_hit"] for c in checks],
+        leaves.append({"game": game, "margin": margin, "exact": exact, "net": net, "solver_margin": solver_margin,
+                       "solver_error_utility": abs(utility(solver_margin, tiebreak) - exact),
+                       "budget_gap": [c["gap_big_vs_enumeration"] or 0 for c in checks],
+                       "budget_hit": [not c["enumeration"]["complete"] for c in checks],
                        "big_incomplete": [not c["enumeration_big"]["complete"] for c in checks]})
     return {"leaves": leaves, "skipped": dict(skipped), "cpu_s": time.process_time() - started}
 

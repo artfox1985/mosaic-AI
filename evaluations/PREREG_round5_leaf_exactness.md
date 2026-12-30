@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: der Loeser ist rund 15-mal genauer als das Netz (Fehler 0,007 gegen 0,107, par.5). Schalter gebaut, Default aus; ob es Punkte bringt, entscheidet die Arena (par.6). -->
-<!-- OFFEN: Arena t186 / t187 (par.6); Einschalten, Nutzer-Entscheid nach der Arena -->
+<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: erste Messung (par.5) nahm den Blattwert des Runde-5-Loesers als Wahrheit, der nicht der echte Endstand ist (par.5a); Wiederholung laeuft. Schalter gebaut, Default aus, gegen echte Spielenden geprueft (par.6). -->
+<!-- OFFEN: Messung mit echtem Endstand wiederholen (par.5a); Arena t186 / t187 (par.6); Einschalten, Nutzer-Entscheid nach der Arena -->
 
 # Vorregistrierung: Runde 5, Endstand statt Netzwert am Ende des Suchbaums
 
@@ -56,7 +56,7 @@ Blattwert kann davon nur einen Teil holen (HERLEITUNG). Fruehere Entscheidungen 
 3. **Bei Bau:** Spec-Feld, aus heisst bitgleich, Anker-Invarianz, Kosten je Zug, dann gepaarte Arena gegen dieselbe Spec ohne das Feld. Umfang vorher festlegen; Massstab ist
    die Teilloesung mit +0,52 Punkten.
 
-## par.5 Ergebnis der Messung (2026-12-30)
+## par.5 Erste Messung (2026-12-30), Bezugsgroesse falsch, siehe par.5a
 
 Artefakt `evaluations/artifacts/round5_leaf_exactness.json`: 300 Partien, 1.200 Endstellen, 1.739 Paare. 2.547 s, 8 Prozesse, daneben nur das Training auf der Karte.
 Mittel mit 95-%-Intervall ueber Partien.
@@ -66,22 +66,38 @@ Mittel mit 95-%-Intervall ueber Partien.
 | Fehler des Netzes, Betrag | Skala des Suchwerts (0 bis 1), je Endstelle | 0,107 [0,097; 0,118], Median 0,051 |
 | Versatz des Netzes | dieselbe | +0,009 [-0,004; +0,021] |
 | falscher Sieger | Anteil der Endstellen | 10,9 % [9,0; 13,0] |
-| Fehler des Loesers (Deckel mal zehn) | Skala des Suchwerts | 0,007 [0,004; 0,011] |
+| Rueckstand der LEGEWAHL des Bestands (Deckel mal zehn), nicht der Fehler des Blattwerts | Skala des Suchwerts | 0,007 [0,004; 0,011] |
 | dasselbe | Punkte beider Seiten zusammen | 0,47 [0,31; 0,65] |
 | Budget des Loesers gerissen | Anteil der Endstellen | 1,6 % |
 | Paare falsch geordnet | Anteil der Paare einer Partie | 15,2 % [13,4; 17,0] |
 | Preis falsch geordneter Paare | je Paar, Skala des Suchwerts / Punkte | 0,015 / 0,88 |
 
-- **Leseregel par.4 Nr. 1:** der Loeser ist klar genauer, ein Bau ist nicht ausgeschlossen. Nutzer-Entscheid 2026-12-30: *"Bauen und Arena"*.
+- **Leseregel par.4 Nr. 1:** wird erst mit der Wiederholung (par.5a) angewandt. Nutzer-Entscheid 2026-12-30: *"Bauen und Arena"*.
 - **Einschraenkung:** gemessen ist das Netz auf der Stellung VOR dem Legen. Der Champion legt im Suchblatt heute schon das eigene Brett fertig (`tiling_leaf_round5` 1) und fragt das Netz danach.
   Sein Fehler im Baum ist also kleiner als 0,107; um wie viel, ist nicht gemessen.
 - Die Sonde las die Antwort von `apply_action_states_json_batch` zuerst falsch (Stellung liegt unter `state`); vor dem Hauptlauf behoben, keine Zahl stammt von davor.
 
+## par.5a Berichtigung: der Blattwert des Loesers ist nicht der Endstand (2026-12-30, vor der Arena)
+
+Gefunden beim Bau des Schalters. par.5 hat `round5::player_total_exact` als Wahrheit genommen. Ihm fehlen drei Dinge, gelesen am Code:
+
+- Die Strafe fuer Reihen ohne Platz bucht das Spiel zweimal: beim Uebergang ins Legen (`check_phase_transition`) und noch einmal danach (`execute_end_tiling`). Der Loeser rechnet sie nur
+  auf dem Brett VOR dem Legen; eine Reihe, die erst durch das Legen einer anderen ihren Platz verliert, kostet bei ihm nichts.
+- Bonusplaettchen setzt er im Blatt nur gierig ein (`legal_steps(.., false)`), der Champion zaehlt alle Moeglichkeiten auf.
+- Die Untergrenze von 0 Punkten kennt er nicht.
+
+Dazu hat die "Loeser-Luecke" in par.5 die Legewahl des Bestands bewertet (`round5_best_outcome`), nicht den Blattwert. **Der Fehler des Loesers ist dort also nicht gemessen.** Betroffen ist auch
+jede andere Messung, die den Blattwert des Runde-5-Loesers als exakt nimmt (`tools/probes/r5_exact_endgame_probe.py`); wie viel es ausmacht, sagt die Wiederholung (`solver_error_*`).
+
+**Wiederholung:** dieselben 300 Partien, Zuege und Seeds, Wahrheit ist die Aufzaehlung mit zehnfachem Deckel samt aller Strafen; der Loeserwert wird daneben gegen sie gemessen.
+Artefakt `evaluations/artifacts/round5_leaf_exactness_true_score.json`. Die Leseregel par.4 gilt unveraendert, mit dem ausgerechneten Endstand an der Stelle des Loesers.
+
 ## par.6 Schalter und Arena (festgelegt 2026-12-30, vor dem Start)
 
-- **Bau:** Spec-Feld `round5_exact_leaf` (0 oder 1, fehlt = aus), Baustein `engine/src/net_mcts/round5_exact_leaf.rs`. Der Grenzknoten der Runde 5 bekommt sigmoid(0,25 * Marge), beide Bretter
-  vom Loeser fertig gelegt, Gleichstand an den Halter des Startspielersteins. Die Zustands-Korrekturen des Blatts entfallen dort. Gilt nur mit `tiling_leaf_round5` 1. Keine Wanduhr im Pfad:
-  der Not-Deckel des Runde-5-Loesers gehoert zur Zugsuche, nicht zum Endstand.
+- **Bau:** Spec-Feld `round5_exact_leaf` (0 oder 1, fehlt = aus), Baustein `engine/src/net_mcts/round5_exact_leaf.rs`. Der Grenzknoten der Runde 5 bekommt sigmoid(0,25 * Marge). Beide Bretter
+  werden mit derselben Aufzaehlung und Wahl fertig gelegt wie im Spielzug und mit den Funktionen des Spiels abgerechnet (NICHT mit dem Blattwert des Loesers, par.5a). Ein Test spielt zwoelf
+  echte Runde-5-Endstellen zu Ende und verlangt denselben Punktestand. Gleichstand an den Halter des Startspielersteins. Die Zustands-Korrekturen des Blatts entfallen dort. Gilt nur mit `tiling_leaf_round5` 1. Keine Wanduhr im Pfad:
+  die Aufzaehlung ist ueber Schritte gedeckelt.
 - **Arena:** Netz g4-b20s1 und g4-b20s2 je gegen sich selbst, Seite A `models/g4-b20_r5exact1.spec.json`, Seite B `models/g4-b20s2_leafeu.spec.json`, einziger Unterschied das Feld. Je 200 Paare,
   feste Laenge, Block 5, @400, Tags t186 / t187, Seeds 20261530 / 20261531 (`entity_g4_cell_arena.ps1 -Cell r5exact`).
 - **Groesse:** Margin je Partie, A minus B, gepoolt ueber 80 Bloecke. Bezugsgroesse ist die Teilloesung mit +0,52 Punkten (SE 0,18).
@@ -89,3 +105,9 @@ Mittel mit 95-%-Intervall ueber Partien.
 - **Kosten:** CPU-Sekunden je Partie mit und ohne Schalter an denselben 10 Startstellungen wie in `PREREG_bonus_chip_chance_node.md` par.4c.
 - Berichtet werden auch die sechs Standard-Kennzahlen je Seite.
 - **Beim Einschalten zu beachten:** `difficulty_levels.py` nimmt den schwaecheren Stufen `tiling_leaf_round5` weg; das neue Feld muss dort mit in die Liste, sonst lehnt die Engine die Spec ab.
+
+### Kosten und Bitgleichheit des Schalters (2026-12-30, vor der Arena)
+
+- **Aus = Bestand:** 582 Tests und beide Anker gruen; 10 Netzpartien ohne das Feld Zug fuer Zug gleich zum Stand davor (Logzeilen `tiling_st` ausgenommen, sie tragen Zeitangaben).
+- **Kosten:** 10 Partien, g4-b20s1 gegen sich selbst @400, 10 Threads, Seed 20261525, Training auf der Karte daneben: ohne 522 CPU-s, mit Schalter auf beiden Seiten 538 CPU-s (+3 %), je ein Lauf.
+  Die Partien sind nicht dieselben, der Unterschied ist als Groessenordnung zu lesen.

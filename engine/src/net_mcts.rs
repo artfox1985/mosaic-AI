@@ -65,6 +65,7 @@ mod removed_envelope_fields;
 mod removed_round_transition_leaf;
 mod reuse;
 mod root_report;
+mod round5_exact_leaf;
 mod round_estimates;
 mod round_sims_factor;
 mod score_utility;
