@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
-<!-- OFFEN: Training g4-b25 (par.5), Arenen und Verdikt (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a) -->
+<!-- OFFEN: Training g4-b25 (par.5), Arenen und Verdikt (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
 
 # Vorregistrierung: gemeinsame Gewichte fuer Fabriken und Kuppelplatten
 
@@ -123,6 +123,9 @@ Arena g4-b25sN gegen g4-b20sN, 200 Paare je Seed, Block 5, feste Laenge, @400, b
 
 Beide Arme beantworten Verschiedenes und haengen nicht voneinander ab. g4-b24 fragt, ob gelernte Gleichheit Spielstaerke bringt; das ist fuer diese Prereg ein Hinweis, keine Bedingung.
 Die fruehere Fassung dort ("erst sinnvoll, wenn par.5 traegt") ist durch die Nutzer-Anweisung vom 2026-12-30 ueberholt.
+
+**Ergebnis g4-b24 (2026-12-30):** kein Gewinn (Margin -0,12, z -0,2, `PREREG_factory_permutation_augmentation.md` par.5c). `permute_factories` und `MOSAIC_POLICY_TARGET_SQUARED` werden ausgebaut, sobald die Trainings
+von g4-b25 und g4-b26 durch sind; b25 und b26 lesen dasselbe Rezept.
 
 ## par.8 Stufe 2: Stapelwahl in zwei Schritten (UEBERHOLT, abgeloest durch par.8a)
 

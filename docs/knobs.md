@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**77 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**78 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (47)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (48)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -67,6 +67,7 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_PENDING_STAGE_FEATURES` (ENTSCHIEDEN, PREREG_entity_input_sight_gaps.md par.7a)
 - `MOSAIC_NO_SOLVER_INPUTS` (ENTSCHIEDEN, PREREG_entity_net_tiling.md par.4i-f)
 - `MOSAIC_IGNORE_POLICY_TARGET_VALID` (ENTSCHIEDEN, PREREG_v22_window.md par.4)
+- `MOSAIC_POLICY_TARGET_SQUARED` (ENTSCHIEDEN, PREREG_factory_permutation_augmentation.md par.5a)
 - `MOSAIC_CACHE_NOPACK` (ENTSCHIEDEN, PREREG_v21_window.md)
 - `MOSAIC_RECORD_PLAYED_ACTION` (ENTSCHIEDEN, PREREG_entity_g2_window.md par.4c)
 - `MOSAIC_POLICIES_DENSE` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.6c)
@@ -217,7 +218,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_FEATURE_FORMULA` | 1 (Bestand; erlaubt 1, 2) | aktiv | ENTSCHIEDEN | Merkmalsformel 2 (par.4i-h-11, Befunde 1 und 2): Trainingsseite. Unter 2 bauen die pyo3-Exporte state_features_from_json/state_planes_from_json mit formula=2: Flach-Abschnitt 11 und Planes-Kanal 76 rechnen mit still_reachable_colors statt remaining_colors (B1), der Sichtwert P.14 tiled_max_row ist ausserhalb des Tilings -1 (B2). Nur mit MOSAIC_FEATURES_FROM_RUST=1 (feature_formula_config_error), nicht mit der Tuerme-Bauform; geht in BEIDE Cache-Schluessel ein (Zusatz +ff2, unter 1 byte-gleiche Schluessel); train.py setzt einen Marker-Puffer im state_dict, der Export schreibt daraus mosaic.feature_formula=2 in die ONNX-Metadaten. Die Engine liest den Knopf NICHT: Suche, Self-Play und Arena entscheiden an der Kennung des geladenen Netzes (feature_formula.rs, features::features_for_net). Leser: engine/py/feature_formula.py | PREREG_entity_net_tiling.md par.4i-h-11 |
 | `MOSAIC_CARRIER_MANIFEST` | LEER (kein Manifest, jede Datei traegt Policy) | aktiv | ENTSCHIEDEN | Dateiname des Policy-Traeger-Manifests im Korpus-Ordner; Default seit 2026-08-29 leer, der alte v20-Default war tot (corpus_dataset.py, MosaicDataset.__init__) | PREREG_v21_window.md |
 | `MOSAIC_IGNORE_POLICY_TARGET_VALID` | aus (nur =1) | aktiv | ENTSCHIEDEN | Traeger-A/B Arm B: setzt GENAU die Policy-Maskierung aus `policy_target_valid=false` aus, sodass der Policy-Kopf auch die Vorzugszuege des v2-Lehrers sieht (Wirkstelle corpus_dataset.py, MosaicDataset.__init__). Einmal beim Import gelesen (neural_net.py, `_IGNORE_PTV`), damit derselbe Prozess die Semantik nicht auf halber Strecke wechselt, und im Cache-Schluessel (`+ignore_ptv_v1` in corpus_dataset.py, `|ignore_ptv_v1` in file_cache_key.py) -- sonst zoege der zweite Lauf still den Cache des ersten. Die anderen Nullsetzungen (Tiling/Start, Traeger-Manifest, PCR) bleiben unberuehrt | PREREG_v22_window.md par.4 |
-| `MOSAIC_POLICY_TARGET_SQUARED` | aus (nur =1) | diagnose | OFFEN | Liest einen vorhandenen Fenster-Cache mit dem bis 2026-12-30 quadrierten Policy-Ziel (Schluesselteil 2.0 statt policy_raw_v1, corpus_dataset.py); BAUEN laesst sich damit nichts (file_cache_key.py refuse_squared_policy_build). Nur fuer g4-b24, damit der Arm sich von g4-b20 allein durch vertauschte Fabriken unterscheidet; faellt mit dem Verdikt weg | PREREG_factory_permutation_augmentation.md par.5a |
+| `MOSAIC_POLICY_TARGET_SQUARED` | aus (nur =1) | diagnose | ENTSCHIEDEN | Liest einen vorhandenen Fenster-Cache mit dem bis 2026-12-30 quadrierten Policy-Ziel (Schluesselteil 2.0 statt policy_raw_v1, corpus_dataset.py); BAUEN laesst sich damit nichts (file_cache_key.py refuse_squared_policy_build). Nur fuer g4-b24, damit der Arm sich von g4-b20 allein durch vertauschte Fabriken unterscheidet; faellt mit dem Verdikt weg | PREREG_factory_permutation_augmentation.md par.5a |
 | `MOSAIC_CACHE_NOPACK` | aus (nur =1) | aktiv | ENTSCHIEDEN | erzwingt unkomprimiertes Cache-Format statt Bitpacking, eigener Cache-Key (corpus_dataset.py; Cache-Key in file_cache_key.py, per_file_cache_key) | PREREG_v21_window.md |
 | `MOSAIC_BOOTSTRAP_COHERENCE` | off (einziger Alternativwert: sum1) | aktiv | ENTSCHIEDEN | Arm K: normiert die beiden gespeicherten bootstrap_value-Eintraege eines Zustands auf Summe 1, BEVOR sie ins WDL-Ziel geblendet werden (corpus_dataset.py, _bootstrap_coherence_mode). Befund-Basis: die Paarsumme liegt bei ~1,13-1,14 statt 1, das Label-Netz ist beidseitig ~+5 pp zu optimistisch. Zieldefinition, also im Cache-Schluessel BEIDER Namensraeume (+bscoh_<modus>_v1 im Fenster-Key, |bscoh_<modus>_v1 im Datei-Key) und im Trainings-Manifest (bootstrap_coherence); ein unbekannter Wert bricht ab, statt still auf off zu fallen. Default aus, Eintaktung bewusst spaet -- er entwertet als einziger Arm alle Cache-Bloecke | PREREG_heuristic_v2_long_rows.md par.3b.3 |
 | `MOSAIC_BOOTSTRAP_SOURCE` | ungesetzt (= Bestand: Netz-Rollout bootstrap_value) | diagnose | ENTSCHIEDEN | Arm v35-b04, Trainingsseite: QUELLE des TD-Bootstraps im WDL-Wertziel beim Cache-Bau. Einziger Wert margin: bvp = sigmoid(Endmarge des Ziehers / b) mit b aus MOSAIC_BOOTSTRAP_MARGIN_SCALE, Endmarge wie final_margin_of_step (engine/py/margin_bootstrap.py), Marker bootstrapmargin_b<b>_v1 in BEIDEN Cache-Schluesseln; mit MOSAIC_BOOTSTRAP_COHERENCE=sum1 harter Abbruch. Jeder andere Wert bricht ab (file_cache_key.py). Die Trajektorien-Quellen sind seit 2026-12-28 entfernt. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.12a, par.19 |

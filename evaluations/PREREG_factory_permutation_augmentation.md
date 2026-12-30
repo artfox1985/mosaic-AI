@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: Vorpruefung: das Netz hat die Gleichheit nicht gelernt, beim Umnummerieren wechselt in 32 Prozent der Stellungen der beste Zug (par.4a). Trainingsarm auf dem g4-Fenster vom Nutzer freigegeben (par.5a). -->
-<!-- OFFEN: Training g4-b24s2 (par.5a); Arena t185 und Verdikt ueber 80 Bloecke -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: nein, Margin -0,12 Punkte je Partie (z -0,2, 800 Partien ueber zwei Seeds, par.5c). Es bleibt beim Training ohne Vertauschen; der Ausbau des Knopfs steht in PREREG_shared_factory_weights.md. -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: die vier kleinen Fabriken im Training vertauschen
 
@@ -106,6 +106,28 @@ g4-b24s1 gegen g4-b20s1, 200 Paare, 400 Partien, 40 Bloecke, @400. Artefakte `ev
 | Endwertung (Platten), Punkte | 11,07 | 11,28 | -0,21 (-0,7) |
 
 Je Wertungsplatte kein Unterschied ueber |z| 1,5 (groesster: Eckplatten -0,30, z -1,5).
+
+### par.5c Verdikt ueber beide Seeds (2026-12-30): kein Gewinn, das Vertauschen wird nicht uebernommen
+
+g4-b24s1/s2 gegen g4-b20s1/s2 (t184, t185), 400 Paare, 800 Partien, 80 Bloecke, @400. Artefakte `evaluations/artifacts/g4_b24_t184_p2_*` und `g4_b24_t185_p2_*`, gepoolt mit `tools/pool_arena_cells.py`.
+
+| Groesse, je Seite und Partie | mit Vertauschen | ohne | Unterschied (Block-z) |
+| --- | --- | --- | --- |
+| Siege | 389 | 411 | -22 (t184 200:200, t185 189:211) |
+| Margin, Punkte | -0,12 | +0,12 | -0,12 je Partie (-0,2; t184 +0,56, t185 -0,81) |
+| Eigene Punkte | 71,30 | 71,42 | -0,12 (-0,2) |
+| Volle Spalten | 1,333 | 1,330 | 0 |
+| Spalten mit mindestens 4 | 2,34 | 2,39 | -0,06 |
+| Lange Reihen | 3,04 | 3,03 | +0,01 |
+| Strafleiste, Punkte | 8,04 | 7,98 | +0,06 (0,2) |
+| Endwertung (Platten), Punkte | | | -0,11 (-0,5) |
+
+- Je Wertungsplatte kein Unterschied ueber |z| 1,1 (groesster: Mehrfarbige Felder -0,38).
+- **Nach der Leseregel (z unter 2) bleibt es beim Training ohne Vertauschen.** Standardfehler 0,58: ein Unterschied unter rund 1,2 Punkten je Partie waere nicht sichtbar.
+- **Val-Verluste, Epoche 4, gleicher Val-Cache:** Policy 1,0877 / 1,0863 gegen 1,0840 / 1,0826 ohne Vertauschen, also minimal schlechter; Wert 4,1209 / 4,1187 gegen 4,1230 / 4,1222, minimal besser.
+- **Was das nicht sagt:** das Netz bevorzugt weiter Fabriknummern (par.4a). Ob die Gleichheit fest im Netz Ordnung ohne Rueckschritt bringt, fragt `PREREG_shared_factory_weights.md` (g4-b25).
+- **Nicht nachgemessen:** par.4 am neuen Netz; es war ohne Entscheidungsgewicht angekuendigt und aendert das Verdikt nicht.
+- **Ausbau:** `permute_factories` wird entfernt, sobald die Trainings von g4-b25 und g4-b26 durch sind (sie lesen dasselbe Rezept), zusammen mit `MOSAIC_POLICY_TARGET_SQUARED`.
 
 ## par.6 Verworfene Wege
 

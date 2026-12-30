@@ -486,3 +486,4 @@ iso_datum,quelle,modell,gegner,sims,n_spiele,winrate,avg_score,avg_score_gegner,
 2026-12-30T13:02:31,paired_gating,A,B,400,10,0.5,71.5,78.8,7.8,4.9,0.0
 2026-12-30T13:17:14,paired_gating,A,B,400,10,0.5,62.1,62.1,13.1,13.1,0.0
 2026-12-30T13:17:24,paired_gating,A,B,400,10,0.5,62.1,62.1,13.1,13.1,0.0
+2026-12-30T17:52:19,paired_gating,g4-b24s2-env00,g4-b20s2-env00,400,400,0.4725,71.095,71.903,7.997,7.81,0.0
