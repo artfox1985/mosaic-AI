@@ -47,6 +47,9 @@ use crate::tile::TileColor;
 mod chance;
 mod chip_chance;
 mod determinize;
+mod early_stop;
+pub use early_stop::EarlyStopConfig;
+use early_stop::{parse_early_stop, EarlyStop};
 mod gumbel;
 mod knobs;
 mod leaf_eval;
@@ -904,9 +907,15 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         }};
     }
 
+    // Fruehes Suchende und Beobachtung (`early_stop.rs`), ohne Spec-Feld und Knopf wirkungslos.
+    let mut early = EarlyStop::new(search_config, sims, candidates.len());
     if candidates.len() <= 1 {
-        for _ in 0..sims {
+        for used in 1..=sims {
             visit_candidate!(0);
+            early.single_visit(&nodes, &candidate_node, used);
+            if early.stopped() {
+                break;
+            }
         }
     } else {
         let m_actual = candidates.len();
@@ -919,7 +928,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         let mut remaining_phases = num_phases;
         let mut budget_used: u32 = 0;
         let mut phase_num: u32 = 0;
-        while current.len() > 1 && budget_used < sims {
+        while current.len() > 1 && budget_used < sims && !early.stopped() {
             phase_num += 1;
             let remaining_slots = (remaining_phases as usize) * current.len();
             // Invariante "jeder in current bekommt mind. 1 Sim je Phase"
@@ -927,13 +936,23 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
             // bricht `budget_used >= sims` die Phase vorzeitig ab und
             // unbesuchte Kandidaten bleiben auf dem Q=0-Fallback.
             let extra = (((sims - budget_used) as usize / remaining_slots.max(1)).max(1)) as u32;
-            for &ci in &current.clone() {
-                for _ in 0..extra {
-                    if budget_used >= sims {
-                        break;
+            // `chunk == extra` ist der Bestand (ein Durchgang).
+            let chunk = early.begin_stage(current.len(), extra, budget_used);
+            let mut done = 0;
+            while done < extra && !early.stopped() {
+                for &ci in &current.clone() {
+                    for _ in 0..chunk.min(extra - done) {
+                        if budget_used >= sims {
+                            break;
+                        }
+                        visit_candidate!(ci);
+                        budget_used += 1;
+                        early.observe_visit(&mut nodes, &candidate_node, &current, budget_used);
                     }
-                    visit_candidate!(ci);
-                    budget_used += 1;
+                }
+                done = done.saturating_add(chunk);
+                if done < extra {
+                    early.check(&nodes, &candidate_node, &current, budget_used);
                 }
             }
             // Rangfolge: g(a) + ln(prior(a)) + σ(Q̂(a)) -- Q̂ ist der
@@ -1011,9 +1030,10 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
 
             current.truncate(keep);
             remaining_phases = remaining_phases.saturating_sub(1).max(1);
+            early.check(&nodes, &candidate_node, &current, budget_used);
         }
         // Restbudget (Rundungsreste) auf die verbliebenen Kandidaten verteilen.
-        while budget_used < sims {
+        while budget_used < sims && !early.stopped() {
             for &ci in &current.clone() {
                 if budget_used >= sims {
                     break;
@@ -1040,6 +1060,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         out.clear();
         out.extend(current.iter().filter_map(|&ci| candidate_node[ci]));
     }
+    early.finish(&nodes, &candidate_node, &current, reused);
 
     // Anforderung 2d: finale Zugwahl -- die Max-Visit-Menge (Sequential-
     // Halving-Überlebende) mit `ln(prior)+σ(Q)` je Finalist, exakt dieselbe

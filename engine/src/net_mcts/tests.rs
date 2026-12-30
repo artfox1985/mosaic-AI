@@ -739,6 +739,7 @@ fn search_config_off() -> SearchConfig {
         round_sims_factor: ROUND_SIMS_FACTOR_OFF,
         node_kind_net_sims: None,
         pcr_cheap_node_kinds: false,
+        early_stop: None,
         tiling_value_select: false,
         tiling_policy: false,
         chip_policy_prior: false,

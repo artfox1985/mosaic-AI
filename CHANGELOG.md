@@ -21,6 +21,8 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
 - The free heuristic opponent of the API now searches a guessed world instead of the real hidden dome tiles and bonus
   chips. Difficulty level 1 (the frozen anchor) is unchanged.
 - Search: optional chance node for revealed bonus chips (`chip_chance`, off by default; games are unchanged without it).
+- Search: optional early end of a search whose best move is clearly ahead (`early_stop`, off by default), plus a mode that
+  only records when it would have stopped.
 - Training: the policy target is now the search distribution itself; it was squared before. Window and file caches are
   rebuilt, and policy losses are not comparable with earlier runs.
 - Self-play no longer computes the moon order target, and training caches no longer store it: no network has learned it

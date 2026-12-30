@@ -155,7 +155,8 @@ pub(crate) fn note_node_sims(
     let kind = node_kind_of(actions);
     NODE_SIMS_DIAG.with(|c| {
         let mut d = c.get();
-        d[player].configured |= search_config.node_kind_net_sims.is_some();
+        // `early_stop` aendert die gelaufenen Sims: dann erscheint die Zeile auch ohne Knotenart-Sims.
+        d[player].configured |= search_config.node_kind_net_sims.is_some() || search_config.early_stop.is_some();
         let cell = &mut d[player].cells[round - 1][kind.index()];
         cell.searches += 1;
         cell.budget += u64::from(budget);

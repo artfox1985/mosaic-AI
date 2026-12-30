@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). -->
-<!-- OFFEN: Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
+<!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01; das fruehe Suchende bei klaren Zuegen ist gebaut (Default aus) und nicht gemessen (par.7a), die Umverteilung ist nicht gebaut; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). -->
+<!-- OFFEN: Messplan fruehes Suchende dem Nutzer vorlegen (par.7a); Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag
@@ -98,7 +98,7 @@ Sims je Partie, vierfache knapp 60 Prozent.
 `PREREG_entity_round1_search_depth.md` par.2: (1) Runde 1 vierfach (1.600), (2) Runde 4 halb (200). Zusammen geschaetzt 5 bis
 6 Stunden CPU. Erst danach lohnt eine budgetgleiche Umschichtung oder der Bau von par.3. Leseregel vor dem Lauf festlegen.
 
-## par.7 Einsatzorte fuer den Fruehabbruch (Nutzer 2026-12-29, Idee, nichts gebaut oder gemessen)
+## par.7 Einsatzorte fuer den Fruehabbruch (Nutzer 2026-12-29; Bauform A/B gebaut, nichts gemessen)
 
 Nutzer: *"sprich für die arena gut, für das self play evtl. als eigene klasse oder in zusammenspiel mit der vierfach suche"*.
 
@@ -110,3 +110,16 @@ Nutzer: *"sprich für die arena gut, für das self play evtl. als eigene klasse 
   einzeln weglassen und vergleichen laesst.
 - **Vorfrage fuer alle drei:** Anteil der Stellungen, in denen der spaetere Zug nach einem Viertel oder der Haelfte der Suche schon feststeht, und
   ob ein Signal das rechtzeitig anzeigt; fuer das Self-Play zusaetzlich, wie weit das Policy-Ziel vom vollen Lauf abweicht.
+
+### par.7a Gebaut 2026-12-30 (Nutzer: *"das kannst ja schon bauen lassen"*), nicht gemessen
+
+- **Ort:** `engine/src/net_mcts/early_stop.rs`, Spec-Feld je Seite `early_stop` mit `min_fraction` (Anteil des Budgets, vor dem nie
+  abgebrochen wird) und `min_lead` (Mindestvorsprung in `ln(prior) + sigma(Q)`). Beide Pflicht, keine Default-Schwelle. Fehlt das Feld: aus.
+- **Regel:** geprueft wird nur, wo alle lebenden Wurzelkandidaten gleich viele Besuche haben (Stufengrenzen, dazu vier Teilstuecke in der Stufe
+  mit zwei Kandidaten). Gespielt wird nach einem Abbruch der Zug, der beim Pruefen vorn lag.
+- **Beobachtungsmodus** `MOSAIC_EARLY_STOP_OBSERVE=<Datei>`: die Suche laeuft voll und schreibt je Pruefpunkt eine Zeile. Er beantwortet die
+  Vorfrage oben, ohne eine Partie zu veraendern.
+- **Geprueft:** Rust-Tests 580 gruen, 0 rot, 6 ignoriert (Kopie auf Stand `5d723262` plus dieser Bau). Der Anker-Vergleich nach dem naechsten
+  Wheel-Bau steht aus.
+- **Grenze:** nur fuer die Arena geeignet. Die Self-Play-Zugwahl liest Besuchszahlen, die nach einem Abbruch anders verteilt sind.
+- **Naechster Schritt:** Messplan (erst Beobachtung, dann Kontroll-Arena mit gegen ohne Abbruch) dem Nutzer vorlegen, vorher keine Messung.

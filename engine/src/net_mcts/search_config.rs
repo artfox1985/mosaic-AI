@@ -295,6 +295,9 @@ pub struct SearchConfig {
     /// Spec-Feld je Seite (`pcr_cheap_node_kinds`, OPTIONAL, 0 oder 1 als
     /// Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
     pub pcr_cheap_node_kinds: bool,
+    /// Fruehes Suchende bei klaren Zuegen (`early_stop.rs`). Spec-Feld `early_stop` (OPTIONAL, Objekt mit
+    /// `min_fraction` und `min_lead`), OHNE Env-Knopf; `None` = Bestand.
+    pub early_stop: Option<EarlyStopConfig>,
     /// Netz-Tiling Stufe S0 DIESER SEITE (`PREREG_entity_search_generations.md`
     /// par.4i). `false` = Bestand. `true`: in Runde 1-4 waehlt die Netzseite den
     /// Tiling-Abschluss per Netzwert ueber ALLE Abschluesse einschliesslich
@@ -605,6 +608,8 @@ impl SearchConfig {
             node_kind_net_sims: None,
             // KEIN Env-Knopf (par.6b Nachtrag): nur ueber das Spec-Feld.
             pcr_cheap_node_kinds: false,
+            // KEIN Env-Knopf: nur ueber das Spec-Feld.
+            early_stop: None,
             // KEIN Env-Knopf (par.4i S0): nur ueber das Spec-Feld.
             tiling_value_select: false,
             // KEIN Env-Knopf (par.4i-b S1): nur ueber das Spec-Feld.
@@ -698,6 +703,8 @@ impl SearchConfig {
             "node_kind_net_sims",
             // PREREG_entity_search_generations.md par.6b Nachtrag: Knotenart-Sims im PCR-Billigzweig.
             "pcr_cheap_node_kinds",
+            // PREREG_adaptive_sims.md par.7: fruehes Suchende bei klaren Zuegen.
+            "early_stop",
             // PREREG_entity_search_generations.md par.4i S0: Tiling-Abschluss per Netzwert.
             "tiling_value_select",
             // PREREG_entity_net_tiling.md par.4i-b S1: Zellwahl per Netz-Policy.
@@ -1166,6 +1173,7 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        let early_stop = parse_early_stop(path, obj.get("early_stop"))?;
         // par.4i S0: OPTIONAL, 0 oder 1 als ZAHL (kein JSON-Bool, Begruendung
         // bei `spec_flag` oben); fehlt es, Bestand (`false`).
         let tiling_value_select = match obj.get("tiling_value_select") {
@@ -1386,6 +1394,7 @@ impl SearchConfig {
             round_sims_factor,
             node_kind_net_sims,
             pcr_cheap_node_kinds,
+            early_stop,
             tiling_value_select,
             tiling_policy,
             chip_policy_prior,
