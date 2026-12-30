@@ -1991,7 +1991,6 @@ fn tau_tiebreak_mode2_picks_best_q_among_survivors() {
             (a(3), 0, 0.0),
         ],
         n_min: 25,
-        gumbel_best: None,
     };
     // a(2) hat das hoechste Q, ist aber kein Ueberlebender (12 < 25).
     assert_eq!(survivor_best_q_index(&stats, Some(&own)), Some(1));
@@ -2002,7 +2001,6 @@ fn tau_tiebreak_mode2_picks_best_q_among_survivors() {
     let own_tie = RootOwnStats {
         children: vec![(a(0), 25, 0.60), (a(1), 26, 0.60), (a(2), 26, 0.60)],
         n_min: 25,
-        gumbel_best: None,
     };
     let stats_tie = vec![(a(0), 25, 0.60), (a(1), 26, 0.60), (a(2), 26, 0.60)];
     assert_eq!(survivor_best_q_index(&stats_tie, Some(&own_tie)), Some(1));
@@ -2010,31 +2008,14 @@ fn tau_tiebreak_mode2_picks_best_q_among_survivors() {
     let stats_perm = vec![(a(2), 26, 0.60), (a(0), 25, 0.60), (a(1), 26, 0.60)];
     assert_eq!(survivor_best_q_index(&stats_perm, Some(&own_tie)), Some(2));
     // Keine Ueberlebenden (n_min ueber allen Besuchen) -> Rueckfall Modus 1.
-    let own_none = RootOwnStats { children: own.children.clone(), n_min: 99, gumbel_best: None };
+    let own_none = RootOwnStats { children: own.children.clone(), n_min: 99 };
     assert_eq!(survivor_best_q_index(&stats, Some(&own_none)), None);
     assert_eq!(tau_tiebreak_index(&stats, Some(&own_none), 2), 0);
     // Keine Wurzelstatistik (Runde-5-Loeser, Wald) -> Rueckfall Modus 1.
     assert_eq!(tau_tiebreak_index(&stats, None, 2), 0);
     // n_min 0 und unbesuchte Kinder: `visits > 0` schliesst sie aus.
-    let own_zero = RootOwnStats { children: vec![(a(3), 0, 0.99), (a(0), 26, 0.40)], n_min: 0, gumbel_best: None };
+    let own_zero = RootOwnStats { children: vec![(a(3), 0, 0.99), (a(0), 26, 0.40)], n_min: 0 };
     assert_eq!(survivor_best_q_index(&stats, Some(&own_zero)), Some(0));
-}
-
-/// Modus 3 (`PREREG_selfplay_move_rule.md` par.7): gespielt wird die Spitze der letzten Halbierung, gesucht ueber die
-/// Aktion; ohne sie Rueckfall auf Besuche, dann Q. Modus 2 liest das Feld nicht.
-#[test]
-fn tau_tiebreak_mode3_plays_the_last_halving_winner() {
-    use crate::net_mcts::RootOwnStats;
-    let a = |i: usize| Action::BonusChip(crate::moves::TakeBonusChipMove { factory_id: i });
-    let stats = vec![(a(0), 26, 0.40), (a(1), 25, 0.60), (a(2), 12, 0.95)];
-    let mut own = RootOwnStats { children: stats.clone(), n_min: 25, gumbel_best: Some(a(0)) };
-    assert_eq!(tau_tiebreak_index(&stats, Some(&own), 3), 0);
-    assert_eq!(tau_tiebreak_index(&stats, Some(&own), 2), 1);
-    own.gumbel_best = Some(a(1));
-    assert_eq!(tau_tiebreak_index(&stats, Some(&own), 3), 1);
-    own.gumbel_best = None;
-    assert_eq!(tau_tiebreak_index(&stats, Some(&own), 3), 0);
-    assert_eq!(tau_tiebreak_index(&stats, None, 3), 0);
 }
 
 // ── Aktionsabhaengige Temperatur im Netz-Pfad (PREREG_v25_window.md par.14)

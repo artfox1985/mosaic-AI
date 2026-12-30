@@ -401,8 +401,6 @@ pub fn net_root_child_stats_policy_and_prior<R: Rng + ?Sized>(
 pub(crate) struct RootOwnStats {
     pub(crate) children: Vec<(Action, u32, f64)>,
     pub(crate) n_min: u32,
-    /// Zug der originalen Gumbel-Regel (`Node::halving_best`).
-    pub(crate) gumbel_best: Option<Action>,
 }
 
 /// Liest [`RootOwnStats`] aus einem fertigen Baum (reines Auslesen).
@@ -416,13 +414,12 @@ pub(super) fn root_own_stats(nodes: &[Node]) -> RootOwnStats {
             n.action.clone().map(|a| (a, n.visits, q))
         })
         .collect();
-    let gumbel_best = nodes[0].halving_best.and_then(|cid| nodes[cid].action.clone());
-    RootOwnStats { children, n_min: nodes[0].halving_min_visits, gumbel_best }
+    RootOwnStats { children, n_min: nodes[0].halving_min_visits }
 }
 
 /// Wie [`net_root_child_stats_policy_and_prior`], liefert ZUSAETZLICH als
 /// sechstes Element die Eigenwert-Statistik der Wurzel ([`RootOwnStats`]) --
-/// NUR bei `tau_tiebreak_q` ungleich [`TAU_TIEBREAK_Q_DEFAULT`] (par.5e1), und
+/// NUR bei `tau_tiebreak_q == `[`TAU_TIEBREAK_Q_SURVIVORS`] (par.5e1), und
 /// nur aus einer EINZELWELT-Suche (Bestand `NUM_DETERMINIZATIONS = 1`); im
 /// Runde-5-Loeser-Zweig und im Mehrwelten-Wald `None` (kein einzelner Baum,
 /// dessen Halving-Stufe die Schwelle definiert). Keine zusaetzliche Rechnung
@@ -572,7 +569,7 @@ pub(super) fn net_root_stats_with_win_p<R: Rng + ?Sized>(
             root_margin_moments(nodes[0].margin_m1_sum, nodes[0].margin_m2_sum, u64::from(nodes[0].margin_n));
         // par.5e1: Modus 2 des tau-Stichentscheids braucht die Halving-
         // Ueberlebenden. Reines Auslesen.
-        let own = (search_config.tau_tiebreak_q != TAU_TIEBREAK_Q_DEFAULT).then(|| root_own_stats(&nodes));
+        let own = (search_config.tau_tiebreak_q == TAU_TIEBREAK_Q_SURVIVORS).then(|| root_own_stats(&nodes));
         return (
             (
                 root_child_stats_from_nodes(&nodes),

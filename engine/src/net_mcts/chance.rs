@@ -63,7 +63,6 @@ pub(super) fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Acti
         margin_m2_sum: 0.0,
         margin_n: 0,
         halving_min_visits: 0,
-        halving_best: None,
         dice: DiceNodeKind::Chance,
         dice_members: None,
     };

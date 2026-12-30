@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "self_play",
-  "description": "Vergleich zweier Zugwahl-Regeln im Self-Play (PREREG_selfplay_move_rule.md par.8), sonst die Form der g5-Klasse s1-policy.",
+  "description": "Bezugssatz des Vergleichs zweier Zugwahl-Regeln (PREREG_selfplay_move_rule.md par.8, par.9), sonst die Form der g5-Klasse s1-policy. Die Klasse gumbel (tau_tiebreak_q 3) ist mit dem Schalter ausgebaut.",
   "common": {
     "mode": "network",
     "sims": 400,
@@ -43,26 +43,6 @@
         "deviate_min_legal": 3
       },
       "description": "Vergleichspartien, Zugwahl value (PREREG_selfplay_move_rule.md par.8); gehoert in kein Trainingsfenster."
-    },
-    "gumbel": {
-      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
-      "spec": "models/g5_generation.spec.json",
-      "version": "g4-b20s1-move-gumbel",
-      "seed": 20560000,
-      "games": 500,
-      "deviate_prob": 1.0,
-      "tau_tiebreak_q": 3,
-      "env": {
-        "MOSAIC_DATA_DIR": "data/probe_move_rule/gumbel"
-      },
-      "expect_engine_config": {
-        "tau_tiebreak_q": 3,
-        "single_pass_other_val": false,
-        "dome_dice": 0,
-        "stack_draw_research": true,
-        "deviate_min_legal": 3
-      },
-      "description": "Vergleichspartien, Zugwahl gumbel (PREREG_selfplay_move_rule.md par.8); gehoert in kein Trainingsfenster."
     }
   }
 }

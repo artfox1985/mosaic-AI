@@ -728,12 +728,11 @@ if __name__ == "__main__":
                              "softmax(ln prior / T) des Netzes; im Suchbaum dieselbe Regel. 0 = Bestand "
                              "(gleichverteilt). Setzt MOSAIC_DOME_DICE_PRIOR_TEMP; nur mit --dome-dice.")
     parser.add_argument("--tau-tiebreak-q", dest="tau_tiebreak_q", type=int, default=0,
-                        choices=(0, 2, 3),
+                        choices=(0, 2),
                         help="PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der gespielten "
                              "Aktion im tau-Zweig (ab --tau-argmax-from-move). 0 = Bestand (argmax der "
                              "Besuche, Gleichstand erster Eintrag), 2 = hoechstes Q "
-                             "unter den Halving-Ueberlebenden, 3 = originale Gumbel-Regel (Rauschen + ln Prior + "
-                             "sigma(Q), PREREG_selfplay_move_rule.md par.7). Policy-Ziel unberuehrt. Setzt "
+                             "unter den Halving-Ueberlebenden. Policy-Ziel unberuehrt. Setzt "
                              "MOSAIC_TAU_TIEBREAK_Q (Env-Default eines fehlenden Spec-Felds).")
     parser.add_argument("--leaf-sample-k", dest="leaf_sample_k", type=int, default=0,
                         help="PREREG_entity_value_metric_validation.md par.7f: Blatt-Stichprobe der "

@@ -112,9 +112,6 @@ pub(super) struct Node {
     /// Besuche. Besuchsschwelle `n_min` von [`RootOwnStats`]. 0 an allen anderen
     /// Knoten (dort zaehlt jedes besuchte Kind).
     pub(super) halving_min_visits: u32,
-    /// NUR Wurzel: Kind an der Spitze der letzten Halbierung, also hoechstes Gumbel-Rauschen + ln(Prior) + sigma(Q) -- der
-    /// Zug der originalen Gumbel-Regel (`TAU_TIEBREAK_Q_GUMBEL`). `None` ohne Halbierung (hoechstens ein Kandidat).
-    pub(super) halving_best: Option<usize>,
     /// Klasse W, par.3b: Rolle im Zufallsknoten-Modell ([`DiceNodeKind`]).
     /// `Decision` an jedem Knoten, solange `SearchConfig::dome_dice_side`
     /// `None` ist (Bestand).
@@ -877,7 +874,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
         margin_m2_sum: 0.0,
         margin_n: 0,
         halving_min_visits: 0,
-        halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members,
     }

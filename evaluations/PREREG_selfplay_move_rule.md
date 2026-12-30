@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: die Zuege selbst sind praktisch gleich gut, kein Gewinn (par.6); bis auf Weiteres bleibt der Suchwert. Als Naechstes werden zwei Saetze Self-Play-Partien direkt verglichen (par.8); die Lernwirkung selbst ist ungemessen (par.7). -->
-<!-- OFFEN: Partienvergleich value gegen gumbel, 500 je Regel (par.8); nur bei bestandenem Vergleich ein Trainingspaar (par.7) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: kein Anlass zum Wechsel, der Suchwert bleibt. 500 gegen 500 Partien: Punkte und volle Spalten nicht unterscheidbar, Abwechslung nicht hoeher (par.9); Einzelzuege praktisch gleich gut (par.6). Schalterwert ausgebaut. Die Lernwirkung selbst ist nicht gemessen. -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Zugwahl im Self-Play
 
@@ -116,3 +116,27 @@ fuer die Spielstaerke aber praktisch null. Was ein Netz aus Partien der einen od
   3. Sonst: `value` bleibt, der Schalterwert 3 wird ausgebaut.
 - **Was der Vergleich nicht kann:** er zeigt Niveau und Abwechslung der Partien, nicht, ob ein Netz daraus mehr lernt.
 - **Kosten (Schaetzung aus dem g5-Probe-Chunk, 4,43 s je Partie exklusiv):** rund 40 Minuten je Satz, neben einem Training auf der Karte mehr.
+
+## par.9 Ergebnis des Partienvergleichs (2026-12-30)
+
+Artefakt `evaluations/artifacts/move_rule_corpus_compare.json`: je 500 Partien, 50 Dateien je Regel, gleicher Basis-Seed. Differenz gumbel minus value, 95-Prozent-Intervall ueber Dateien.
+
+| Groesse, je Seite und Partie | `value` | `gumbel` | Differenz |
+| --- | --- | --- | --- |
+| Punkte | 68,44 | 68,01 | -0,44 [-1,96; +1,08] |
+| volle Spalten | 1,229 | 1,207 | -0,022 [-0,080; +0,036] |
+| Spalten mit mindestens 3 / 4 | 3,384 / 2,331 | 3,406 / 2,332 | +0,022 / +0,001, beide mit 0 im Intervall |
+| volle Reihen; Fuellung der Reihen | 0,231; 3,112 | 0,223; 3,117 | -0,008; +0,004, beide mit 0 im Intervall |
+| Strafleiste, Steine | 5,278 | 5,312 | +0,034 [-0,146; +0,214] |
+| Abstand der Endstaende, Betrag | 15,50 | 15,96 | +0,47 [-1,15; +2,09] |
+| Punkte je Wertungsplatte, k0 bis k7 | siehe Artefakt | siehe Artefakt | alle acht mit 0 im Intervall |
+| Vielfalt der Bretter, W3a `slots` Runde 2 | 0,172 | 0,160 | -0,012 [-0,054; +0,030] |
+| dieselbe, Runde 3 | 0,252 | 0,206 | -0,046 [-0,091; -0,001] |
+| dieselbe, Runde 4 | 0,216 | 0,188 | -0,028 [-0,061; +0,005] |
+
+- **Verdikt nach par.8 Nr. 3: `value` bleibt, der Schalterwert 3 ist ausgebaut** (Engine, `self_play.py`, Rezeptklasse `gumbel`; Einbau: Commit `bf6d2818`). Kein Trainingspaar.
+- **Die groessere Streuung einzelner Zuege aus par.6 kommt auf den Brettern nicht an.** Von den uebrigen Vielfaltsgroessen ist W2 kleiner (1,506 gegen 1,429, -0,076 [-0,126; -0,027]), der Rest
+  nicht unterscheidbar. Bei rund 30 verglichenen Groessen ohne Korrektur ist ein einzelner Ausreisser zu erwarten; zu lesen ist nur: kein Hinweis auf mehr Abwechslung.
+- **Grenze:** nicht unterscheidbar heisst nicht gleich; bei den Punkten schliesst die Messung einen Unterschied bis rund 2 Punkte nicht aus.
+- **Ablauf:** der zweite Satz brach beim ersten Start vor der ersten Partie ab, weil `selfplay_knobs.py` den Wert 3 noch nicht kannte; danach vollstaendig.
+- **Laufzeit:** 2.068 s und 2.164 s (4,14 und 4,33 s je Partie), 10 Threads, GEBREMST durch das Training auf der Karte.

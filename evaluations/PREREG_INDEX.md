@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 210 Dateien = 13 OFFEN + 174 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 210 Dateien = 12 OFFEN + 175 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (13)
+## OFFEN (12)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -98,9 +98,8 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_native_kernel_wallclock.md` | Wie viel Wanduhr je Partie sparen zwei Umbauten am Rechenkern der eigenen Netz-Inferenz, die Paar-Kachel (gleiche Zahlen) und halb so grosse Gewichte (f16, gerundete Zahlen), in Self-Play und Arena? | Paar-Kachel BESTANDEN und in der Linie (par.9): alle Vergleichspartien gleich, Arena 1,20-mal so schnell (7,79 auf 6,47 s je Partie), Self-Play CPU-Zeit 1,25-fach unter Nebenlast. f16 nicht gebaut, wartet auf das Tempo-Tor (par.6). |
 | `PREREG_net_search_design_review.md` | Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. |
 | `PREREG_round5_leaf_exactness.md` | Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Arena-Gewinn nach der Leseregel (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke; Paare 35 zu 5. Kosten rund +3 % Rechenzeit (par.6). Schalter Default aus. Die Einzelmessung par.5 hatte eine falsche Bezugsgroesse (par.5a) und wird wiederholt. |
-| `PREREG_selfplay_move_rule.md` | Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | die Zuege selbst sind praktisch gleich gut, kein Gewinn (par.6); bis auf Weiteres bleibt der Suchwert. Als Naechstes werden zwei Saetze Self-Play-Partien direkt verglichen (par.8); die Lernwirkung selbst ist ungemessen (par.7). |
 
-## ENTSCHIEDEN (174)
+## ENTSCHIEDEN (175)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -239,6 +238,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_search_depth_column_optimum.md` | Gibt es fuer den Spaltenbau ein Optimum mittlerer Suchtiefe -- und kostet es Spielstaerke? | JA und JA, ein TAUSCH (par.2i/par.2j2), am Champion v28-b02 repliziert. Neumessung par.8e 2026-09-13 = VIERTER FALL: Teil A (Staerke) saettigt bei 400 (@100 45:105, @200 53:97, @600 74:76), Teil B (Korpus) faellt MONOTON (volle Spalten je Seite 1,098/0,958/0,895/0,820; @100-@400 z=+3,74), und nur die Vollendung faellt, nicht die Teilspalten. "Eklatant" 1 von 3 -> Betriebspunkt 100 BLEIBT; Sockel-Vorschlag 100 Sims (4,40 h gegen 8,29 h bei 400), Entscheid Nutzer. |
 | `PREREG_search_path_remeasurements.md` | Re-Validierung von Floor-Gewicht, m-Formel und τ-Annealing in der WDL-Aera (3 Messungen) | alle 3 Messungen H0, Status quo bestaetigt (Abschnitt "MESSUNG-3-ERGEBNIS"; tau-Annealing 112:118, p 0,78, v20-Aera, Mass war STAERKE). NACHTRAG 2026-09-07: Vorstufe 3-V GEFAHREN -- das Sampling der Zugwahl kostet dem Sockel mehr als die HAELFTE seines Spaltenbaus (0,195 gegen 0,4225 bei argmax ab Halbzug 12) und liefert dafuer praktisch keine Vielfalt (399 von 400 Endbrettern distinkt in beiden Faellen). Die 0,19 der Sockel-Klasse sind ein Temperatur-Artefakt. Arena-Wirkung offen -- Messung 3-W GESTRICHEN (Nutzer 2026-09-07): die v25-Arme S1 gegen S3 beantworten dieselbe Frage im echten Fenster. |
 | `PREREG_search_rng_split.md` | Soll die Suche einen EIGENEN Zufallsstrom bekommen, damit Partien replaybar werden und gepaarte Arenen echte gemeinsame Zufallszahlen haben? | ENTSCHIEDEN 2026-08-13 (Datei §11 VERDIKT): umgesetzt -- net_mcts::derive_search_seed (SplitMix64) + Verdrahtung in self_play.rs/py.rs; Kern bestaetigt (Gegenprobe mit geteiltem RNG bricht in Runde 4, nach dem Fix 0 Abweichungen), zwei Prognosen der Datei widerlegt (u.a.: der Paritaets-Hash haelt). Details: STATUS.md, Kapitel 'NACHTRAG 2026-08-13: RNG-Schnitt Suche/Partie umgesetzt'. |
+| `PREREG_selfplay_move_rule.md` | Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | kein Anlass zum Wechsel, der Suchwert bleibt. 500 gegen 500 Partien: Punkte und volle Spalten nicht unterscheidbar, Abwechslung nicht hoeher (par.9); Einzelzuege praktisch gleich gut (par.6). Schalterwert ausgebaut. Die Lernwirkung selbst ist nicht gemessen. |
 | `PREREG_shaping_scale_per_round.md` | Ist die Wirkungslosigkeit der Wertungsplatten-Injektion ein Artefakt eines rundenblinden Nenners? `WERTUNG_SHAPING_SCALE` ist fest 50, der Punktestand nach Runde 1 liegt bei 4. | par.13 (2026-08-20): NEIN -- Profil-Arena gefahren (Dosis 0,3, 407 Seeds, Vorflug bestanden): k1 -0,23 (Block-t -1,27), k2 +0,13 (t 1,58), Siege 284:295 (p=0,34). par.8-Klausel greift: der rundenblinde Nenner ist als Erklaerung ausgeschieden, die Injektionslinie ist ohne neue Idee zu Ende gemessen. |
 | `PREREG_special_tile_yield.md` | Die Spezialfliesen sind der groesste unabgeholte Posten auf dem Brett; laesst sich das heben, und an welchem Hebel? | Posten LEBT (par.7), aber kein gepruefter Hebel hebt ihn: Kanaele 77/78 wirken auf den Posten, nicht auf die Siegquote (par.10a), par.4c verworfen (par.12), K6 schadet (13.7/13.8: 46,2 / 48,8 Prozent, Zielkonflikt Vermeiden statt Belegen). Drafting-Hebel GESCHLOSSEN; der Posten bleibt Diagnostik in den sechs Standard-Kennzahlen. |
 | `PREREG_stack_draw_reservation_rule.md` | Die Blindziehung ist ein exakt loesbares Stoppproblem -- ist die gebaute Stopp-Regel die richtige? | NEIN (par.5b): optimale Tiefe ist ueberall 1, die gebaute Regel zieht bei negativem Brettniveau 9-11 mal; Ursache ist der Einheitenbruch (par.1c). Knopf gebaut, **Default AUS** (par.5c), Abnahme n=200 ohne Staerkeunterschied (par.5d). BEDINGT ab 2026-09-09 (par.7): V bepreist nur den Sofortwert, nicht das erworbene Stapelwissen; neu rechnen nach PREREG_dome_stack_information_sets. Die Neurechnung war fuer das v29-Begleitprogramm eingetaktet; v29 ist vorbei, kein Ergebnis gefunden (2026-12-25). In der Entity-Linie ist das blinde Ziehen ein Zufallsknoten (Spec-Feld `stack_chance` 1). |
