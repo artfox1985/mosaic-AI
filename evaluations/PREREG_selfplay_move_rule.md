@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: kein Anlass zum Wechsel, der Suchwert bleibt. 500 gegen 500 Partien: Punkte und volle Spalten nicht unterscheidbar, Abwechslung nicht hoeher (par.9); Einzelzuege praktisch gleich gut (par.6). Schalterwert ausgebaut. Die Lernwirkung selbst ist nicht gemessen. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: Nutzer-Entscheid: die originale Gumbel-Regel gilt ab der g5-Erzeugung (par.10). Kein messbarer Schaden, kein messbarer Gewinn: 500 gegen 500 Partien nicht unterscheidbar (par.9). Die Lernwirkung ist nicht gemessen. -->
 <!-- OFFEN: keine -->
 
 # Vorregistrierung: Zugwahl im Self-Play
@@ -140,3 +140,12 @@ Artefakt `evaluations/artifacts/move_rule_corpus_compare.json`: je 500 Partien, 
 - **Grenze:** nicht unterscheidbar heisst nicht gleich; bei den Punkten schliesst die Messung einen Unterschied bis rund 2 Punkte nicht aus.
 - **Ablauf:** der zweite Satz brach beim ersten Start vor der ersten Partie ab, weil `selfplay_knobs.py` den Wert 3 noch nicht kannte; danach vollstaendig.
 - **Laufzeit:** 2.068 s und 2.164 s (4,14 und 4,33 s je Partie), 10 Threads, GEBREMST durch das Training auf der Karte.
+
+## par.10 Nutzer-Entscheid: originale Gumbel-Regel im Self-Play (2026-12-30)
+
+*"warum hast du die echte gumbel suche ausgebaut wenn sie korrekter ist aber keinen schaden anrichtet?"*, danach *"bau es um aufs original im self play."* Der Entscheid geht dem Verdikt aus par.9 vor.
+
+- **Umgesetzt:** Schalterwert 3 von `tau_tiebreak_q` ist wieder in der Engine, in `self_play.py` und in `selfplay_knobs.py`; `models/entity_g5_generation.recipe.json` setzt ihn in allen Klassen.
+- **Unveraendert:** Policy-Ziel und Suchwerte (par.1), der Default 0 des Knopfs, die Rezepte bis g4 (sie beschreiben erzeugte Korpora), Arena und GUI (Regel `arena`, ohne Zufall).
+- **Nicht gemessen und beim Lesen von g5 zu beachten:** ob ein Netz daraus mehr lernt. g5 unterscheidet sich von g4 damit auch in der Zugwahl; ein Unterschied zwischen beiden Generationen
+  laesst sich nicht allein den uebrigen Aenderungen zuschreiben.

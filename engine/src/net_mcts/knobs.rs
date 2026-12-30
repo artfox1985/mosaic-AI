@@ -360,7 +360,15 @@ pub const TAU_TIEBREAK_Q_DEFAULT: u8 = 0;
 /// Modus 1 (nur diese Ordnung) ist seit Rueckbau Schritt 8 entfernt.
 pub const TAU_TIEBREAK_Q_SURVIVORS: u8 = 2;
 
-/// Gueltigkeitspruefung des Env-Textes: `0` oder `2` (getrimmt), leer =
+/// Modus 3 (`PREREG_selfplay_move_rule.md` par.7): originale Gumbel-Regel, unter den Finalisten der Zug mit dem hoechsten
+/// Gumbel-Rauschen + ln(Prior) + sigma(Q). Kein weiterer Zufall: das Rauschen ist das der Wurzel aus derselben Suche.
+pub const TAU_TIEBREAK_Q_GUMBEL: u8 = 3;
+
+pub(crate) fn is_tau_tiebreak_q(v: u8) -> bool {
+    matches!(v, TAU_TIEBREAK_Q_DEFAULT | TAU_TIEBREAK_Q_SURVIVORS | TAU_TIEBREAK_Q_GUMBEL)
+}
+
+/// Gueltigkeitspruefung des Env-Textes: `0`, `2` oder `3` (getrimmt), leer =
 /// Default. `None` = ungueltig. Reine Funktion, damit sie ohne Prozess-Umgebung
 /// testbar ist.
 pub(crate) fn sanitize_tau_tiebreak_q(raw: &str) -> Option<u8> {
@@ -368,7 +376,7 @@ pub(crate) fn sanitize_tau_tiebreak_q(raw: &str) -> Option<u8> {
     if t.is_empty() {
         return Some(TAU_TIEBREAK_Q_DEFAULT);
     }
-    t.parse::<u8>().ok().filter(|v| *v == TAU_TIEBREAK_Q_DEFAULT || *v == TAU_TIEBREAK_Q_SURVIVORS)
+    t.parse::<u8>().ok().filter(|v| is_tau_tiebreak_q(*v))
 }
 
 /// `MOSAIC_TAU_TIEBREAK_Q` (par.5e1). Ungueltig -> Default plus einmalige
@@ -384,7 +392,7 @@ pub(crate) fn read_tau_tiebreak_q_env() -> u8 {
         None => {
             WARNED.get_or_init(|| {
                 eprintln!(
-                    "WARNUNG: MOSAIC_TAU_TIEBREAK_Q={raw:?} ungueltig (0 oder 2) -- \
+                    "WARNUNG: MOSAIC_TAU_TIEBREAK_Q={raw:?} ungueltig (0, 2 oder 3) -- \
                      {TAU_TIEBREAK_Q_DEFAULT} gilt."
                 );
             });

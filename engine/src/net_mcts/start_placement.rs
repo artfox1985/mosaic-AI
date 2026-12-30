@@ -344,6 +344,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         margin_m2_sum: 0.0,
         margin_n: 0,
         halving_min_visits: 0,
+        halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
     }];

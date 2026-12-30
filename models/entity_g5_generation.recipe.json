@@ -5,7 +5,7 @@
   "common": {
     "mode": "network",
     "sims": 400,
-    "tau_tiebreak_q": 2,
+    "tau_tiebreak_q": 3,
     "threads": 10,
     "chunk": 50,
     "per_file": 10,
@@ -32,7 +32,7 @@
       "games": 18000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 0,
         "stack_draw_research": true,
@@ -53,7 +53,7 @@
       "dome_dice_place_eps": 0.02,
       "dome_dice_prior_temp": 2.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 1,
         "stack_draw_research": true,
@@ -73,7 +73,7 @@
       "games": 5000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 0,
         "stack_draw_research": true,
@@ -89,7 +89,7 @@
       "games": 50,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 0,
         "stack_draw_research": true,
@@ -113,7 +113,7 @@
       "dome_dice_place_eps": 0.02,
       "dome_dice_prior_temp": 2.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 1,
         "stack_draw_research": true,
@@ -136,7 +136,7 @@
       "games": 50,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 0,
         "stack_draw_research": true,
@@ -155,7 +155,7 @@
       "games": 18000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 0,
         "stack_draw_research": true,
@@ -176,7 +176,7 @@
       "dome_dice_place_eps": 0.02,
       "dome_dice_prior_temp": 2.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 1,
         "stack_draw_research": true,
@@ -196,7 +196,7 @@
       "games": 5000,
       "deviate_prob": 1.0,
       "expect_engine_config": {
-        "tau_tiebreak_q": 2,
+        "tau_tiebreak_q": 3,
         "single_pass_other_val": false,
         "dome_dice": 0,
         "stack_draw_research": true,

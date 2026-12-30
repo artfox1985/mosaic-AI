@@ -23,7 +23,8 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
    - **Bekannt:** Modus 2 schlug den alten Stand der Erzeugung klar (dort, Leseregel "BEIDE Modi bestehen"). Ein Vergleich mit der echten Gumbel-Regel wurde
      nicht gefunden; ein Nachteil ist also nicht belegt.
    - **Vorgeschichte** (Zufall in der Zugwahl kostete Spalten, Vielfalt war kein Mangel): `PREREG_selfplay_move_rule.md` par.2.
-   - **ERLEDIGT 2026-12-30:** Einzelzuege und 500 gegen 500 Partien verglichen, kein Anlass zum Wechsel (dort par.6, par.9). Der Suchwert bleibt.
+   - **ERLEDIGT 2026-12-30:** Einzelzuege und 500 gegen 500 Partien verglichen, nicht unterscheidbar (dort par.6, par.9). Nutzer-Entscheid: die originale
+     Gumbel-Regel gilt ab g5 (dort par.10).
    - **Reichweite:** betrifft nur den gespielten Zug, nicht das Policy-Ziel; das steht vorher fest (`net_drafting_policy.rs`).
 3. **Policy-Ziel wird quadriert. [G]** Bis 2026-12-30 galt `POLICY_TARGET_SHARPEN_EXPONENT = 2.0` (`engine/py/neural_net.py`), angewandt in `engine/py/corpus_build.py`. Die Suche liefert schon eine
    verbesserte Verteilung; das Quadrieren schaerft sie ein zweites Mal. Es stammt aus der Heuristik-Zeit. Nutzer 2026-12-29: *"ich denk die policy ziele sind noch
@@ -83,5 +84,5 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
    im naechsten Training und ist dort mit den uebrigen Aenderungen vermengt.
 2. Mond-Ziel, dann PUCT-Pfad, dann die uebrigen toten Teile.
 3. Runde 5: Schalter `round5_exact_leaf` gebaut, Arena gewonnen, Einschalten beim Nutzer (`PREREG_round5_leaf_exactness.md` par.7).
-4. Zugwahl im Self-Play: erledigt, der Suchwert bleibt (`PREREG_selfplay_move_rule.md` par.9).
+4. Zugwahl im Self-Play: erledigt, originale Gumbel-Regel ab g5 (Nutzer-Entscheid, `PREREG_selfplay_move_rule.md` par.10).
 5. Uebrige Punkte aus par.3 nur auf Nutzer-Wort.

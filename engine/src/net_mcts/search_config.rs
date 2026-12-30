@@ -917,7 +917,7 @@ impl SearchConfig {
         // fest bleibt -- eine Konstante liesse ihn dort still verpuffen, und die
         // `engine_config` (Env-Wert) behauptete einen Modus, der nie spielte. Bei
         // ungesetzter Variable ist das der Bestand 0, jede eingefrorene Spec tut
-        // also weiter dasselbe. Ein Wert ausser 0/2 ist hier ein HARTER Fehler
+        // also weiter dasselbe. Ein Wert ausser 0/2/3 ist hier ein HARTER Fehler
         // (Spec-Disziplin wie bei den Knoepfen darueber); die Warnung mit
         // Rueckfall gilt nur fuer die Umgebung (`read_tau_tiebreak_q_env`).
         let tau_tiebreak_q = match obj.get("tau_tiebreak_q") {
@@ -926,9 +926,9 @@ impl SearchConfig {
                 let x = v.as_f64().ok_or_else(|| {
                     format!("Spec-Datei {path}: 'tau_tiebreak_q' ist keine Zahl")
                 })?;
-                if x != f64::from(TAU_TIEBREAK_Q_DEFAULT) && x != f64::from(TAU_TIEBREAK_Q_SURVIVORS) {
+                if x.fract() != 0.0 || !(0.0..=255.0).contains(&x) || !is_tau_tiebreak_q(x as u8) {
                     return Err(format!(
-                        "Spec-Datei {path}: 'tau_tiebreak_q' muss 0 oder 2 sein, ist {x}"
+                        "Spec-Datei {path}: 'tau_tiebreak_q' muss 0, 2 oder 3 sein, ist {x}"
                     ));
                 }
                 x as u8

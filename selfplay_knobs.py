@@ -302,8 +302,8 @@ def resolve_knobs(mode: str, model: str | None,
         raise SystemExit(f"❌ {_retired_env_error}")
     # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1).
     # Bereich wie Rust (net_mcts.rs sanitize_tau_tiebreak_q); harte Fehler wie bei W.
-    if tau_tiebreak_q not in (0, 2):
-        raise SystemExit(f"❌ --tau-tiebreak-q muss 0 oder 2 sein, ist {tau_tiebreak_q}.")
+    if tau_tiebreak_q not in (0, 2, 3):
+        raise SystemExit(f"❌ --tau-tiebreak-q muss 0, 2 oder 3 sein, ist {tau_tiebreak_q}.")
     if tau_tiebreak_q and not tau_argmax_from_move:
         print(f"  ⚠️  --tau-tiebreak-q={tau_tiebreak_q} wirkt nur im tau-Zweig "
               "(--tau-argmax-from-move > 0); ohne ihn wird gesampelt, der Knopf ist ein No-Op.")
