@@ -14,10 +14,12 @@
 # Zelle b05 (par.12t): 4 gegen 2 Schichten, beide kalt gestartet, beide Seiten ohne Huelle (Form des Champions).
 # Zelle b05ch (par.12w): g4-b05 (4 Schichten) gegen den Champion g4-b20, beide Seiten ohne Huelle; Anweisung in der Git-Historie.
 # Zelle b04ch (par.12y): g4-b04 (2 Schichten, kalt, 8 Epochen) gegen den Champion g4-b20 (2 Schichten, warm, 4 Epochen), beide ohne Huelle.
+# Zelle chip (PREREG_bonus_chip_chance_node.md par.4b): Netz g4-b20sN gegen sich selbst, Seite A mit Zufallsknoten (`chip_chance` 1); braucht
+# -EngineDir mit einem Wheel, das `chip_chance` kennt.
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "s4", "s5", "s6", "early4")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "s4", "s5", "s6", "early4", "chip")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -71,6 +73,9 @@ $cells = @{
     early4 = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t170"; 2 = "t171" }; Seeds = @{ 1 = 20261514; 2 = 20261515 }
            NameA = "g4-b20s{0}-early4"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00_early4.spec.json"
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
+    chip = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t182"; 2 = "t183" }; Seeds = @{ 1 = 20261526; 2 = 20261527 }
+           NameA = "g4-b20s{0}-chip1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_chip1.spec.json"
+           SpecB = "models/g4-b20s2_leafeu.spec.json" }
 }
 $c = $cells[$Cell]
 $tag = $c.Tags[$Seed]

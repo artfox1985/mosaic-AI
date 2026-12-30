@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet, Default aus = gleiche Partien (par.4a); Kosten und Arena offen; Massstab ist Korrektheit, nicht Spielstaerke (par.1). -->
-<!-- OFFEN: Kosten je Zug; gepaarte Arena gegen Rueckschritt -->
+<!-- OFFEN: Kosten je Zug; Arena gegen Rueckschritt auf der zweiten Maschine (par.4b); Einschalten, Nutzer-Entscheid nach der Arena -->
 
 # Vorregistrierung: Zufallsknoten beim Aufdecken eines Bonusplaettchens
 
@@ -48,3 +48,13 @@ kommt je neuer Kante eine Zustandskopie fuer die Frage, ob der Zug aufdeckt.
   `moon_order_target` mitzaehlte. Gegenprobe: der Stand `414ba3f6` ergibt OHNE dieses Feld `93fd232744b4f7c7`, der neue Stand ebenso. Vergleichsdatei darum neu erzeugt.
 - **Anker:** Drift gegen `hv1_engine2` ROT ab Schritt 0 allein durch dasselbe Feld; mit nur diesem Feld ausgenommen GRUEN (1.755 Schritte). Konservierung `hv1_anchor_seg2` GRUEN
   (1.763 Schritte). Wheel-SHA-256 `e2b8bec05f63d4de`, es enthaelt auch den ausgeschalteten Karten-Sammler; nicht installiert.
+
+### par.4b Arena gegen Rueckschritt (vor dem Start festgelegt, 2026-12-30)
+
+- **Aufbau:** Netz g4-b20s1 und g4-b20s2 je gegen sich selbst; Seite A `models/g4-b20_chip1.spec.json`, Seite B `models/g4-b20s2_leafeu.spec.json`, einziger Unterschied `chip_chance` 1.
+  Je 200 Paare, feste Laenge, Block 5, @400, Tags t182 / t183, Seeds 20261526 / 20261527. Laeuft auf der zweiten Maschine (`tools/chains/entity_g4_chip_remote.md`).
+- **Groesse:** Margin je Partie, A minus B, gepoolt ueber 80 Bloecke. Erwartete SE rund 0,64 Punkte (HERLEITUNG aus der Block-SD 5,70 im g5-Plan).
+- **Leseregel:** z <= -2 heisst Rueckschritt, der Knoten bleibt aus. Sonst ist kein Rueckschritt nachgewiesen, das Einschalten entscheidet der Nutzer zusammen mit den Kosten je Zug.
+  Ein Verlust unter rund 1,3 Punkten je Partie waere so nicht zu sehen; das wird mitberichtet.
+- **Vorgezogen (Nutzer 2026-12-30: *"gib mir was für die zweitmaschine"*)** vor Kosten und Vorpruefung; die Reihenfolge oben aendert am Urteil nichts.
+- Berichtet werden auch die sechs Standard-Kennzahlen je Seite.
