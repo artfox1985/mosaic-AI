@@ -198,6 +198,14 @@ def analyse(artifacts, label):
             "name_b": sorted({a["name_b"] for a in artifacts}), "guards": guards, "rows": rows}
 
 
+def mean_with_z(x: dict) -> str:
+    """Mittel mit z; ohne Streuung (beide Seiten spielen gleich) gibt es kein z."""
+    z = x["z"]
+    if z is None:
+        return f"{x['mean']:+7.2f}(  n/a) "
+    return f"{x['mean']:+7.2f}({z:+5.2f}){'*' if abs(z) >= 2 else ' '}"
+
+
 def print_report(rep):
     g = rep["guards"]
     print(f"\n=== {rep['label']}: A = {', '.join(rep['name_a'])}, B = {', '.join(rep['name_b'])}")
@@ -212,18 +220,16 @@ def print_report(rep):
         cells = []
         for r in [1, 2, 3, 4, 5, "all"]:
             x = by[(k, r)]
-            z = x["z"]
-            mark = "*" if z is not None and abs(z) >= 2 else " "
-            cells.append(f"{x['mean']:+7.2f}({z:+5.2f}){mark}" if z is not None else f"{x['mean']:+7.2f}(  n/a) ")
+            cells.append(mean_with_z(x))
         print(f"{desc[k][:57]:<58}" + "".join(f"{c:>15}" for c in cells))
     cells = []
     for r in range(1, 6):
         x = by[("margin_cumulative", r)]
-        cells.append(f"{x['mean']:+7.2f}({x['z']:+5.2f}){'*' if abs(x['z']) >= 2 else ' '}")
+        cells.append(mean_with_z(x))
     print(f"{'Margin kumuliert nach der Runde (ohne Endwertung)':<58}" + "".join(f"{c:>15}" for c in cells))
     for k, name in (("final_scoring", "Endwertung (Platten)"), ("score", "Endstand (scores)")):
         x = by[(k, "end")]
-        print(f"{name:<58}{x['mean']:+7.2f} (z {x['z']:+5.2f}, {x['n_blocks']} Bloecke)")
+        print(f"{name:<58}{mean_with_z(x)} {x['n_blocks']} Bloecke")
     print("Niveau je Seite (A / B), Mittel je Brett und Runde:")
     for k in ("net", "tiling_points", "tiling_vertical", "penalty", "floor_tiles", "rows_completed"):
         print(f"{desc[k][:57]:<58}" + "".join(
