@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: erste Messung (par.5) nahm den Blattwert des Runde-5-Loesers als Wahrheit, der nicht der echte Endstand ist (par.5a); Wiederholung laeuft. Schalter gebaut, Default aus, gegen echte Spielenden geprueft (par.6). -->
-<!-- OFFEN: Messung mit echtem Endstand wiederholen (par.5a); Arena t186 / t187 (par.6); Einschalten, Nutzer-Entscheid nach der Arena -->
+<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: Arena-Gewinn nach der Leseregel (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke; Paare 35 zu 5. Kosten rund +3 % Rechenzeit (par.6). Schalter Default aus. Die Einzelmessung par.5 hatte eine falsche Bezugsgroesse (par.5a) und wird wiederholt. -->
+<!-- OFFEN: Einschalten von round5_exact_leaf, Nutzer-Entscheid offen (Vorschlag ja, par.7); Messung mit echtem Endstand wiederholen (par.5a) -->
 
 # Vorregistrierung: Runde 5, Endstand statt Netzwert am Ende des Suchbaums
 
@@ -111,3 +111,37 @@ Artefakt `evaluations/artifacts/round5_leaf_exactness_true_score.json`. Die Lese
 - **Aus = Bestand:** 582 Tests und beide Anker gruen; 10 Netzpartien ohne das Feld Zug fuer Zug gleich zum Stand davor (Logzeilen `tiling_st` ausgenommen, sie tragen Zeitangaben).
 - **Kosten:** 10 Partien, g4-b20s1 gegen sich selbst @400, 10 Threads, Seed 20261525, Training auf der Karte daneben: ohne 522 CPU-s, mit Schalter auf beiden Seiten 538 CPU-s (+3 %), je ein Lauf.
   Die Partien sind nicht dieselben, der Unterschied ist als Groessenordnung zu lesen.
+
+## par.7 Ergebnis der Arenen (2026-12-30)
+
+Seite A rechnet am Ende des Draftings der Runde 5 den Endstand aus, Seite B ist die Champion-Spec. Je Netz 200 Paare (400 Partien), gleiche Gewichte auf beiden Seiten, @400.
+Artefakte `evaluations/artifacts/g4_r5exact_t18{6,7}_p2_*`, zusammen `g4_r5exact_t186_t187_pooled_rounds.json`.
+
+| Groesse | t186 (g4-b20s1) | t187 (g4-b20s2) | zusammen (80 Bloecke) |
+| --- | --- | --- | --- |
+| Margin je Partie, A minus B, Punkte | +0,10 (z 0,5) | +0,58 (z 2,9) | **+0,34 (SE 0,14, z 2,4)**, 95-%-Intervall +0,06 bis +0,62 |
+| Siege A zu B | 215 zu 185 | 215 zu 185 | 430 zu 370 |
+| Paare, die A bzw. B beide gewinnt | 18 zu 3 | 17 zu 2 | 35 zu 5 (360 geteilt), Vorzeichentest p = 1,4e-6 |
+
+- **Leseregel par.6: z >= 2, also Gewinn; Vorschlag zum Einschalten.** Entscheid beim Nutzer. Die Teilloesung (`tiling_leaf_round5`) brachte +0,52; der neue Schalter kommt darauf obendrauf.
+- **Siege** waren nicht die festgelegte Groesse, der Nachweis dort ist nachtraeglich gelesen. Das Muster passt zur Bauform (Herleitung): der neue Blattwert ist sigmoid(0,25 * Marge) und
+  unterscheidet knappe Partien scharf, einen hohen Vorsprung kaum.
+- **Runden 1 bis 4 sind auf beiden Seiten gleich** (alle Unterschiede 0), wie erwartet: der Schalter greift nur in Runde 5.
+
+Sechs Standard-Kennzahlen, Mittel je Brett, A / B, 800 Partien (z ueber 80 Bloecke, wo gerechnet):
+
+| Kennzahl | A / B |
+| --- | --- |
+| Reihen: im Drafting der Runde 5 vollgemacht | 2,92 / 2,88 (z 1,9) |
+| Lange Reihen je Partie, t186 / t187 | 3,04 / 3,06 und 3,06 / 3,07 |
+| Volle Spalten, t186 / t187 | 1,303 / 1,295 und 1,398 / 1,378 |
+| Spalten mit mindestens 4, t186 / t187 | 2,42 / 2,40 und 2,35 / 2,34 |
+| Strafleiste, Punkte je Partie | 7,87 / 7,58 (z 3,3): A nimmt mehr Strafe in Kauf |
+| Legepunkte der Runde 5 | 21,31 / 20,90 (z 4,0) |
+| Endwertung (Wertungsplatten) | +0,20 (z 2,8) |
+| Eigene Punkte | 73,16 / 72,82 |
+
+Punkte je Wertungsplatte (nur Bretter mit dem Kriterium): Diagonale 0,32 / 0,25 (278); Ecken 10,19 / 10,16 (346); farbenreiche Reihen 0,17 / 0,17 (306); waagrecht 0,75 / 0,72 (276);
+mehrfarbige Felder 7,00 / 6,81 (282); Spezialfelder -8,29 / -8,32 (314); senkrecht 10,85 / 10,70 (342); aeussere Felder 10,51 / 10,48 (256).
+
+Laufzeit: 5.377 s und 5.584 s (21.060 und 21.452 CPU-s), 14 Threads, GEBREMST durch das Training auf der Karte.
