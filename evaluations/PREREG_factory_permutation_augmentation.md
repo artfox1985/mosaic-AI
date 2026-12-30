@@ -77,6 +77,9 @@ Urspruenglich gegen g5-b01 geplant. Nutzer 2026-12-30: Training jetzt, auf dem v
   eigene Vergleichstrainings verlangt. `MOSAIC_POLICY_TARGET_SQUARED` 1 erlaubt darum das Lesen genau dieses alten Caches; bauen laesst sich damit nichts. Fenster- und Val-Schluessel
   nachgerechnet: `30287723084f` (6.067 Dateien) und `f47932955aea` (100), beide gleich den vorhandenen Dateien.
 - **Folge fuers Lesen:** das Ergebnis gilt fuer das quadrierte Ziel; dass es sich auf das ungeschaerfte uebertraegt, ist eine Annahme.
+- **Abbruch und Wiederanlauf (2026-12-30, 05:27):** Seed 1 hielt nach dem fertigen Rumpf im Schritt A1. Ursache war die eigene Sperre: sie griff schon beim Ausrechnen des Namens eines
+  Datei-Blocks, obwohl die Wertkopf-Stufe damit nur nachsieht, ob einer liegt. Die Sperre sitzt jetzt dort, wo gebaut oder gefuegt wird. Weiter mit `-SkipBody` ab dem vorhandenen Rumpf
+  (Epoche 4); Daten, Ziele und Rumpf sind unveraendert.
 - **Korpusdateien:** 3.827 der 6.167 Partiedateien aus dem Tagesstand `9a916abc` zurueckgeholt; Kette und Blockstufen verlangen sie, auch wenn der Cache liegt.
 - **Vergleich:** Arena gegen g4-b20 je Seed (`tools/chains/entity_g4_cell_arena.ps1 -Cell b24`), 200 Paare je Seed, Block 5, feste Laenge, @400, Form des Champions, Tags t184 / t185,
   Seeds 20261528 / 20261529. Es entscheidet die Margin je Partie, gepoolt ueber 80 Bloecke.

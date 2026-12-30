@@ -102,7 +102,9 @@ def merge(parts, target, window_key=None, mask_parts=None):
     # Bloecke tragen sie, neue nicht, beide unter demselben (unveraenderten)
     # Schluessel; ohne diesen Filter braeche der Feld-Waechter unten den Merge
     # gemischter Bestaende ab. Gelesen werden die Felder nirgends mehr.
+    from file_cache_key import refuse_squared_policy_build
     from neural_net import RETIRED_CACHE_FIELDS
+    refuse_squared_policy_build(f"Fuegen von {len(parts)} Teilen nach {target}")
     t_merge0 = time.time()
 
     def _live_keys(hf):

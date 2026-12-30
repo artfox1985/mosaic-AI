@@ -147,6 +147,18 @@ class SquaredPolicyCacheTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 file_cache_key.refuse_squared_policy_build("x")
 
+    def test_block_key_stays_readable_but_merging_is_refused(self):
+        """Die Wertkopf-Stufen fragen nur, ob ein Datei-Block liegt; das darf nicht abbrechen (g4-b24, 2026-12-30)."""
+        from unittest import mock
+        import file_cache_key
+        sys.path.insert(0, str(ROOT / "tools"))
+        import build_cache_parallel
+        with mock.patch.dict(os.environ, {"MOSAIC_POLICY_TARGET_SQUARED": "1"}):
+            file_cache_key.per_file_cache_key("a.pkl", file_size=1, value_target_variant="nortv", encoder="2d",
+                                              bootstrap_native=True)
+            with self.assertRaises(SystemExit):
+                build_cache_parallel.merge(["gibt_es_nicht.h5"], "ziel.h5")
+
 
 if __name__ == "__main__":
     unittest.main()

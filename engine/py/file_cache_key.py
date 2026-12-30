@@ -280,7 +280,9 @@ def squared_policy_cache_requested() -> bool:
     """`MOSAIC_POLICY_TARGET_SQUARED=1`: ein VORHANDENER Fenster-Cache aus der Zeit vor 2026-12-30, dessen Policy-Ziel noch
     quadriert ist, darf gelesen werden. Zweck: ein Arm, der sich von einem damals trainierten Netz nur in EINEM Punkt
     unterscheiden soll (`PREREG_factory_permutation_augmentation.md` par.5a). Gebaut werden kann damit nichts, denn der
-    Code erzeugt das quadrierte Ziel nicht mehr ([`refuse_squared_policy_build`])."""
+    Code erzeugt das quadrierte Ziel nicht mehr ([`refuse_squared_policy_build`]: Bauschleife in `corpus_dataset.py`, Fuegen
+    in `tools/build_cache_parallel.py`). Der Schluessel eines Datei-Blocks bleibt berechenbar; `checkpoint_val_eval.py::
+    file_row_ranges` fragt damit nur, ob ein Block liegt, und liest daraus kein Policy-Ziel."""
     import os
     return os.environ.get("MOSAIC_POLICY_TARGET_SQUARED") == "1"
 
@@ -370,7 +372,6 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     import corpus_dataset as _cd
     _cache_f32_active = _cd._cache_f32_active
 
-    refuse_squared_policy_build(f"Datei-Block {basename}")
     material = (
         "filecache_v1|" + basename
         + "|" + str(INPUT_SIZE) + "|" + str(NUM_ACTIONS) + "|" + str(VALUE_SCHEMA_VERSION)
