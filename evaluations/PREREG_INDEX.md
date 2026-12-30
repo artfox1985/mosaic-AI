@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 211 Dateien = 13 OFFEN + 175 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 211 Dateien = 12 OFFEN + 176 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (13)
+## OFFEN (12)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -97,10 +97,9 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_gpu_selfplay_collector.md` | Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Prototyp gebaut, zwei lange Laeufe: 1,27-fach (par.7) und 1,19-fach, wenn freie Kerne mitrechnen (par.8), also zwischen den Grenzen von par.5; das Mitrechnen bringt nichts. Rechnet gleich, Kennzahlen unauffaellig. |
 | `PREREG_native_kernel_wallclock.md` | Wie viel Wanduhr je Partie sparen zwei Umbauten am Rechenkern der eigenen Netz-Inferenz, die Paar-Kachel (gleiche Zahlen) und halb so grosse Gewichte (f16, gerundete Zahlen), in Self-Play und Arena? | Paar-Kachel BESTANDEN und in der Linie (par.9): alle Vergleichspartien gleich, Arena 1,20-mal so schnell (7,79 auf 6,47 s je Partie), Self-Play CPU-Zeit 1,25-fach unter Nebenlast. f16 nicht gebaut, wartet auf das Tempo-Tor (par.6). |
 | `PREREG_net_search_design_review.md` | Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. |
-| `PREREG_round5_leaf_exactness.md` | Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Arena-Gewinn nach der Leseregel (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke; Paare 35 zu 5. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). Schalter Default aus. |
 | `PREREG_shared_factory_weights.md` | Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). |
 
-## ENTSCHIEDEN (175)
+## ENTSCHIEDEN (176)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -227,6 +226,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_reachability_target.md` | Wird der Ownership-Kopf brauchbar, wenn sein Ziel von REALISIERUNG auf VOLLENDBARKEIT wechselt -- gelabelt mit dem vorhandenen Vorrats-Praedikat statt mit dem Endbrett der gespielten Partie? | NICHT-ERFOLG (par.16, 2026-08-20): der Zielwechsel traegt nicht (k1 +0,23, Block-t 1,11), kein Siegverlust; Engpass bleibt die Policy-Seite. WIEDERVORLAGE ausgelagert (par.17) in PREREG_v23_reachability_recheck.md -- dort am 2026-09-01 ENTSCHIEDEN: der v23-Kopf ist strenger als das Praedikat und hat recht, Stufe 1 nicht eroeffnet. |
 | `PREREG_reanalyze_label_depth.md` | Reagieren SPIELEN und LABELN unterschiedlich auf Suchtiefe -- und heilt tieferes Nachlabeln die Betrags-Daempfung? | NEIN (par.A5, 2026-09-03): Arm `v23-b07` (200 Policy-Dateien mit b01 @400 nachgelabelt, sonst b01-Rezept) gegen b01: Arena 75:85 (p = 0,55), argmax-Spalten 0,445 gegen 0,515, Arena-Spalten -0,08/-0,14, Orakel 4/4 knapp vorn, Value-Kopf unbewegt. Tiefes Nachlabeln traegt die Spaltenaermut der Tiefe ins Ziel (par.4a, mild); b01 bleibt Generator. Lehrer-Relabel b05: par.A3 Nullbefund. Teil B ohne Verbraucher. |
 | `PREREG_risk_sensitive_leaf_utility.md` | Bringt eine RISIKOSENSITIVE Blatt-Utility Spielstaerke -- also die Verteilung des Ausgangs statt nur ihres Mittels in die Suche zu ziehen? | Stufe A GEGENSTANDSLOS (par.6, 2026-09-03): der WDL-Kopf hat zwei Logits und das Spiel kein Remis, P(Niederlage) = 1 - P(Sieg); der registrierte Risiko-Term ist eine affine Umskalierung des Siegwerts, wirkungsgleich mit c_scale (gemessen wirkungslos). Eine Verteilungsform gibt es im Netz nicht. Stufe B (Verteilung, Training) bleibt als bedingter Folgearm hinter K1 (`saturating_score_utility` par.14.1), nicht eingetaktet. |
+| `PREREG_round5_leaf_exactness.md` | Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | ja, vom Nutzer eingeschaltet (par.8). Arena-Gewinn (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). |
 | `PREREG_round5_minfix_elo_reset.md` | Wird die Min-Knoten-Zugsortierung in round5.rs und round_transition_deep.rs hart gefixt, und wie wird die dadurch entwertete Elo-Leiter neu verankert (v21/v20/v19 + Anker)? | par.4 Fix gebaut (Suite 464/0), par.5 Leiter neu verankert (2026-08-21): v21 1215 [1170, 1259], v20 1186, v19 1136, Anker 1000; Reihung v19 < v20 < v21 haelt. Fix-Grundlage: PREREG_implementation_review_unprimed par.7 Befund 1. |
 | `PREREG_round_estimate_leaf_term.md` | Traegt ein additiver Rundenschaetzer-Term am Netz-Blattwert Spielstaerke und Spalten? | NEIN, er SCHADET in beiden vorregistrierten Dosen (par.7c/7d, 2026-09-15): 20:60 bei C_est 1,0 und 45:85 bei 0,5, McNemar p 0,0002 und 0,0005, -14,3 bzw. -8,3 Punkte und rund -0,9 volle Spalten. MECHANISMUS sichtbar: die Strafleiste sinkt (-1,57) und volle Zeilen steigen, waehrend Spalten und Spezialfelder einbrechen -- der Term macht die Suche rundenscore-gierig. Der Spaltenschaden saettigt frueh (bei halber Dosis 88 Prozent davon). Kostentor bestanden (par.7b, +4,3 Prozent). Vorschlag Rundenprofil wie K3: RUHT (Nutzer 2026-09-15, par.7e); der Geometrie-Weg (round_transition_search_sampling Variante B) ist der Kandidat. |
 | `PREREG_round_transition_search_sampling.md` | Soll die Suche das Tiling sehen -- im Blatt (Variante B) oder als Encoder-Eingabe (Variante C)? | Blatt (Variante B) NEGATIV (17.9), Variante A draussen (16.10), Encoder (Variante C) TRAEGT (18.12: b07 gegen b03 432:368, Block-z +2,40) -> INPUT_SIZE 884 im v30-Rezept, v30 startet kalt (18.11). Stichentscheid-Zweig bleibt an (16.12), Sonde 16.9c ist Diagnostik. Abnahme des Kaltstarts: PREREG_v30_window. |

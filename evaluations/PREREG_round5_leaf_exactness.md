@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: Arena-Gewinn nach der Leseregel (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke; Paare 35 zu 5. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). Schalter Default aus. -->
-<!-- OFFEN: Einschalten von round5_exact_leaf, Nutzer-Entscheid offen (Vorschlag ja, par.7) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: ja, vom Nutzer eingeschaltet (par.8). Arena-Gewinn (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Runde 5, Endstand statt Netzwert am Ende des Suchbaums
 
@@ -164,3 +164,16 @@ Punkte je Wertungsplatte (nur Bretter mit dem Kriterium): Diagonale 0,32 / 0,25 
 mehrfarbige Felder 7,00 / 6,81 (282); Spezialfelder -8,29 / -8,32 (314); senkrecht 10,85 / 10,70 (342); aeussere Felder 10,51 / 10,48 (256).
 
 Laufzeit: 5.377 s und 5.584 s (21.060 und 21.452 CPU-s), 14 Threads, GEBREMST durch das Training auf der Karte.
+
+## par.8 Nutzer-Entscheid: eingeschaltet (2026-12-30)
+
+*"schalte den runde 5 endstand ein"*. `round5_exact_leaf` 1 steht in der GUI-Spec des Champions `models/g4-b20s2_leafeu.spec.json`; die Stufen mit wenig Suche bekommen ihn nicht
+(`difficulty_levels.py`, `FULL_LEVEL_FIELDS`), weil ihre Einstufung ohne ihn gemessen ist. Unveraendert bleiben die Erzeugungs-Specs (sie tragen auch `tiling_leaf_round5` nicht), die Arena-Form
+`S_envelope00.spec.json` und das eingefrorene Artefakt des Champions.
+
+**Engine der GUI:** `models/play_engines.json` nennt fuer den Champion jetzt das Wheel 2.0.1 (`84335df38c059c19`), denn 2.0.0 kennt das Feld nicht. Geprueft: 10 Partien g4-b20s2 gegen sich selbst @400 ohne das
+Feld, Seed 20261535, in 2.0.0 und 2.0.1 Zug fuer Zug gleich. Einziger Unterschied in der GUI: 2.0.1 liest dort auch `round5_tiling_enumeration`. Die Stufen Mittel und Experte bekommen auch dieses Feld nicht
+und spielen damit wie gemessen; die Stufe Meister bekommt beide. Das Release-Paket ist damit noch nicht gebaut.
+
+Die Champion-Spec vor dem Einschalten liegt als `models/g4-b20_r5exact0.spec.json`; die Zellen `chip` und `r5exact` und die Sonde `chip_chance_bias_probe.py` zeigen darauf, damit sie wiederholbar bleiben.
+Aeltere Texte, die als Seite B die Champion-Spec nennen, meinen diesen Stand.

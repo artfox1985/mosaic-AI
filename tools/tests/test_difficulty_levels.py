@@ -69,7 +69,7 @@ class TableTest(unittest.TestCase):
         node = dl.get_level(6).ladder[0].removesuffix("-env00")
         measured = json.loads((MODELS / "frozen_champions" / node / "spec.json").read_text(encoding="utf-8"))
         differing = {k for k in played.keys() | measured.keys() if played.get(k) != measured.get(k)}
-        self.assertEqual(differing, {*dl.TILING_LEAF_FIELDS, "round5_tiling_enumeration"})
+        self.assertEqual(differing, set(dl.FULL_LEVEL_FIELDS))
 
     def test_rating_is_estimated_without_direct_edge(self):
         opponent = object.__new__(dl.LevelOpponent)

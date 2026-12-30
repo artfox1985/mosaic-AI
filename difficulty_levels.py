@@ -63,8 +63,8 @@ DEFAULT_LEVEL = 3
 # Engine-Defaults der Felder, die eine Champion-Spec in die Umgebung setzt und eine andere Spec nicht nennt
 # (`net_mcts/leaf_value.rs` FLOOR_SHAPING_WEIGHT, `net_mcts/knobs.rs` SINGLE_PASS_OTHER_VAL_DEFAULT).
 ENGINE_DEFAULTS = {"floor_shaping_w": 0.3, "single_pass_other_val": 0}
-# Tiling-Aufzaehlung im Suchblatt: nur die GUI-Spec des Champions traegt sie, die Kante der Stufe mit wenig Suche lief ohne.
-TILING_LEAF_FIELDS = ("tiling_leaf_enumeration", "tiling_leaf_round5")
+# Felder der GUI-Spec des Champions, die nur die volle Stufe bekommt: die Stufen ohne und mit wenig Suche sind ohne sie gemessen.
+FULL_LEVEL_FIELDS = ("tiling_leaf_enumeration", "tiling_leaf_round5", "round5_exact_leaf", "round5_tiling_enumeration")
 
 
 def get_level(level_id) -> DifficultyLevel:
@@ -115,7 +115,7 @@ def isolate_from_environment(spec: dict, champion_spec: dict) -> dict:
 
 def scale_search(spec: dict, sims: int) -> dict:
     """Alle Suchbudgets im Verhaeltnis `sims`/400, abgerundet (par.19, par.23)."""
-    out = {k: v for k, v in spec.items() if k not in TILING_LEAF_FIELDS}
+    out = dict(spec)
     if "node_kind_net_sims" in out:
         out["node_kind_net_sims"] = {k: max(1, v * sims // FULL_SIMS) for k, v in out["node_kind_net_sims"].items()}
     if out.get("r5_net_sims"):
@@ -133,6 +133,8 @@ def level_spec(level: DifficultyLevel, models_dir: Path, champion: str) -> dict:
 
     champion_spec = read(champion)
     spec = isolate_from_environment(read(model_name(level, champion)), champion_spec)
+    if level.sims != FULL_SIMS:
+        spec = {k: v for k, v in spec.items() if k not in FULL_LEVEL_FIELDS}
     if level.sims == 0:
         spec["prior_only_rounds"] = [1, 2, 3, 4, 5]
     elif level.sims != FULL_SIMS:

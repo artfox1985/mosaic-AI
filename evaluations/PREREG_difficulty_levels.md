@@ -1492,3 +1492,9 @@ denk mir der nutzen geht im intervall unter"*. Das trifft zu.
 
 **Folge:** die 2211 bleiben, die Partien bleiben gewertet, keine neue Arena. `test_difficulty_levels.py` haelt fest, dass sich GUI-Spec und gemessene Spec nur
 in diesen drei Feldern unterscheiden; jede weitere Abweichung faellt dort auf.
+
+## par.28 Meister rechnet das Ende der Runde 5 aus, Champion auf Wheel 2.0.1 (Nutzer 2026-12-30)
+
+*"schalte den runde 5 endstand ein"* (`PREREG_round5_leaf_exactness.md` par.8). Die Stufe Meister spielt mit `round5_exact_leaf` 1 und liest jetzt auch `round5_tiling_enumeration`; beides aendert nur Runde 5.
+Gemessen ist der neue Schalter mit +0,34 Punkten je Partie; die 2211 bleiben deshalb stehen (HERLEITUNG wie in par.27, nicht neu gemessen). Mittel und Experte bekommen keins der vier Felder aus
+`FULL_LEVEL_FIELDS`. Damit weicht die GUI-Spec in vier statt drei Feldern von der gemessenen ab; der Satz "liest es nicht" in par.27 galt fuer 2.0.0. Tessa bleibt auf 2.0.0.

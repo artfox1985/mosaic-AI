@@ -26,7 +26,7 @@ for _path in (ROOT, ROOT / "tools", ROOT / "tools" / "probes"):
 import chip_world_flip_probe as flip  # noqa: E402
 import floor_choice_twin_probe as twin  # noqa: E402
 
-SPECS = {"off": "models/g4-b20s2_leafeu.spec.json", "on": "models/g4-b20_chip1.spec.json"}
+SPECS = {"off": "models/g4-b20_r5exact0.spec.json", "on": "models/g4-b20_chip1.spec.json"}
 
 
 def reveals(state: dict, action: dict) -> bool:

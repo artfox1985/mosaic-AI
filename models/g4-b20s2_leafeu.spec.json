@@ -36,5 +36,6 @@
   "two_pass_symmetric": 1,
   "tiling_leaf_enumeration": 1,
   "tiling_leaf_round5": 1,
+  "round5_exact_leaf": 1,
   "round5_tiling_enumeration": 1
 }

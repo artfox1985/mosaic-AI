@@ -26,7 +26,7 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
 - Search: optional early end of a search whose best move is clearly ahead (`early_stop`, off by default), plus a mode that
   only records when it would have stopped.
 - Search: optional exact final score instead of the network value where the drafting of round 5 ends (`round5_exact_leaf`,
-  off by default).
+  off by default; the Master level uses it, the other levels play as measured).
 - Self-play: third value of `--tau-tiebreak-q` plays the original Gumbel rule (root noise + log prior + search value among
   the finalists); off by default, used by the g5 generation recipe.
 - Training: `--permute-factories` renumbers the four small factories at random per row; off by default.

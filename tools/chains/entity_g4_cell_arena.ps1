@@ -86,10 +86,10 @@ $cells = @{
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
     chip = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t182"; 2 = "t183" }; Seeds = @{ 1 = 20261526; 2 = 20261527 }
            NameA = "g4-b20s{0}-chip1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_chip1.spec.json"
-           SpecB = "models/g4-b20s2_leafeu.spec.json" }
+           SpecB = "models/g4-b20_r5exact0.spec.json" }
     r5exact = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t186"; 2 = "t187" }; Seeds = @{ 1 = 20261530; 2 = 20261531 }
            NameA = "g4-b20s{0}-r5exact1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_r5exact1.spec.json"
-           SpecB = "models/g4-b20s2_leafeu.spec.json" }
+           SpecB = "models/g4-b20_r5exact0.spec.json" }
 }
 $c = $cells[$Cell]
 $tag = $c.Tags[$Seed]
