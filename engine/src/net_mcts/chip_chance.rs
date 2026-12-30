@@ -37,10 +37,21 @@ pub(super) fn hidden_chip_kinds(state: &GameState, skip: &[usize]) -> Vec<(Vec<T
     kinds
 }
 
+/// Kann `act` eine Fabrik mit verdecktem Plaettchen leeren? Ein Steinzug nimmt nur EINE Farbe, also muss alles, was dort
+/// noch liegt, diese Farbe haben; andere Zuege nehmen keine Steine aus Fabriken. Notwendige Bedingung ohne Zustandskopie,
+/// sie spart die Probe in [`chip_reveal_factories`] an fast jeder Kante.
+pub(super) fn may_empty_hidden_factory(state: &GameState, act: &Action) -> bool {
+    let Action::Stone(m) = act else { return false };
+    hidden_factories(state).any(|i| {
+        let f = &state.factories[i];
+        f.sun_tiles.iter().chain(f.moon_stacks.iter().flatten()).all(|t| *t == m.take.color)
+    })
+}
+
 /// Fabriken, deren Plaettchen `act` aufdeckt; leer, wenn die Kante kein Zufallsknoten ist (Feld aus, nichts aufgedeckt,
 /// oder alle verdeckten Plaettchen farbgleich und der Ausgang damit sicher).
 pub(super) fn chip_reveal_factories(state: &GameState, act: &Action, search_config: &SearchConfig) -> Vec<usize> {
-    if !search_config.chip_chance || hidden_factories(state).next().is_none() || hidden_chip_kinds(state, &[]).len() < 2 {
+    if !search_config.chip_chance || !may_empty_hidden_factory(state, act) || hidden_chip_kinds(state, &[]).len() < 2 {
         return Vec::new();
     }
     let mut g = Game { state: state.clone() };
@@ -114,26 +125,36 @@ pub(super) fn chip_chance_step<R: Rng + ?Sized>(
 ) -> Option<(usize, bool)> {
     let DiceNodeKind::ChipRevealChance(revealed) = nodes[cid].dice.clone() else { return None };
     let act = nodes[cid].action.clone()?;
-    crate::profiling::note_gamestate_clone();
-    let mut g = Game { state: nodes[cid].state.clone() };
     let find = |nodes: &[Node], key: &RevealedColors| {
         nodes[cid].children.iter().copied().find(|&o| matches!(&nodes[o].dice, DiceNodeKind::ChipRevealOutcome(k) if k == key))
     };
+    // Kopie erst, wenn sie gebraucht wird: fuehrt die Ziehung EINES Plaettchens auf einen vorhandenen Ausgang, entfaellt sie.
+    let mut drawn: Option<Game> = None;
     let mut key: RevealedColors = Vec::with_capacity(revealed.len());
     for (k, &f) in revealed.iter().enumerate() {
-        let kinds = hidden_chip_kinds(&g.state, &revealed[..k]);
+        let kinds = hidden_chip_kinds(drawn.as_ref().map_or(&nodes[cid].state, |g| &g.state), &revealed[..k]);
         // Mehrere Plaettchen auf einmal: unabhaengige Ziehung je Besuch, die Besuche je Ausgang zaehlen Kombinationen.
         let visits: Vec<u32> = kinds
             .iter()
             .map(|(c, _)| if revealed.len() == 1 { find(nodes, &vec![c.clone()]).map_or(0, |o| nodes[o].visits) } else { 0 })
             .collect();
         let colors = kinds[draw_kind(&kinds, &visits, rng)].0.clone();
+        key.push(colors.clone());
+        if revealed.len() == 1 {
+            if let Some(oid) = find(nodes, &key) {
+                return Some((oid, false));
+            }
+        }
+        let g = drawn.get_or_insert_with(|| {
+            crate::profiling::note_gamestate_clone();
+            Game { state: nodes[cid].state.clone() }
+        });
         put_kind(&mut g.state, f, &colors, &revealed[..k]);
-        key.push(colors);
     }
     if let Some(oid) = find(nodes, &key) {
         return Some((oid, false));
     }
+    let mut g = drawn?;
     if !apply_tree_action(&mut g, &act, search_config) {
         return None;
     }

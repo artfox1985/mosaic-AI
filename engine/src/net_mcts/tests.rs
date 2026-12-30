@@ -359,6 +359,7 @@ fn gumbel_test_node(prior: f32, visits: u32, value: f64, current_player: usize) 
         margin_m2_sum: 0.0,
         margin_n: 0,
         halving_min_visits: 0,
+        halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
     }
@@ -1253,7 +1254,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
 
     // Ungueltige Werte: harter Fehler, die Meldung nennt das Feld.
     const BAD_FLAG: [(&str, &str); 3] = [("zwei", "2"), ("halb", "0.5"), ("text", r#""x""#)];
-    bad_value_rows(&mut rows, "tau_tiebreak_q", &[("one", "1"), ("three", "3"), ("frac", "1.5"), ("text", r#""x""#)]);
+    bad_value_rows(&mut rows, "tau_tiebreak_q", &[("one", "1"), ("four", "4"), ("frac", "1.5"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "net_tiling_tiebreak", &[("zwei", "2"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "floor_shaping_w", &[("neg", "-0.1"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "tiling_value_select", &BAD_FLAG);
@@ -1384,7 +1385,8 @@ fn tau_tiebreak_q_env_text_is_sanitized() {
     assert_eq!(sanitize_tau_tiebreak_q(" 0 "), Some(0));
     assert_eq!(sanitize_tau_tiebreak_q("1"), None, "Modus 1 ist entfernt");
     assert_eq!(sanitize_tau_tiebreak_q("2"), Some(2));
-    assert_eq!(sanitize_tau_tiebreak_q("3"), None);
+    assert_eq!(sanitize_tau_tiebreak_q("3"), Some(3));
+    assert_eq!(sanitize_tau_tiebreak_q("4"), None);
     assert_eq!(sanitize_tau_tiebreak_q("-1"), None);
     assert_eq!(sanitize_tau_tiebreak_q("1.0"), None);
     assert_eq!(sanitize_tau_tiebreak_q("ja"), None);

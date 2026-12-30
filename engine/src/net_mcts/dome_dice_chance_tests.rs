@@ -383,6 +383,7 @@ pub(super) fn gumbel_like_node(state: GameState, player: usize) -> Node {
         margin_m2_sum: 0.0,
         margin_n: 0,
         halving_min_visits: 0,
+        halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
     }

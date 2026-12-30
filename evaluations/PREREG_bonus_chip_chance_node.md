@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet, Default aus = gleiche Partien (par.4a); Kosten und Arena offen; Massstab ist Korrektheit, nicht Spielstaerke (par.1). -->
-<!-- OFFEN: Kosten je Zug; Arena gegen Rueckschritt auf der zweiten Maschine (par.4b); Einschalten, Nutzer-Entscheid nach der Arena -->
+<!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet, Default aus = gleiche Partien (par.4a); kein messbarer Mehraufwand (par.4c); Arena offen; Massstab ist Korrektheit, nicht Spielstaerke (par.1). -->
+<!-- OFFEN: Arena gegen Rueckschritt auf der zweiten Maschine (par.4b); Einschalten, Nutzer-Entscheid nach der Arena -->
 
 # Vorregistrierung: Zufallsknoten beim Aufdecken eines Bonusplaettchens
 
@@ -58,3 +58,21 @@ kommt je neuer Kante eine Zustandskopie fuer die Frage, ob der Zug aufdeckt.
   Ein Verlust unter rund 1,3 Punkten je Partie waere so nicht zu sehen; das wird mitberichtet.
 - **Vorgezogen (Nutzer 2026-12-30: *"gib mir was für die zweitmaschine"*)** vor Kosten und Vorpruefung; die Reihenfolge oben aendert am Urteil nichts.
 - Berichtet werden auch die sechs Standard-Kennzahlen je Seite.
+
+### par.4c Kosten (2026-12-30)
+
+- **Aufbau:** dieselben 10 Partien (5 Paare, g4-b20s1 gegen sich selbst, @400, Seed 20261525, 10 Threads, HAUPTMASCHINE, daneben nur das Training auf der Karte), dreimal nacheinander.
+  Seite A mit Zufallsknoten in neuer und alter Fassung, dann beide Seiten ohne.
+
+| Lauf | Wanduhr | CPU-Sekunden |
+| --- | --- | --- |
+| Zufallsknoten, neue Fassung | 127,6 s | 489,5 |
+| Zufallsknoten, alte Fassung | 127,4 s | 498,0 |
+| ohne Zufallsknoten | 136,3 s | 517,4 |
+
+- **Kein messbarer Mehraufwand.** Mit und ohne Knoten entstehen andere Partien, 10 Partien trennen darum nur grosse Unterschiede; ein Mehraufwand von einigen Prozent waere hier nicht zu sehen.
+- Die 717,9 s des ersten Referenzlaufs kamen von der Nebenlast, nicht vom Knoten.
+- **Neue Fassung** (kopierfreie Vorfrage, Kopie des Zustands erst bei Bedarf): dieselben 10 Partien Zug fuer Zug, rund 2 Prozent weniger CPU-Zeit, also im Rauschen. Sie bleibt, weil sie
+  weniger tut und denselben Baum liefert.
+- Tests 581 gruen; Anker am selben Wheel (SHA-256 `99cbad70d40f7052`): Drift gegen `hv1_engine2` GRUEN (1.755 Schritte, ohne das ausgebaute Feld `moon_order_target`), Konservierung
+  `hv1_anchor_seg2` GRUEN (1.763 Schritte).

@@ -112,3 +112,36 @@ fn draws_follow_the_hidden_shares() {
     let first = (0..4000).filter(|_| draw_kind(&kinds, &[0, 0], &mut rng) == 0).count();
     assert!((2850..3150).contains(&first), "{first} von 4000 statt rund 3000");
 }
+
+/// Die schnelle Vorfrage darf keine aufdeckende Kante uebersehen: Vergleich mit dem Ausprobieren jedes Zugs, entlang
+/// zufaelliger Partien und mit offener Mondreihenfolge als eigenem Zug.
+#[test]
+fn quick_check_never_misses_a_reveal() {
+    let (mut reveals, mut moon_choices) = (0, 0);
+    for seed in 0..40u64 {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let mut g = Game { state: crate::state::setup_new_game(["a".into(), "b".into()], 0, &mut rng) };
+        g.state.players.iter_mut().for_each(|p| p.start_tile_pending = false);
+        g.state.extended_action_nodes = [seed % 2 == 0; 2];
+        for _ in 0..60 {
+            let acts = drafting_actions(&g.state);
+            if g.state.phase != Phase::Drafting || acts.is_empty() {
+                break;
+            }
+            for a in &acts {
+                let mut after = Game { state: g.state.clone() };
+                if !apply_tree_action(&mut after, a, &cfg(true)) {
+                    continue;
+                }
+                moon_choices += usize::from(matches!(a, Action::ChooseMoonTop(_)));
+                let hidden = |s: &GameState| s.factories.iter().filter(|f| f.bonus_chip.is_some() && !f.bonus_chip_revealed).count();
+                if after.state.phase == Phase::Drafting && hidden(&after.state) < hidden(&g.state) {
+                    reveals += 1;
+                    assert!(may_empty_hidden_factory(&g.state, a), "seed {seed}: {a:?} deckt auf, Vorfrage sagt nein");
+                }
+            }
+            let _ = g.apply_drafting(&acts[rng.random_range(0..acts.len())]);
+        }
+    }
+    assert!(reveals > 50 && moon_choices > 0, "zu wenig geprueft: {reveals} Aufdeckungen, {moon_choices} Mondwahlen");
+}

@@ -30,10 +30,10 @@ Zehn Partien, dieselben wie auf der Hauptmaschine. `--threads` nach `docs/additi
 ```
 $env:MOSAIC_ENTITY_NATIVE = "1"; $env:PYTHONPATH = (Resolve-Path data/remote_chip_chance/site).Path
 python -X utf8 -u tools/paired_gating.py --model-a models/alphazero_g4-b20s1_leafeu.onnx --model-b models/alphazero_g4-b20s1_leafeu.onnx --name-a g4-b20s1-chip1 --name-b g4-b20s1-env00 --spec-a models/g4-b20_chip1.spec.json --spec-b models/g4-b20s2_leafeu.spec.json --max-pairs 5 --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed 20261525 --threads 14 --board-calls sequential --log-games --no-promote-winner --out data/remote_chip_chance/chip_arena_check.json
-python -X utf8 -c "import json; a,b=[json.load(open('data/remote_chip_chance/chip_arena_'+n+'.json',encoding='utf-8')) for n in ('reference','check')]; print('GRUEN' if a['games']==b['games'] and a['per_pair_scores']==b['per_pair_scores'] else 'ROT', len(a['games']), len(b['games']))"
+python -X utf8 -c "import json; a,b=[json.load(open('data/remote_chip_chance/chip_arena_'+n+'.json',encoding='utf-8')) for n in ('reference','check')]; f=lambda d: [dict(g, log=[z for z in g['log'] if 'tiling_st' not in z]) for g in d['games']]; print('GRUEN' if f(a)==f(b) and a['per_pair_scores']==b['per_pair_scores'] else 'ROT', len(a['games']), len(b['games']))"
 ```
 
-Soll: `GRUEN 10 10`. **ROT: nicht starten, melden.**
+Die Zeilen `tiling_st` im Protokoll tragen Zeitangaben und zaehlen darum nicht mit. Soll: `GRUEN 10 10`. **ROT: nicht starten, melden.**
 
 ## 4. Start
 

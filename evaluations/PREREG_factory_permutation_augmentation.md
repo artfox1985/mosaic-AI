@@ -38,6 +38,9 @@ Pflichttests:
 2. Policy-Summe je Zeile bleibt gleich; Vertauschen und Zurueckvertauschen ergibt das Original.
 3. Ohne die Option sind die Gewichte nach einer Epoche mit festem Seed bitgleich (SHA-256).
 
+Alle drei gruen (2026-12-30): Nr. 1 und 2 in `tools/tests/test_factory_permutation.py`; Nr. 3 als Mini-Training (9 Dateien, eine Epoche, Seed 7, 69 Tensoren) auf dem Stand davor
+(`0c873da7`) und danach (`917655e3`), beide `9c3e8723...`; mit Option `b378dcf2...`.
+
 ## par.4 Vorpruefung: reagiert das Netz heute auf die Nummer?
 
 Werkzeug: `tools/probes/factory_permutation_probe.py`, Test `tools/tests/test_factory_permutation_probe.py`.

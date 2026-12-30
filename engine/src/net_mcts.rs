@@ -1053,6 +1053,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         .filter_map(|&ci| candidate_node[ci].map(|cid| nodes[cid].visits))
         .min()
         .unwrap_or(0);
+    nodes[0].halving_best = current.first().and_then(|&ci| candidate_node[ci]);
     // Tree Reuse: die Ueberlebenden als Knoten-IDs fuer die finale Zugwahl.
     // Mit uebernommenen Besuchen gilt "Ueberlebende = Kinder mit maximalen
     // Besuchen" nicht mehr (`gumbel_final_root_action` setzt das voraus).

@@ -23,6 +23,9 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
 - Search: optional chance node for revealed bonus chips (`chip_chance`, off by default; games are unchanged without it).
 - Search: optional early end of a search whose best move is clearly ahead (`early_stop`, off by default), plus a mode that
   only records when it would have stopped.
+- Self-play: third value of `--tau-tiebreak-q` plays the original Gumbel rule (root noise + log prior + search value among
+  the finalists); off by default.
+- Training: `--permute-factories` renumbers the four small factories at random per row; off by default.
 - Training: the policy target is now the search distribution itself; it was squared before. Window and file caches are
   rebuilt, and policy losses are not comparable with earlier runs.
 - Self-play no longer computes the moon order target, and training caches no longer store it: no network has learned it
