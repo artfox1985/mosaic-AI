@@ -347,6 +347,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members: None,
+        chip_luck: None,
     }];
     let mut candidate_node: Vec<Option<usize>> = vec![None; candidates.len()];
 

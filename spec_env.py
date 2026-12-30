@@ -140,6 +140,7 @@ UNMAPPED_ON_PURPOSE = {
     # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
     "tiling_value_select": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
     "stack_chance": "Seiten-Feld ohne Env-Knopf (K6, PREREG_entity_search_generations.md par.4); wirkt nur ueber den Rust-Spec-Leser",
+    "chip_luck_correction": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_luck_correction.md); wirkt nur ueber den Rust-Spec-Leser",
     "chip_chance_sims_factor": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_chance_node.md par.5); wirkt nur ueber den Rust-Spec-Leser",
     "chip_chance": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_chance_node.md); wirkt nur ueber den Rust-Spec-Leser",
     "early_stop": "Seiten-Feld ohne Env-Knopf (PREREG_adaptive_sims.md par.7); wirkt nur ueber den Rust-Spec-Leser",

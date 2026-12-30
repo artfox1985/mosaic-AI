@@ -77,18 +77,19 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 211 Dateien = 13 OFFEN + 175 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 212 Dateien = 14 OFFEN + 175 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (13)
+## OFFEN (14)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_adaptive_sims.md` | Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | registriert 2026-12-01; das fruehe Suchende bei klaren Zuegen ist gebaut (Default aus) und nicht gemessen (par.7a); den Aufschlag der vierfachen Suche nach dem Vorsprung zu sparen, faellt durch (par.7c); die Umverteilung ist nicht gebaut; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). |
 | `PREREG_bonus_chip_chance_node.md` | Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | gebaut und getestet (par.4a), aber die Arena zeigt einen klaren Rueckschritt: Margin -6,87 je Partie, z -12,0, 800 Partien (par.4d). Der Knoten bleibt aus. Ursache offen: die Gegenprobe erklaert den Verlust weder mit zu wenig Suche noch mit einem Fehler am Suchwert (par.4e). |
 | `PREREG_bonus_chip_chance_node_precheck.md` | Aendert die gezogene Welt der verdeckten Bonusplaettchen den Zug des Champions oft und teuer genug, dass ein Zufallsknoten beim Aufdecken Spielstaerke verspricht? | noch keine Messung; Sonde gebaut (par.3), Leseregel par.5. |
+| `PREREG_bonus_chip_luck_correction.md` | Laesst sich das Raten beim Aufdecken eines Bonusplaettchens herausrechnen, ohne die Suche auf viele Ausgaenge zu verteilen? | gebaut und getestet als abschaltbare Option (par.2, par.3), noch keine Arena. Das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b). Uebernommen wird sie, wenn die Arena keinen Rueckschritt zeigt; ein Gewinn ist keine Bedingung (par.1, par.4). |
 | `PREREG_bootstrap_value_removal.md` | Kann der Rundenend-Bootstrap `bootstrap_value` aus der Self-Play-Erzeugung entfallen, ohne dass das trainierte Netz schwaecher wird? | nichts trainiert. Er wirkt beim Margin-Kopf nur noch ueber die Ziele von `points` und `opp_points`, bestimmt sie dort aber in Runde 1 bis 4 fast allein (Korrelation 0,96 bis 0,99, par.3). Ersparnis 8,1 Prozent je gewoehnlicher Partie, rund 5,6 Prozent der g5-Rechenzeit (HERLEITUNG, par.4). Vergleich und Regel par.5 bis par.7; das Aufloesungsvermoegen ist schwach (par.8). |
 | `PREREG_corpus_diversity_watch.md` | Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | W1-W3 gebaut, Basislinie g2-g4 gerechnet (par.9): g4 gegen g3 keine Warnung, kein Zeichen in beiden Seeds; die Policy-Ziele in Runde 1 sind unter S deutlich schaerfer (0,53 gegen 0,64-0,71 nats), das ist allein kein Symptom. W4 nicht gerechnet. |
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25; die Partie fuehrt immer die lebende Engine, par.26). Alle Stufen spielen genau die gemessene Form; geplant ist eine siebte, die dem aktuellen Champion folgt (par.29). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. |

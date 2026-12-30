@@ -127,6 +127,8 @@ pub(super) struct Node {
     /// bzw. `children` unter ihrem Stellvertreter (der Plattenaktion mit dem
     /// hoechsten Prior). `None` im Bestand.
     pub(super) dice_members: Option<Vec<(Action, f32)>>,
+    /// Glueckskorrektur an einem aufdeckenden Zug (`chip_luck.rs`); `None` im Bestand.
+    pub(super) chip_luck: Option<ChipLuck>,
 }
 
 /// Klasse W, par.3b: Name der Baum-Regel fuer die W-Platten, im Lauf-Manifest
@@ -835,5 +837,6 @@ pub(super) fn node_from_net_outputs(
         halving_best: None,
         dice: DiceNodeKind::Decision,
         dice_members,
+        chip_luck: None,
     }
 }

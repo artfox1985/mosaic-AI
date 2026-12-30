@@ -3,7 +3,7 @@ use crate::tile::TileColor;
 use rand::rngs::StdRng;
 use rand::SeedableRng;
 
-fn champion() -> Net {
+pub(super) fn champion() -> Net {
     let path = crate::net::test_champion_model_path();
     Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e})"))
 }
@@ -17,7 +17,7 @@ fn tree(net: &Net, st: &GameState, seed: u64, on: bool) -> Vec<Node> {
 }
 
 /// Drafting-Stellungen, in denen mindestens ein Zug ein Plaettchen aufdeckt (zufaellig gespielt, ohne Netz).
-fn reveal_states(n: usize) -> Vec<(u64, GameState)> {
+pub(super) fn reveal_states(n: usize) -> Vec<(u64, GameState)> {
     let mut out = Vec::new();
     for seed in 0..200u64 {
         let mut rng = StdRng::seed_from_u64(seed);

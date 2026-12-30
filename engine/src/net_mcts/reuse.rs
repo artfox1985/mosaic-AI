@@ -284,6 +284,7 @@ fn extract_subtree(nodes: Vec<Node>, new_root: usize) -> Vec<Node> {
         out.push(n);
     }
     out[0].action = None;
+    settle_chip_luck(&mut out[0]);
     out
 }
 

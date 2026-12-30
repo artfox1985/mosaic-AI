@@ -48,6 +48,7 @@ use crate::tile::TileColor;
 mod chance;
 mod chip_chance;
 mod chip_chance_sims;
+mod chip_luck;
 mod depth_report;
 mod determinize;
 mod early_stop;
@@ -80,6 +81,7 @@ mod tiling_leaf;
 pub use chance::*;
 use chip_chance::*;
 pub(crate) use chip_chance_sims::*;
+use chip_luck::*;
 pub use determinize::*;
 pub use gumbel::*;
 pub use knobs::*;
@@ -332,10 +334,11 @@ fn descend_and_backprop<R: Rng + ?Sized>(
             let mut child_state = g.state;
             child_state.log.clear();
             let ply = child_ply(nodes, nid, mover);
-            let child = make_node_at(
+            let mut child = make_node_at(
                 net_policy, net_value, child_state, Some(nid), Some(act), prior, mover,
                 search_config, ply,
             );
+            attach_chip_luck(net_policy, net_value, &nodes[nid].state, &mut child, search_config, ply);
             let cid = nodes.len();
             nodes.push(child);
             nodes[nid].children.push(cid);
@@ -664,10 +667,11 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                     if apply_tree_action(&mut g, &act, search_config) {
                         let mut child_state = g.state;
                         child_state.log.clear();
-                        let child = make_node(
+                        let mut child = make_node(
                             net_policy, net_value, child_state, Some(0), Some(act), prior, mover,
                             search_config,
                         );
+                        attach_chip_luck(net_policy, net_value, &nodes[0].state, &mut child, search_config, 1);
                         let cid = nodes.len();
                         nodes.push(child);
                         nodes[0].children.push(cid);
@@ -1537,3 +1541,5 @@ mod dome_dice_chance_tests;
 mod stack_chance_tests;
 #[cfg(test)]
 mod chip_chance_tests;
+#[cfg(test)]
+mod chip_luck_tests;
