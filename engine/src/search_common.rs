@@ -1,6 +1,6 @@
 //! Gemeinsame, algorithmus-unabhängige Baum-Hilfsfunktionen für die
 //! Heuristik-MCTS (`mcts.rs`, UCB1 + progressive Widening) und die
-//! Netz-PUCT-Suche (`net_mcts.rs`, PUCT + Policy-Masse-Cutoff).
+//! Netz-Suche (`net_mcts.rs`, Gumbel).
 //!
 //! `subtree_depth` wird von beiden genutzt. `force_reply_target`/
 //! `nachlauf_targets` (Force-Reply-Garantie an Tiefe 0/1 + Nachlauf-

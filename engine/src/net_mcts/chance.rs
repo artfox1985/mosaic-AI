@@ -248,9 +248,8 @@ pub(super) fn dice_chance_step<R: Rng + ?Sized>(
 // ── K6: Zufallsknoten am blinden Ziehen (PREREG_entity_search_generations.md
 // par.4, Bauentwurf K6b) ──────────────────────────────────────────────────────
 //
-// Nur mit `SearchConfig::stack_chance` und nur im Gumbel-Pfad
-// (`descend_and_backprop` und Wurzel-`visit_candidate!`; der PUCT-Legacy-Pfad
-// legt keine solchen Knoten an). Die Wuerfel-Seite (Klasse W) hat an derselben
+// Nur mit `SearchConfig::stack_chance`
+// (`descend_and_backprop` und Wurzel-`visit_candidate!`). Die Wuerfel-Seite (Klasse W) hat an derselben
 // Kante Vorrang ([`is_dice_chance_edge`] wird zuerst geprueft).
 //
 // (1) Ziehen: der TYP der gezogenen Platte ist beim Ziehen bekannt (oberste

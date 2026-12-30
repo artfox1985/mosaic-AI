@@ -205,6 +205,7 @@ pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
 /// (Netz, Blend, Rundenskala `leaf_value_round_scale`, Zustands-Korrekturen der Spec), nicht ein Nachbau.
 /// `leaf_value` ist nach Spielerindex geordnet (`[Spieler 0, Spieler 1]`); `raw_value`/`other_raw_value` sind die
 /// rohen `value`-Ausgaenge des Mover- und (nur bei zwei Paessen) des geflippten Passes.
+#[cfg(test)]
 fn leaf_node_readout(
     net: &Net,
     cfg: &SearchConfig,
@@ -221,6 +222,7 @@ fn leaf_node_readout(
 }
 
 /// Spielgroessen eines Zustands fuer M3, aus Sicht des am Zug stehenden (`current_player`).
+#[cfg(test)]
 fn leaf_state_features(state: &GameState) -> Value {
     let cp = state.current_player;
     let tiles_left: usize = state.factories.iter().map(|f| f.sun_tiles.len() + f.moon_stacks.iter().map(Vec::len).sum::<usize>()).sum::<usize>()
@@ -257,6 +259,7 @@ fn leaf_state_features(state: &GameState) -> Value {
 /// Mond-/Rueckgabe-Reihenfolge) behalten `current_player`; der Wert bleibt nach Spielerindex geordnet, der
 /// Verbraucher liest die Seite des Wurzelziehenden. `chance_edge` markiert Kanten, die die Suche als Zufallsknoten
 /// ohne eigenen Netzaufruf fuehrt (Stapel-Ziehen/-Aufhoeren, Sammelkante Platte).
+#[cfg(test)]
 pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &str, seed: u64) -> Result<Value, String> {
     let parsed: Value = serde_json::from_str(state_json).map_err(|e| format!("state_json: JSON-Parse-Fehler: {e}"))?;
     let state = crate::serialize::json_to_state_exact(&parsed)?;
@@ -363,8 +366,8 @@ pub fn net_root_child_stats_and_policy<R: Rng + ?Sized>(
 /// fuer das Policy-Ziel verwendet: die maskierte Softmax der Netz-Logits ueber
 /// die eindeutigen legalen Aktions-IDs (`build_untried_actions`), bei
 /// Mondstein-Varianten auf die Varianten aufgeteilt (Summe je ID = Softmax
-/// der ID). Im Gumbel-Pfad (`USE_GUMBEL_SEARCH`) wird an der Wurzel KEIN
-/// Dirichlet-Rauschen auf die Priors gemischt (das Gumbel-Rauschen geht nur
+/// der ID). An der Wurzel wird KEIN
+/// Rauschen auf die Priors gemischt (das Gumbel-Rauschen geht nur
 /// in die Top-m-Auswahl, `build_gumbel_tree_inner_for`), der Prior ist also
 /// roh. Keine zweite Netzauswertung: die Werte liegen im Baum ohnehin vor.
 /// Leerer Vektor im Runde-5-Loeser-Zweig (dort gibt es keinen Netz-Prior)

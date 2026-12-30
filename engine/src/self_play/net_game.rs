@@ -3,7 +3,7 @@
 use super::*;
 
 /// Ein netzgeführtes Self-Play-Spiel. Wie `play_one_game`, aber Drafting per
-/// Netz-PUCT (Priors vom Netz, Blatt per `leaf`) mit rohen Visit-Targets.
+/// Netz-Suche (Priors vom Netz, Blatt per `leaf`) mit rohen Visit-Targets.
 /// `record_rtv` (Task #85, rtv-Ablation Phase 2): siehe `play_one_game`s
 /// gleichnamiger Parameter -- gated NUR das `round_transition_value`-Sampling
 /// (~81% der Self-Play-Kosten laut Task #80/#81-Profiling), `bootstrap_value`

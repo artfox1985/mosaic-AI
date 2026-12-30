@@ -887,7 +887,7 @@ impl PyGame {
     }
 
     /// Wie `ai_debug_json`, aber mit dem geladenen Netz: Analyse-Dict mit
-    /// echten Netz-Priors (`net_prob`/`net_prob_norm`) UND PUCT-Such-Stats
+    /// echten Netz-Priors (`net_prob`/`net_prob_norm`) UND Such-Stats
     /// je Wurzelkind, ohne einen Zug auszuführen. Task #95: `collect_trace=true`
     /// -- der EINZIGE Aufrufer, der den ROOT-Value-Breakdown (`value_debug`)
     /// UND den granularen Gumbel-Trace (`gumbel_trace`) anfordert (reiner
@@ -1194,7 +1194,7 @@ impl PyGame {
         Ok(Value::Object(obj).to_string())
     }
 
-    /// Drafting-Zug per Netz-PUCT (mit Priors+Such-Stats-Analyse). Erfordert
+    /// Drafting-Zug per Netz-Suche (mit Priors+Such-Stats-Analyse). Erfordert
     /// zuvor `load_net()`. `log=true` hängt einen vollen Sim-für-Sim-Trace an
     /// (Selection/Expansion/Eval/Backprop je Simulation, analog zur Heuristik).
     /// Task #95: `collect_trace=true` -- anders als die Massen-Aufrufstellen

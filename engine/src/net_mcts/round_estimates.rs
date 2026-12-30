@@ -8,7 +8,7 @@ use super::*;
 /// jeden Netz-Forward-Pass. Motivation: `execute_place`/`add_to_penalty`
 /// (execution.rs) legen Überlauf-Fliesen zu 100% deterministisch beim
 /// Anwenden eines Zugs fest – die resultierende Strafe ist beim Expandieren
-/// eines PUCT-Knotens (`apply_drafting` ist da schon gelaufen) bereits exakt
+/// eines Suchknotens (`apply_drafting` ist da schon gelaufen) bereits exakt
 /// bekannt, lange bevor irgendeine Runde endet und offiziell verrechnet wird.
 /// Der Value-Head bekommt die rohe Fliesenanzahl zwar als Input-Feature
 /// (`features.rs`, `floor_n/4`), muss die NICHTLINEARE, eskalierende

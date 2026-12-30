@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Beleg: Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. -->
-<!-- OFFEN: Runde 5 Endstand (eigene Prereg); Zombies ausbauen (par.4); Training und Netz (par.3 Nr. 5 bis 7) ohne Plan -->
+<!-- OFFEN: Runde 5 Endstand (eigene Prereg); uebrige Zombies ausbauen: chip_policy_prior, Spec-Felder ohne Leser, abgeschaltete Konstanten (par.4); Training und Netz (par.3 Nr. 5 bis 7) ohne Plan -->
 
 # Fachreview Netz und Suche (2026-12-29)
 
@@ -56,13 +56,14 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
 
 **Tot, wird ausgebaut:**
 
-- **Mond-Ziel** `moon_order_target` (`engine/src/self_play/moon_order.rs`) **[G]**: AUSGEBAUT 2026-12-30, noch nicht kompiliert. Je Zug wurden bis zu sechs
+- **Mond-Ziel** `moon_order_target` (`engine/src/self_play/moon_order.rs`) **[G]**: AUSGEBAUT 2026-12-30. Je Zug wurden bis zu sechs
   Reihenfolgen mit dem Loeser bewertet, fuer ein Ziel, das kein aktuelles Netz lernt. Zuege unveraendert **[H]**: hoechstens drei Reststeine, also hoechstens sechs
   Reihenfolgen, und erst darueber zog die Funktion eine Zufallszahl. Alte Korpora und Caches bleiben lesbar, das Feld wird uebergangen.
-- **PUCT-Pfad** (`net_mcts.rs`, `best_puct` in `gumbel.rs`) **[G]**: `USE_GUMBEL_SEARCH` ist fest `true`. Wartet, bis der parallele Bau in denselben Suchdateien fertig ist.
+- **PUCT-Pfad** (`net_mcts.rs`, `best_puct` in `gumbel.rs`) **[G]**: AUSGEBAUT 2026-12-30 samt Wurzelrauschen nach Dirichlet. Anker GRUEN (Drift und Konservierung), 10 Netzpartien des
+  Champions Zug fuer Zug gleich. Das Manifest traegt `use_gumbel_search` weiter mit festem Wert.
 - **`chip_policy_prior`** (`chip_policy.rs`) **[G]**; das Python-Gegenstueck `chip_policy_target.py` lebt.
 - **Spec-Felder ohne Leser in der Suche** **[G]**: `root_noise`, `action_temp`, `tau_argmax_from_move`, `deviate_prob`, `deviate_candidates`. Die gleichnamigen Umgebungsvariablen leben.
-- **PyO3-Bindungen ohne Aufrufer** in versionierten .py- und .ps1-Dateien **[G]**: `tiling_projection_values_from_json`, `tiling_s0_compare_batch_json`, `profiling_snapshot`, `profiling_reset`, `tiling_candidates_json`,
+- **PyO3-Bindungen ohne Aufrufer** in versionierten .py- und .ps1-Dateien **[G]**, AUSGEBAUT 2026-12-30: `tiling_projection_values_from_json`, `tiling_s0_compare_batch_json`, `profiling_snapshot`, `profiling_reset`, `tiling_candidates_json`,
   `advance_after_tiling_json`, `autoplay_to_next_round_and_resample_json`, `net_leaf_children_states_json_batch`.
 - **Fest abgeschaltete Konstanten** **[G]**: `ROUND_TRANSITION_SAMPLING`, `SHUFFLE_STACK_PEEK_IN_SEARCH`, `BATCH_ROOT_EXPANSION`, `POINTS_UTILITY_WEIGHT`.
 

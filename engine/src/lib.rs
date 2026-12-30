@@ -402,60 +402,11 @@ fn net_self_play_games(
     .map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
-/// Diagnose (nur mit `--features clone_profiling` aussagekräftig, sonst
-/// immer 0): setzt die Zeit-/Zaehler-Statistik aus `profiling.rs` zurueck --
-/// vor einem zu profilierenden Testlauf aufrufen (siehe stage2_investigation.md).
-#[pyfunction]
-fn profiling_reset() {
-    crate::profiling::reset_all();
-}
-
-/// Liest die aktuelle Zeit-/Zaehler-Statistik aus `profiling.rs`: wie viel
-/// Zeit ging in Feature-Extraktion, Netz-Forward-Pass, DFS-Solver-Aufrufe
-/// (jeweils Aufrufe + Gesamt-Nanosekunden), plus GameState-Klon-Zaehler.
-/// Nur mit `--features clone_profiling` aussagekraeftig.
-#[pyfunction]
-fn profiling_snapshot() -> String {
-    json!({
-        "features_count": crate::profiling::features_count(),
-        "features_ns": crate::profiling::features_ns(),
-        "net_eval_count": crate::profiling::net_eval_count(),
-        "net_eval_ns": crate::profiling::net_eval_ns(),
-        "dfs_eval_count": crate::profiling::dfs_eval_count(),
-        "dfs_eval_ns": crate::profiling::dfs_eval_ns(),
-        "gamestate_clone_count": crate::profiling::gamestate_clone_count(),
-        // Task #80: Self-Play-Kostenprofil (Gumbel-Zugsuche vs. rtv- vs.
-        // Bootstrap-Labels), siehe `play_net_self_play_game`.
-        "gumbel_move_count": crate::profiling::gumbel_move_count(),
-        "gumbel_move_ns": crate::profiling::gumbel_move_ns(),
-        "rtv_count": crate::profiling::rtv_count(),
-        "rtv_ns": crate::profiling::rtv_ns(),
-        "bootstrap_count": crate::profiling::bootstrap_count(),
-        "bootstrap_ns": crate::profiling::bootstrap_ns(),
-        // Task #81: Netz-Eval-Anteil je Kategorie (Amdahl-Split fuer den
-        // geplanten GPU-Batcher, Task #82) -- `*_net_eval_ns` ist die in der
-        // jeweiligen Kategorie enthaltene Netz-Forward-Pass-Zeit (Teilmenge von
-        // z.B. `gumbel_move_ns`), `*_net_eval_calls` die Aufrufzahl,
-        // `*_net_eval_instances` Aufrufe x Batchgroesse (1 fuer `Net::eval`, 2
-        // fuer `eval_pair`) -- ergibt die Evals/s-Nachfrage an den GPU-Batcher.
-        "gumbel_net_eval_ns": crate::profiling::gumbel_net_eval_ns(),
-        "gumbel_net_eval_calls": crate::profiling::gumbel_net_eval_calls(),
-        "gumbel_net_eval_instances": crate::profiling::gumbel_net_eval_instances(),
-        "rtv_net_eval_ns": crate::profiling::rtv_net_eval_ns(),
-        "rtv_net_eval_calls": crate::profiling::rtv_net_eval_calls(),
-        "rtv_net_eval_instances": crate::profiling::rtv_net_eval_instances(),
-        "bootstrap_net_eval_ns": crate::profiling::bootstrap_net_eval_ns(),
-        "bootstrap_net_eval_calls": crate::profiling::bootstrap_net_eval_calls(),
-        "bootstrap_net_eval_instances": crate::profiling::bootstrap_net_eval_instances(),
-    })
-    .to_string()
-}
-
 /// Task #32 (`profiling.rs`-Modulkopf "Task #32", `evaluations/STATUS.md`
 /// Abschnitt "Task #32"): setzt das env-gegatete Self-Play-Zeitprofil
 /// zurück -- vor einem zu profilierenden `net_self_play_games`-Lauf
 /// aufrufen (`MOSAIC_PROFILE_SELFPLAY=1` muss gesetzt sein, sonst bleibt
-/// ohnehin alles bei 0). UNABHÄNGIG von `profiling_reset`/`reset_all` oben
+/// ohnehin alles bei 0). UNABHÄNGIG von `profiling::reset_all`
 /// (andere Zähler, anderes Gate -- Env statt `clone_profiling`-Feature).
 #[pyfunction]
 fn selfplay_profile_reset() {
@@ -805,7 +756,7 @@ fn engine_config_json() -> String {
         ACTIVE_LEAF, DECOUPLE_NET_SIMS_FROM_ACTIONS, DETERMINIZE_ROOT_HIDDEN_INFO,
         FLOOR_SHAPING_WEIGHT, GUMBEL_TOP_M, LeafEval, MIRROR_OTHER_VAL, NUM_ACTIONS,
         POINTS_UTILITY_WEIGHT, POLICY_MASS_CUTOFF, ROUND_TRANSITION_SAMPLING,
-        SHUFFLE_STACK_PEEK_IN_SEARCH, USE_GUMBEL_SEARCH, VALUE_OPP_EPSILON,
+        SHUFFLE_STACK_PEEK_IN_SEARCH, VALUE_OPP_EPSILON,
         aggr_lambda, points_utility_w, value_cal_a, value_cal_b,
     };
     let active_leaf = match ACTIVE_LEAF {
@@ -820,7 +771,9 @@ fn engine_config_json() -> String {
         "contract_hash": contract_hash(),
         "num_actions": NUM_ACTIONS,
         "active_leaf": active_leaf,
-        "use_gumbel_search": USE_GUMBEL_SEARCH,
+        // Fester Wert: die Netz-Suche ist immer Gumbel. Das Feld bleibt, weil alte
+        // Rezepte und Manifeste es vergleichen.
+        "use_gumbel_search": true,
         "gumbel_top_m": GUMBEL_TOP_M,
         "gumbel_c_scale": crate::net_mcts::gumbel_c_scale(),
         "decouple_net_sims_from_actions": DECOUPLE_NET_SIMS_FROM_ACTIONS,
@@ -1005,7 +958,7 @@ fn knob_registry_json() -> String {
 /// GUI-Aggressivitäts-Regler (Task #28, `PREREG_task28_aggression.md` Punkt 4
 /// + `evaluations/STATUS.md` Abschnitt "Task #28 DURCHGEFUEHRT"): setzt die
 /// beiden Laufzeit-Parameter des Score-/Denial-Utility-Blends SOFORT neu
-/// (nächste PUCT-Blattauswertung sieht den neuen Wert, kein Server-/Prozess-
+/// (nächste Blattauswertung sieht den neuen Wert, kein Server-/Prozess-
 /// Neustart nötig) — dünner Wrapper um `net_mcts::set_aggression_params`,
 /// das die Werte defensiv klemmt (`w` in `[0,1]`, `lambda_aggr` in `[0,5]`,
 /// nicht-endliche Eingaben fallen auf `0.0` zurück, siehe dortige Doku).
@@ -1453,44 +1406,6 @@ fn net_search_root_report_states_json_batch(
     Ok(out)
 }
 
-/// par.12b Stufe 1 (`PREREG_entity_g3_experiment_plan.md`): Blattwerte der Wurzel und aller Kinder je Drafting-Zustand
-/// in beiden Pass-Modi, ohne Suche (`net_mcts::leaf_children_report`). Rein additiv. Rueckgabe je Zustand ein
-/// JSON-String oder `{"error": ...}`; `seed` je Zustand = `seeds[i]` (nur fuer den RNG-Parameter von `make_node`).
-#[pyfunction]
-#[pyo3(signature = (states_json, model_path, seeds, spec=None, threads=0))]
-fn net_leaf_children_states_json_batch(
-    states_json: Vec<String>,
-    model_path: String,
-    seeds: Vec<u64>,
-    spec: Option<String>,
-    threads: usize,
-) -> PyResult<Vec<String>> {
-    use pyo3::exceptions::PyValueError;
-    if seeds.len() != states_json.len() {
-        return Err(PyValueError::new_err("seeds und states_json sind verschieden lang"));
-    }
-    let net = crate::net::Net::load_auto(&model_path)
-        .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
-    let search_config = resolve_search_config(spec)?;
-    let one = |sj: &String, seed: &u64| -> String {
-        match crate::net_mcts::leaf_children_report(&net, &search_config, sj, *seed) {
-            Ok(v) => v.to_string(),
-            Err(e) => json!({ "error": e }).to_string(),
-        }
-    };
-    use rayon::prelude::*;
-    let out: Vec<String> = if threads == 0 {
-        states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect()
-    } else {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| PyValueError::new_err(format!("rayon-Pool: {e}")))?;
-        pool.install(|| states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect())
-    };
-    Ok(out)
-}
-
 /// Ein Zustand von [`net_search_root_report_states_json_batch`]; eigene Funktion, damit der Test sie ohne
 /// Python-Laufzeit aufrufen kann.
 pub(crate) fn root_report_one(
@@ -1578,162 +1493,6 @@ fn heuristic_arena_choice_state_json(
         &search_config, &state_json, sims, c_puct, seed,
     )?;
     Ok(json!({ "action": action, "value": Option::<f32>::None }).to_string())
-}
-
-/// Offline-Sonde S0-Vergleich (`tools/probes/tiling_choice_compare.py`): je
-/// Tiling-Stellung der Runden 1-4 waehlt jedes Netz per S0 einen Abschluss ueber
-/// DIESELBE Aufzaehlung (`enumerate_tiling_completions`, einmal je Stellung);
-/// berichtet werden Abschluss, Punkte, Chips, belegte Zellen und getilte Reihen.
-///
-/// Gewaehlt wird wie in `self_play::resolve_tiling_step_value_select`
-/// (`select_completion_by_value` mit `value_select_win_prob`). S0 ersetzt in
-/// Runde 1-4 alle Loeser-Zweige; Variante
-/// (`Hv1`) und Stichentscheid (`NET_TILING_TIEBREAK_DEFAULT`) wirken nur auf den
-/// mitgerechneten Bestand (`solver`), nicht auf die S0-Wahl. Der Bestand wird je
-/// Netz gerechnet (der Stichentscheid liest das Netz); `solver` auf oberster
-/// Ebene ist der des ersten Netzes.
-///
-/// WICHTIG: das ist der Abschluss am TILING-BEGINN. Das Spiel fragt je Schritt
-/// neu an; die Neuplanung ist konsistent (siehe `resolve_tiling_step_value_select`),
-/// der hier berichtete Abschluss ist also das, was S0 anpeilt.
-///
-/// Ausgabe: JSON-Liste, je Zustand `round`, `player`, `completions`,
-/// `budget_exhausted`, `cap_hit`, `empty`, `solver` (Debug-String des
-/// Bestands-Schritts), `nets` (je Netz: `first_step`, `points`, `chips_before`,
-/// `chips_after`, `holds_usable_chips`, `placed_cells` [slot_row, slot_col,
-/// space_index], `rows_tiled`, `solver_first_step`, `same_as_solver_first_step`)
-/// und `same_completion` (Matrix `[i][j]`, CompletionKey-Gleichheit; bei
-/// leerer Aufzaehlung alle `true`).
-///
-/// `rows_tiled`: Musterreihe `r` zaehlt als getilt, wenn sie im Ausgangszustand
-/// Fliesen hielt und im Abschluss leer ist (Platzierung leert die Reihe; Chips
-/// allein fuegen nur Phantom-Fliesen hinzu und leeren nie).
-#[pyfunction]
-fn tiling_s0_compare_batch_json(states_json: Vec<String>, model_paths: Vec<String>) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    use crate::tiling_enumeration::{completion_key, enumerate_tiling_completions, select_completion_by_value};
-
-    let mut nets = Vec::with_capacity(model_paths.len());
-    for p in &model_paths {
-        nets.push(
-            crate::net::Net::load_auto(p)
-                .map_err(|e| PyValueError::new_err(format!("Netz {p} konnte nicht geladen werden: {e}")))?,
-        );
-    }
-    let mut out_rows: Vec<serde_json::Value> = Vec::with_capacity(states_json.len());
-    for (idx, sj) in states_json.iter().enumerate() {
-        let parsed: serde_json::Value = serde_json::from_str(sj)
-            .map_err(|e| PyValueError::new_err(format!("Zustand {idx}: JSON-Parse-Fehler: {e}")))?;
-        let mut rng = StdRng::seed_from_u64(0);
-        let state = crate::serialize::json_to_state(&parsed, &mut rng)
-            .map_err(|e| PyValueError::new_err(format!("Zustand {idx}: {e}")))?;
-        if state.phase != crate::state::Phase::Tiling || !(1..=4).contains(&state.round_number) {
-            return Err(PyValueError::new_err(format!(
-                "Zustand {idx}: erwartet Phase Tiling in Runde 1-4, gefunden {:?} in Runde {}",
-                state.phase, state.round_number
-            )));
-        }
-        let pi = state.current_player;
-        if pi >= state.players.len() {
-            return Err(PyValueError::new_err(format!("Zustand {idx}: player {pi} ausserhalb")));
-        }
-        let enumeration = enumerate_tiling_completions(&state, pi);
-        let variant = crate::mcts::HeuristicVariant::Hv1;
-        let tiebreak = crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT;
-        let before = &state.players[pi];
-        let chips_before = before.bonus_chips.len();
-
-        let mut chosen_idx: Vec<Option<usize>> = Vec::with_capacity(nets.len());
-        let mut net_rows: Vec<serde_json::Value> = Vec::with_capacity(nets.len());
-        let mut solver_first: Option<String> = None;
-        for (ni, net) in nets.iter().enumerate() {
-            let stock = crate::self_play::resolve_tiling_step_with_variant(&state, pi, Some(net), variant, tiebreak);
-            let stock_str = format!("{stock:?}");
-            if ni == 0 {
-                solver_first = Some(stock_str.clone());
-            }
-            let evaluator = |s: &crate::state::GameState| crate::self_play::value_select_win_prob(net, s, pi);
-            let pick = select_completion_by_value(&enumeration.completions, &evaluator).map(|(i, _)| i);
-            chosen_idx.push(pick);
-            let Some(i) = pick else {
-                net_rows.push(json!({
-                    "first_step": serde_json::Value::Null,
-                    "empty": true,
-                    "solver_first_step": stock_str,
-                }));
-                continue;
-            };
-            let c = &enumeration.completions[i];
-            let after = &c.final_state.players[pi];
-            let mut placed_cells: Vec<[usize; 3]> = Vec::new();
-            for sr in 0..3 {
-                for sc in 0..3 {
-                    if let Some(slot_after) = &after.dome_grid.dome_slots[sr][sc] {
-                        let slot_before = before.dome_grid.dome_slots[sr][sc].as_ref();
-                        for (si, sp) in slot_after.spaces.iter().enumerate() {
-                            let was = slot_before
-                                .and_then(|s| s.spaces.get(si))
-                                .is_some_and(|b| b.placed_color.is_some() || b.placed_special);
-                            let now = sp.placed_color.is_some() || sp.placed_special;
-                            if now && !was {
-                                placed_cells.push([sr, sc, si]);
-                            }
-                        }
-                    }
-                }
-            }
-            let rows_tiled: Vec<usize> = (0..before.pattern_lines.len())
-                .filter(|&r| {
-                    !before.pattern_lines[r].tiles.is_empty()
-                        && after.pattern_lines.get(r).is_some_and(|l| l.tiles.is_empty())
-                })
-                .collect();
-            let first_str = format!("{:?}", c.first_step);
-            net_rows.push(json!({
-                "first_step": first_str,
-                "empty": false,
-                "points": c.points,
-                "chips_before": chips_before,
-                "chips_after": after.bonus_chips.len(),
-                "holds_usable_chips": crate::self_play::holds_usable_chips(after),
-                "placed_cells": placed_cells,
-                "rows_tiled": rows_tiled,
-                "solver_first_step": stock_str,
-                "same_as_solver_first_step": c.first_step == stock,
-            }));
-        }
-        let same_completion: Vec<Vec<bool>> = chosen_idx
-            .iter()
-            .map(|a| {
-                chosen_idx
-                    .iter()
-                    .map(|b| match (a, b) {
-                        (Some(x), Some(y)) => {
-                            completion_key(&enumeration.completions[*x].final_state, pi)
-                                == completion_key(&enumeration.completions[*y].final_state, pi)
-                        }
-                        (None, None) => true,
-                        _ => false,
-                    })
-                    .collect()
-            })
-            .collect();
-        out_rows.push(json!({
-            "round": state.round_number,
-            "player": pi,
-            "completions": enumeration.completions.len(),
-            "budget_exhausted": enumeration.budget_exhausted,
-            "cap_hit": enumeration.cap_hit,
-            "empty": enumeration.completions.is_empty(),
-            "solver": solver_first,
-            "nets": net_rows,
-            "same_completion": same_completion,
-        }));
-    }
-    Ok(serde_json::Value::Array(out_rows).to_string())
 }
 
 /// Startsetzung eines gefrorenen Agenten. Rueckgabe im Schema, gegen das
@@ -2250,36 +2009,6 @@ fn round5_enumeration_compare_from_json(
     Ok(out.to_string())
 }
 
-/// Abschnitt 17 des Encoders (Tiling-Projektion, Variante C, Arm `v29-b07`,
-/// `PREREG_round_transition_search_sampling.md` par.18) als EIGENER Block:
-/// je Spieler in Zugreihenfolge 36 Zellen "wird im Tiling dieser Runde neu
-/// gefuellt" plus 9 Slots "wird in dieser Runde vollendet", also 90 Werte.
-///
-/// Warum der Block einzeln exportiert wird: der Python-Zwilling
-/// (`neural_net.py::state_to_tensor_python`) kann ihn nicht nachbauen -- er
-/// braucht den exakten Tiling-Loeser, und ein Nachbau waere eine ZWEITE
-/// Wahrheitsquelle fuer eine Spielregel (par.18.3 Punkt 4). Der Zwilling ruft
-/// deshalb GENAU DIESE Funktion; sie liefert bitgleich das, was
-/// `features::state_to_features` an den Vektor haengt (dieselbe
-/// `json_to_state`-Route mit Seed 0, dieselbe Projektion).
-///
-/// Rein additiv: kein Spielpfad liest diesen Export, er setzt keinen Knopf.
-#[pyfunction]
-fn tiling_projection_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
-    use pyo3::exceptions::PyValueError;
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let f = crate::features::tiling_projection_values_from_json(&parsed);
-    if f.len() != crate::features::TILING_PROJECTION_VALUES {
-        return Err(PyValueError::new_err(format!(
-            "Tiling-Projektion lieferte {} Werte, erwartet {}",
-            f.len(),
-            crate::features::TILING_PROJECTION_VALUES
-        )));
-    }
-    Ok(f)
-}
-
 /// Ast C (Chip-Gedaechtnis, `chip_memory.rs`,
 /// `PREREG_entity_search_generations.md` par.4m) als EIGENER Block: 30 Werte
 /// (15 Chip-Arten noch verdeckt, 15 ausgegeben von beiden Spielern zusammen,
@@ -2517,46 +2246,6 @@ fn net_glance_states_json_batch(
     Ok(pool.install(run))
 }
 
-#[pyfunction]
-#[pyo3(signature = (state_json, player, k=8, seed=None))]
-fn tiling_candidates_json(
-    state_json: String,
-    player: usize,
-    k: usize,
-    seed: Option<u64>,
-) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    let mut rng = StdRng::seed_from_u64(seed.unwrap_or(0));
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-    if player >= state.players.len() {
-        return Err(PyValueError::new_err(format!(
-            "player {player} ausserhalb (nur {} Spieler)",
-            state.players.len()
-        )));
-    }
-
-    let cands = crate::tiling_solver::top_k_tilings(&state, player, k);
-    let out: Vec<serde_json::Value> = cands
-        .into_iter()
-        .map(|o| {
-            serde_json::json!({
-                "points": o.points,
-                "end_scoring": crate::scoring::calculate_end_scoring(
-                    &o.final_state.players[player],
-                    &o.final_state.scoring_tile_ids,
-                ).total,
-                "state": crate::serialize::state_to_json(&o.final_state, true),
-            })
-        })
-        .collect();
-    Ok(serde_json::Value::Array(out).to_string())
-}
-
 /// Endzustaende aller Tiling-Abschluesse von `pi` als Zustands-JSON (Leser: Sonde
 /// `tools/probes/round5_tiling_choice_regret.py`; Ursprung Arm D3, `PREREG_entity_net_tiling.md`
 /// par.4i-h-5). Form und Felder: `tiling_enumeration::completion_states_json` (Besitzer hat
@@ -2582,32 +2271,6 @@ fn tiling_completion_states_json(state_json: String, pi: Option<usize>, max_item
     crate::tiling_enumeration::completion_states_json(&state, pi, max_items)
         .map(|v| v.to_string())
         .map_err(PyValueError::new_err)
-}
-
-/// Task #20-Validierung: einen TILING-Zustand ueber den Rundenuebergang in die
-/// naechste DRAFTING-Stellung weiterschalten, mit gesetztem Zufalls-Seed.
-///
-/// Noetig, weil eine Tiefensuche in der Tiling-Phase strukturell nichts liefert
-/// -- die Referenz fuer "welcher Tiling-Abschluss ist wirklich besser" laesst
-/// sich erst danach erheben. Derselbe Seed fuer alle Kandidaten einer Stellung
-/// macht den Vergleich GEPAART: der Nachfuell-Wurf ist dann identisch, der
-/// einzige Unterschied ist das Brett.
-#[pyfunction]
-#[pyo3(signature = (state_json, seed))]
-fn advance_after_tiling_json(state_json: String, seed: u64) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    let mut rng = StdRng::seed_from_u64(seed);
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-    let pre = crate::round_transition::resolve_to_pre_chance(&state)
-        .ok_or_else(|| PyValueError::new_err("Zustand ist nicht in Phase::Tiling"))?;
-    let next = crate::round_transition::advance_one_chance(&pre, &mut rng)
-        .ok_or_else(|| PyValueError::new_err("Rundenuebergang fehlgeschlagen"))?;
-    Ok(crate::serialize::state_to_json(&next, true).to_string())
 }
 
 /// Netz-Cache von [`net_heads_states_json_batch`]: EIN Netz je Prozess (Pfad als
@@ -2750,42 +2413,6 @@ fn autoplay_to_round5_and_resample_json(
     Ok(out.to_string())
 }
 
-/// Verallgemeinerung von [`autoplay_to_round5_and_resample_json`] auf jeden
-/// Rundenuebergang 1->2 bis 4->5 (PREREG_luck_adjusted_value_targets.md par.4).
-/// Eingabe: ein Record-Zustand (`state_to_json`-Maske) in Phase Tiling der
-/// Runde 1..4; das Verdeckte wird wie im Bestand mit `seed` rekonstruiert.
-/// Rueckgabe: `{"end_state": <Zustand vor dem letzten EndTiling>,
-/// "samples": [<Zustand zu Beginn der Folgerunde>, ...]}`.
-#[pyfunction]
-#[pyo3(signature = (state_json, n_samples, seed))]
-fn autoplay_to_next_round_and_resample_json(
-    state_json: &str,
-    n_samples: u32,
-    seed: u64,
-) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    let mut recon_rng = StdRng::seed_from_u64(seed);
-    let parsed: serde_json::Value = serde_json::from_str(state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut recon_rng).map_err(PyValueError::new_err)?;
-
-    let (end_state, samples) =
-        crate::round_transition_resample::autoplay_to_next_round_and_resample(&state, n_samples, seed)
-            .map_err(PyValueError::new_err)?;
-
-    let out = json!({
-        "end_state": crate::serialize::state_to_json(&end_state, true),
-        "samples": samples
-            .iter()
-            .map(|s| crate::serialize::state_to_json(s, true))
-            .collect::<Vec<_>>(),
-    });
-    Ok(out.to_string())
-}
-
 #[pymodule]
 fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
@@ -2794,9 +2421,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(scoring_tiles_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_features_from_json, m)?)?;
-    m.add_function(wrap_pyfunction!(tiling_projection_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(round5_enumeration_compare_from_json, m)?)?;
-    m.add_function(wrap_pyfunction!(tiling_s0_compare_batch_json, m)?)?;
     m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(margin_booked_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(pending_stage_values_from_json, m)?)?;
@@ -2806,8 +2431,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(net_arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(net_vs_net_arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(net_self_play_games, m)?)?;
-    m.add_function(wrap_pyfunction!(profiling_reset, m)?)?;
-    m.add_function(wrap_pyfunction!(profiling_snapshot, m)?)?;
     m.add_function(wrap_pyfunction!(engine_config_json, m)?)?;
     m.add_function(wrap_pyfunction!(knob_registry_json, m)?)?;
     m.add_function(wrap_pyfunction!(set_aggression_params, m)?)?;
@@ -2817,11 +2440,8 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(net_search_state_json_trace, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(net_drafting_policy_states_json_batch, m)?)?;
-    m.add_function(wrap_pyfunction!(tiling_candidates_json, m)?)?;
-    m.add_function(wrap_pyfunction!(advance_after_tiling_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_heads_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_round5_and_resample_json, m)?)?;
-    m.add_function(wrap_pyfunction!(autoplay_to_next_round_and_resample_json, m)?)?;
     m.add_function(wrap_pyfunction!(end_scoring_from_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(stone_move_outcomes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(plate_completability_json, m)?)?;
@@ -2838,7 +2458,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(entity_native_eval_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_root_report_states_json_batch, m)?)?;
-    m.add_function(wrap_pyfunction!(net_leaf_children_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_completion_states_json, m)?)?;
     m.add_function(wrap_pyfunction!(start_placement_choice_state_json, m)?)?;
@@ -3246,11 +2865,9 @@ mod round5_enumeration_compare_tests {
     }
 }
 
-/// S0-Vergleichssonde (`tiling_s0_compare_batch_json`): Fehlerpfade und das
-/// Ausgabeschema ohne Netz (leere Modellliste; die Netzwahl selbst ist
-/// `self_play::resolve_tiling_step_value_select`, dort getestet).
+/// Bindung `tiling_completion_states_json`: Fehlerpfade und Ausgabeform.
 #[cfg(test)]
-mod tiling_s0_compare_tests {
+mod tiling_completion_states_tests {
     use super::*;
     use crate::dome::build_dome_tile_pool;
     use crate::state::{setup_new_game, Phase};
@@ -3274,21 +2891,6 @@ mod tiling_s0_compare_tests {
     }
 
     #[test]
-    fn s0_compare_rejects_bad_json_and_wrong_phase_or_round() {
-        assert!(tiling_s0_compare_batch_json(vec!["{".into()], vec![]).is_err());
-        let r5 = crate::serialize::state_to_json(&round_state(5), true).to_string();
-        assert!(tiling_s0_compare_batch_json(vec![r5], vec![]).is_err());
-        let mut d = round_state(2);
-        d.phase = Phase::Drafting;
-        let jd = crate::serialize::state_to_json(&d, true).to_string();
-        let ok = crate::serialize::state_to_json(&round_state(2), true).to_string();
-        // Ein kaputter Zustand an zweiter Stelle bricht den ganzen Stapel (der Fehlertext nennt den
-        // Index; PyErr::to_string braucht im Test keinen Interpreter, darum nur is_err).
-        assert!(tiling_s0_compare_batch_json(vec![ok, jd], vec![]).is_err());
-        assert!(tiling_s0_compare_batch_json(vec![], vec!["gibt_es_nicht.onnx".into()]).is_err());
-    }
-
-    #[test]
     fn completion_states_binding_rejects_bad_input_and_returns_items() {
         assert!(tiling_completion_states_json("{".into(), None, None).is_err());
         let mut d = round_state(2);
@@ -3301,19 +2903,5 @@ mod tiling_s0_compare_tests {
         assert!(out["completions"].as_u64().unwrap() >= 1);
         assert!(!out["items"].as_array().unwrap().is_empty() && out["items"].as_array().unwrap().len() <= 2);
         assert!(tiling_completion_states_json(j, Some(5), None).is_err());
-    }
-
-    #[test]
-    fn s0_compare_schema_without_nets() {
-        let j = crate::serialize::state_to_json(&round_state(3), true).to_string();
-        let out: serde_json::Value =
-            serde_json::from_str(&tiling_s0_compare_batch_json(vec![j], vec![]).unwrap()).unwrap();
-        let r = &out[0];
-        assert_eq!(r["round"], 3);
-        assert_eq!(r["player"], 0);
-        assert!(r["completions"].as_u64().unwrap() >= 1);
-        assert_eq!(r["empty"], serde_json::json!(false));
-        assert_eq!(r["nets"].as_array().unwrap().len(), 0);
-        assert_eq!(r["same_completion"].as_array().unwrap().len(), 0);
     }
 }

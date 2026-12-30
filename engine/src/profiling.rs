@@ -231,7 +231,7 @@ fn note_net_eval_category(elapsed_ns: u64, batch_size: usize) {
             BOOTSTRAP_NET_EVAL_INSTANCES.fetch_add(batch_size, Ordering::Relaxed);
         }
         None => {
-            // Ausserhalb jeder Task-#80-Kategorie (z.B. `profiling_snapshot`-
+            // Ausserhalb jeder Task-#80-Kategorie (z.B. `profiling::reset_all`-
             // unabhaengige Testaufrufe) -- bewusst nicht gezaehlt, der globale
             // `net_eval_ns/count` (oben) bleibt davon unberuehrt korrekt.
         }

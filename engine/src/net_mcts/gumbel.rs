@@ -226,14 +226,6 @@ pub(crate) fn action_temp_mode() -> u8 {
     })
 }
 
-/// Schaltet die Suche komplett auf Gumbel-AlphaZero um (Wurzel: Gumbel-Top-m
-/// + Sequential Halving statt Dirichlet-Noise + PUCT; Tiefe≥1: neue
-/// deterministische Auswahlregel statt `best_puct`; Policy-Ziel: completed-Q-
-/// Softmax statt Besuchsanteil). Standardmaessig AUS, bis Phase 3 (Arena-
-/// Validierung ohne Neu-Training) ein Ergebnis liefert -- gleiches Muster
-/// wie `ACTIVE_LEAF`/`MIRROR_OTHER_VAL`.
-pub const USE_GUMBEL_SEARCH: bool = true;
-
 /// Schaltet die dynamic_sims-Entkopplung im Gumbel-Netzpfad frei (externer
 /// Befund, 2026-07-20, siehe `net_effective_sims`). Standardmäßig AN
 /// (Nutzer-Entscheidung, 2026-07-21) -- Arena-Ablation davor (n=100, Netz
@@ -253,7 +245,7 @@ pub const USE_GUMBEL_SEARCH: bool = true;
 /// `NET_SIMS=150` ⇒ vergleichbar wäre eher ~300-330 flach).
 pub const DECOUPLE_NET_SIMS_FROM_ACTIONS: bool = true;
 
-/// Sims-Skalierung für NETZGEFÜHRTE Suche (Gumbel oder PUCT-Legacy) --
+/// Sims-Skalierung für NETZGEFÜHRTE Suche --
 /// externer Befund (2026-07-20): `mcts::dynamic_sims`s Kopplung an die
 /// Aktionszahl war für die alte PUCT-Zwangs-Expansion begründet (mehr
 /// Kandidaten -> mehr Sims nötig, sonst Breitensuche ohne Differenzierung).
@@ -265,15 +257,14 @@ pub const DECOUPLE_NET_SIMS_FROM_ACTIONS: bool = true;
 /// wo es am wenigsten bringt; Einsparung an engen Stellungen, wo es am
 /// meisten hilft) -- EMPIRISCH aber noch nicht bestätigt (siehe
 /// `DECOUPLE_NET_SIMS_FROM_ACTIONS`-Kommentar), daher Toggle statt Standard.
-/// Bei `USE_GUMBEL_SEARCH=true UND DECOUPLE_NET_SIMS_FROM_ACTIONS=true`:
-/// `base_sims` unverändert zurückgeben. Sonst (inkl. PUCT-Legacy-Pfad, wo
-/// `dynamic_sims` weiterhin seine ursprüngliche Begründung hat): normales
+/// Bei `DECOUPLE_NET_SIMS_FROM_ACTIONS=true`:
+/// `base_sims` unverändert zurückgeben. Sonst: normales
 /// `dynamic_sims`-Verhalten. Betrifft NUR netzgeführte Suche -- die
 /// Heuristik-MCTS (`mcts.rs`) behält `dynamic_sims` an ihren eigenen
 /// Aufrufstellen unverändert (braucht die Skalierung weiterhin, da sie
-/// klassisches PUCT+Widening ohne Gumbel nutzt).
+/// klassisches UCB1+Widening ohne Gumbel nutzt).
 pub fn net_effective_sims(base_sims: u32, num_actions: usize) -> u32 {
-    if USE_GUMBEL_SEARCH && DECOUPLE_NET_SIMS_FROM_ACTIONS {
+    if DECOUPLE_NET_SIMS_FROM_ACTIONS {
         base_sims
     } else {
         crate::mcts::dynamic_sims(base_sims, num_actions)
@@ -539,57 +530,8 @@ fn improved_policy_mixed(nodes: &[Node], nid: usize, alpha: f64) -> Vec<f64> {
     softmax_f64(&scores)
 }
 
-/// PUCT: bestes Kind = argmax Q + c·P·√N_parent/(1+N_child). Priors über die
-/// Kinder normalisiert (wie agents/mcts.py `_best_child`).
-pub(super) fn best_puct(nodes: &[Node], nid: usize, c_puct: f64) -> usize {
-    let sqrt_pv = (nodes[nid].visits.max(1) as f64).sqrt();
-    let psum: f64 = nodes[nid]
-        .children
-        .iter()
-        .map(|&c| nodes[c].prior as f64)
-        .sum::<f64>()
-        .max(1e-8);
-    let mut best = nodes[nid].children[0];
-    let mut best_score = f64::NEG_INFINITY;
-    for &cid in &nodes[nid].children {
-        let n = nodes[cid].visits as f64;
-        let q = if n > 0.0 { nodes[cid].value / n } else { 0.0 };
-        let p = nodes[cid].prior as f64 / psum;
-        let score = q + c_puct * p * sqrt_pv / (1.0 + n);
-        if score > best_score {
-            best_score = score;
-            best = cid;
-        }
-    }
-    best
-}
-
-/// Meistbesuchtes Wurzelkind (Tiebreak: Mittelwert Q, dann Prior) – Pendant
-/// zu `mcts::best_root_child`. Externer Bugfix-Hinweis (2026-07-20): ein
-/// reines `max_by_key(|c| nodes[c].visits)` ist hier ein echter Bug --
-/// Rusts `max_by_key`/`max_by` liefern bei Gleichstand das LETZTE Maximum,
-/// Kinder werden aber in ABSTEIGENDER Prior-Reihenfolge expandiert (siehe
-/// `build_net_tree`s `untried.remove(0)`), das letzte (gleichstehende) Kind
-/// ist also das mit dem NIEDRIGSTEN Prior im behaltenen Set. Besuchsgleich-
-/// stand ist in frühen, hochverzweigten Runden wegen der (jetzt engeren,
-/// aber nicht eliminierten) Voll-Expansions-Neigung der Normalfall --
-/// ohne Tiebreak würde dort systematisch der am schlechtesten bewertete
-/// Kandidat gespielt.
-pub(super) fn best_root_child(nodes: &[Node], children: &[usize]) -> Option<usize> {
-    children.iter().copied().max_by(|&a, &b| {
-        let qa = if nodes[a].visits > 0 { nodes[a].value / nodes[a].visits as f64 } else { 0.0 };
-        let qb = if nodes[b].visits > 0 { nodes[b].value / nodes[b].visits as f64 } else { 0.0 };
-        nodes[a]
-            .visits
-            .cmp(&nodes[b].visits)
-            .then(qa.partial_cmp(&qb).unwrap_or(std::cmp::Ordering::Equal))
-            .then(nodes[a].prior.partial_cmp(&nodes[b].prior).unwrap_or(std::cmp::Ordering::Equal))
-    })
-}
-
-/// Tiefe-≥1-Auswahl über `children ∪ untried` von `nid` (Gumbel-Pendant zu
-/// `best_puct`, §6 des Plans, JETZT mctx-treu ohne PUCT-geerbte Forced-
-/// Expansion/Widening-Cap-Sonderbehandlung -- Paket 2 des Speed-Bündels,
+/// Tiefe-≥1-Auswahl über `children ∪ untried` von `nid` (§6 des Plans,
+/// JETZT mctx-treu ohne Forced-Expansion/Widening-Cap-Sonderbehandlung -- Paket 2 des Speed-Bündels,
 /// 2026-07-22): `argmax[π'_node(a) − N(a)/(1+ΣN)]` über ALLE Kandidaten,
 /// unbesuchte (untried) zählen mit `N(a)=0`, exakt wie mctx' `action_selection.py`
 /// (vorher: nur über `nodes[nid].children`, WELCHE Kandidaten überhaupt als
@@ -814,16 +756,11 @@ impl GumbelTrace {
     }
 }
 
-/// Dispatcht die finale Wurzel-Zugwahl auf `gumbel_final_root_action`
-/// (Gumbel-Modus) oder `best_root_child` (PUCT), je nach `USE_GUMBEL_SEARCH`.
-/// Gemeinsame Stelle fuer ALLE Aufrufer der finalen Zugwahl (Self-Play, Arena,
-/// GUI/Debug) -- reine Zugwahl, ohne Einfluss auf `root_q`/`root_child_q` und die
-/// aufgezeichneten Policy-Targets. (Der frueher hier eingehaengte Denial-Tie-Break
-/// und der Stoerfenster-Zaehlmodus sind seit Rueckbau-Schritt 6a entfernt.)
+/// Finale Wurzel-Zugwahl ([`gumbel_final_root_action`]). Gemeinsame Stelle fuer
+/// ALLE Aufrufer der finalen Zugwahl (Self-Play, Arena, GUI/Debug) -- reine
+/// Zugwahl, ohne Einfluss auf `root_q`/`root_child_q` und die aufgezeichneten
+/// Policy-Targets. (Der frueher hier eingehaengte Denial-Tie-Break und der
+/// Stoerfenster-Zaehlmodus sind seit Rueckbau-Schritt 6a entfernt.)
 pub(super) fn select_final_root_child(nodes: &[Node]) -> Option<usize> {
-    if USE_GUMBEL_SEARCH {
-        gumbel_final_root_action(nodes)
-    } else {
-        best_root_child(nodes, &nodes[0].children)
-    }
+    gumbel_final_root_action(nodes)
 }

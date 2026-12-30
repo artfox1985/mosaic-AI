@@ -96,7 +96,7 @@ pub(super) fn argmax_index(weights: &[f64]) -> usize {
 }
 
 /// Zugwahl "Besuche, dann Q": `max_by` ueber `(visits, Q)` (Fund 2, B2,
-/// Vollaudit 2026-07-21, gleiches Muster wie `net_mcts::best_root_child`). Bei
+/// Vollaudit 2026-07-21, gleiches Muster wie `mcts::best_root_child`). Bei
 /// vollem Gleichstand (gleiche Besuche UND gleiches Q) gewinnt der LETZTE
 /// Eintrag (Eigenschaft von `Iterator::max_by`). Einzige Quelle fuer den
 /// `deterministic`-Zweig und fuer Modus 1 des tau-Stichentscheids

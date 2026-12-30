@@ -11,7 +11,7 @@ pub(super) struct Node {
     pub(super) player_who_acted: usize,
     pub(super) visits: u32,
     pub(super) value: f64,
-    /// Prior, den der Elternknoten dieser Aktion zugewiesen hat (für PUCT).
+    /// Prior, den der Elternknoten dieser Aktion zugewiesen hat.
     pub(super) prior: f32,
     pub(super) state: GameState,
     pub(super) terminal: bool,
@@ -110,7 +110,7 @@ pub(super) struct Node {
     /// Sequential-Halving-Stufe (die Ueberlebenden, `current` am Ende von
     /// [`build_gumbel_tree_inner_for`]); bei einem einzigen Kandidaten dessen
     /// Besuche. Besuchsschwelle `n_min` von [`RootOwnStats`]. 0 an allen anderen
-    /// Knoten und im PUCT-Legacy-Pfad (dann zaehlt jedes besuchte Kind).
+    /// Knoten (dort zaehlt jedes besuchte Kind).
     pub(super) halving_min_visits: u32,
     /// NUR Wurzel: Kind an der Spitze der letzten Halbierung, also hoechstes Gumbel-Rauschen + ln(Prior) + sigma(Q) -- der
     /// Zug der originalen Gumbel-Regel (`TAU_TIEBREAK_Q_GUMBEL`). `None` ohne Halbierung (hoechstens ein Kandidat).
@@ -343,16 +343,10 @@ pub(super) fn build_untried_actions_dice(
     // BEVOR er je ein Kandidat für Widening werden kann. Mindestens 1 Aktion
     // bleibt immer erhalten (auch wenn ihr eigener Prior schon >= Cutoff ist).
     //
-    // `skip_cutoff` (externer Bugfix-Hinweis, Fund 4, 2026-07-20): an der
-    // WURZEL ausgesetzt (siehe `make_node`s `parent.is_none()`-Aufruf) --
-    // Dirichlet-Root-Noise (`build_net_tree`) wird sonst erst NACH diesem
-    // Cutoff auf den bereits verkleinerten Präfix gemischt, wodurch Aktionen
-    // jenseits der 95%-Masse im Self-Play NIE exploriert werden können (kein
-    // AlphaZero-Standardverhalten: Root-Noise soll JEDER legalen Aktion eine
-    // Explorations-Chance geben). Nur an der Wurzel relevant -- der
-    // Progressive-Widening-Cap (`MAX_ACTIONS + WIDEN_FACTOR·√N`, siehe
-    // `build_net_tree`) verhindert weiterhin, dass der Long Tail tatsächlich
-    // durchgehend expandiert wird, auch ohne den harten Cutoff hier.
+    // `skip_cutoff`: in der Suche an JEDEM Knoten gesetzt (siehe
+    // `node_from_net_outputs`), die Auswahlregel entscheidet selbst ueber
+    // `children` und `untried`. Gekappt wird nur noch in
+    // `drafting_action_priors`.
     if skip_cutoff {
         return (acts, n, dice_members);
     }
@@ -477,7 +471,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
             let other_feats = crate::features::features_for_net_other_view(net, &flipped);
             // Task #81: Batch=2 (`eval_pair`). Dies ist der DOMINANTE
             // Netz-Aufrufpfad (`same_net=true`, `need_other_pass=true` bei
-            // `USE_GUMBEL_SEARCH=true`/`single_pass_other_val=false`, dem heutigen
+            // `single_pass_other_val=false`, dem heutigen
             // Produktions-Stand).
             let (
                 (logits, value, moon, points, opp_points, _ownership),
@@ -601,16 +595,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
     for (i, s) in moon.iter().take(5).enumerate() {
         moon_scores[i] = *s;
     }
-    // Cutoff ausgesetzt (siehe `build_untried_actions`-Kommentar zu
-    // `skip_cutoff`, Fund 4) an der Wurzel (`parent.is_none()`, unabhängig
-    // davon, ob Root-Noise gerade aktiv ist) -- UND (Paket 2, mctx-Treue
-    // Tiefe-≥1-Auswahl, 2026-07-22) an JEDEM Knoten, wenn `USE_GUMBEL_SEARCH`
-    // aktiv ist: die neue `gumbel_select_child`-Auswahlregel entscheidet
-    // selbst über children ∪ untried, ohne einen vorab gekappten Long Tail zu
-    // brauchen -- der PUCT-Legacy-Pfad (`USE_GUMBEL_SEARCH=false`) bleibt
-    // unverändert nur an der Wurzel ausgesetzt (sein eigener Widening-Cap in
-    // `build_net_tree` bremst dort weiterhin, wie bisher).
-    let skip_cutoff = parent.is_none() || USE_GUMBEL_SEARCH;
     let (untried, n_actions, dice_members) = if terminal {
         (Vec::new(), 0, None)
     } else {
@@ -618,7 +602,10 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
             &state,
             &logits,
             &moon_scores,
-            skip_cutoff,
+            // `skip_cutoff`: in der Suche wird nie gekappt (mctx-Treue, Paket 2,
+            // 2026-07-22) -- `gumbel_select_child` entscheidet selbst ueber
+            // `children` und `untried`.
+            true,
             // Klasse W (par.3b): `None` = Bestand, keine Zusammenfassung.
             search_config.dome_dice_side,
             // par.5d: Rundengrenze der Wuerfelphase, `None` = keine.

@@ -2,12 +2,11 @@
 
 use super::*;
 
-/// Standard-PUCT-Konstante (= agents/mcts.py `_c_puct`).
+/// Standardwert des `c_puct`-Parameters der Sucheinstiege (= agents/mcts.py
+/// `_c_puct`). Die Netz-Suche (Gumbel) liest ihn nicht.
 pub const DEFAULT_C_PUCT: f64 = 1.5;
-/// Dirichlet-Wurzel-Noise (AlphaZero-Standard).
-pub const DIRICHLET_EPS: f64 = 0.25;
-pub const DIRICHLET_ALPHA: f64 = 0.3;
-/// Kumulative Policy-Masse, ab der das Widening stoppt: nur die (nach Prior
+/// Kumulative Policy-Masse, ab der die Kandidatenliste gekappt wird, wo der
+/// Cutoff gilt (`drafting_action_priors`; im Suchbaum ist er ausgesetzt): nur die (nach Prior
 /// absteigend sortierten) Kandidaten bis zu dieser Schwelle werden je
 /// überhaupt zu Kindknoten – der "Long Tail" niedrig priorisierter Züge wird
 /// nie besucht (spart Simulationsschritte, ersetzt die alte, rein
@@ -128,7 +127,7 @@ fn aggr_lambda_cell() -> &'static std::sync::atomic::AtomicU64 {
 
 /// Markiert, ob die "Modell hat keinen opp_points-Kopf, obwohl w>0"-Warnung
 /// bereits einmal geloggt wurde (verhindert Log-Spam ueber tausende
-/// PUCT-Blattauswertungen einer einzigen Suche).
+/// Blattauswertungen einer einzigen Suche).
 static WARNED_NO_OPP_HEAD: std::sync::OnceLock<()> = std::sync::OnceLock::new();
 
 // ── A1: Zaehler fuer Netz-Auswertungsfehler ─────────────────────────────────
@@ -596,7 +595,7 @@ pub(crate) fn aggr_lambda() -> f64 {
 
 /// GUI-Live-Regler (Task #28, `PREREG_task28_aggression.md` Punkt 4 "Engine
 /// (additiv, laufzeit-konfigurierbar)"): setzt `w`/`lambda_aggr` ATOMAR neu
-/// (naechste PUCT-Blattauswertung sieht sofort den neuen Wert, kein
+/// (naechste Blattauswertung sieht sofort den neuen Wert, kein
 /// Prozess-Neustart noetig) -- PyO3-Bindung `set_aggression_params` in
 /// `lib.rs` ruft dies direkt auf. Defensiv geklemmt auf die im PREREG
 /// gemessenen/als sicher belegten Wertebereiche: `w` in `[0,1]` (gemessener

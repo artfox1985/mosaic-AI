@@ -22,7 +22,7 @@ pub const SHUFFLE_STACK_PEEK_IN_SEARCH: bool = false;
 /// Wurzel (Perf-Auftrag, 2026-08-02: die 1,46x-2D-Inferenzkosten druecken)
 /// in EINEM `Net::eval_batch`-Aufruf statt `m_prime` einzelner
 /// `make_node`-Netz-Evals -- siehe `batched_expand_root_candidates`.
-/// Standardmaessig AUS (gleiches Muster wie `USE_GUMBEL_SEARCH`/
+/// Standardmaessig AUS (gleiches Muster wie
 /// `MIRROR_OTHER_VAL` etc. -- neue, noch nicht arena-validierte
 /// Sucheigenschaft), Arena-A/B folgt VOR einer Aktivierung.
 ///

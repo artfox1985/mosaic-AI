@@ -429,7 +429,7 @@ pub fn run_net_arena_match(
 // ── Netz vs. Netz (Generationen-Vergleich) ───────────────────────────────────
 
 /// Spielt EIN Spiel Netz A (Brett 0) vs. Netz B (Brett 1). Beide ziehen per
-/// Netz-PUCT mit eigenem Netz/Sims; Tiling/Start für beide per Solver.
+/// Netz-Suche mit eigenem Netz/Sims; Tiling/Start für beide per Solver.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
     net_a: &Net,

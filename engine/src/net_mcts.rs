@@ -1,12 +1,13 @@
-//! AlphaZero-PUCT-Suche über die Drafting-Phase (Network-Modus, Phase B).
+//! AlphaZero-Suche (Gumbel) über die Drafting-Phase (Network-Modus, Phase B).
 //!
 //! Ähnliche Grundstruktur wie die Heuristik-MCTS (`crate::mcts`), aber
 //! bewusst OHNE deren Force-Reply-Garantie/Nachlauf-Schließung (Tiefe 0/1
 //! erzwang früher eine simulierte Gegner-Antwort vor weiterem Breitern,
-//! plus ein Nachlauf-Pass für Fälle, die PUCT nie erneut besucht hätte) --
+//! plus ein Nachlauf-Pass für nie erneut besuchte Fälle) --
 //! entfernt als unnötige Komplexität für den Netz-Pfad (Nutzer-Entscheidung).
 //! `crate::mcts` behält beides (Stufe 1 bleibt unverändert). Sonst:
-//!   - Selektion per **PUCT** mit Netz-Priors statt UCB1,
+//!   - Selektion per **Gumbel** (Wurzel: Top-m + Sequential Halving, darunter
+//!     die mctx-Regel) mit Netz-Priors statt UCB1,
 //!   - Blattbewertung = `ACTIVE_LEAF` (siehe unten) -- aktuell Stufe 2
 //!     (Netz-Value, mit dem neuen ±1-Sieg/Niederlage-Ziel statt der alten
 //!     verrauschten Punktestand-Regression), Stufe 1 (DFS-Solver) bleibt als
@@ -17,8 +18,8 @@
 //!     Ein-Runden-Sicht begrenzt -- "spielt man gegen Stufe 1, spielt man
 //!     letztlich gegen die Heuristik". Stufe 2 mit einem sauber trainierten
 //!     Value-Head ist der einzige Weg zu echter Mehrrunden-Strategie).
-//!   - **Dirichlet-Wurzel-Noise** (Self-Play-Exploration).
-//! Lazy Expansion nach Prior (höchster zuerst) + Progressive Widening.
+//!   - **Gumbel-Rauschen** an der Wurzel (Self-Play-Exploration).
+//! Lazy Expansion: ein Kind entsteht erst, wenn die Auswahlregel es waehlt.
 
 use std::collections::HashMap;
 
@@ -236,13 +237,11 @@ fn virtual_stop_logit(state: &GameState, logits: &[f32]) -> f32 {
 }
 
 /// Gumbel-AlphaZero-Baumaufbau (siehe Modul-Kommentar "Gumbel AlphaZero" für
-/// die volle Herleitung) -- Ersatz für `build_net_tree`, wenn
-/// `USE_GUMBEL_SEARCH=true`. Wurzel: Gumbel-Top-m + Sequential Halving statt
-/// Dirichlet-Noise + PUCT über den vollen Kandidatensatz. Tiefe≥1 (Paket 2
+/// die volle Herleitung). Wurzel: Gumbel-Top-m + Sequential Halving. Tiefe≥1 (Paket 2
 /// des Speed-Bündels, 2026-07-22): `gumbel_select_child` über
 /// `children ∪ untried` OHNE Progressive-Widening-Cap -- die mctx-Auswahlregel
 /// selbst entscheidet, ob deszendiert oder ein neuer Kandidat expandiert wird
-/// (vorher PUCT-Erbe: fester Widening-Cap erzwang Expansion, bevor überhaupt
+/// (frueher erzwang ein fester Widening-Cap die Expansion, bevor überhaupt
 /// zwischen Kindern gewählt wurde, siehe `descend_and_backprop`).
 /// `add_root_noise = false` (Arena/Produktion) schaltet die Gumbel-Samples ab
 /// (alle g(a) = 0.0): Top-m und Halving ranken dann rein nach
@@ -406,15 +405,12 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
 
 /// Eine einzelne Tiefe-≥1-Deszension + Backprop, beginnend bei einem
 /// bereits existierenden Knoten (typischerweise ein Wurzelkind). Paket 2
-/// (2026-07-22): KEIN Progressive-Widening-Cap/Forced-Expansion mehr (PUCT-
-/// Erbe, entfernt) -- `gumbel_select_child` wählt bei jedem Schritt über
+/// (2026-07-22): KEIN Progressive-Widening-Cap/Forced-Expansion mehr
+/// (entfernt) -- `gumbel_select_child` wählt bei jedem Schritt über
 /// `children ∪ untried`; fällt die Wahl auf einen unbesuchten Kandidaten,
 /// wird GENAU DIESER on demand expandiert (statt immer `untried[0]`), sonst
-/// wird zum gewählten bestehenden Kind weiter deszendiert. Der PUCT-Legacy-
-/// Pfad (`build_net_tree`s eigene Sim-Schleife, `USE_GUMBEL_SEARCH=false`)
-/// behält seinen eigenen Widening-Cap unverändert -- diese Funktion wird
-/// von dort nie aufgerufen. Kein granularer Sim-Trace (siehe
-/// `build_net_tree`-Dispatch-Kommentar).
+/// wird zum gewählten bestehenden Kind weiter deszendiert. Kein granularer
+/// Sim-Trace (siehe `build_net_tree`-Kommentar).
 ///
 /// Stand 2026-09-12 (`PREREG_start_dome_choice.md` par.9c) aus
 /// `build_gumbel_tree_inner` HERAUSGEZOGEN -- reiner Ortswechsel, kein
@@ -1123,21 +1119,14 @@ fn log_label(nodes: &[Node], nid: usize) -> String {
     }
 }
 
-/// Baut den PUCT-Suchbaum. `add_root_noise` aktiviert Dirichlet-Wurzel-Noise.
-/// Mit `log = Some(..)` wird jede Simulation (Selection/Expansion/Eval/Backprop)
-/// als Text protokolliert (für den Server-Debug-Log, analog `mcts::build_tree`).
-/// Dispatcht komplett auf `build_gumbel_tree`, wenn `USE_GUMBEL_SEARCH` --
-/// `log` wird in diesem Fall ignoriert (der textuelle Platzhalter-Eintrag
-/// bleibt für Rückwärtskompatibilität, siehe `net_search_log_header`-
-/// Konsumenten). `trace` (Task #95, Anforderung 2/3): NUR wenn `Some`, wird
-/// zusätzlich der granulare Gumbel-Trace gesammelt (`build_gumbel_tree`) --
-/// bei `USE_GUMBEL_SEARCH=false` (PUCT-Legacy-Pfad) bleibt `trace` ungenutzt,
-/// PUCT hat keinen strukturierten Trace (nur den bestehenden Text-`log`).
-/// ALLE Produktions-Aufrufstellen (Self-Play/Arena) übergeben `None` --
-/// byte-identisch zum Vor-Task-#95-Verhalten. `search_config`
-/// (PREREG_agent_encapsulation.md par.4 Punkt 4): nur im Gumbel-Pfad
-/// wirksam (`gumbel_select_child`) -- der PUCT-Legacy-Pfad unten liest ihn
-/// gar nicht, `best_puct` kennt keine Implicit-Minimax-Beimischung.
+/// Baut den Netz-Suchbaum (Gumbel, [`build_gumbel_tree_for`]). `add_root_noise`
+/// schaltet die Gumbel-Samples an der Wurzel ein (Self-Play). Es gibt keinen
+/// granularen Text-Sim-Trace: mit `log = Some(..)` wird nur ein Platzhalter-
+/// Eintrag geschrieben (siehe `net_search_log_header`-Konsumenten). `trace`
+/// (Task #95, Anforderung 2/3): NUR wenn `Some`, wird zusätzlich der granulare
+/// Gumbel-Trace gesammelt. ALLE Produktions-Aufrufstellen (Self-Play/Arena)
+/// übergeben `None`. `_c_puct` wird nicht gelesen und bleibt in den Signaturen
+/// der Sucheinstiege erhalten.
 #[allow(clippy::too_many_arguments)]
 fn build_net_tree<R: Rng + ?Sized>(
     net_policy: &Net,
@@ -1163,7 +1152,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
     net_value: Option<&Net>,
     state: &GameState,
     sims: u32,
-    c_puct: f64,
+    _c_puct: f64,
     add_root_noise: bool,
     rng: &mut R,
     mut log: Option<&mut Vec<String>>,
@@ -1171,223 +1160,13 @@ fn build_net_tree_for<R: Rng + ?Sized>(
     search_config: &SearchConfig,
     viewer: Option<usize>,
 ) -> Vec<Node> {
-    if USE_GUMBEL_SEARCH {
-        if let Some(l) = log.as_deref_mut() {
-            l.push("  GUMBEL-SUCHE (kein granularer Text-Sim-Trace -- strukturierter Trace siehe `gumbel_trace`-Feld, falls angefordert)".to_string());
-        }
-        return build_gumbel_tree_for(
-            net_policy, net_value, state, sims, add_root_noise, rng, trace, search_config, viewer,
-        );
+    if let Some(l) = log.as_deref_mut() {
+        l.push("  GUMBEL-SUCHE (kein granularer Text-Sim-Trace -- strukturierter Trace siehe `gumbel_trace`-Feld, falls angefordert)".to_string());
     }
-    let names = [state.players[0].name.as_str(), state.players[1].name.as_str()];
-    let mut root_state = state.clone();
-    root_state.log.clear();
-    if DETERMINIZE_ROOT_HIDDEN_INFO {
-        determinize_root_for(&mut root_state, viewer, rng);
-    }
-    let root_player = root_state.current_player;
-    // par.4i-d ST: Besitzer = Wurzelspieler (nicht `viewer`); bei Knopf aus Identitaet.
-    let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
-    let search_config = &tiling_leaf_config;
-    let mut nodes =
-        vec![make_node(net_policy, net_value, root_state, None, None, 0.0, root_player, rng, search_config)];
-    // K1: siehe `build_gumbel_tree`.
-    let root_config = with_root_margin(search_config, &nodes[0]);
-    let search_config = &root_config;
-
-    macro_rules! logln {
-        ($($arg:tt)*) => { if let Some(l) = log.as_deref_mut() { l.push(format!($($arg)*)); } };
-    }
-
-    // Dirichlet-Noise auf die Wurzel-Priors mischen (Self-Play-Exploration).
-    if add_root_noise && !nodes[0].untried.is_empty() {
-        let noise = dirichlet(nodes[0].untried.len(), DIRICHLET_ALPHA, rng);
-        for (i, entry) in nodes[0].untried.iter_mut().enumerate() {
-            entry.1 = ((1.0 - DIRICHLET_EPS) * (entry.1 as f64) + DIRICHLET_EPS * noise[i]) as f32;
-        }
-        nodes[0]
-            .untried
-            .sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        logln!("  ROOT-NOISE gemischt (Dirichlet alpha={DIRICHLET_ALPHA}, eps={DIRICHLET_EPS})");
-    }
-
-    for sim in 0..sims {
-        logln!("=== Sim {}/{} ===", sim + 1, sims);
-
-        // Selection + (eine) Expansion.
-        let mut nid = 0;
-        // Fund 5 (externer Hinweis, 2026-07-20): ein fehlgeschlagenes
-        // `apply_drafting` verwarf den Kandidaten still und liess `nid` auf
-        // dem PARENT stehen -- die anschliessende Eval/Backprop-Sektion
-        // backprop'te dann fälschlich noch einmal den Parent-eigenen,
-        // bereits bekannten Blattwert (verzerrte Besuchszahlen ohne echten
-        // Informationsgewinn). Fix: diese Sim sauber überspringen (kein
-        // Eval/Backprop), statt den Parent nochmal zu zählen.
-        let mut expansion_failed = false;
-        loop {
-            // Klasse W (par.3b), gleiche Regel wie in `descend_and_backprop`:
-            // am Zufallsknoten wuerfeln statt waehlen.
-            if nodes[nid].dice == DiceNodeKind::Chance {
-                match dice_chance_step(net_policy, net_value, &mut nodes, nid, rng, search_config) {
-                    Some((oid, true)) => {
-                        nid = oid;
-                        break;
-                    }
-                    Some((oid, false)) => {
-                        nid = oid;
-                        continue;
-                    }
-                    None => {
-                        expansion_failed = true;
-                        break;
-                    }
-                }
-            }
-            if nodes[nid].terminal {
-                logln!("  SELECT #{nid} [{}] terminal", log_label(&nodes, nid));
-                break;
-            }
-            // Progressive Widening ÜBER dem POLICY_MASS_CUTOFF-Präfix (externer
-            // Bugfix-Hinweis, 2026-07-20): `untried` ist bereits beim Erzeugen des
-            // Knotens auf den Cutoff-Präfix gekappt (siehe `build_untried_actions`,
-            // schließt den Long Tail dauerhaft aus -- das bleibt), ABER ohne
-            // zusätzliche Bremse hier würde ein Knoten mit dutzenden Kandidaten
-            // (Runde 1, ~49% Top-1-Masse) seinen KOMPLETTEN Präfix erst voll
-            // ausrollen (ein Kind pro Sim), bevor PUCT überhaupt einmal zwischen
-            // ihnen differenzieren kann -- bei 150 Sims faktisch Breitensuche mit
-            // Tiefe ~1-2 statt echter Suche. Derselbe `MAX_ACTIONS + WIDEN_FACTOR·
-            // √N`-Wachstumscap wie `crate::mcts` (Heuristik-Suche) angewendet,
-            // NUR auf den bereits gekappten Präfix -- der Long Tail bleibt
-            // dauerhaft ausgeschlossen, aber selbst die guten Kandidaten kommen
-            // erst nach und nach ins Spiel, sodass PUCT früh differenzieren kann.
-            let widen_allowed = crate::mcts::MAX_ACTIONS
-                + (crate::mcts::WIDEN_FACTOR * (nodes[nid].visits as f64).sqrt()) as usize;
-            if !nodes[nid].untried.is_empty() && nodes[nid].children.len() < widen_allowed {
-                let (act, prior) = nodes[nid].untried.remove(0); // höchster Prior zuerst
-                if is_dice_chance_edge(&nodes, nid, &act) {
-                    nid = push_dice_chance_node(&mut nodes, nid, act, prior);
-                    continue;
-                }
-                let mover = nodes[nid].state.current_player;
-                crate::profiling::note_gamestate_clone();
-                let mut g = Game { state: nodes[nid].state.clone() };
-                // Verdeckte-Information-Fix (externer Hinweis, Fund 6,
-                // 2026-07-20): `execute_draw_stack_peek` (aufgerufen via
-                // `apply_drafting` bei `DrawStackPeek`) liest sonst
-                // `dome_tile_pool.remove(0)` -- die ECHTE, im realen Spiel
-                // eigentlich verdeckte oberste Platte. Dieselbe
-                // Determinisierung wie `round_transition_deep::
-                // simulate_one_round` (mischt den Restpool einmalig beim
-                // Runden-Eintritt): hier einmalig VOR jedem simulierten Peek,
-                // da genau in diesem Moment eine neue verdeckte Information
-                // aufgedeckt würde. `dome_tile_pool` enthält an dieser Stelle
-                // ohnehin nur noch die ungezogenen Platten -- eine
-                // Sonderbehandlung für bereits aufgedeckte ist nicht nötig.
-                // BERICHTIGT 2026-09-10 (PREREG_dome_stack_information_sets.md
-                // par.7 Variante A): "volles Mischen ist exakt richtig" war
-                // falsch -- der zurueckgelegte Block des ziehenden Spielers
-                // ist ihm bekannt, `determinize_dome_pool` laesst ihn stehen.
-                if SHUFFLE_STACK_PEEK_IN_SEARCH && act == Action::DrawStackPeek {
-                    // par.7 Variante A: aus Sicht des ziehenden Spielers.
-                    crate::state::determinize_dome_pool(&mut g.state, Some(mover), rng);
-                }
-                if apply_tree_action(&mut g, &act, search_config) {
-                    let mut child_state = g.state;
-                    child_state.log.clear();
-                    let terminal = child_state.phase != Phase::Drafting;
-                    let ply = child_ply(&nodes, nid, mover);
-                    let child = make_node_at(
-                        net_policy,
-                        net_value,
-                        child_state,
-                        Some(nid),
-                        Some(act.clone()),
-                        prior,
-                        mover,
-                        rng,
-                        search_config,
-                        ply,
-                    );
-                    let cid = nodes.len();
-                    nodes.push(child);
-                    nodes[nid].children.push(cid);
-                    logln!(
-                        "  EXPAND #{nid} +[{}] → #{cid} (Zug: {}, prior={:.1}%{})",
-                        label_search_move(&SearchMove::Draft(act), Some(&nodes[nid].state)).1,
-                        names[mover],
-                        prior * 100.0,
-                        if terminal { ", terminal" } else { "" }
-                    );
-                    nid = cid;
-                } else {
-                    expansion_failed = true;
-                }
-                break;
-            }
-            if nodes[nid].children.is_empty() {
-                break;
-            }
-            let cid = best_puct(&nodes, nid, c_puct);
-            if log.is_some() {
-                let sqrt_pv = (nodes[nid].visits.max(1) as f64).sqrt();
-                let psum: f64 = nodes[nid]
-                    .children
-                    .iter()
-                    .map(|&c| nodes[c].prior as f64)
-                    .sum::<f64>()
-                    .max(1e-8);
-                let n = nodes[cid].visits as f64;
-                let q = if n > 0.0 { nodes[cid].value / n } else { 0.0 };
-                let p = nodes[cid].prior as f64 / psum;
-                let u = c_puct * p * sqrt_pv / (1.0 + n);
-                logln!(
-                    "  SELECT #{nid} → #{cid} [{}] (Zug: {}) N={} P={:.3} Q={:.3} U={:.3} → {:.3}",
-                    log_label(&nodes, cid), names[nodes[cid].player_who_acted],
-                    nodes[cid].visits, p, q, u, q + u
-                );
-            }
-            nid = cid;
-        }
-
-        if expansion_failed {
-            logln!("  SKIP   Sim {} (apply_drafting fehlgeschlagen, kein Backprop)", sim + 1);
-            continue;
-        }
-
-        // Eval: Blattwert wurde schon bei Knoten-Erzeugung berechnet (make_node).
-        let value = nodes[nid].leaf_value;
-        // Zweitakkumulator wie in `backprop_path`.
-        let own = nodes[nid].own_leaf_value;
-        let win_p = nodes[nid].win_p_leaf;
-        let margin = nodes[nid].margin_leaf;
-        logln!(
-            "  EVAL   #{nid} ({}) win[{}]={:.3} win[{}]={:.3}",
-            if ACTIVE_LEAF == LeafEval::Net { "Netz-Value" } else { "DFS-Solver" },
-            names[0], value[0], names[1], value[1]
-        );
-
-        // Backprop (Netz-Blattwert, player_who_acted-Sicht).
-        let mut bp = String::from("  BACKPROP");
-        let mut cur = Some(nid);
-        while let Some(i) = cur {
-            nodes[i].visits += 1;
-            let delta = value[nodes[i].player_who_acted];
-            nodes[i].value += delta;
-            nodes[i].own_value_sum += own[nodes[i].player_who_acted];
-            nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
-            add_margin_contribution(&mut nodes[i], margin);
-            if log.is_some() {
-                bp.push_str(&format!(" #{i}+={delta:.3}({})", names[nodes[i].player_who_acted]));
-            }
-            cur = nodes[i].parent;
-        }
-        logln!("{bp}");
-    }
-
-    nodes
+    build_gumbel_tree_for(net_policy, net_value, state, sims, add_root_noise, rng, trace, search_config, viewer)
 }
 
-/// Beste Drafting-Aktion per Netz-PUCT (meistbesuchtes Wurzelkind). None außerhalb
+/// Beste Drafting-Aktion per Netz-Suche ([`select_final_root_child`]). None außerhalb
 /// der Drafting-Phase. `add_root_noise` nur im Self-Play aktivieren.
 /// `search_config` (PREREG_agent_encapsulation.md par.3/par.4): pro-Seite-
 /// Suchkonfiguration (Welle 1: nur `implicit_minimax_alpha`), vom Aufrufer
@@ -1407,7 +1186,7 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
     if let Some(action) = prior_only_action(net, state, rng, search_config) {
         return Some(action);
     }
-    // Runde 5: exakte Alpha-Beta-Wahl statt Netz-PUCT -- die BLATTBEWERTUNG
+    // Runde 5: exakte Alpha-Beta-Wahl statt Netz-Suche -- die BLATTBEWERTUNG
     // dort ist exakt (optimales Tiling + Endwertung des erreichten Bretts),
     // was das Netz nur schaetzen kann. Dass das die bessere Wahl IST, war nie
     // gegatet: siehe `SearchConfig::r5_net_solver` fuer den Knopf je Seite und
@@ -1443,7 +1222,7 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
 ///
 /// Faellt auf [`net_search_drafting_action`] zurueck (und verwirft den
 /// gehaltenen Baum), wenn der Knopf aus ist oder ein Fall vorliegt, fuer den der
-/// Entwurf nicht gebaut ist: PUCT-Pfad, ISMCTS mit k > 1, Klasse-W-
+/// Entwurf nicht gebaut ist: ISMCTS mit k > 1, Klasse-W-
 /// Zufallsknoten, Runde 5 NUR bei `tree_reuse_round5 == false` (par.5.4,
 /// Default an = Runde 5 mit Reuse; der Code zwingt den Ausschluss nicht, siehe
 /// par.2a Punkt 7) und der Runde-5-Loeser. Wurzelrauschen gibt es hier nicht
@@ -1458,7 +1237,6 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
     retained: &mut Option<RetainedTree>,
 ) -> Option<Action> {
     let plain = !search_config.tree_reuse
-        || !USE_GUMBEL_SEARCH
         || num_determinizations() > 1
         || search_config.dome_dice_side.is_some()
         || state.phase != Phase::Drafting
@@ -1504,7 +1282,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
 
 /// Wie [`net_search_drafting_action`], liefert zusätzlich ein debug.html-kompatibles
 /// Analyse-Dict je Wurzelkind: rohen Netz-Prior (`net_prob`/`net_prob_norm`, VOR jeder
-/// Suche – das eigentliche Policy-Head-Signal) zusammen mit den PUCT-Such-Stats
+/// Suche – das eigentliche Policy-Head-Signal) zusammen mit den Such-Stats
 /// (`mcts_visits`/`mcts_share`/`mcts_q`). Für den Server (Mensch-vs-Netz) und Debug-UI;
 /// `add_root_noise` hier i.d.R. `false` (Dirichlet-Noise ist nur ein Self-Play-Kniff).
 /// Mit `log = Some(..)` wird zusätzlich ein Sim-für-Sim-Trace protokolliert
@@ -1738,8 +1516,7 @@ fn net_search_with_tree_from_nodes(
     // `value_debug` befüllt (nur wenn `collect_trace=true`) zeigen sie jetzt
     // den tatsächlichen Netz-Rohwert/die Ego-Win-Wahrscheinlichkeit der
     // Wurzel. `gumbel_trace` (Anforderung 2) bleibt `Null`, wenn kein Trace
-    // angefordert wurde ODER die Suche nicht im Gumbel-Modus lief (PUCT-
-    // Legacy-Pfad sammelt keinen Trace, siehe `build_net_tree`-Kommentar).
+    // angefordert wurde oder leer blieb.
     let (value_field, win_pct_field, value_debug_field) = match trace.and_then(|t| t.root_value.as_ref()) {
         Some(vd) => (json!(vd.raw_value), json!(vd.win_prob * 100.0), vd.to_json()),
         None => (Value::Null, Value::Null, Value::Null),
@@ -1956,41 +1733,6 @@ fn net_search_with_tree_from_forest(state: &GameState, sims: u32, forest: &[Vec<
 /// beide delegieren an `search_common::subtree_depth`.
 fn subtree_depth(nodes: &[Node], nid: usize) -> u32 {
     crate::search_common::subtree_depth(nodes, nid)
-}
-
-// ── Dirichlet/Gamma-Sampling (ohne rand_distr) ──────────────────────────────────
-
-fn std_normal<R: Rng + ?Sized>(rng: &mut R) -> f64 {
-    let u1: f64 = rng.random_range(1e-12..1.0);
-    let u2: f64 = rng.random_range(0.0..1.0);
-    (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
-}
-
-/// Gamma(alpha, 1) per Marsaglia-Tsang (mit Boost für alpha < 1).
-fn gamma<R: Rng + ?Sized>(alpha: f64, rng: &mut R) -> f64 {
-    if alpha < 1.0 {
-        let u: f64 = rng.random_range(1e-12..1.0);
-        return gamma(alpha + 1.0, rng) * u.powf(1.0 / alpha);
-    }
-    let d = alpha - 1.0 / 3.0;
-    let c = 1.0 / (9.0 * d).sqrt();
-    loop {
-        let x = std_normal(rng);
-        let v = (1.0 + c * x).powi(3);
-        if v <= 0.0 {
-            continue;
-        }
-        let u: f64 = rng.random_range(0.0..1.0);
-        if u < 1.0 - 0.0331 * x.powi(4) || u.ln() < 0.5 * x * x + d * (1.0 - v + v.ln()) {
-            return d * v;
-        }
-    }
-}
-
-fn dirichlet<R: Rng + ?Sized>(n: usize, alpha: f64, rng: &mut R) -> Vec<f64> {
-    let g: Vec<f64> = (0..n).map(|_| gamma(alpha, rng)).collect();
-    let s: f64 = g.iter().sum::<f64>().max(1e-12);
-    g.iter().map(|&x| x / s).collect()
 }
 
 #[cfg(test)]

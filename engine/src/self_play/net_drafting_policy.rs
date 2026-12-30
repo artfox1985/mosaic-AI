@@ -9,7 +9,7 @@ use super::*;
 /// AlphaZero", Punkt 4 -- unbesuchte Kandidaten tragen jetzt via `v_mix`
 /// echte Wahrscheinlichkeitsmasse statt Null). Die tatsächlich GESPIELTE
 /// Aktion bleibt bewusst UNVERÄNDERT besuchsbasiert (τ=1, Sampling; plus
-/// Dirichlet-Wurzel-Noise im PUCT-Legacy-Pfad) -- AUSSER
+/// Gumbel-Rauschen an der Wurzel) -- AUSSER
 /// `deterministic=true`: dann wird wie in der Arena immer der meistbesuchte
 /// Zug gespielt. Nur das aufgezeichnete Policy-Ziel ändert sich, nicht die
 /// Selbstspiel-Trajektorie/Explorationsvielfalt.
@@ -188,7 +188,7 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     let weights: Vec<f64> = stats.iter().map(|(_, v, _)| *v as f64).collect();
     let idx = if deterministic {
         // Fund 2 (B2, Vollaudit 2026-07-21): Tie-Break visits, dann Q --
-        // gleiches Muster wie net_mcts::best_root_child. Nacktes
+        // gleiches Muster wie mcts::best_root_child. Nacktes
         // max_by(visits) ließe bei Gleichstand den LETZTEN Eintrag
         // (= niedrigster Prior) gewinnen. Seit par.5e1 als
         // `visits_then_q_index` ausgelagert (wortgleicher Rumpf), weil der

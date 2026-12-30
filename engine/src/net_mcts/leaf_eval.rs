@@ -285,7 +285,7 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
 /// Netz-Policy-Priors für `state`: EIN Forward-Pass, wiederverwendet
 /// `build_untried_actions`s bestehende Prior-Sortierung/POLICY_MASS_CUTOFF-
 /// Kappung/Moon-Order-Expansion unverändert (dieselbe Logik, die `make_node`
-/// für die PUCT-Baumexpansion nutzt). Für `round_transition_deep.rs`s
+/// für die Baumexpansion nutzt). Für `round_transition_deep.rs`s
 /// Zwischenrunden-Zugwahl (`choose_drafting_action_pruned`) gedacht – dort
 /// wird `priors` als generische Closure erwartet (kein `&Net` direkt), damit
 /// Tests eine synthetische Closure ohne ONNX-Fixture übergeben können; dies

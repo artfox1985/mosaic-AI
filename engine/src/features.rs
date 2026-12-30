@@ -752,9 +752,8 @@ fn tiling_projection_from_json(v: &Value) -> [crate::tiling_solver::TilingProjec
     }
 }
 
-/// NUR die 90 Werte von Abschnitt 17, aus dem Record -- der Block, den der
-/// Python-Zwilling aus dem Wheel holt (`lib.rs::tiling_projection_values_from_json`,
-/// par.18.3 Punkt 4). Bitgleich zu dem, was `state_to_features` anhaengt: es ist
+/// NUR die 90 Werte von Abschnitt 17, aus dem Record (par.18.3 Punkt 4);
+/// Leser ist der Paritaetstest `projection_export_matches_the_vector_tail`. Bitgleich zu dem, was `state_to_features` anhaengt: es ist
 /// derselbe Aufruf.
 pub fn tiling_projection_values_from_json(v: &Value) -> Vec<f32> {
     let mut f: Vec<f32> = Vec::with_capacity(TILING_PROJECTION_VALUES);

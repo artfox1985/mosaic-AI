@@ -4,7 +4,7 @@
 //! `(policy_logits[NUM_ACTIONS], value[1], moon_logits[5], points[1])`, die
 //! Ausgaenge per NAME erkannt (K7, `CoreOutputs`; `moon` optional, dann leer).
 //! `value` treibt bei `ACTIVE_LEAF=Net` (Stufe 2, Standard) tatsächlich die
-//! PUCT-Suche (`net_mcts.rs::make_node`, `value_to_win_prob`) -- KORRIGIERT
+//! Netz-Suche (`net_mcts.rs::make_node`, `value_to_win_prob`) -- KORRIGIERT
 //! ggü. frühem Kommentarstand hier, der noch von der Vor-Value-Head-
 //! Rückholung stammte (siehe stage2_investigation.md für die Historie).
 //! `points` bleibt reines Trainings-Zusatzsignal, wird in der Suche nirgends
