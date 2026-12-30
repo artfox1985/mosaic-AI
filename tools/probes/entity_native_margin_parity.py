@@ -76,10 +76,13 @@ def export_temp_onnx(model, out_path: Path) -> None:
                       output_names=out_names, dynamic_axes=dyn_axes, opset_version=13, dynamo=False)
     # g2-b13 Weg B: dieselbe Metadaten-Kennung wie export_onnx, sonst laedt Rust ein v1-Netz als Legacy.
     from export_onnx import (write_entity_row_info_metadata, write_input_rescale_metadata,
-                             write_round_block_param_metadata, write_value_head_param_metadata)
+                             write_round_block_param_metadata, write_shared_items_metadata,
+                             write_value_head_param_metadata)
     write_input_rescale_metadata(Path(out_path), model)
     # Schritt B (PREREG_entity_net_tiling.md par.4i-h-8): ohne Kennung laedt Rust die 16 Reihen-Kanaele nicht
     write_entity_row_info_metadata(Path(out_path), model)
+    # g4-b25: ohne Kennung erwartet Rust den vollen Flachvektor (Fabriken und Kuppelplatten stehen in eigenen Tokens)
+    write_shared_items_metadata(Path(out_path), model)
     write_round_block_param_metadata(Path(out_path), model)
     # g3-b09: parametrischer Wert-Hauptkopf am gemeinsamen Netz (nur mit Kopf, sonst nichts geschrieben)
     write_value_head_param_metadata(Path(out_path), model)
