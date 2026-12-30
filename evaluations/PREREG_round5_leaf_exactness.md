@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: ja, vom Nutzer eingeschaltet (par.8). Arena-Gewinn (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: ja, aber nicht in den gemessenen Stufen der GUI, sondern erst in der geplanten siebten Stufe (Nutzer, par.9). Arena-Gewinn (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). -->
 <!-- OFFEN: keine -->
 
 # Vorregistrierung: Runde 5, Endstand statt Netzwert am Ende des Suchbaums
@@ -167,6 +167,8 @@ Laufzeit: 5.377 s und 5.584 s (21.060 und 21.452 CPU-s), 14 Threads, GEBREMST du
 
 ## par.8 Nutzer-Entscheid: eingeschaltet (2026-12-30)
 
+**In der GUI am selben Tag zurueckgenommen, siehe par.9.**
+
 *"schalte den runde 5 endstand ein"*. `round5_exact_leaf` 1 steht in der GUI-Spec des Champions `models/g4-b20s2_leafeu.spec.json`; die Stufen mit wenig Suche bekommen ihn nicht
 (`difficulty_levels.py`, `FULL_LEVEL_FIELDS`), weil ihre Einstufung ohne ihn gemessen ist. Unveraendert bleiben die Erzeugungs-Specs (sie tragen auch `tiling_leaf_round5` nicht), die Arena-Form
 `S_envelope00.spec.json` und das eingefrorene Artefakt des Champions.
@@ -177,3 +179,9 @@ und spielen damit wie gemessen; die Stufe Meister bekommt beide. Das Release-Pak
 
 Die Champion-Spec vor dem Einschalten liegt als `models/g4-b20_r5exact0.spec.json`; die Zellen `chip` und `r5exact` und die Sonde `chip_chance_bias_probe.py` zeigen darauf, damit sie wiederholbar bleiben.
 Aeltere Texte, die als Seite B die Champion-Spec nennen, meinen diesen Stand.
+
+## par.9 In der GUI wieder aus (Nutzer 2026-12-30)
+
+*"runde 5 endstand sowie st spielt nicht in der gui, dann passen die elo zahlen exakt."* Die Champion-Spec der GUI ist wieder genau die gemessene, Wheel 2.0.0 (`PREREG_difficulty_levels.md` par.29). Der Schalter bleibt
+in der Engine und kommt in die geplante siebte Stufe, die dem aktuellen Champion folgt. Gewinn in Elo, zur Einordnung: 430 von 800 Partien, rund +26 [+16; +37], Intervall aus 400 Paaren, Netz gegen sich selbst.
+`models/g4-b20_r5exact0.spec.json` bleibt die Bezugs-Spec der Arenen t182/t183 und t186/t187 (mit ST, ohne Endstand).

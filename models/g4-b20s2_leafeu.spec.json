@@ -33,9 +33,5 @@
   "r5_net_sims": 400,
   "pcr_cheap_node_kinds": 1,
   "single_pass_other_val": 0,
-  "two_pass_symmetric": 1,
-  "tiling_leaf_enumeration": 1,
-  "tiling_leaf_round5": 1,
-  "round5_exact_leaf": 1,
-  "round5_tiling_enumeration": 1
+  "two_pass_symmetric": 1
 }

@@ -9,11 +9,11 @@
       "why": "An dieser Engine sind die Stufen mit Tessa gemessen (Leiter 1141 und 1672, PREREG_difficulty_levels.md par.16 und par.18), nicht am Wheel 1.1.0 ihres Pakets."
     },
     "g4-b20s2_leafeu": {
-      "wheel": "play_engines/mosaic_rust-2.0.1-cp314-cp314-win_amd64.whl",
-      "wheel_sha256": "84335df38c059c190e9c9bf47c57b3a624a7c0bb5da22c5799dbb6e111bcd7a0",
-      "binary_sha256": "80c9f14719b344db64658f9a8914736f614ab705484a82ba6332090eabefcf1a",
-      "version": "2.0.1",
-      "why": "Kennt den ausgerechneten Endstand der Runde 5 (round5_exact_leaf, PREREG_round5_leaf_exactness.md par.8). Ohne dieses Feld spielt der Champion wie am Wheel 2.0.0 seines Pakets (dort)."
+      "wheel": "frozen_champions/g4-b20s2/mosaic_rust-2.0.0-cp314-cp314-win_amd64.whl",
+      "wheel_sha256": "87eb02096b339c030b2bf7318473d5d8f0c7d1bfe7cc38ee705b96d7f2399911",
+      "binary_sha256": "4e989543bcb7664603d94a21084665ddb14702986956272e5454687450efb90c",
+      "version": "2.0.0",
+      "why": "Wheel des eingefrorenen Champions."
     }
   },
   "heuristics": {

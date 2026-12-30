@@ -54,7 +54,7 @@ LEVELS = (
     # Alle Suchbudgets durch 16, ohne ST: so ist die Kante gemessen (par.23).
     DifficultyLevel(5, "Experte", "Sumsi denkt ein wenig voraus.",
                     "Sumsi", CHAMPION, 25, 1927, ("g4-b20s2-env00", 25)),
-    # Gemessen ohne ST, gespielt mit ST: der Unterschied geht im Intervall der Messung unter (par.27).
+    # Die GUI-Spec ist genau die gemessene (par.29).
     DifficultyLevel(6, "Meister", "Sumsi denkt gründlich voraus. Der stärkste Gegner.",
                     "Sumsi", CHAMPION, FULL_SIMS, 2211, ("g4-b20s2-env00", 400)),
 )
@@ -63,8 +63,6 @@ DEFAULT_LEVEL = 3
 # Engine-Defaults der Felder, die eine Champion-Spec in die Umgebung setzt und eine andere Spec nicht nennt
 # (`net_mcts/leaf_value.rs` FLOOR_SHAPING_WEIGHT, `net_mcts/knobs.rs` SINGLE_PASS_OTHER_VAL_DEFAULT).
 ENGINE_DEFAULTS = {"floor_shaping_w": 0.3, "single_pass_other_val": 0}
-# Felder der GUI-Spec des Champions, die nur die volle Stufe bekommt: die Stufen ohne und mit wenig Suche sind ohne sie gemessen.
-FULL_LEVEL_FIELDS = ("tiling_leaf_enumeration", "tiling_leaf_round5", "round5_exact_leaf", "round5_tiling_enumeration")
 
 
 def get_level(level_id) -> DifficultyLevel:
@@ -133,8 +131,6 @@ def level_spec(level: DifficultyLevel, models_dir: Path, champion: str) -> dict:
 
     champion_spec = read(champion)
     spec = isolate_from_environment(read(model_name(level, champion)), champion_spec)
-    if level.sims != FULL_SIMS:
-        spec = {k: v for k, v in spec.items() if k not in FULL_LEVEL_FIELDS}
     if level.sims == 0:
         spec["prior_only_rounds"] = [1, 2, 3, 4, 5]
     elif level.sims != FULL_SIMS:

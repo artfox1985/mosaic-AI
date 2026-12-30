@@ -83,6 +83,6 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
 1. Quadrieren des Policy-Ziels: AUSGEBAUT 2026-12-30 (Marke `policy_raw_v1` in beiden Cache-Schluesseln). Wirkung auf die Staerke ungemessen; der Einfluss steckt
    im naechsten Training und ist dort mit den uebrigen Aenderungen vermengt.
 2. Mond-Ziel, dann PUCT-Pfad, dann die uebrigen toten Teile.
-3. Runde 5: Schalter `round5_exact_leaf` gebaut, Arena gewonnen, vom Nutzer eingeschaltet (`PREREG_round5_leaf_exactness.md` par.8).
+3. Runde 5: Schalter `round5_exact_leaf` gebaut, Arena gewonnen, kommt in die geplante siebte GUI-Stufe (`PREREG_round5_leaf_exactness.md` par.9).
 4. Zugwahl im Self-Play: erledigt, originale Gumbel-Regel ab g5 (Nutzer-Entscheid, `PREREG_selfplay_move_rule.md` par.10).
 5. Uebrige Punkte aus par.3 nur auf Nutzer-Wort.

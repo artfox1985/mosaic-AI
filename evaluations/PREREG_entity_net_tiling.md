@@ -3321,6 +3321,8 @@ gemessenem Nutzen); der Formel-2-Cache dc2ce9873539 deckt das g3-Fenster, das g4
 
 ### SR5 in der Champion-Spec eingeschaltet (2026-12-28)
 
+**In der GUI-Spec seit 2026-12-30 wieder aus**, damit sie der gemessenen Form gleicht (`PREREG_difficulty_levels.md` par.29); kommt in die geplante siebte Stufe.
+
 Nutzer 2026-12-28: *"das wurde ja schon getestet. nur nie eingeschalten."* `models/g4-b20s2_leafeu.spec.json`
 traegt `round5_tiling_enumeration` 1. Grundlage: Offline-Messung par.4i-c (nie schlechter) und die Regelbedingung
 fuer SR5 ohne Arena (par.4i-g-1). Kuenftige Linien-Specs uebernehmen das Feld; eingefrorene Champions und

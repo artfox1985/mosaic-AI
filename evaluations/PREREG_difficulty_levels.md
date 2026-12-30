@@ -1,5 +1,5 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25; die Partie fuehrt immer die lebende Engine, par.26). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
-<!-- OFFEN: keine -->
+<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25; die Partie fuehrt immer die lebende Engine, par.26). Alle Stufen spielen genau die gemessene Form; geplant ist eine siebte, die dem aktuellen Champion folgt (par.29). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. -->
+<!-- OFFEN: siebte Stufe mit dem jeweils aktuellen Champion bauen und messen, spaeter (par.29) -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1495,6 +1495,21 @@ in diesen drei Feldern unterscheiden; jede weitere Abweichung faellt dort auf.
 
 ## par.28 Meister rechnet das Ende der Runde 5 aus, Champion auf Wheel 2.0.1 (Nutzer 2026-12-30)
 
+**UEBERHOLT am selben Tag durch par.29.**
+
 *"schalte den runde 5 endstand ein"* (`PREREG_round5_leaf_exactness.md` par.8). Die Stufe Meister spielt mit `round5_exact_leaf` 1 und liest jetzt auch `round5_tiling_enumeration`; beides aendert nur Runde 5.
 Gemessen ist der neue Schalter mit +0,34 Punkten je Partie; die 2211 bleiben deshalb stehen (HERLEITUNG wie in par.27, nicht neu gemessen). Mittel und Experte bekommen keins der vier Felder aus
 `FULL_LEVEL_FIELDS`. Damit weicht die GUI-Spec in vier statt drei Feldern von der gemessenen ab; der Satz "liest es nicht" in par.27 galt fuer 2.0.0. Tessa bleibt auf 2.0.0.
+
+## par.29 Jede Stufe spielt genau die gemessene Form; eine siebte Stufe folgt dem Champion (Nutzer 2026-12-30)
+
+*"runde 5 endstand sowie st spielt nicht in der gui, dann passen die elo zahlen exakt. etwas später machen wir dann noch eine letzte schwierigkeitsstufe, diese wird dann laufend erweitert mit dem aktuellesten
+champ"*. Loest par.27 und par.28 ab.
+
+- **Umgesetzt:** die GUI-Spec `models/g4-b20s2_leafeu.spec.json` ist wieder Feld fuer Feld gleich der gemessenen (`models/frozen_champions/g4-b20s2/spec.json`), die Engine des Champions wieder das Wheel 2.0.0.
+  `test_difficulty_levels.py` verlangt jetzt Gleichheit statt einer Liste erlaubter Abweichungen. Weggefallen ist auch `round5_tiling_enumeration`; 2.0.0 hat das Feld in der GUI ohnehin nicht gelesen.
+- **Wirkt mit auf:** Tipps und den Lehrer (Meister mit doppelter Suche), die dieselbe Spec lesen.
+- **Geplant, nichts gebaut: siebte Stufe.** Sie spielt den jeweils aktuellen Champion in seiner staerksten Form (ST, Runde-5-Endstand, `round5_tiling_enumeration`; heute `models/g4-b20_r5exact1.spec.json` mit dem Wheel
+  2.0.1) und bekommt bei jedem Champion-Wechsel eine neue Messung in genau dieser Form.
+- **Dabei zu beachten:** die Stufen 3, 5 und 6 zeigen heute auf "den Champion" (`CHAMPION` in `difficulty_levels.py`). Damit ihre Zahlen gelten, muessen sie vor dem naechsten Champion-Wechsel fest auf g4-b20s2
+  zeigen; nur die siebte Stufe laeuft mit. Offen: Name der Stufe, und ob ein ueberholter Champion eine eigene Stufe bleibt.
