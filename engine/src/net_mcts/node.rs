@@ -56,18 +56,6 @@ pub(super) struct Node {
     /// die Blatt-Stichprobe (par.7f, `PREREG_entity_leaf_value_calibration.md`
     /// par.6.3); beeinflusst keine Zugwahl. 8 Byte je Knoten.
     pub(super) other_raw_value: Option<f32>,
-    /// PREREG_implicit_minimax_backup.md par.1 (Baier/Winands Implicit
-    /// Minimax Backups): implizit-minimax-propagierter Wert JE SPIELER
-    /// (gleiche Indizierung wie `leaf_value`, NICHT dieselbe Perspektiv-
-    /// Konvention wie `value`/`visits` -- siehe `update_im_value_backup`-
-    /// Doku). Bei Knotenerzeugung = `leaf_value` (Blatt/Neuexpansion-Fall,
-    /// "v_IM = Netz-Value des Knotens"), danach bei jedem Backprop per
-    /// Minimax ueber die besuchten Kinder aktualisiert -- IMMER mitgefuehrt,
-    /// unabhaengig vom `MOSAIC_IMPLICIT_MINIMAX_A`-Knopf (reine Arithmetik,
-    /// kein Netz-/RNG-Zugriff). Erst die Selektion (`gumbel_select_child`)
-    /// entscheidet per `alpha`, ob dieser Wert das Ergebnis ueberhaupt
-    /// beeinflusst.
-    pub(super) im_value: [f64; 2],
     /// Blattwert JE SPIELER fuer den zweiten Akkumulator; per Konstruktion
     /// `== leaf_value` (der Seiten-Blend, der beide trennte, ist entfernt).
     pub(super) own_leaf_value: [f64; 2],
@@ -680,57 +668,7 @@ pub(super) fn node_from_net_outputs(
             // Die Zustands-Korrekturen unten als Closure (EINE Kette, ein
             // Aufruf).
             let shape_leaf = |mut today_value: [f64; 2]| -> [f64; 2] {
-            // K1 (PREREG_saturating_score_utility.md par.14.3): re-zentrierte
-            // Margen-Utility ADDITIV direkt hinter dem Rueckgabewert von
-            // `blended_leaf_win_prob` (`U = clamp(wr + u, 0, 1)`), VOR
-            // Shrinkage und den Zustands-Additiven. Bei `c == 0` (Default)
-            // wird der Block KOMPLETT uebersprungen: byte-identisch.
-            if search_config.score_utility_c != 0.0 {
-                today_value = apply_score_utility(today_value, &state, &points, &opp_points, search_config);
-            }
-
-            // Exakte Floor-Straf-Korrektur (siehe `floor_shaping_delta`-Kommentar) --
-            // reine State-Funktion, kein Netz-Forward-Pass, direkt additiv auf
-            // beide Perspektiven (Nullsummen-Charakter wie beim own-opp-Value-Ziel
-            // bei `opp_bias=1.0`; siehe `floor_shaping_delta_ego`-Kommentar fuer
-            // Eskalationsstufe E2 -- ab `opp_bias!=1.0` KEIN Nullsummen-Additiv
-            // mehr, jeder Spieler bekommt seinen eigenen, asymmetrisch
-            // gewichteten own-minus-bias*opp-Anteil).
-            // par.4f Arm H2: das Gewicht kommt je Seite aus der Spec
-            // (`SearchConfig::floor_shaping_w`, ohne Feld der Env-Wert).
-            let opp_bias = floor_shaping_opp_bias();
-            let (floor_shift0, floor_shift1) = if opp_bias == 1.0 {
-                // Bestand, UNVERAENDERTER Rechenweg (kein zusaetzlicher
-                // Rundungsschritt) -- `today_value[1] -= shift` ist bit-identisch
-                // zu `today_value[1] += (-shift)` (IEEE754-Negation ist exakt).
-                let shift = search_config.floor_shaping_w * floor_shaping_delta(&state).tanh();
-                (shift, -shift)
-            } else {
-                // E2: pro Spieler eigener own-minus-opp_bias*opp-Anteil, siehe
-                // `floor_shaping_delta_ego`.
-                let w = search_config.floor_shaping_w;
-                let d0 = floor_shaping_delta_ego(&state, 0, opp_bias);
-                let d1 = floor_shaping_delta_ego(&state, 1, opp_bias);
-                (w * d0.tanh(), w * d1.tanh())
-            };
-            today_value[0] = (today_value[0] + floor_shift0).clamp(0.0, 1.0);
-            today_value[1] = (today_value[1] + floor_shift1).clamp(0.0, 1.0);
-
-            // Langreihen-Initiierungs-Additiv (PREREG_long_row_payoff.md
-            // par.3/B1) -- reine State-Funktion wie das Floor-Shaping, direkt
-            // danach, gleiche Bauform. Bei `w == 0.0` (Default) wird der Block
-            // KOMPLETT uebersprungen: keine zusaetzliche Rechnung, keine
-            // Rundungsdifferenz, byte-identisches Bestandsverhalten.
-            let lr_w = search_config.long_row_init_shaping_w;
-            if lr_w != 0.0 {
-                // Nullsummen wie beim Floor-Term bei `opp_bias == 1.0`:
-                // `long_row_init_delta(state, 1) == -long_row_init_delta(state, 0)`
-                // per Konstruktion, deshalb EIN `tanh` und Negation (IEEE754-
-                // Negation ist exakt, kein zweiter Rundungsschritt).
-                let shift = lr_w * long_row_init_delta(&state, 0).tanh();
-                today_value[0] = (today_value[0] + shift).clamp(0.0, 1.0);
-                today_value[1] = (today_value[1] - shift).clamp(0.0, 1.0);
-            }
+            today_value = today_value.map(|v| v.clamp(0.0, 1.0));
 
             // K4 (PREREG_round_estimate_leaf_term.md par.3, Skala par.4
             // Variante (a), eingetaktet par.6a): Rundenschaetzer-Differenz
@@ -738,9 +676,8 @@ pub(super) fn node_from_net_outputs(
             // Zustandsfunktion, Nullsumme, geklammert -- DIESELBE Stelle im
             // Blatt-Pfad wie von par.3 verlangt.
             // Bei `C_est == 0` (Default) wird der Block KOMPLETT
-            // uebersprungen: kein Solveraufruf, keine Rundung, bitidentisch
-            // (gleiche Zusage wie beim Langreihen-Term). In Runde 5
-            // ist der Term 0 (par.3: dort rechnet der exakte Loeser samt
+            // uebersprungen: kein Solveraufruf, keine Rundung, bitidentisch.
+            // In Runde 5 ist der Term 0 (par.3: dort rechnet der exakte Loeser samt
             // Endwertung).
             let round_est_c = search_config.round_est_c;
             if round_est_c != 0.0 {
@@ -819,11 +756,6 @@ pub(super) fn node_from_net_outputs(
         // `points_forecast`/`opp_points_forecast` (kein Zusatz-Forward-Pass).
         raw_value: value.first().copied(),
         other_raw_value,
-        // PREREG_implicit_minimax_backup.md par.1: Blatt/Neuexpansion-Fall
-        // ("v_IM = Netz-Value des Knotens") -- exakt derselbe Wert wie
-        // `leaf_value`, spaeter per Backprop von `update_im_value_backup`
-        // ueberschrieben, sobald es besuchte Kinder gibt.
-        im_value: leaf_value,
         // `== leaf_value` (siehe oben).
         own_leaf_value,
         own_value_sum: 0.0,

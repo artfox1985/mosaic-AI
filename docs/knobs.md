@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 134 Knoepfe (50 aktiv, 51 diagnose, 33 tot, 0 geplant).
+Stand: 134 Knoepfe (43 aktiv, 51 diagnose, 40 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**78 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**72 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (48)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (46)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -31,8 +31,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_TAU_TIEBREAK_Q` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5e1)
 - `MOSAIC_DOME_DICE_PLACE_EPS` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5d3)
 - `MOSAIC_DOME_DICE_PRIOR_TEMP` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5d3)
-- `MOSAIC_IMPLICIT_MINIMAX_A` (ENTSCHIEDEN, PREREG_implicit_minimax_backup.md par.1; PREREG_agent_encapsulation.md par.4)
-- `MOSAIC_SCORE_UTILITY_C` (ENTSCHIEDEN, PREREG_saturating_score_utility.md par.14; PREREG_v24_window.md par.8)
 - `MOSAIC_ROUND_EST_C` (ENTSCHIEDEN, PREREG_round_estimate_leaf_term.md par.3/par.6a)
 - `MOSAIC_SPECIAL_UNLOCK_W` (ENTSCHIEDEN, PREREG_special_tile_yield.md par.13/par.13.1)
 - `MOSAIC_RETURN_ORDER_MODE` (ENTSCHIEDEN, PREREG_dome_return_order.md par.4/par.5)
@@ -73,13 +71,9 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_POLICIES_DENSE` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.6c)
 - `MOSAIC_VAL_POOL` (ENTSCHIEDEN, PREREG_v22_window.md par.6)
 
-**Beantwortet, Default AN (30)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
+**Beantwortet, Default AN (26)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
 
 - `MOSAIC_GUMBEL_C_SCALE` = 1.0 (ENTSCHIEDEN, PREREG_prior_blind_spot.md par.G3)
-- `MOSAIC_FLOOR_SHAPING_W` = 0.3 (ENTSCHIEDEN, PREREG_search_path_remeasurements.md M1)
-- `MOSAIC_FLOOR_SHAPING_OPP_BIAS` = 1.0 (ENTSCHIEDEN, PREREG_aggression_style_measurement.md E2)
-- `MOSAIC_NUM_DETERMINIZATIONS` = 1 (ENTSCHIEDEN, PREREG_ismcts_determinizations.md)
-- `MOSAIC_SCORE_UTILITY_B` = 20 (ENTSCHIEDEN, PREREG_saturating_score_utility.md par.14.1/14.5)
 - `MOSAIC_ROUND_EST_B_PROFILE` = 3,8,10,12 (P90 je Runde 1..4) (ENTSCHIEDEN, PREREG_round_estimate_leaf_term.md par.4/par.6a)
 - `MOSAIC_SPECIAL_UNLOCK_BETA` = 2.0 (ENTSCHIEDEN, PREREG_special_tile_yield.md par.13.1)
 - `MOSAIC_R5_CHANCE_NODES` = an (=0 Altverhalten) (ENTSCHIEDEN, PREREG_chance_nodes.md)
@@ -114,9 +108,9 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_VALUE_CAL_B` | 1.0 | aktiv | - | Logit-Streckung B der Value-Kalibrierung (net_mcts.rs:327) | STATUS.md Task #30 |
 | `MOSAIC_GUMBEL_C_SCALE` | 1.0 | aktiv | ENTSCHIEDEN | Gewicht des sigma(q)-Terms gegen ln(prior) in der Gumbel-Wurzelauswahl -- war bis 2026-09-01 die Konstante GUMBEL_C_SCALE (net_mcts.rs) | PREREG_prior_blind_spot.md par.G3 |
 | `MOSAIC_ROOT_CHILD_Q` | an (=0 schaltet ab) | aktiv | - | Wurzelkind-Q-Logging ins Self-Play-JSON (net_mcts.rs:219) | STATUS.md Task #35 |
-| `MOSAIC_FLOOR_SHAPING_W` | 0.3 | aktiv | ENTSCHIEDEN | Gewicht der Floor-Straf-Korrektur am Netz-Blattwert (net_mcts.rs:405) | PREREG_search_path_remeasurements.md M1 |
-| `MOSAIC_FLOOR_SHAPING_OPP_BIAS` | 1.0 | aktiv | ENTSCHIEDEN | Gegner-Gewichtung des Floor-Shapings, >1 belohnt Zuschieben (net_mcts.rs:422) | PREREG_aggression_style_measurement.md E2 |
-| `MOSAIC_NUM_DETERMINIZATIONS` | 1 | aktiv | ENTSCHIEDEN | ISMCTS-Weltenzahl k, auf >=1 geklemmt (net_mcts.rs:734); je Welt wird seit 2026-09-10 nur der fuer den Wurzelspieler UNBEKANNTE Teil des Kuppelstapels neu gezogen, der eigene Rueckgabe-Block bleibt stehen (state.rs::determinize_dome_pool) | PREREG_ismcts_determinizations.md |
+| `MOSAIC_FLOOR_SHAPING_W` | - | tot | ENTSCHIEDEN | entfallen 2026-12-30: die Strafleisten-Korrektur am Netz-Blattwert ist aus der Engine entfernt; das Spec-Feld floor_shaping_w laedt nur mit 0 (removed_search_fields.rs). Aeltere Wheels lesen den Knopf weiter, Default dort 0,3. | PREREG_search_path_remeasurements.md M1 |
+| `MOSAIC_FLOOR_SHAPING_OPP_BIAS` | - | tot | ENTSCHIEDEN | entfallen 2026-12-30: Gegner-Gewichtung der ausgebauten Strafleisten-Korrektur (MOSAIC_FLOOR_SHAPING_W). Ein gesetzter Wert wird still ignoriert. | PREREG_aggression_style_measurement.md E2 |
+| `MOSAIC_NUM_DETERMINIZATIONS` | - | tot | ENTSCHIEDEN | entfallen 2026-12-30: die Mehrfach-Determinisierung (mehrere geratene Welten je Suche, gemittelt) ist aus der Engine entfernt; k = 4 war zweimal schlechter als k = 1. Ein gesetzter Wert wird still ignoriert. | PREREG_ismcts_determinizations.md |
 | `MOSAIC_REACH_TARGET_K1` | - | tot | - | entfallen 2026-12-21: Lesestelle (reach_target.py) samt conjunction_head und den Cache-Schluessel-Zweigen im Rueckbau Schritt 10 entfernt; der Ownership-Kopf ist seit K7 (2026-11-30) weg, der Knopf wirkte nur unter conjunction_head=True. Ein gesetzter Wert wird still ignoriert; das Manifestfeld policy_carriers.reach_target_k1 entfaellt | - |
 | `MOSAIC_GUMBEL_TOP_M` | 0 (= Formel sims/16) | aktiv | ENTSCHIEDEN | fester Wurzelbreiten-Override m fuer Gumbel-Top-m (net_mcts.rs:2514) | PREREG_search_path_remeasurements.md M2 |
 | `MOSAIC_EARLY_STOP_OBSERVE` | ungesetzt (= aus) | diagnose | OFFEN | Beobachtungsmodus zum fruehen Suchende: Zieldatei fuer JSON-Zeilen je Pruefpunkt der Gumbel-Wurzelsuche. Die Suche laeuft voll, Zugfolge und Zufallszahlen bleiben gleich, ein Spec-Feld early_stop wirkt dann nicht (net_mcts/early_stop.rs observe_path) | PREREG_adaptive_sims.md par.7 |
@@ -124,10 +118,10 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_TAU_TIEBREAK_Q` | 0 (Bestand: argmax der Besuche, Gleichstand = erster Eintrag) | diagnose | ENTSCHIEDEN | Stichentscheid der GESPIELTEN Aktion im tau-Zweig der Self-Play-Zugwahl (self_play.rs net_drafting_policy_with_own_gap, ab MOSAIC_TAU_ARGMAX_FROM_MOVE bzw. im Ausflug): 0 = Bestand byte-gleich (argmax_index); 2 = hoechstes Q unter den Halving-Ueberlebenden (visits > 0 und >= n_min, net_mcts.rs RootOwnStats; Gleichstand mehr Besuche, dann frueherer Eintrag), ohne Ueberlebende Rueckfall auf Besuche, dann Q (visits_then_q_index); 3 = originale Gumbel-Regel, Spitze der letzten Halbierung (Rauschen der Wurzel + ln Prior + sigma(Q), Node::halving_best; PREREG_selfplay_move_rule.md par.7). Modus 1 ist seit Rueckbau Schritt 8 entfernt. Policy-Ziel, root_q und root_child_q bleiben unberuehrt, kein RNG-Zug. Der Arena-Pfad (net_search_drafting_action) betritt den tau-Zweig nie, dort wirkungslos. Ungueltig -> 0 plus einmalige Warnung (net_mcts.rs read_tau_tiebreak_q_env). Spec-Feld je Seite tau_tiebreak_q (OPTIONAL, fehlt es, gilt dieser Env-Wert; 0/2/3, sonst harter Fehler); im Lauf-Manifest (lib.rs engine_config_json) | PREREG_asymmetric_selfplay.md par.5e1 |
 | `MOSAIC_DOME_DICE_PLACE_EPS` | 0 (Bestand: Platz der Suche) | diagnose | ENTSCHIEDEN | Klasse W, Platzwahl mit eps-Spielraum (par.5d3 Punkt 1): nach der Platzsuche der Wuerfel-Seite (MOSAIC_DOME_DICE_SIMS) werden die besuchten Plaetze mit Q >= Q_best - eps bestimmt (self_play.rs place_eps_candidates, Statistik aus net_drafting_policy_with_stats) und einer gleichverteilt aus dem Wuerfelstrom gezogen (hinter dem Wurf, kein Partie- oder Such-RNG). Policy-Ziel des Platzwahl-Records bleibt die Suche; Record-Feld dice_place_eps_pick = Zahl der Kandidaten. 0 = kein Zug, kein Feld, byte-gleich. Zahl in [0, 1], ungueltig -> 0 mit Warnung. self_play.py --dome-dice-place-eps; engine_config dome_dice_place_eps | PREREG_asymmetric_selfplay.md par.5d3 |
 | `MOSAIC_DOME_DICE_PRIOR_TEMP` | 0 (Bestand: Quelle gleichverteilt) | diagnose | ENTSCHIEDEN | Klasse W, Quellenregel prior_tempered (par.5d3 Punkt 2): bei T > 0 zieht der Wuerfel unter den belegten Auslageplaetzen und der obersten Stapelplatte nach softmax(ln prior / T), Prior je Option = Summe der Netz-Priors ihrer Plattenaktionen (self_play.rs tempered_source_weights). Echte Partie: EIN Forward-Pass ohne Masse-Cutoff (net_mcts.rs dome_plate_priors); Zufallsknoten im Baum: die dice_members des Elternknotens (net_mcts.rs dice_chance_choice). Rotation weiter gleichverteilt. engine_config dome_dice_source_rule = prior_tempered_over_display_slots_and_stack_top. 0 = gleichverteilt, byte-gleich. Zahl in [0, 1000], ungueltig -> 0 mit Warnung. self_play.py --dome-dice-prior-temp; engine_config dome_dice_prior_temp | PREREG_asymmetric_selfplay.md par.5d3 |
-| `MOSAIC_IMPLICIT_MINIMAX_A` | 0.0 (aus) | aktiv | ENTSCHIEDEN | Mischgewicht alpha der Implicit-Minimax-Backups (Baier/Winands): Selektions-Q der Tiefe-≥1-Gumbel-Auswahl wird (1-alpha)*Q_MC + alpha*v_IM, v_IM per Minimax ueber besuchte Kinder rueckpropagiert. Welle-1-Pilot der Agenten-Kapselung (PREREG_agent_encapsulation.md): liest ueber SearchConfig::from_env() (net_mcts.rs) statt eines prozessglobalen OnceLock -- der Knopf bleibt die Default-Quelle, pro-Seite ueberschreibbar per Spec-Datei (models/<name>.spec.json) an net_arena_match/net_vs_net_arena_match/net_self_play_games | PREREG_implicit_minimax_backup.md par.1; PREREG_agent_encapsulation.md par.4 |
-| `MOSAIC_LONG_ROW_INIT_W` | 0.0 (aus) | aktiv | ENTSCHIEDEN/UEBERHOLT | Gewicht des Langreihen-INITIIERUNGS-Additivs am Netz-Blattwert: (begonnene lange Reihen ego - begonnene lange Reihen gegner) / LONG_ROW_INIT_SHAPING_SCALE, tanh-gesaettigt, additiv wie das Floor-Shaping. Stufenfunktion am Uebergang 0->1 in Musterreihe 5/6, KEIN Fuellstands-Anteil -- PREREG_long_row_payoff.md par.2a hat gemessen, dass die Luecke zum Heuristik-Lehrer im BEGINNEN sitzt (Policy-Masse 11,5 % gegen 25,2 %, Faktor ~3, flach ueber R1-4), nicht im Fortsetzen. Nenner 10 statt 50, damit der maximale Blattwert-Shift (0,059 bei w=0,3) dem Floor-Term entspricht statt fuenfmal schwaecher zu sein (PREREG_floor_shaping_scale.md). Liest ueber SearchConfig, pro Seite per Spec-Datei ueberschreibbar | PREREG_long_row_payoff.md par.3/B1; PREREG_floor_shaping_scale.md par.2 |
-| `MOSAIC_SCORE_UTILITY_C` | 0.0 (aus) | aktiv | ENTSCHIEDEN | K1 fuer v24: Gewicht c der saettigenden, RE-ZENTRIERTEN Margen-Utility am Netz-Blattwert, u = c*(2/pi)*atan((x - x0)/b), x = Punktemarge des Blatts aus Punkte- und Gegnerpunkte-Kopf (50*atanh je Kopf, Punkteeinheiten), x0 dieselbe Marge an der Wurzel (einmal je Suche, ueber SearchConfig ans Blatt gereicht, kein prozessweiter Cache). U = clamp(wr + u, 0, 1) (K1-A, Klammerung als Messvariante; Klammer-Anteil per score_utility_stats()). Nur netzbewertete Blaetter (net_mcts.rs apply_score_utility), Round-5-Anker und Task-#28-Blend unberuehrt. Liest ueber SearchConfig::from_env, pro Seite per Spec-Datei ueberschreibbar (Pflichtfeld score_utility_c) | PREREG_saturating_score_utility.md par.14; PREREG_v24_window.md par.8 |
-| `MOSAIC_SCORE_UTILITY_B` | 20 | aktiv | ENTSCHIEDEN | Breite b (Punkte) der Saettigung im K1-Term (siehe MOSAIC_SCORE_UTILITY_C); Referenzsetzung 20 = Marge, die der Plattenblick allein zwischen sonst gleich starken Spielern erzeugt (Nutzer-Entscheid 2026-09-03, par.14.5), aus dem Spielverstaendnis wie VALUE_SCALE/MARGIN_SCALE, nicht aus einer Netzverteilung. Breitenprobe b = 10 als Folgearm. Nur wirksam bei c != 0; Spec-Pflichtfeld score_utility_b | PREREG_saturating_score_utility.md par.14.1/14.5 |
+| `MOSAIC_IMPLICIT_MINIMAX_A` | - | tot | ENTSCHIEDEN | entfallen 2026-12-30: die Implicit-Minimax-Beimischung im Selektionswert ist aus der Engine entfernt. Ein gesetzter Wert wird still ignoriert; das Spec-Feld implicit_minimax_alpha laedt nur mit 0 (removed_search_fields.rs). | PREREG_implicit_minimax_backup.md par.1; PREREG_agent_encapsulation.md par.4 |
+| `MOSAIC_LONG_ROW_INIT_W` | - | tot | ENTSCHIEDEN/UEBERHOLT | entfallen 2026-12-30: der Langreihen-Bonus am Netz-Blattwert ist aus der Engine entfernt. Ein gesetzter Wert wird still ignoriert; das Spec-Feld long_row_init_shaping_w laedt nur mit 0 (removed_search_fields.rs). | PREREG_long_row_payoff.md par.3/B1; PREREG_floor_shaping_scale.md par.2 |
+| `MOSAIC_SCORE_UTILITY_C` | - | tot | ENTSCHIEDEN | entfallen 2026-12-30: der Margen-Nutzen am Netz-Blattwert (K1) ist aus der Engine entfernt. Ein gesetzter Wert wird still ignoriert; das Spec-Feld score_utility_c laedt nur mit 0 (removed_search_fields.rs). | PREREG_saturating_score_utility.md par.14; PREREG_v24_window.md par.8 |
+| `MOSAIC_SCORE_UTILITY_B` | - | tot | ENTSCHIEDEN | entfallen 2026-12-30: Breite des ausgebauten Margen-Nutzens (MOSAIC_SCORE_UTILITY_C). Ein gesetzter Wert und das Spec-Feld score_utility_b werden still ignoriert. | PREREG_saturating_score_utility.md par.14.1/14.5 |
 | `MOSAIC_ENVELOPE_SEARCH_C` | - | tot | ENTSCHIEDEN | entfallen 2026-12-28: der Such- und Tiling-Term der geometrischen Einhuellenden (Huelle) ist samt allen Knoepfen aus der Engine entfernt (Nutzer-Entscheid, PREREG_entity_g4_experiment_plan.md par.12u). Ein gesetzter Wert wird still ignoriert. Spec-Felder der Huelle nimmt der Spec-Leser weiter an, solange die drei Gewichte 0 sind (net_mcts/removed_envelope_fields.rs) | PREREG_entity_g4_experiment_plan.md par.12u |
 | `MOSAIC_ENVELOPE_TILING_W` | - | tot | ENTSCHIEDEN | entfallen 2026-12-28: der Such- und Tiling-Term der geometrischen Einhuellenden (Huelle) ist samt allen Knoepfen aus der Engine entfernt (Nutzer-Entscheid, PREREG_entity_g4_experiment_plan.md par.12u). Ein gesetzter Wert wird still ignoriert. Spec-Felder der Huelle nimmt der Spec-Leser weiter an, solange die drei Gewichte 0 sind (net_mcts/removed_envelope_fields.rs) | PREREG_entity_g4_experiment_plan.md par.12u |
 | `MOSAIC_ENVELOPE_PROFILE` | - | tot | ENTSCHIEDEN | entfallen 2026-12-28: der Such- und Tiling-Term der geometrischen Einhuellenden (Huelle) ist samt allen Knoepfen aus der Engine entfernt (Nutzer-Entscheid, PREREG_entity_g4_experiment_plan.md par.12u). Ein gesetzter Wert wird still ignoriert. Spec-Felder der Huelle nimmt der Spec-Leser weiter an, solange die drei Gewichte 0 sind (net_mcts/removed_envelope_fields.rs) | PREREG_entity_g4_experiment_plan.md par.12u |

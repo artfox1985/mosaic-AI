@@ -244,12 +244,6 @@ pub(super) fn start_placement_priors_from_ego(
 ///     `ln(prior) + sigma(Q)` -- dieselbe Regel wie
 ///     [`gumbel_final_root_action`].
 ///
-/// K1 (`score_utility_root_margin`) bleibt in dieser Suche AUS: die Wurzel
-/// ist kein `make_node`-Knoten und hat deshalb keinen eigenen
-/// Punkte-Forecast, um den re-zentriert werden koennte. Vor dem ersten Zug
-/// gibt es auch keine Marge, die man re-zentrieren wollte. Bewusst so, nicht
-/// vergessen.
-///
 /// `add_root_noise` zieht die Gumbel-Werte (Self-Play-Exploration); die
 /// Arena-Pfade rufen mit `false` und sind damit deterministisch bei festem
 /// Seed.
@@ -333,7 +327,6 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         opp_points_forecast: None,
         raw_value: None,
         other_raw_value: None,
-        im_value: [0.5, 0.5],
         // Wurzel von Hand, dieselben Startwerte wie `leaf_value`.
         own_leaf_value: [0.5, 0.5],
         own_value_sum: 0.0,

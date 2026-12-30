@@ -961,3 +961,5 @@ Default 0. Kein Elo-Eintrag (K1-Konfiguration ist kein Spieler der Leiter;
 die Bezugskante ist eine Replikation der bestehenden Kante, nicht neu
 eingetragen -- Promotions-Checkliste greift nicht, kein Champion-Wechsel).
 
+**Nachtrag 2026-12-30:** der Margen-Nutzen (`score_utility_c`/`_b`, `score_utility.rs`) ist aus der Engine ausgebaut (`PREREG_net_search_design_review.md` par.6);
+alte Specs laden weiter, solange das Gewicht 0 ist oder fehlt.

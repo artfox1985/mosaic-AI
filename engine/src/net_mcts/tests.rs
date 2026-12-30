@@ -1,7 +1,3 @@
-// Die Shaping-Terme liegen seit 2026-08-27 in `shaping.rs` (Schritt A);
-// ihre Tests sind hier geblieben und gehoeren bei Gelegenheit hinterher.
-use crate::shaping::*;
-
 use super::*;
 use crate::state::setup_new_game;
 use rand::rngs::StdRng;
@@ -347,9 +343,6 @@ pub(super) fn gumbel_test_node(prior: f32, visits: u32, value: f64, current_play
         opp_points_forecast: None,
         raw_value: None,
         other_raw_value: None,
-        // Default deckungsgleich mit `leaf_value` (Blatt-Fall) -- Tests,
-        // die `im_value` explizit brauchen, setzen es nach dem Aufruf.
-        im_value: [0.0, 0.0],
         own_leaf_value: [0.0, 0.0],
         own_value_sum: value,
         win_p_leaf: [0.0, 0.0],
@@ -595,57 +588,30 @@ fn completed_q_uses_own_q_for_visited_and_v_mix_for_unvisited() {
     assert!((cq[1].1 - cq[2].1).abs() < 1e-12, "alle unbesuchten Kandidaten teilen denselben v_mix");
 }
 
-// ── PREREG_implicit_minimax_backup.md par.1: Implicit-Minimax-Backups ──
-
 #[test]
-fn backprop_path_updates_visits_value_and_im_value_together() {
-    // End-zu-Ende-Test des additiven Backup-Kerns: EIN Aufruf muss
-    // Bestandsverhalten (`visits`/`value`) UND die neue `im_value`-
-    // Fortpflanzung entlang desselben Pfads leisten. Bestandskonvention
-    // (unveraendert, siehe `backprop_path`): `value` ist der Blattwert
+fn backprop_path_updates_visits_and_value_together() {
+    // End-zu-Ende-Test des additiven Backup-Kerns (`visits`/`value`).
+    // Konvention (siehe `backprop_path`): `value` ist der Blattwert
     // DES BESUCHTEN BLATTS (hier: `child`), NICHT der jeweils eigene
     // `leaf_value` jedes Vorfahrenknotens -- root.leaf_value bleibt daher
     // in dieser Rechnung ungenutzt (nur fuer root's EIGENE Knotenerzeugung
     // relevant, hier irrelevant, siehe Kommentar unten).
     let mut root = gumbel_test_node(0.0, 0, 0.0, 0); // player_who_acted default 0
     root.leaf_value = [0.9, 0.1]; // bewusst ANDERS als child, um die Bestandskonvention zu belegen
-    root.im_value = [0.9, 0.1];
     let mut child = gumbel_test_node(0.5, 0, 0.0, 1);
     child.player_who_acted = 0; // root's Mover hat diesen Zug gewaehlt
     child.leaf_value = [0.3, 0.7];
-    child.im_value = [0.3, 0.7];
     let mut nodes = vec![root, child];
     nodes[0].children.push(1);
     nodes[1].parent = Some(0); // gumbel_test_node setzt parent immer auf None
     backprop_path(&mut nodes, 1);
     assert_eq!(nodes[1].visits, 1);
     assert!((nodes[1].value - 0.3).abs() < 1e-12, "Kind-Backprop: value[player_who_acted=0]=0.3");
-    assert_eq!(nodes[1].im_value, [0.3, 0.7], "Blatt ohne eigene Kinder: im_value bleibt der Blattwert");
     assert_eq!(nodes[0].visits, 1);
     assert!(
         (nodes[0].value - 0.3).abs() < 1e-12,
         "Wurzel-Backprop verwendet DES BLATTS leaf_value[player_who_acted=0]=0.3, NICHT root.leaf_value"
     );
-    assert_eq!(
-        nodes[0].im_value,
-        [0.3, 0.7],
-        "Wurzel hat genau ein besuchtes Kind -- dessen im_value wird trivial uebernommen"
-    );
-}
-
-#[test]
-fn completed_q_per_candidate_mixed_matches_plain_at_alpha_zero() {
-    // Abnahmekriterium 4b (Byte-/Ergebnis-Identitaet bei alpha=0).
-    let mut root = gumbel_test_node(0.0, 0, 0.0, 0);
-    root.leaf_value = [0.5, 0.5];
-    let mut child_a = gumbel_test_node(0.6, 4, 2.4, 1); // Q_MC=0.6
-    child_a.im_value = [0.99, 0.01]; // deutlich abweichend -- darf bei alpha=0 NICHT wirken
-    let mut nodes = vec![root, child_a];
-    nodes[0].children.push(1);
-    nodes[0].untried.push((Action::Pass, 0.1));
-    let plain = completed_q_per_candidate(&nodes, 0);
-    let mixed = completed_q_per_candidate_mixed(&nodes, 0, 0.0);
-    assert_eq!(plain, mixed, "alpha=0.0 muss byte-identisch zur ungemischten Funktion sein");
 }
 
 #[test]
@@ -693,7 +659,7 @@ fn gumbel_select_child_can_pick_a_strongly_preferred_unvisited_candidate_over_ex
     nodes[0].children.push(1);
     nodes[0].untried.push((Action::Pass, 0.65)); // deutlich hoeherer Prior, N=0
 
-    let idx = gumbel_select_child(&nodes, 0, &SearchConfig::from_env());
+    let idx = gumbel_select_child(&nodes, 0);
     assert_eq!(
         idx, 1,
         "Kombi-Index 1 (= der einzige untried-Kandidat, nach 1 Kind) haette gewaehlt werden muessen, war {idx}"
@@ -705,11 +671,6 @@ fn gumbel_select_child_can_pick_a_strongly_preferred_unvisited_candidate_over_ex
 /// die eine Config brauchen, ohne die Umgebung zu lesen.
 fn search_config_off() -> SearchConfig {
     SearchConfig {
-        implicit_minimax_alpha: 0.0,
-        long_row_init_shaping_w: 0.0,
-        score_utility_c: 0.0,
-        score_utility_b: SCORE_UTILITY_B_DEFAULT,
-        score_utility_root_margin: None,
         round_est_c: 0.0,
         round_est_b_profile: ROUND_EST_B_PROFILE_DEFAULT,
         special_unlock_w: 0.0,
@@ -751,9 +712,9 @@ fn search_config_off() -> SearchConfig {
         round5_exact_leaf: false,
         tiling_leaf_ctx: None,
         unknown_chip_ids: 0,
-        floor_shaping_w: FLOOR_SHAPING_WEIGHT,
         // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
         stack_chance: false,
+        stack_outcome_growth: false,
         chip_chance: false,
         chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
         chip_probabilities: false,
@@ -773,8 +734,6 @@ fn search_config_off() -> SearchConfig {
         dome_dice_last_round: None,
     }
 }
-
-// ── Langreihen-Initiierungs-Additiv (PREREG_long_row_payoff.md par.3/B1) ──
 
 /// Eine Spec, die eine NICHT MEHR SPIELBARE Variante verlangt, muss hart
 /// scheitern. Das ist dieselbe Zusage wie vorher, nur unter neuer Lage:
@@ -898,7 +857,6 @@ fn bad_extra_rows(rows: &mut Vec<SpecRow>, field: &'static str, extras: &[(&str,
 #[test]
 fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     // Vorab: Bestand ohne Env-Knopf bzw. der Config-Helfer (aus den frueheren Einzeltests).
-    assert_eq!(SearchConfig::from_env().floor_shaping_w.to_bits(), floor_shaping_weight().to_bits());
     assert!(!SearchConfig::from_env().tiling_value_select, "kein Env-Knopf, Bestand aus");
     assert_eq!(SearchConfig::from_env().leaf_value_round_scale, None, "kein Env-Knopf, Bestand aus");
     assert_eq!(search_config_off().leaf_value_round_scale, None);
@@ -939,22 +897,8 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             spec_min(r#", "net_tiling_tiebreak": 0"#),
             SpecExpect::Accept(|_, c| c.net_tiling_tiebreak == crate::tiling_solver::NET_TILING_TIEBREAK_OFF),
         ),
-        // ── par.4f Arm H2: floor_shaping_w optional, ohne Feld der Env-Wert ──
-        spec_row(
-            "floor_shaping_w fehlt: Env-Wert",
-            spec_min(""),
-            SpecExpect::Accept(|_, c| c.floor_shaping_w.to_bits() == floor_shaping_weight().to_bits()),
-        ),
-        spec_row(
-            "floor_shaping_w 0",
-            spec_min(r#", "floor_shaping_w": 0"#),
-            SpecExpect::Accept(|_, c| c.floor_shaping_w == 0.0),
-        ),
-        spec_row(
-            "floor_shaping_w 0.6",
-            spec_min(r#", "floor_shaping_w": 0.6"#),
-            SpecExpect::Accept(|_, c| c.floor_shaping_w == 0.6),
-        ),
+        spec_row("floor_shaping_w 0", spec_min(r#", "floor_shaping_w": 0"#), SpecExpect::Accept(|_, _| true)),
+        spec_row("floor_shaping_w 0.3", spec_min(r#", "floor_shaping_w": 0.3"#), reject(&["floor_shaping_w"])),
         // ── par.4i S0: tiling_value_select ──
         spec_row("tiling_value_select fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.tiling_value_select)),
         spec_row(
@@ -1222,33 +1166,19 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
             spec_with(&[("heuristik_variante", "")]),
             reject(&[]),
         ),
-        // ── A3 (PREREG_code_cleanup_closeout.md par.3 Punkt 3): score_utility_b Pflichtfeld UND > 0 ──
-        spec_row(
-            "score_utility_b 0.0",
-            spec_with(&[("score_utility_b", "0.0")]),
-            reject(&["score_utility_b"]),
-        ),
-        spec_row(
-            "score_utility_b -1.0",
-            spec_with(&[("score_utility_b", "-1.0")]),
-            reject(&["score_utility_b"]),
-        ),
-        spec_row(
-            "score_utility_b 20.0 (Default der lebenden Specs)",
-            spec_with(&[("score_utility_b", "20.0")]),
-            SpecExpect::Accept(|_, c| c.score_utility_b == SCORE_UTILITY_B_DEFAULT),
-        ),
-        // ── K1: eine Spec OHNE die Score-Utility-Felder wird abgelehnt (Pflichtfeld-Regel) ──
-        spec_row(
-            "score_utility_c fehlt (Pflichtfeld)",
-            r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "heuristik_variante": "hv1"}"#.to_string(),
-            reject(&["score_utility_c"]),
-        ),
+        // ── Ausgebaute Gewichte (PREREG_net_search_design_review.md par.6): fehlend oder 0 laedt, sonst Fehler ──
+        spec_row("nur das Pflichtfeld", r#"{"heuristik_variante": "hv1"}"#.to_string(), SpecExpect::Accept(|_, _| true)),
+        spec_row("score_utility_b 40", spec_with(&[("score_utility_b", "40.0")]), SpecExpect::Accept(|_, _| true)),
+        spec_row("score_utility_c 0.1", spec_with(&[("score_utility_c", "0.1")]), reject(&["score_utility_c"])),
+        spec_row("implicit_minimax_alpha 0.2", spec_with(&[("implicit_minimax_alpha", "0.2")]), reject(&["implicit_minimax_alpha"])),
+        spec_row("long_row_init_shaping_w 0.3", spec_with(&[("long_row_init_shaping_w", "0.3")]), reject(&["long_row_init_shaping_w"])),
         // ── K6 par.4 (stack_chance): optional, 0/1, sonst Fehler ──
         spec_row("stack_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.stack_chance)),
         spec_row("stack_chance 1", spec_min(r#", "stack_chance": 1"#), SpecExpect::Accept(|_, c| c.stack_chance)),
         spec_row("stack_chance 0", spec_min(r#", "stack_chance": 0"#), SpecExpect::Accept(|_, c| !c.stack_chance)),
         spec_row("chip_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_chance)),
+        spec_row("stack_outcome_growth fehlt: Bestand aus", spec_min(r#", "stack_chance": 1"#), SpecExpect::Accept(|_, c| !c.stack_outcome_growth)),
+        spec_row("stack_outcome_growth 1", spec_min(r#", "stack_chance": 1, "stack_outcome_growth": 1"#), SpecExpect::Accept(|_, c| c.stack_outcome_growth)),
         spec_row("chip_probabilities fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_probabilities)),
         spec_row("chip_probabilities 1", spec_min(r#", "chip_probabilities": 1"#), SpecExpect::Accept(|_, c| c.chip_probabilities)),
         spec_row("chip_chance 1", spec_min(r#", "chip_chance": 1"#), SpecExpect::Accept(|_, c| c.chip_chance)),
@@ -1258,8 +1188,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     const BAD_FLAG: [(&str, &str); 3] = [("zwei", "2"), ("halb", "0.5"), ("text", r#""x""#)];
     bad_value_rows(&mut rows, "tau_tiebreak_q", &[("one", "1"), ("four", "4"), ("frac", "1.5"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "net_tiling_tiebreak", &[("zwei", "2"), ("text", r#""x""#)]);
-    bad_value_rows(&mut rows, "floor_shaping_w", &[("neg", "-0.1"), ("text", r#""x""#)]);
-    bad_value_rows(&mut rows, "tiling_value_select", &BAD_FLAG);
+        bad_value_rows(&mut rows, "tiling_value_select", &BAD_FLAG);
     bad_extra_rows(
         &mut rows,
         "leaf_value_round_scale",
@@ -1347,6 +1276,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         }
     }
     bad_value_rows(&mut rows, "stack_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
+    bad_value_rows(&mut rows, "stack_outcome_growth", &[("ohne_stack_chance", "1"), ("two", "2"), ("txt", r#""1""#)]);
     bad_value_rows(&mut rows, "chip_probabilities", &[("two", "2"), ("txt", r#""1""#)]);
     bad_value_rows(&mut rows, "chip_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
 
@@ -1447,15 +1377,14 @@ fn scale_leaf_value_for_round_default_formula_round_choice_and_order() {
 
 /// Wirkort am echten Netz: mit dem Feld ist der Blattwert des Knotens genau
 /// `scale_leaf_value_for_round(Blattwert ohne Feld)`, wenn keine
-/// Zustands-Korrektur dazwischenliegt (`floor_shaping_w` 0, sonst
-/// `search_config_off`); der zweite Wurzelwert `win_p_leaf` und `raw_value`
+/// Zustands-Korrektur dazwischenliegt (`search_config_off`); der zweite Wurzelwert `win_p_leaf` und `raw_value`
 /// bleiben unberuehrt; `None` und eine zweite Konstruktion ohne Feld sind
 /// bitgleich. Braucht das Champion-Modell, darum `#[ignore]` wie die anderen
 /// Netz-Tests.
 #[test]
 #[ignore]
 fn leaf_value_round_scale_acts_on_node_leaf_value_on_real_net() {
-    let off = SearchConfig { floor_shaping_w: 0.0, ..search_config_off() };
+    let off = search_config_off();
     let scale = [0.625, 0.554, 0.629, 0.754, 0.921];
     let on = SearchConfig { leaf_value_round_scale: Some(scale), ..off };
     let mut rng = StdRng::seed_from_u64(2026_12_07);
@@ -1590,7 +1519,6 @@ fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
         for v in &vals {
             assert!(node.leaf_value[owner] + 1e-4 >= v[owner], "Maximum ueber alle Abschluesse");
         }
-        assert_eq!(node.im_value, node.leaf_value, "im_value startet wie leaf_value");
         assert_eq!(node.state.current_player, plain.state.current_player, "Knotenzustand bleibt der Bestand");
         assert!(node.terminal);
         let d = take_tiling_leaf_diag();
@@ -1642,7 +1570,6 @@ fn tiling_leaf_round5_takes_the_best_final_score_completion() {
                 "owner {owner} Spieler {p}: {} gegen {}", node.leaf_value[p], expect.leaf_value[p]
             );
         }
-        assert_eq!(node.im_value, node.leaf_value);
         assert!(node.terminal);
         let d = take_tiling_leaf_diag();
         let r = d[owner].round5;
@@ -1672,7 +1599,7 @@ fn round5_exact_leaf_uses_the_solved_margin_of_both_boards() {
                 ..off
             };
             let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &cfg);
-            assert_eq!((node.leaf_value, node.own_leaf_value, node.im_value), (expect, expect, expect));
+            assert_eq!((node.leaf_value, node.own_leaf_value), (expect, expect));
             assert!((node.leaf_value[0] + node.leaf_value[1] - 1.0).abs() < 1e-12);
             assert_eq!(node.win_p_leaf[0] > 0.5, expect[0] > 0.5);
         }
@@ -2499,16 +2426,11 @@ fn r5_switch_off_searches_round5_with_the_net() {
 fn search_config_from_spec_file_accepts_hv1() {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("mosaic_test_spec_hv1_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.25, "long_row_init_shaping_w": 0.3, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv1"}"#).unwrap();
+    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv1"}"#).unwrap();
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     std::fs::remove_file(&path).ok();
     let cfg = result.expect("hv1 muss angenommen werden");
     assert_eq!(cfg.heuristic_variant, crate::mcts::HeuristicVariant::Hv1);
-    assert_eq!(cfg.implicit_minimax_alpha, 0.25);
-    assert_eq!(cfg.long_row_init_shaping_w, 0.3);
-    assert_eq!(cfg.score_utility_c, 0.0);
-    assert_eq!(cfg.score_utility_b, 20.0);
-    assert_eq!(cfg.score_utility_root_margin, None, "x0 kommt nie aus einer Spec");
 }
 
 /// A1 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 1): der Zaehler der
@@ -2597,7 +2519,7 @@ fn start_action_ids_match_action_to_id() {
 fn search_config_from_spec_file_rejects_unknown_field() {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("mosaic_test_spec_unknown_field_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.2, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "tpyo_feld": 1.0}"#).unwrap();
+    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "tpyo_feld": 1.0}"#).unwrap();
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     assert!(result.is_err(), "unbekanntes Feld muss einen Fehler ergeben, nicht still ignoriert werden");
     std::fs::remove_file(&path).ok();
@@ -2673,8 +2595,6 @@ fn root_completed_q_raw_reports_own_q_for_visited_and_vmix_for_unvisited_in_poli
     // Q-Werte sind KEINE Wahrscheinlichkeiten -- keine Summe-zu-1-Erwartung
     // (anders als `root_completed_q_policy`).
 }
-
-// ── ISMCTS-Mehrfach-Determinisierung (Task #65) ─────────────────────────
 
 /// Bis 2026-08-15 zeigte dieser Lader auf `alphazero_v10_best.onnx`, das es
 /// seit dem NUM_ACTIONS-Wechsel nicht mehr gibt, und gab bei Abwesenheit
@@ -2879,48 +2799,6 @@ fn random_drafting_state<R: Rng + ?Sized>(seed_tag: u64, steps: u32, rng: &mut R
 }
 
 #[test]
-fn build_determinized_forest_with_n_equals_1_matches_single_tree_stats_and_policy() {
-    // (a) NUM_DETERMINIZATIONS<=1 ist byte-identisch zum Alt-Verhalten --
-    // die drei Produktions-Einstiege routen bei <=1 zwar NICHT durch die
-    // Forest-/Aggregations-Maschinerie (siehe deren Code, bewusst
-    // unveraendert), aber selbst WENN man `build_determinized_forest`
-    // mit n=1 aufruft, muss das aggregierte Ergebnis exakt dem direkten
-    // `build_net_tree`-Aufruf mit identischem RNG-Seed entsprechen --
-    // Sicherheitsnetz, falls ein zukuenftiges Refactoring den
-    // <=1-Sonderfall an den Aufrufstellen versehentlich entfernt.
-    let net = load_test_net();
-    let mut rng_state = StdRng::seed_from_u64(777);
-    let state = random_drafting_state(1, 10, &mut rng_state).expect("Testzustand sollte auswertbar sein");
-
-    let mut rng_a = StdRng::seed_from_u64(999);
-    let nodes = build_net_tree(
-        &net, None, &state, 8, DEFAULT_C_PUCT, false, &mut rng_a, None, None, &SearchConfig::from_env(),
-    );
-    let direct_stats = root_child_stats_from_nodes(&nodes);
-    let direct_policy = root_completed_q_policy(&nodes);
-
-    let mut rng_b = StdRng::seed_from_u64(999);
-    let forest = build_determinized_forest(
-        &net, None, &state, 8, DEFAULT_C_PUCT, false, 1, &mut rng_b, &SearchConfig::from_env(),
-    );
-    assert_eq!(forest.len(), 1, "n=1 sollte genau einen Baum liefern");
-    let forest_stats = aggregate_root_child_stats(&forest);
-    let forest_policy = average_completed_q_policy(&forest);
-
-    assert_eq!(direct_stats.len(), forest_stats.len());
-    for ((a1, v1, q1), (a2, v2, q2)) in direct_stats.iter().zip(forest_stats.iter()) {
-        assert_eq!(a1, a2, "Aktionsreihenfolge muss uebereinstimmen");
-        assert_eq!(v1, v2, "Besuche muessen bei n=1 identisch sein");
-        assert!((q1 - q2).abs() < 1e-12, "Q muss bei n=1 identisch sein: {q1} vs {q2}");
-    }
-    assert_eq!(direct_policy.len(), forest_policy.len());
-    for ((a1, p1), (a2, p2)) in direct_policy.iter().zip(forest_policy.iter()) {
-        assert_eq!(a1, a2, "Aktionsreihenfolge muss uebereinstimmen");
-        assert!((p1 - p2).abs() < 1e-9, "completed-Q-Politik muss bei n=1 identisch sein: {p1} vs {p2}");
-    }
-}
-
-#[test]
 fn gumbel_trace_collection_does_not_change_search() {
     // Task #95 (Anforderung 3) -- WICHTIGSTER Korrektheitstest fuer den
     // neuen Debug-Trace: `collect_trace=true` (also `trace=Some(..)` an
@@ -3013,37 +2891,6 @@ fn net_leaf_eval_is_invariant_to_which_player_is_flagged_current() {
 }
 
 // ── Task #78 (v12c Value-Shrinkage, Platzhalter-Kalibrierung) ───────────
-
-// ── Floor-Shaping-Opp-Bias (Eskalationsstufe E2, PREREG_aggression_
-// stilmessung.md) ────────────────────────────────────────────────────────
-
-#[test]
-fn floor_shaping_delta_ego_bias_one_matches_legacy_delta() {
-    // `opp_bias=1.0` muss fuer ego=0 exakt (bit-identisch) den alten,
-    // symmetrischen `floor_shaping_delta`-Wert liefern -- die Formel
-    // own-1.0*opp reduziert sich exakt auf own-opp (Multiplikation mit
-    // 1.0 rundet nie).
-    let mut rng = StdRng::seed_from_u64(2026);
-    let mut checked = 0;
-    for gi in 0..8u64 {
-        let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
-        let legacy = floor_shaping_delta(&state);
-        assert_eq!(
-            floor_shaping_delta_ego(&state, 0, 1.0),
-            legacy,
-            "Spiel {gi}: ego=0, opp_bias=1.0 muss bit-identisch zu floor_shaping_delta sein"
-        );
-        // ego=1 bei bias=1.0 muss exakt der gespiegelte (own/opp vertauschte)
-        // Wert sein -- own=theirs, opp=mine, also theirs-mine = -(mine-theirs).
-        assert_eq!(
-            floor_shaping_delta_ego(&state, 1, 1.0),
-            -legacy,
-            "Spiel {gi}: ego=1, opp_bias=1.0 muss exakt -floor_shaping_delta sein"
-        );
-        checked += 1;
-    }
-    assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked}) -- Testaufbau pruefen");
-}
 
 // ═══════════════════════════════════════════════════════════════════
 // Freischalt-Shaping (Nutzer-Auftrag 2026-08-10, `watchlist_v20_

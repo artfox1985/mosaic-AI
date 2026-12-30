@@ -47,7 +47,7 @@ mod tests {
     use super::*;
     use crate::net_mcts::SearchConfig;
 
-    const REQUIRED: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv1""#;
+    const REQUIRED: &str = r#""heuristik_variante": "hv1""#;
 
     /// Laedt eine Minimal-Spec mit den angehaengten Feldern ueber den echten Spec-Leser.
     fn load(tag: &str, extra: &str) -> Result<SearchConfig, String> {

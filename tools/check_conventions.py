@@ -974,9 +974,15 @@ REMOVED_FIELDS_RE = re.compile(r"const REMOVED_ENVELOPE_\w+: \[&str; \d+\] =\s*\
 REMOVED_LEAF_FIELD_PATH = REPO_ROOT / "engine" / "src" / "net_mcts" / "removed_round_transition_leaf.rs"
 REMOVED_LEAF_FIELD_RE = re.compile(r'const REMOVED_ROUND_TRANSITION_LEAF_FIELD: &str = "([^"]+)";')
 
+REMOVED_SEARCH_FIELDS_PATH = REPO_ROOT / "engine" / "src" / "net_mcts" / "removed_search_fields.rs"
+REMOVED_SEARCH_FIELDS_RE = re.compile(r"const (?:REMOVED_WEIGHTS|UNREAD_FIELDS): \[&str; \d+\] =\s*\[(?P<body>.*?)\];", re.DOTALL)
+
 
 def _spec_removed_fields() -> set[str]:
     fields: set[str] = set()
+    if REMOVED_SEARCH_FIELDS_PATH.is_file():
+        text = REMOVED_SEARCH_FIELDS_PATH.read_text(encoding="utf-8", errors="replace")
+        fields |= {f for body in REMOVED_SEARCH_FIELDS_RE.findall(text) for f in re.findall(r'"([^"]+)"', body)}
     if REMOVED_FIELDS_PATH.is_file():
         text = REMOVED_FIELDS_PATH.read_text(encoding="utf-8", errors="replace")
         fields |= {f for body in REMOVED_FIELDS_RE.findall(text) for f in re.findall(r'"([^"]+)"', body)}

@@ -111,7 +111,8 @@ Basis-Seeds (20260820). Belegstelle
 **Entscheid: Regel 2 greift -- kein Arm zeigt einen Vorteil, k=1 bleibt
 Standard.** Die Einzel-Determinisierung gilt damit als ausreichend
 belegt; die Imperfect-Information-Frage auf SUCHEBENE ist geschlossen,
-die ISMCTS-Maschinerie bleibt als inerter Pfad erhalten. Regel 1
+die ISMCTS-Maschinerie bleibt als inerter Pfad erhalten (Nachtrag 2026-12-30:
+ausgebaut, `PREREG_net_search_design_review.md` par.6). Regel 1
 (Default-Wechsel) kam nie in Reichweite: sie haette einen signifikanten
 VORTEIL plus Frisch-Seed-Replikation verlangt.
 

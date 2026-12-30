@@ -194,7 +194,7 @@ pub(super) struct NetArenaAgent<'n> {
     pub(super) base_sims: u32,
     pub(super) c_puct: f64,
     /// PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot): pro-Seite
-    /// Suchkonfiguration (Welle 1: nur `implicit_minimax_alpha`). Aufloesung
+    /// Suchkonfiguration. Aufloesung
     /// Spec-Datei -> `SearchConfig` bzw. `None` -> `SearchConfig::from_env()`
     /// passiert BEIM AUFRUFER (`play_net_game`/`play_net_vs_net_game`), hier
     /// liegt nur noch der fertige Wert.

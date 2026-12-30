@@ -122,65 +122,6 @@ pub(crate) fn opp_aware_points_utility(pts_raw: f64, opp_raw: f64, lambda_aggr: 
     (combined + 1.0) * 0.5
 }
 
-/// Skala für die Floor-Straf-Korrektur (siehe `floor_shaping_delta`), gleiche
-/// Größenordnung wie `VALUE_SCALE` in `neural_net.py` (dort 50.0) – macht die
-/// Korrektur direkt vergleichbar mit dem own-minus-opp-Score-Margin, den
-/// `value`/`points_forecast` schon als Trainingsziel verwenden.
-pub(crate) const FLOOR_SHAPING_SCALE: f64 = 50.0;
-
-/// Gewicht der Floor-Straf-Korrektur relativ zum Netz-Blattwert. Klein
-/// gehalten (Nudge, kein Ersatz für den Value-Head).
-///
-/// DREIFACH RE-VALIDIERT, der Wert 0.3 ist bestätigt und bleibt:
-///
-/// 1. Erstvalidierung (2026-07-19/20, v9b_domeonly, 150 Sims, n=100, kein
-///    Early-Stop): 11:89 Siege, Score 24.5 vs. 44.2, Floor 16.9 vs. 11.2 –
-///    deutlich engerer Floor-Abstand als die Baseline (~20-27 vs. ~8-10).
-/// 2. Floor-Sweep in der WDL-Ära (`PREREG_search_path_remeasurements.md`,
-///    Status ENTSCHIEDEN, Messung 1): W=0,3 153/200 gegen W=0,15 144/200
-///    (p=0,31) und gegen W=0,6 (p=0,36) – beides H0, der Wert dazwischen
-///    ist gleichgültig.
-/// 3. Task A (2026-08-09, Champion v21_2d_brierbest @400 gegen
-///    Heuristik@150dyn, Seed 20260825): W=0,3 322/400 gegen W=0,0 277/400
-///    (80,5 % gegen 69,3 %, -11,25 pp), gepaarter exakter McNemar
-///    p=0,0001 (b=43/c=88); Block-Ebene 13 von 16 Blöcken, Block-SE 0,71,
-///    t=3,94. Artefakt
-///    `evaluations/paired_arena_env_paired_arena_env_floorw_taskA.json`.
-///
-/// STRUKTURBEFUND: Floor-Shaping ist ein SCHALTER, kein Regler – ob es an
-/// ist, macht ~11 pp Siegquote; welchen Wert es zwischen 0,15 und 0,6
-/// trägt, macht nichts. Ein Sweep an dieser Konstante ist damit
-/// abgeschlossen; nur ein Abschalten waere eine echte Aenderung – und das
-/// kostet belegt Staerke.
-pub const FLOOR_SHAPING_WEIGHT: f64 = 0.3;
-
-/// Laufzeit-Wert des Floor-Shaping-Gewichts: `MOSAIC_FLOOR_SHAPING_W`
-/// ueberschreibt den Default `FLOOR_SHAPING_WEIGHT` (PREREG_suchpfad_
-/// nachmessungen.md, Messung 1 -- Sweep 0,15/0,3/0,6 ohne Neubau).
-/// Einmalig beim ersten Zugriff gelesen (OnceLock, #30-Muster); ohne
-/// gesetzte Env-Var byte-identisches Bestandsverhalten.
-pub fn floor_shaping_weight() -> f64 {
-    static CELL: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| read_f64_env("MOSAIC_FLOOR_SHAPING_W", FLOOR_SHAPING_WEIGHT))
-}
-
-/// Default der Gegner-Gewichtung fuer das Floor-Shaping (Eskalationsstufe
-/// E2, `evaluations/PREREG_aggression_style_measurement.md`) -- `1.0` = der
-/// GEGNER-Anteil (`opp`) fliesst genauso stark ein wie der EIGENE Anteil
-/// (`own`), exakt das bisherige, arena-verifizierte Verhalten.
-pub const FLOOR_SHAPING_OPP_BIAS: f64 = 1.0;
-
-/// Laufzeit-Wert der Floor-Shaping-Gegner-Gewichtung: `MOSAIC_FLOOR_SHAPING_
-/// OPP_BIAS` ueberschreibt `FLOOR_SHAPING_OPP_BIAS` (gleiches OnceLock-Muster
-/// wie `floor_shaping_weight`). `bias>1` belohnt Zuege, die dem GEGNER
-/// Floor-Strafen zuschieben, STAERKER als eigene Floor-Vermeidung (siehe
-/// `floor_shaping_delta_ego`-Kommentar fuer die exakte Formel). Ohne
-/// gesetzte Env-Var byte-identisches Bestandsverhalten (Default 1.0).
-pub fn floor_shaping_opp_bias() -> f64 {
-    static CELL: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| read_f64_env("MOSAIC_FLOOR_SHAPING_OPP_BIAS", FLOOR_SHAPING_OPP_BIAS))
-}
-
 /// Perspektiven-/OOD-Interventionstest (externer Hinweis, 2026-07-19): der
 /// zweite Forward-Pass für `other_val` (künstlich geflipptes
 /// `state.current_player`) bewertet einen Zustand, den das Netz im Training

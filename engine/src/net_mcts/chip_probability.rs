@@ -41,12 +41,8 @@ impl ChipPlace {
 }
 
 /// Prueft das Zusammenspiel mit den anderen Spec-Feldern; `None` = in Ordnung.
-pub(super) fn chip_probabilities_config_error(on: bool, chip_chance: bool, implicit_minimax_alpha: f64) -> Option<&'static str> {
-    match on {
-        true if chip_chance => Some("'chip_probabilities' und 'chip_chance' schliessen einander aus"),
-        true if implicit_minimax_alpha != 0.0 => Some("'chip_probabilities' braucht 'implicit_minimax_alpha' 0"),
-        _ => None,
-    }
+pub(super) fn chip_probabilities_config_error(on: bool, chip_chance: bool) -> Option<&'static str> {
+    (on && chip_chance).then_some("'chip_probabilities' und 'chip_chance' schliessen einander aus")
 }
 
 /// Menge der verdeckten Plaettchen als Bitmaske ueber `chip_id` (20 Stueck).

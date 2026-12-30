@@ -5,13 +5,6 @@ use super::removed_envelope_fields::{check_removed_envelope_fields, is_removed_e
 use super::removed_round_transition_leaf::{check_removed_round_transition_leaf, REMOVED_ROUND_TRANSITION_LEAF_FIELD};
 use super::removed_search_fields::{check_removed_search_fields, is_removed_search_field};
 
-// ── PREREG_implicit_minimax_backup.md par.1: Implicit-Minimax-Backup-Knopf
-// (Baier/Winands). PREREG_agent_encapsulation.md par.3/par.4 (Welle 1, Pilot):
-// dieser Knopf ist der ERSTE, der aus dem prozessglobalen OnceLock-Env-Cache
-// in die pro-Seite instanziierte `SearchConfig` migriert wurde -- die
-// Selektion (`gumbel_select_child`) liest ab jetzt AUSSCHLIESSLICH das
-// Config-Feld, kein OnceLock mehr im Suchpfad.
-
 /// Pro-Suche-Kontext von ST (`PREREG_entity_net_tiling.md` par.4i-d): WESSEN
 /// Tiling an der Tiling-Grenze aufgezaehlt wird, naemlich das des
 /// Wurzelspielers der Suche. Der Baum kennt den Suchenden sonst nicht (ein
@@ -29,39 +22,6 @@ pub struct TilingLeafCtx {
 /// Pro-Seite-Objekte (`self_play::NetArenaAgent`/`NetSelfPlayAgent`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SearchConfig {
-    /// Mischgewicht `alpha` fuer die Selektions-Q-Beimischung des implizit-
-    /// minimax-propagierten Werts (PREREG_implicit_minimax_backup.md par.1,
-    /// `mix_q_with_implicit_minimax`). Default `0.0` (keine Beimischung).
-    pub implicit_minimax_alpha: f64,
-    /// Gewicht des Langreihen-INITIIERUNGS-Additivs am Blattwert
-    /// (`PREREG_long_row_payoff.md` par.3/B1). Default `0.0` =
-    /// byte-identisches Bestandsverhalten.
-    ///
-    /// Zielt ausdruecklich auf den ERSTEN Stein in Musterreihe 5/6, nicht
-    /// auf Fortschritt darin: par.2a hat gemessen, dass das Netz beim
-    /// FORTSETZEN nicht auffaellig schlechter ist als der Heuristik-Lehrer
-    /// (Verhaeltnis 0,22 auf beiden Zustandsverteilungen), beim BEGINNEN
-    /// dagegen um Faktor ~3 (Policy-Masse 11,5 % gegen 25,2 %, flach ueber
-    /// R1-4). Deshalb Stufenfunktion 0->1, kein Rampenterm.
-    pub long_row_init_shaping_w: f64,
-    /// K1 (`PREREG_saturating_score_utility.md` par.14): Gewicht `c` der
-    /// saettigenden, re-zentrierten Margen-Utility am Netz-Blattwert,
-    /// `u = c * (2/pi) * atan((x - x0) / b)` mit `x` der Punktemarge des
-    /// Blatts (Punkte- minus Gegnerpunkte-Kopf, Punkteeinheiten) und `x0`
-    /// derselben Marge an der Wurzel. Default `0.0` = aus, byte-identisches
-    /// Bestandsverhalten (der Block wird komplett uebersprungen).
-    pub score_utility_c: f64,
-    /// Breite `b` der Saettigung in Punkten (par.14.1: Referenzsetzung 20,
-    /// Nutzer-Entscheid 2026-09-03). Nur wirksam bei `score_utility_c != 0`.
-    pub score_utility_b: f64,
-    /// Wurzelmarge `x0` in Punkten, ABSOLUT (Spieler 0 minus Spieler 1),
-    /// beim Wurzelaufbau in `build_gumbel_tree`/`build_net_tree` aus dem
-    /// Wurzel-Forecast gesetzt (`with_root_margin`) und ueber die Config an
-    /// jedes Blatt gereicht -- bewusst KEIN prozessweiter Cache (Regel
-    /// "prozessweite Knoepfe: kein Spiegelmatch"). `None` ausserhalb einer
-    /// Suche, bei `c == 0` oder wenn das Netz keinen der beiden Koepfe hat;
-    /// dann ist der Term aus.
-    pub score_utility_root_margin: Option<f64>,
     /// K4 (`PREREG_round_estimate_leaf_term.md` par.3/par.6a, gebaut
     /// 2026-09-12): `C_est`, Gewicht des Rundenschaetzer-Terms am
     /// Netz-Blattwert (`shift = C_est * tanh((E(0) - E(1)) / B_est(Runde))`,
@@ -376,25 +336,13 @@ pub struct SearchConfig {
     /// `eu`, sonst passen die Skalen nicht. Spec-Feld je Seite (OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub round5_exact_leaf: bool,
     /// Pro-Suche-Kontext von ST, NICHT aus Spec oder Umgebung (gleiche Bauform
-    /// wie [`SearchConfig::score_utility_root_margin`]). `None` heisst kein
+    /// wie bei `tiling_leaf_ctx`). `None` heisst kein
     /// Kontext: das Blatt bleibt beim Bestand, auch wenn
     /// `tiling_leaf_enumeration` an ist.
     pub tiling_leaf_ctx: Option<TilingLeafCtx>,
     /// Kontext EINER Suche, nie aus der Spec: an der Wurzel unbekannte Plaettchen, Bit = `chip_id`; 0 = Feld aus oder
     /// nichts unbekannt (`chip_probability::with_unknown_chips`).
     pub unknown_chip_ids: u32,
-    /// Gewicht der Strafleisten-Korrektur im Netz-Blattwert DIESER SEITE
-    /// (`PREREG_entity_search_generations.md` par.4f Arm H2, par.4j
-    /// "Rest-Margin und Krueckenabbau"). Formel unveraendert
-    /// (`w * tanh(floor_shaping_delta)` bzw. die E2-Form mit
-    /// [`floor_shaping_opp_bias`]); nur das `w` kommt jetzt je Seite.
-    ///
-    /// Spec-Feld je Seite (`floor_shaping_w`, OPTIONAL, endliche Zahl >= 0).
-    /// Fehlt es, gilt der Env-Wert [`floor_shaping_weight`]
-    /// (`MOSAIC_FLOOR_SHAPING_W`, Default [`FLOOR_SHAPING_WEIGHT`]) -- derselbe
-    /// OnceLock-Wert, den der Blattwert vorher direkt las, also bitgleich.
-    /// `MOSAIC_FLOOR_SHAPING_OPP_BIAS` bleibt prozessweit (kein Spec-Feld).
-    pub floor_shaping_w: f64,
     /// K6 (`PREREG_entity_search_generations.md` par.4, Bauentwurf K6b):
     /// blindes Ziehen als Zufallsknoten im Gumbel-Baum DIESER SEITE. `false` =
     /// Bestand (kein Zweig betreten, kein RNG-Verbrauch). `true`: die Kante
@@ -404,6 +352,10 @@ pub struct SearchConfig {
     /// [`stack_chance_step`]). Spec-Feld je Seite (`stack_chance`, OPTIONAL, 0
     /// oder 1 als Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
     pub stack_chance: bool,
+    /// Aufhoeren am Stapel: Zahl der Ziehungen waechst mit den Besuchen statt fester Grenze (`stack_outcome_growth.rs`,
+    /// `PREREG_stack_outcome_growth.md`). Spec-Feld je Seite (`stack_outcome_growth`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    /// `false` = Bestand. Braucht `stack_chance`.
+    pub stack_outcome_growth: bool,
     /// Zufallsknoten beim Aufdecken eines Bonusplaettchens (`chip_chance.rs`, `PREREG_bonus_chip_chance_node.md`).
     /// Spec-Feld je Seite (`chip_chance`, OPTIONAL, 0 oder 1 als Zahl), ohne Env-Knopf. `false` = Bestand.
     pub chip_chance: bool,
@@ -411,7 +363,7 @@ pub struct SearchConfig {
     /// Zahlen 1..64, nur mit `chip_chance`). OHNE Env-Knopf.
     pub chip_chance_sims_factor: [u32; 5],
     /// Unbekannte Bonusplaettchen als Wahrscheinlichkeiten (`chip_probability.rs`, `chip_draft_end.rs`,
-    /// `PREREG_bonus_chip_probabilities.md` par.6).
+    /// `PREREG_bonus_chip_luck_correction.md` par.6).
     /// Spec-Feld je Seite (`chip_probabilities`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf. `false` = Bestand.
     pub chip_probabilities: bool,
     /// Lineare Stauchung/Streckung des NETZ-Blattwerts DIESER SEITE je Runde
@@ -441,7 +393,7 @@ pub struct SearchConfig {
     /// NACH [`blended_leaf_win_prob`], mit `points_utility_w` ungleich 0 also
     /// EINSCHLIESSLICH des Punkteanteils. Die
     /// Zustands-Korrekturen der Kette `shape_leaf` laufen danach und bleiben
-    /// unskaliert (u.a. `score_utility_c`, Floor-Shaping,
+    /// unskaliert (u.a.
     /// `round_est_c`, `special_unlock_w`); bei s < 1
     /// steigt ihr relatives Gewicht gegen den Netzwert. Mit `r5_net_solver` an
     /// gibt jeder Netz-Sucheinstieg den Drafting-Zug in Runde 5 an den Loeser
@@ -529,32 +481,11 @@ impl SearchConfig {
         self.single_pass_other_val || self.two_pass_max_depth.is_some_and(|d| ply > d)
     }
 
-    /// Liest den heutigen Env-Knopf `MOSAIC_IMPLICIT_MINIMAX_A` (dieselbe
-    /// Parse-Regel wie der fruehere OnceLock-Getter: `read_f64_env`,
-    /// Default `0.0`).
-    ///
-    /// WICHTIG -- Unterschied zum fruaheren `implicit_minimax_alpha()`-
-    /// Getter: dessen OnceLock-Cache war VERHALTENSTEIL, nicht nur
-    /// Performance-Optimierung -- einmal initialisiert, blieb der Wert fuer
-    /// den Rest des PROZESSES fix, selbst wenn zwei Seiten (Netz-vs-Netz)
-    /// unterschiedliche Werte haben sollten -- genau das war Anlass 2 in
-    /// PREREG_agent_encapsulation.md par.1 (Knopf nicht Netz-gegen-Netz
-    /// messbar). `from_env()` cacht dagegen NICHTS und liest bei JEDEM
-    /// Aufruf frisch aus der Umgebung. Das ist unproblematisch, weil diese
-    /// Funktion je Partie-Einstieg (Agent-Konstruktion) GENAU EINMAL
-    /// aufgerufen wird, nicht pro Suchknoten -- ein `Default`-Trait-Impl,
-    /// das intern `from_env()` aufriefe, waere dagegen FALSCH: es wuerde den
-    /// Eindruck erwecken, `SearchConfig::default()` sei ein reiner,
-    /// env-unabhaengiger Wert.
+    /// Liest die Env-Defaults. Cacht NICHTS und liest bei jedem Aufruf frisch: aufgerufen wird sie
+    /// einmal je Partie-Einstieg (Agent-Konstruktion), nicht je Suchknoten. Bewusst kein
+    /// `Default`-Trait: `SearchConfig::default()` saehe wie ein env-unabhaengiger Wert aus.
     pub fn from_env() -> Self {
         Self {
-            implicit_minimax_alpha: read_f64_env("MOSAIC_IMPLICIT_MINIMAX_A", 0.0),
-            long_row_init_shaping_w: read_f64_env("MOSAIC_LONG_ROW_INIT_W", 0.0),
-            score_utility_c: read_f64_env("MOSAIC_SCORE_UTILITY_C", 0.0),
-            // A3: nicht-positive/nicht-endliche Werte -> Default plus einmalige
-            // Warnung (siehe `sanitized_score_utility_b`).
-            score_utility_b: sanitized_score_utility_b(read_f64_env("MOSAIC_SCORE_UTILITY_B", SCORE_UTILITY_B_DEFAULT)),
-            score_utility_root_margin: None,
             round_est_c: read_f64_env("MOSAIC_ROUND_EST_C", 0.0),
             round_est_b_profile: read_round_est_b_profile_env(),
             special_unlock_w: read_f64_env("MOSAIC_SPECIAL_UNLOCK_W", 0.0),
@@ -596,9 +527,9 @@ impl SearchConfig {
             tiling_leaf_ctx: None,
             unknown_chip_ids: 0,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
-            floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
             stack_chance: false,
+            stack_outcome_growth: false,
             chip_chance: false,
             chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
             chip_probabilities: false,
@@ -619,12 +550,9 @@ impl SearchConfig {
     }
 
     /// Laedt eine Spec-Datei (`models/<name>.spec.json`,
-    /// PREREG_agent_encapsulation.md par.6a Entscheid 2). Schema Welle 1:
-    /// `{"implicit_minimax_alpha": <Zahl>}` -- GENAU dieses eine Feld, PFLICHT
-    /// (kein Default-Fallback auf die Umgebung: eine Spec-Datei soll das
-    /// Suchverhalten VOLLSTAENDIG und reproduzierbar festlegen). Unbekannte
-    /// Felder sind ein HARTER FEHLER (kein stilles Ignorieren -- sonst
-    /// maskiert ein Tippfehler eine ganze Messung).
+    /// PREREG_agent_encapsulation.md par.6a Entscheid 2). Unbekannte Felder sind
+    /// ein HARTER FEHLER (kein stilles Ignorieren, sonst maskiert ein Tippfehler
+    /// eine ganze Messung). Ausgebaute Felder bleiben ladbar, solange sie aus sind.
     pub fn from_spec_file(path: &str) -> Result<Self, String> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| format!("Spec-Datei {path} nicht lesbar: {e}"))?;
@@ -634,10 +562,6 @@ impl SearchConfig {
             .as_object()
             .ok_or_else(|| format!("Spec-Datei {path}: JSON-Wurzel muss ein Objekt sein"))?;
         const KNOWN_FIELDS: &[&str] = &[
-            "implicit_minimax_alpha",
-            "long_row_init_shaping_w",
-            "score_utility_c",
-            "score_utility_b",
             "round_est_c",
             "round_est_b_profile",
             "special_unlock_w",
@@ -682,13 +606,14 @@ impl SearchConfig {
             "tiling_leaf_round5",
             "round5_exact_leaf",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
-            "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
             "stack_chance",
+            // PREREG_stack_outcome_growth.md: Ziehungen am Aufhoeren wachsen mit den Besuchen.
+            "stack_outcome_growth",
             // PREREG_bonus_chip_chance_node.md: Zufallsknoten beim Aufdecken eines Plaettchens.
             "chip_chance",
             "chip_chance_sims_factor",
-            // PREREG_bonus_chip_probabilities.md par.6: Wahrscheinlichkeiten statt geratener Farbe.
+            // PREREG_bonus_chip_luck_correction.md par.6: Wahrscheinlichkeiten statt geratener Farbe.
             "chip_probabilities",
             // PREREG_entity_value_metric_validation.md par.7c: Blattwert-Skala je Runde.
             "leaf_value_round_scale",
@@ -718,40 +643,6 @@ impl SearchConfig {
         check_removed_round_transition_leaf(path, obj)?;
         // Ausgebaute Altfelder der Suche (PREREG_net_search_design_review.md par.4).
         check_removed_search_fields(path, obj)?;
-        let get_required = |name: &str| -> Result<f64, String> {
-            obj.get(name)
-                .ok_or_else(|| format!("Spec-Datei {path}: Feld '{name}' fehlt"))?
-                .as_f64()
-                .ok_or_else(|| format!("Spec-Datei {path}: '{name}' ist keine Zahl"))
-        };
-        // Beide Felder PFLICHT (Welle-1-Regel beibehalten: eine Spec-Datei legt
-        // das Suchverhalten VOLLSTAENDIG fest, kein stiller Default). Folge und
-        // bewusst so gewollt: eine Spec aus der Welle-1-Aera (nur
-        // `implicit_minimax_alpha`) wird von DIESEM Wheel hart abgelehnt. Das
-        // ist die richtige Fehlermeldung -- ein eingefrorenes Artefakt gehoert
-        // auf seinem EIGENEN, mitgelieferten Wheel gefahren
-        // (`models/frozen_champions/<name>/mosaic_rust_*.whl`), nicht auf einem
-        // neueren; ein stiller Default wuerde genau diesen Fehler maskieren und
-        // die "beweisbar identisch"-Zusage aushebeln.
-        let implicit_minimax_alpha = get_required("implicit_minimax_alpha")?;
-        let long_row_init_shaping_w = get_required("long_row_init_shaping_w")?;
-        // K1 (PREREG_saturating_score_utility.md par.14): dieselbe Pflicht-
-        // Regel. Eine Spec aus der Zeit vor K1 wird damit abgelehnt -- das
-        // ist gewollt (siehe oben: eingefrorene Artefakte laufen auf ihrem
-        // mitgelieferten Wheel); die lebenden `models/*.spec.json` tragen die
-        // beiden Felder seit dem K1-Bau.
-        let score_utility_c = get_required("score_utility_c")?;
-        let score_utility_b = get_required("score_utility_b")?;
-        // A3 (PREREG_code_cleanup_closeout.md par.3 Punkt 3): Bereichspruefung
-        // fuer `b`. Er ist der
-        // Nenner in `atan((x - x0) / b)`: 0 macht den Term zur
-        // Vorzeichenfunktion (NaN bei x == x0), negativ dreht sein Vorzeichen.
-        // `!(x > 0.0)` faengt auch NaN.
-        if !(score_utility_b > 0.0) {
-            return Err(format!(
-                "Spec-Datei {path}: 'score_utility_b' muss > 0 sein, ist {score_utility_b}"
-            ));
-        }
         // Felder mit Default: eine Spec ohne sie beschreibt bitgenau das Verhalten, das sie
         // schon immer beschrieben hat (der Default laesst den jeweiligen Zweig unbetreten).
         let get_optional_non_negative = |name: &str, default: f64| -> Result<f64, String> {
@@ -794,8 +685,7 @@ impl SearchConfig {
                     let x = item.as_f64().ok_or_else(|| {
                         format!("Spec-Datei {path}: 'round_est_b_profile'[{i}] ist keine Zahl")
                     })?;
-                    // Nenner: dieselbe Bereichspruefung wie bei
-                    // `score_utility_b`; `!(x > 0.0)` faengt auch NaN.
+                    // Nenner: `!(x > 0.0)` faengt auch NaN.
                     if !(x > 0.0) {
                         return Err(format!(
                             "Spec-Datei {path}: 'round_est_b_profile'[{i}] muss > 0 sein, ist {x}"
@@ -1237,22 +1127,6 @@ impl SearchConfig {
                 x == 1.0
             }
         };
-        // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
-        // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
-        let floor_shaping_w = match obj.get("floor_shaping_w") {
-            None => floor_shaping_weight(),
-            Some(v) => {
-                let x = v.as_f64().ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'floor_shaping_w' ist keine Zahl")
-                })?;
-                if !x.is_finite() || x < 0.0 {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'floor_shaping_w' muss eine endliche Zahl >= 0 sein, ist {x}"
-                    ));
-                }
-                x
-            }
-        };
         // par.4 K6b: OPTIONAL, 0 oder 1 als ZAHL; fehlt es, Bestand (`false`).
         let flag01 = |name: &str| -> Result<bool, String> {
             let Some(v) = obj.get(name) else { return Ok(false) };
@@ -1263,10 +1137,14 @@ impl SearchConfig {
             Ok(x == 1.0)
         };
         let stack_chance = flag01("stack_chance")?;
+        let stack_outcome_growth = flag01("stack_outcome_growth")?;
+        if let Some(e) = stack_outcome_growth_config_error(stack_outcome_growth, stack_chance) {
+            return Err(format!("Spec-Datei {path}: {e}"));
+        }
         let chip_chance = flag01("chip_chance")?;
         let chip_chance_sims_factor = parse_chip_chance_sims_factor(path, obj.get("chip_chance_sims_factor"), chip_chance)?;
         let chip_probabilities = flag01("chip_probabilities")?;
-        if let Some(e) = chip_probabilities_config_error(chip_probabilities, chip_chance, implicit_minimax_alpha) {
+        if let Some(e) = chip_probabilities_config_error(chip_probabilities, chip_chance) {
             return Err(format!("Spec-Datei {path}: {e}"));
         }
         let round5_exact_leaf = flag01("round5_exact_leaf")?;
@@ -1294,11 +1172,6 @@ impl SearchConfig {
         }
 
         Ok(Self {
-            implicit_minimax_alpha,
-            long_row_init_shaping_w,
-            score_utility_c,
-            score_utility_b,
-            score_utility_root_margin: None,
             round_est_c,
             round_est_b_profile,
             special_unlock_w,
@@ -1329,8 +1202,8 @@ impl SearchConfig {
             round5_exact_leaf,
             tiling_leaf_ctx: None,
             unknown_chip_ids: 0,
-            floor_shaping_w,
             stack_chance,
+            stack_outcome_growth,
             chip_chance,
             chip_chance_sims_factor,
             chip_probabilities,

@@ -4,7 +4,7 @@ use crate::state::{KnownPoolBlock, NUM_PLAYERS};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
 
-fn champion() -> Net {
+pub(super) fn champion() -> Net {
     let path = crate::net::test_champion_model_path();
     Net::load_auto(path.to_str().unwrap())
         .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- nie leer gruen (Nutzer-Regel)"))
@@ -14,14 +14,14 @@ fn cfg(on: bool) -> SearchConfig {
     SearchConfig { stack_chance: on, ..SearchConfig::from_env() }
 }
 
-fn tree(net: &Net, st: &GameState, sims: u32, seed: u64, c: &SearchConfig) -> Vec<Node> {
+pub(super) fn tree(net: &Net, st: &GameState, sims: u32, seed: u64, c: &SearchConfig) -> Vec<Node> {
     let mut rng = StdRng::seed_from_u64(seed);
     build_gumbel_tree_inner(net, None, st, sims, false, &mut rng, None, c)
 }
 
 /// Zustand nach zwei verdeckten Ziehungen (Wurzel {Ziehen, Aufhoeren}),
 /// Zusatzknoten an wie bei einem 414er/415er-Netz.
-fn stack_sub_states(n: usize) -> Vec<(u64, GameState)> {
+pub(super) fn stack_sub_states(n: usize) -> Vec<(u64, GameState)> {
     let mut out = Vec::new();
     for seed in 0..80u64 {
         let Some((a, _)) = unknown_twins(seed) else { continue };
@@ -36,7 +36,7 @@ fn stack_sub_states(n: usize) -> Vec<(u64, GameState)> {
     out
 }
 
-fn count(nodes: &[Node], kind: fn(&DiceNodeKind) -> bool) -> usize {
+pub(super) fn count(nodes: &[Node], kind: fn(&DiceNodeKind) -> bool) -> usize {
     nodes.iter().filter(|n| kind(&n.dice)).count()
 }
 

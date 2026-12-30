@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Uebernommen wird sie, wenn die Arena keinen Rueckschritt zeigt; ein Gewinn ist keine Bedingung (par.1, par.4). -->
-<!-- OFFEN: Arena t194/t195 gegen Rueckschritt (par.4); Kombination mit dem Zufallsknoten bauen, sobald t194/t195 und der Tiefen-Test vorliegen (par.7); nach der Uebernahme: Draftingende schneller rechnen (par.6) -->
+<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); vor der Uebernahme fehlt die Form ohne ST. -->
+<!-- OFFEN: Durchschnitt am Draftingende direkt in den Netzeingang (par.6a, par.6b); Arena ohne ST gegen Rueckschritt (par.6b); Kombination mit dem Zufallsknoten erst nach dem Tiefen-Test (par.7) -->
 
 # Vorregistrierung: Glueckskorrektur beim Aufdecken eines Bonusplaettchens
 
@@ -121,6 +121,44 @@ Das Wheel enthaelt ausser diesem Bau auch angefangene Aenderungen am Karten-Samm
 rund das Doppelte (HERLEITUNG). n = 10 je Arm, die Partien selbst sind verschieden. Ursache ist vermutlich das Tiling-Blatt an mehrfach besuchten Endstellungen (nicht gemessen); eine Beschleunigung, die gleiche
 Endstellungen nur einmal rechnet, aenderte keinen Zug und kann nach der Arena kommen.
 
+### par.6a Woher die Mehrkosten kommen (2026-12-30, aus den Logs von t194)
+
+Grundmenge: 400 Partien t194, `[tiling_st]`-Zaehler je Seite; Einheit Sekunden Thread-Wanduhr je Partie; GEBREMST durch das Training auf der Karte.
+
+- **Fast alles entsteht am durchgerechneten Legen (ST) am Draftingende:** 17,2 s mit gegen 7,5 s ohne das Feld, also +9,7 s; davon Runde 3 und 4 zusammen +8,3 s. Es werden 2,1-mal so viele Endstellungen aufgezaehlt
+  (856 gegen 409 je Partie) und in Runde 3 und 4 2,6-mal so viele fertige Bretter bewertet (23.500 gegen 9.000).
+- **Anteil:** die ganze Partie kostet 63,4 CPU-s, ohne den Mehraufwand waeren es rund 53,7 (HERLEITUNG): rund +18 Prozent mit dem Feld auf einer Seite, rund +36 Prozent auf beiden. Die 10 Partien aus par.6 sagten +28 Prozent
+  auf einer Seite; n = 400 ist die bessere Grundlage.
+- **Ohne ST entfaellt der teure Teil** (HERLEITUNG, nicht gemessen): die g5-Erzeugung ist ohne ST entschieden (`PREREG_entity_generation_cost.md`). Dort kostet jede neue Verteilung nur eine gewoehnliche Netzbewertung statt im
+  Mittel Dutzender.
+- **Hebel 1, ohne ST:** am Draftingende den Durchschnitt in den Netzeingang schreiben wie waehrend des Draftings, statt je Besuch neu zu ziehen. Dann kein zusaetzlicher Netzaufruf. Aendert Zuege.
+- **Hebel 2, mit ST:** gleiche Endstellungen je Suche nur einmal bewerten. In der Erzeugung g3 kehrten 46,3 Prozent der Aufzaehlungen wieder (`PREREG_entity_generation_cost.md` par.2b Nr. 3b); fuer diese Suchform ungemessen, ebenso, ob
+  der Schluessel alles traegt, was der Netzeingang braucht. Aendert bei vollstaendigem Schluessel keinen Zug und hilft auch der Suche ohne das Feld.
+- **Hebel 3, mit ST:** neue Verteilungen erst mit wachsender Besuchszahl ziehen, wie `stack_outcome_growth` am Kuppelstapel. Aendert Zuege.
+
+### par.6b ERGEBNIS t194 / t195: kein Rueckschritt (2026-12-30), aber gemessen MIT ST
+
+Grundmenge 800 Partien (je Seed 200 Paare, 40 Bloecke), Einheit Punkte je Partie, Seite A mit `chip_probabilities` 1 minus Seite B ohne.
+
+| | Siege A : B | Margin A - B | SE (Block) | z |
+| --- | --- | --- | --- | --- |
+| t194, g4-b20s1 | 204 : 196 | +0,52 | 0,73 | +0,7 |
+| t195, g4-b20s2 | 208 : 192 | +0,58 | 0,70 | +0,8 |
+| gepoolt, 80 Bloecke | 412 : 388 | +0,55 | 0,50 | +1,1 |
+
+Nach der Leseregel (par.4) kein Rueckschritt; ein Verlust unter rund 1 Punkt je Partie waere nicht zu sehen. Kein Gewinn nachgewiesen.
+
+- **Kennzahlen A / B:** eigene Punkte 75,1 / 74,5; Strafpunkte 7,46 / 7,66 (z -0,8); volle Spalten 1,36 / 1,33; Spalten ab 4 Feldern 2,42 / 2,43, ab 3 Feldern 3,47 / 3,48; volle Zeilen 0,26 / 0,27; lange Reihen vollendet 3,05 / 3,03;
+  Wertungsplatten zusammen +0,09 (z +0,4), einzeln nur Farbenreiche Reihen auffaellig (-0,17, z -2,0, n 145 Paare; bei acht Kriterien durch Zufall zu erwarten).
+- **Laufzeit:** 7.102 s und 6.999 s, 25.353 und 25.204 CPU-s, 14 Threads, GEBREMST durch das Training auf der Karte.
+- **Grenze:** beide Seiten rechneten am Draftingende das Legen durch (ST), eine Form, die weder die Erzeugung ab g5 noch die GUI spielt. Die Bezugs-Spec war aus der Zelle `chip` geerbt. Ohne ST arbeitet das
+  Draftingende anders (par.6a); vor der Uebernahme steht darum eine Arena ohne ST.
+- **Ausbau von ST: noch nicht entschieden.** Vorschlag 2026-12-30: ST ganz ausbauen, in Runde 5 rechnet der eigene Loeser (Nutzer: *"nur kommt in runde 5 ein eigener löser, nicht mehr st."*). Dann erinnerte der Nutzer an die
+  frueheren Messungen. Alle Arenen mit ST auf nur EINER Seite (Suche ueber die Logzeilen von 245 Arena-Artefakten, 14 Treffer): direkt am selben Netz nur t112/t113 (g3-b31, -0,44, SE 0,56). Ueber einen dritten Gegner,
+  ungepaart: g3-b20 +2,5 (SE rund 1,0; t89/t90 gegen t91/t92), g3-b14 +0,46 (SE 1,03). ST half also dem Netz ohne Reihen-Info; seit die Musterreihen auf den Zellen stehen (ab g3-b30), ist kein Gewinn mehr gemessen
+  (Zusammenhang: HERLEITUNG). An einem g4-Netz ist ST nie gegen "ohne ST" gemessen.
+- Faellt ST weg, geht der Durchschnitt auch am Draftingende direkt in den Netzeingang (par.6a, Hebel 1); Hebel 2 und 3 sind dann gegenstandslos.
+
 ## par.7 Kombination mit dem Zufallsknoten (Idee, nichts gebaut, 2026-12-30)
 
 Nutzer: *"Vielleicht lassen sich die zufallsknoten und meine Idee auch sinnvoll kombinieren. Um das beste aus beiden Welten zu bekommen."*
@@ -133,3 +171,15 @@ Nutzer: *"Vielleicht lassen sich die zufallsknoten und meine Idee auch sinnvoll 
 - **Entscheid Nutzer 2026-12-30:** *"Ja bauen"*, sobald beide folgenden Ergebnisse vorliegen und nichts dagegen spricht.
 - **Vorher zu wissen:** (1) ob par.6 ohne Rueckschritt spielt (t194/t195); (2) ob der Zufallsknoten bei gleicher Suchtiefe mithaelt (`PREREG_bonus_chip_chance_node.md` par.5). Verliert er auch dann, liegt es nicht an der
   Tiefe, und die Kombination erbt den Fehler.
+
+### par.7a Uebertragung auf den Kuppelstapel (Idee, nichts gebaut, 2026-12-30)
+
+Nutzer: *"die kombi aus wahrscheinlichkeiten und zufallsknoten ist eventuell auch für den kuppelstapel interessant"*. Geprueft am Code (`net_mcts/chance.rs::stack_chance_step`, `features.rs`):
+
+- **Schon da:** der Zufallsknoten (`stack_chance`, in der Champion-Form an) fuer Ziehen und Aufhoeren. Auch die Wahrscheinlichkeits-Haelfte: solange gezogene Platten verdeckt sind, sieht das Netz Anzahl, Typ und
+  welche Designs noch moeglich sind, nicht die geratene Platte.
+- **Unterschied zu den Plaettchen:** nach dem Aufdecken haengen die Zuege selbst von den Platten ab (Platte und Slot). Ein gemeinsamer Knoten mit gemitteltem Eingang hat darum keine gueltige Zugliste; der Teil aus par.6
+  ist nicht uebertragbar.
+- **Uebertragbar ist das Aufteilen nach Besuchen (par.7).** Heute legt jeder Besuch des Aufhoerens sofort eine zufaellige Ziehung an, bis hoechstens 8 (`STACK_STOP_OUTCOME_CAP`, ein Handwert). Vorschlag: selten
+  besucht bleibt es beim Netzwert der noch verdeckten Stellung, mit den Besuchen waechst die Zahl der Ziehungen.
+- **Zeitpunkt:** nach der Kombination fuer die Plaettchen und nach g4-b26, das die Stapelwahl umbaut (`PREREG_shared_factory_weights.md` par.8a, par.10).

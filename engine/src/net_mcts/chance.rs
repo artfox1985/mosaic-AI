@@ -30,7 +30,7 @@ pub(super) fn is_dice_chance_edge(nodes: &[Node], nid: usize, act: &Action) -> b
 /// `nid` an und gibt seinen Index zurueck. Kein Netzaufruf: Blattwert und
 /// Koepfe sind die des Elternknotens (gleicher Zustand); sie werden nie als
 /// Backprop-Quelle benutzt (jeder Durchgang endet an einem Ausgang oder
-/// darunter), `im_value` ueberschreibt der erste Backprop.
+/// darunter).
 pub(super) fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Action, prior: f32) -> usize {
     crate::profiling::note_gamestate_clone();
     let p = &nodes[nid];
@@ -52,7 +52,6 @@ pub(super) fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Acti
         raw_value: p.raw_value,
         // Kopie wie `raw_value`; Zufallsknoten sind keine Stichproben-Kandidaten.
         other_raw_value: p.other_raw_value,
-        im_value: p.leaf_value,
         own_leaf_value: p.own_leaf_value,
         own_value_sum: 0.0,
         win_p_leaf: p.win_p_leaf,
@@ -273,7 +272,8 @@ pub(super) fn dice_chance_step<R: Rng + ?Sized>(
 //     viele Reihenfolgen). Keine Polya-Wiederwahl nach Besuchen. Wert: Summe
 //     p*Q mit gleichem p, also das ungewichtete Mittel der Ausgangs-Q.
 
-/// K6: Hoechstzahl der Ausgaenge am Aufhoeren-Zufallsknoten (Entwurf C = 8).
+/// K6: Hoechstzahl der Ausgaenge am Aufhoeren-Zufallsknoten (Entwurf C = 8),
+/// ohne `stack_outcome_growth`; mit dem Feld siehe [`next_stop_visit`].
 pub const STACK_STOP_OUTCOME_CAP: usize = 8;
 
 pub(super) fn is_stack_chance_kind(kind: &DiceNodeKind) -> bool {
@@ -500,7 +500,13 @@ pub(super) fn stack_chance_step<R: Rng + ?Sized>(
     // Aufhoeren.
     note_stack_chance(root_player, |d| d.stop_passes += 1);
     let n_children = nodes[cid].children.len();
-    if n_children >= STACK_STOP_OUTCOME_CAP {
+    if search_config.stack_outcome_growth {
+        match next_stop_visit(nodes, cid) {
+            StopVisit::Hidden => return Some((cid, true)),
+            StopVisit::Deepen(oid) => return Some((oid, false)),
+            StopVisit::Draw => {}
+        }
+    } else if n_children >= STACK_STOP_OUTCOME_CAP {
         note_stack_chance(root_player, |d| d.stop_cap += 1);
         let pick = nodes[cid].children[rng.random_range(0..n_children)];
         return Some((pick, false));

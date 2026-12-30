@@ -48,7 +48,6 @@ pub mod py;
 pub mod referee;
 pub mod round5;
 pub mod seed_streams;
-pub mod shaping;
 pub mod round_end;
 pub mod round_transition;
 pub mod round_transition_deep;
@@ -231,8 +230,7 @@ fn arena_match(
 }
 
 /// PREREG_agent_encapsulation.md par.3/par.4/par.6a (Welle 1, Pilot):
-/// loest den optionalen `spec`-Pfad (JSON-Datei, Schema
-/// `{"implicit_minimax_alpha": <Zahl>}`, `models/<name>.spec.json`) zu einer
+/// loest den optionalen `spec`-Pfad (`models/<name>.spec.json`) zu einer
 /// `SearchConfig` auf. `None` -> `SearchConfig::from_env()`
 /// (Bestandsverhalten, byte-identisch). Unbekannte Felder/fehlende Datei/
 /// fehlendes Feld sind ein harter Fehler (siehe `SearchConfig::from_spec_file`).
@@ -303,7 +301,7 @@ fn net_arena_match(
 /// `spec_a`/`spec_b` (PREREG_agent_encapsulation.md par.3/par.4, Welle 1,
 /// PILOT): optionale Pfade zu Such-Spec-Dateien (`models/<name>.spec.json`),
 /// UNABHAENGIG je Seite -- genau der Messnutzen, den der bisherige
-/// prozessweite `MOSAIC_IMPLICIT_MINIMAX_A`-OnceLock nicht liefern konnte
+/// prozessweite Env-Knopf nicht liefern konnte
 /// (par.1 Anlass 2): Champion (eingefroren) gegen Champion+alpha im SELBEN
 /// Prozess, NETZ-GEGEN-NETZ. `None` je Seite = `SearchConfig::from_env()`,
 /// byte-identisches Bestandsverhalten.
@@ -760,7 +758,7 @@ pub(crate) fn contract_hash() -> String {
 fn engine_config_json() -> String {
     use crate::net_mcts::{
         ACTIVE_LEAF, DECOUPLE_NET_SIMS_FROM_ACTIONS, DETERMINIZE_ROOT_HIDDEN_INFO,
-        FLOOR_SHAPING_WEIGHT, GUMBEL_TOP_M, LeafEval, MIRROR_OTHER_VAL, NUM_ACTIONS,
+        GUMBEL_TOP_M, LeafEval, MIRROR_OTHER_VAL, NUM_ACTIONS,
         POLICY_MASS_CUTOFF, VALUE_OPP_EPSILON,
         aggr_lambda, points_utility_w, value_cal_a, value_cal_b,
     };
@@ -782,9 +780,9 @@ fn engine_config_json() -> String {
         "gumbel_top_m": GUMBEL_TOP_M,
         "gumbel_c_scale": crate::net_mcts::gumbel_c_scale(),
         "decouple_net_sims_from_actions": DECOUPLE_NET_SIMS_FROM_ACTIONS,
-        "floor_shaping_weight": FLOOR_SHAPING_WEIGHT,
-        // Feste Werte (Konstanten ausgebaut, PREREG_net_search_design_review.md par.4): die
+        // Feste Werte (Konstanten ausgebaut, PREREG_net_search_design_review.md par.4 und par.6): die
         // Felder bleiben, weil alte Rezepte und Manifeste sie vergleichen.
+        "floor_shaping_weight": 0.0,
         "points_utility_weight": 0.0,
         // Task #28 (PREREG_task28_aggression.md): LAUFZEIT-Nachfolger von
         // `points_utility_weight` (siehe dortiger Kommentar) -- INITIAL aus
@@ -802,11 +800,6 @@ fn engine_config_json() -> String {
         // (byte-identisches Bestandsverhalten).
         "value_cal_a": value_cal_a(),
         "value_cal_b": value_cal_b(),
-        // K1 (PREREG_saturating_score_utility.md par.14.3): Env-Defaults der
-        // beiden Knoepfe, damit sie im Lauf-Manifest sichtbar sind. Pro Seite
-        // ueberschreibbar per Spec-Datei (dann steht der Spec-Wert dort).
-        "score_utility_c": crate::net_mcts::SearchConfig::from_env().score_utility_c,
-        "score_utility_b": crate::net_mcts::SearchConfig::from_env().score_utility_b,
         // K4 (PREREG_round_estimate_leaf_term.md par.3/par.4): Gewicht und
         // Runden-Skala des Rundenschaetzer-Terms am Netz-Blattwert.
         "round_est_c": crate::net_mcts::SearchConfig::from_env().round_est_c,
@@ -989,14 +982,6 @@ fn set_aggression_params(w: f64, lambda_aggr: f64) {
 #[pyfunction]
 fn get_aggression_params() -> (f64, f64) {
     crate::net_mcts::get_aggression_params()
-}
-
-/// K1-Zaehler `(blaetter, marge_geklammert, einheit_geklammert)`
-/// (PREREG_saturating_score_utility.md par.14: Klammer-Anteil wird gezaehlt
-/// und berichtet). Prozessweit.
-#[pyfunction]
-fn score_utility_stats() -> (u64, u64, u64) {
-    crate::net_mcts::score_utility_stats()
 }
 
 /// Task #89 (Oracle-Metriken): Netz-Suche auf einem EXTERN gespeicherten
@@ -2443,7 +2428,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(knob_registry_json, m)?)?;
     m.add_function(wrap_pyfunction!(set_aggression_params, m)?)?;
     m.add_function(wrap_pyfunction!(get_aggression_params, m)?)?;
-    m.add_function(wrap_pyfunction!(score_utility_stats, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_state_json_trace, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_states_json_batch, m)?)?;

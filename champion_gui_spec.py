@@ -44,6 +44,7 @@ SIDE_FIELDS = (
     "pcr_cheap_node_kinds",
     "tiling_value_select",
     "stack_chance",
+    "stack_outcome_growth",
     "chip_chance",
     "chip_chance_sims_factor",
     "chip_probabilities",

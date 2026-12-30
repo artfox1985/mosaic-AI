@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`bac61d70`).
+Engine 2.1.0 (minor): a search without a spec file no longer applies the floor-line term (weight 0.3
+until now). Nets whose spec sets the weight to 0, the current champion included, play the same moves.
 
 - Removed the batched-inference interleaving of several search threads (`MOSAIC_INTERLEAVE_*`) and engine bindings
   without callers.
@@ -10,8 +11,13 @@ Engine 2.0.1 (patch): same game, same network contract, same moves; less code (`
   `chip_chance_sims_factor` searches longer while bonus chips are still hidden (off by default).
 - Experimental spec field `chip_probabilities`: bonus chips revealed inside the search enter the network as probabilities
   instead of a guessed color, and the end of drafting is averaged over the possible chips (off by default).
+- Experimental spec field `stack_outcome_growth`: the number of sampled dome stack draws grows with the visits instead of
+  stopping at a fixed 8 (off by default).
 - Removed dead search parts: the unused chip prior (`chip_policy_prior`), five spec fields no search ever read and four permanently
   disabled switches; games are unchanged and old spec files still load (`chip_policy_prior` only as 0).
+- Removed averaging over several guessed worlds and three hand-set evaluation terms (`implicit_minimax_alpha`,
+  `long_row_init_shaping_w`, `score_utility_c`/`score_utility_b`); all were off, and old spec files still load with weight 0.
+- Removed the floor-line term in the search value (`floor_shaping_w`); older opponents such as Tessa keep it in their own wheel.
 - Removed the old PUCT search path, which had been switched off since the Gumbel search, and eight engine bindings without callers.
 - Removed two measured and rejected input experiments: the supply/demand block and the `final_margin` cache field.
 - Removed the Python twin of the feature builder; features always come from the engine. Runs that did not set

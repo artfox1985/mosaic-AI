@@ -16,6 +16,6 @@
 # ["state_exact_fields", "game_seed", "search_seed", "round_transition_value", "bootstrap_value", "root_win_p", "root_margin_mean", "root_margin_sq_mean", "search_sims", "tiling_choice"] (siehe NET_PARITY_EXCLUDED_FIELDS in self_play.rs).
 # Hash-Verfahren: FNV-1a-64 ueber die Record-JSONs.
 champion	g4-b20s2_leafeu
-erzeugt	2026-12-29
-engine	2.0.1
-hash	93fd232744b4f7c7
+erzeugt	2026-12-30
+engine	2.1.0
+hash	3ba6179851d847ed

@@ -1,50 +1,6 @@
-//! Boden-Strafen, Rundenschaetzung, Spezialfeld-Freischaltung und Perspektiv-Divergenz (aus net_mcts.rs ausgelagert, reine Verschiebung).
+//! Rundenschaetzung, Spezialfeld-Freischaltung und Perspektiv-Divergenz (aus net_mcts.rs ausgelagert, reine Verschiebung).
 
 use super::*;
-
-/// Exakte, JETZT SCHON feststehende Floor-Straf-Differenz (Spieler0 minus
-/// Spieler1) dieser Runde, roh (unskaliert). KEINE Vorhersage – reine
-/// State-Funktion (`PlayerBoard::broken_penalty`, board.rs), verfügbar ohne
-/// jeden Netz-Forward-Pass. Motivation: `execute_place`/`add_to_penalty`
-/// (execution.rs) legen Überlauf-Fliesen zu 100% deterministisch beim
-/// Anwenden eines Zugs fest – die resultierende Strafe ist beim Expandieren
-/// eines Suchknotens (`apply_drafting` ist da schon gelaufen) bereits exakt
-/// bekannt, lange bevor irgendeine Runde endet und offiziell verrechnet wird.
-/// Der Value-Head bekommt die rohe Fliesenanzahl zwar als Input-Feature
-/// (`features.rs`, `floor_n/4`), muss die NICHTLINEARE, eskalierende
-/// Strafskala (`BROKEN_PENALTIES` = -1,-2,-3,-4) aber selbst lernen UND
-/// korrekt gegen den unsicheren Rest der Partie abwägen – genau dort ist der
-/// Value-Head laut Rundenabhängigkeits-Befund (siehe
-/// `project_v8d_value_head_root_cause`-Memory) am schwächsten. Diese
-/// Korrektur reicht die exakt bekannte Teilinformation direkt durch, statt
-/// darauf zu vertrauen, dass das Netz sie selbst wiederentdeckt.
-///
-/// Zwei Quellen, BEIDE exakt/deterministisch, BEIDE nötig (Nutzer-Hinweis --
-/// Boden entsteht nicht nur beim Drafting-Überlauf): `broken_penalty()`
-/// zählt bereits MATERIALISIERTE Strafleisten-Fliesen (Drafting-Überlauf,
-/// `execution.rs::add_to_penalty`); `round_end::projected_unplaceable_penalty`
-/// preist zusätzlich die beim NÄCHSTEN Drafting→Tiling-Übergang fällige
-/// Strafe für schon jetzt erkennbar unplatzierbare Reihen ein
-/// (`round_end.rs::process_unplaceable_rows`) – komponiert korrekt mit dem
-/// MAX_BROKEN-Deckel der ersten Quelle (siehe dortiger Kommentar: selbst der
-/// exakte DFS-Solver preist das NICHT ein). Ohne diese zweite Quelle sieht
-/// die Korrektur an einem Rundenende-Knoten oft noch 0 Boden, obwohl er beim
-/// tatsächlichen Übergang unausweichlich feststeht.
-pub(super) fn floor_shaping_delta(state: &GameState) -> f64 {
-    let (mine, theirs) = floor_penalties(state);
-    (mine - theirs) / FLOOR_SHAPING_SCALE
-}
-
-/// Rohe (unskalierte) Floor-Strafsumme je Spieler -- Extraktion aus
-/// `floor_shaping_delta`, damit `floor_shaping_delta_ego` (Eskalationsstufe
-/// E2, Gegner-Bias) dieselben zwei Quellen ohne Doppelpflege wiederverwendet.
-pub(crate) fn floor_penalties(state: &GameState) -> (f64, f64) {
-    let mine = (state.players[0].broken_penalty()
-        + crate::round_end::projected_unplaceable_penalty(&state.players[0])) as f64;
-    let theirs = (state.players[1].broken_penalty()
-        + crate::round_end::projected_unplaceable_penalty(&state.players[1])) as f64;
-    (mine, theirs)
-}
 
 // ── K4: Rundenschaetzer am Blattwert (PREREG_round_estimate_leaf_term.md) ────
 
@@ -154,8 +110,7 @@ pub(crate) fn round_estimate_shift_state(
 pub const SPECIAL_UNLOCK_NORM: f64 = 18.0;
 
 /// Default-Exponent `beta` des K6-Teilkredits (par.13.1): `2.0`, derselbe
-/// Buendelungs-Exponent wie in der Progress-Familie
-/// (`shaping::UNLOCK_SHAPING_BETA`).
+/// Buendelungs-Exponent wie in der frueheren Progress-Familie.
 pub const SPECIAL_UNLOCK_BETA_DEFAULT: f64 = 2.0;
 
 /// K6, REINE Formel (par.13.1): `shift = w * (u0 - u1) / SPECIAL_UNLOCK_NORM`

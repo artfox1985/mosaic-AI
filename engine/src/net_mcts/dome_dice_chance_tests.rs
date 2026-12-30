@@ -370,7 +370,6 @@ pub(super) fn gumbel_like_node(state: GameState, player: usize) -> Node {
         opp_points_forecast: None,
         raw_value: None,
         other_raw_value: None,
-        im_value: [0.5, 0.5],
         own_leaf_value: [0.5, 0.5],
         own_value_sum: 0.0,
         win_p_leaf: [0.5, 0.5],
@@ -417,15 +416,6 @@ fn chance_node_value_is_the_visit_mean_over_outcomes() {
         ch.children.len(),
         ch.visits
     );
-    let mut im = [0.0f64; 2];
-    for &o in &ch.children {
-        for (p, slot) in im.iter_mut().enumerate() {
-            *slot += nodes[o].visits as f64 * nodes[o].im_value[p];
-        }
-    }
-    for p in 0..2 {
-        assert!((ch.im_value[p] - im[p] / n_sum as f64).abs() < 1e-9, "im_value = Erwartungswert");
-    }
     // Der Wurzel kommt jeder Durchgang ueber den Zufallsknoten zugute.
     assert_eq!(nodes[0].visits, ch.visits);
 }

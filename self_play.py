@@ -277,8 +277,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # erzeugten Korpus veraendern -- genau die Falle "ein fehlendes Flag
         # meldet sich nicht, es ist ein Default" (Nutzer-Regel: vor jeder
         # Auswertung die cli_args des eigenen Laufs gegen die Referenz diffen;
-        # das geht nur, wenn sie drinstehen). `spec` traegt den Such-Knopf
-        # (implicit_minimax_alpha), das pcr-Paar unterscheidet Sockel von
+        # das geht nur, wenn sie drinstehen). `spec` traegt die
+        # Suchfelder, das pcr-Paar unterscheidet Sockel von
         # Schwarm (--value-only setzt pcr_full_prob=0.0), `seed_positions`
         # die kuratierten Startstellungen.
         "spec": knobs.spec, "pcr_full_prob": knobs.pcr_full_prob,
@@ -679,9 +679,8 @@ if __name__ == "__main__":
                              "Strom verschiebt sich dadurch nicht, der Lauf bleibt "
                              "seed-reproduzierbar.")
     parser.add_argument("--spec", type=str, default=None,
-                        help="Such-Spec-Datei models/<name>.spec.json (Schema: "
-                             "implicit_minimax_alpha, long_row_init_shaping_w, "
-                             "heuristik_variante -- alle PFLICHT, unbekannte Felder sind ein "
+                        help="Such-Spec-Datei models/<name>.spec.json ("
+                             "heuristik_variante ist PFLICHT, unbekannte Felder sind ein "
                              "harter Fehler). EIN Spec fuer beide Seiten, weil im Self-Play "
                              "beide Seiten dasselbe Netz sind. Default None = "
                              "SearchConfig::from_env(), byte-identisches Bestandsverhalten. "

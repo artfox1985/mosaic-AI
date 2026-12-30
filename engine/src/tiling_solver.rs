@@ -1229,8 +1229,7 @@ pub const NET_TILING_TOPK: usize = 12;
 /// Task #37 (NEU, Nutzer 2026-08-05, siehe `archive/history.md` Abschnitt
 /// "Task #37"): Laufzeit-Wahl des Auswahlkriteriums unter den
 /// `top_k_tilings`-Kandidaten -- `MOSAIC_TILING_SELECT` ueberschreibt den
-/// Default (OnceLock, einmalig pro Prozess gelesen, gleiches Muster wie
-/// `MOSAIC_FLOOR_SHAPING_W`/`net_mcts::floor_shaping_weight`). Ganzzahl-
+/// Default (OnceLock, einmalig pro Prozess gelesen). Ganzzahl-
 /// Modus statt `f64`, weil es sich um eine ENDLICHE Auswahl von Formeln
 /// handelt, nicht um ein stufenloses Gewicht:
 ///

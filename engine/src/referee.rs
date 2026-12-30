@@ -157,7 +157,7 @@ pub(crate) fn choose_start_placement_json(
             // (`move_number` ab 1), und die zweite Startsetzung bekaeme
             // denselben Seed wie der erste Drafting-Entscheid. Begruendung
             // und Kollisionsnachweis stehen bei der Konstante
-            // (`shaping.rs::START_SEARCH_STREAM`).
+            // (`seed_streams.rs::START_SEARCH_STREAM`).
             let start_step: u64 = if state.players[1 - pi].start_tile_pending { 0 } else { 1 };
             let mut rng =
                 StdRng::seed_from_u64(derive_search_seed(game_seed, START_SEARCH_STREAM + start_step));

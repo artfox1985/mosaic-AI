@@ -41,15 +41,10 @@ pub struct RootValueDebug {
     pub win_prob_calibrated: f64,
     /// `blended_leaf_win_prob` (KataGo-Blend, MIT Task-#30-Kalibrierung auf
     /// `wr`) -- exakt die Größe, die
-    /// tatsächlich als Blattwert in die Suche einfließt, NUR noch ohne das
-    /// Floor-Shaping-Additiv (separat ausgewiesen).
+    /// tatsächlich als Blattwert in die Suche einfließt.
     pub blended_utility: f64,
-    /// Floor-Shaping-Additiv (`FLOOR_SHAPING_WEIGHT · tanh(floor_shaping_delta)`),
-    /// bereits auf Ego-Perspektive gedreht (positiv = Vorteil für den
-    /// ziehenden Spieler). 0.0, wenn `FLOOR_SHAPING_WEIGHT=0` (Feature aus).
-    pub floor_shift: f64,
     /// Der tatsächliche `leaf_value[ego]` der Wurzel, also der Wert, mit dem gesucht wird. Mit
-    /// `two_pass_symmetric` mittelt er zwei Netz-Pässe und weicht dann von `blended_utility + floor_shift`
+    /// `two_pass_symmetric` mittelt er zwei Netz-Pässe und weicht dann von `blended_utility`
     /// (ein Pass) ab.
     pub final_value: f64,
 }
@@ -63,7 +58,6 @@ impl RootValueDebug {
             "win_prob": self.win_prob,
             "win_prob_calibrated": self.win_prob_calibrated,
             "blended_utility": self.blended_utility,
-            "floor_shift": self.floor_shift,
             "final_value": self.final_value,
         })
     }
@@ -79,7 +73,6 @@ pub(super) fn compute_root_value_debug(
     net_policy: &Net,
     net_value: Option<&Net>,
     state: &GameState,
-    floor_shaping_w: f64,
     root_leaf_value: [f64; 2],
 ) -> RootValueDebug {
     let net = net_value.unwrap_or(net_policy);
@@ -98,20 +91,6 @@ pub(super) fn compute_root_value_debug(
     let blended_utility = blended_leaf_win_prob(&value, &points, &opp_points);
     let points_forecast = points.first().copied();
     let opp_points_forecast = opp_points.first().copied();
-    // `floor_shaping_delta` ist absolut Spieler0-minus-Spieler1 -- auf
-    // Ego-Perspektive (der an der Wurzel ziehende Spieler) drehen. Bei
-    // `opp_bias!=1.0` (Eskalationsstufe E2) darf das NICHT mehr per simplem
-    // Vorzeichenwechsel geschehen (own/opp sind dann nicht mehr symmetrisch
-    // vertauschbar) -- `floor_shaping_delta_ego` rechnet direkt aus Sicht von
-    // `state.current_player`, `opp_bias=1.0` bleibt bit-identisch zum alten
-    // Drehungs-Trick (siehe `floor_shaping_delta_ego`-Kommentar).
-    let opp_bias = floor_shaping_opp_bias();
-    let floor_shift = if opp_bias == 1.0 {
-        let floor_raw = floor_shaping_w * floor_shaping_delta(state).tanh();
-        if state.current_player == 0 { floor_raw } else { -floor_raw }
-    } else {
-        floor_shaping_w * floor_shaping_delta_ego(state, state.current_player, opp_bias).tanh()
-    };
     let final_value = root_leaf_value[state.current_player];
     RootValueDebug {
         raw_value,
@@ -120,7 +99,6 @@ pub(super) fn compute_root_value_debug(
         win_prob,
         win_prob_calibrated,
         blended_utility,
-        floor_shift,
         final_value,
     }
 }
@@ -149,11 +127,11 @@ pub(crate) struct RootReport {
     pub(crate) root_win_p: f64,
 }
 
-/// Dieselbe Suche wie [`net_search_drafting_action`] im Einwelten-Zweig (`k <= 1`):
+/// Dieselbe Suche wie [`net_search_drafting_action`]:
 /// `build_net_tree`, dann `select_final_root_child`, dann `moon_order_post_search`, in
 /// DERSELBEN Reihenfolge des RNG-Verbrauchs; zusaetzlich wird der Wurzelbaum gelesen
-/// (reines Auslesen, kein RNG). Der Runde-5-Loeser und die ISMCTS-Mehrfachwelt haben
-/// keinen einzelnen Baum und sind ein harter Fehler. Aufrufer rechnen `sims` vorher
+/// (reines Auslesen, kein RNG). Der Runde-5-Loeser hat
+/// keinen Baum und ist ein harter Fehler. Aufrufer rechnen `sims` vorher
 /// wie `self_play::net_arena_choose_action_with_tree` (Runden-/Knotenart-Sims,
 /// `net_effective_sims`).
 pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
@@ -169,9 +147,6 @@ pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
     }
     if r5_solver_takes_over(state, search_config) {
         return Err("net_search_root_report: Runde-5-Loeser aktiv (kein Baum)".to_string());
-    }
-    if num_determinizations() > 1 {
-        return Err("net_search_root_report: Mehrfachwelt (ISMCTS) aktiv (kein Einzelbaum)".to_string());
     }
     let nodes = build_net_tree(net, None, state, sims, c_puct, false, rng, None, None, search_config);
     let best = select_final_root_child(&nodes);
@@ -327,9 +302,8 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
 /// STATUS.md "Ranking-Loss auf Geschwister-Q"/Research-Report Idee 7.1):
 /// `(Action, completed-Q)` je Wurzelkandidat, EXAKT dieselbe Reihenfolge
 /// UND Länge wie das zweite Rückgabeelement (`completed_q_policy`) --
-/// beide werden aus demselben Baum/Wald mit derselben `children ∪ untried`-
-/// Traversierung gebaut (`root_completed_q_raw`/`root_completed_q_policy`
-/// bzw. `average_completed_q_raw`/`average_completed_q_policy`), lassen sich
+/// beide werden aus demselben Baum mit derselben `children ∪ untried`-
+/// Traversierung gebaut (`root_completed_q_raw`/`root_completed_q_policy`), lassen sich
 /// also 1:1 per Index zippen -- kein Aktions-Matching auf Python-Seite
 /// nötig. Perspektive/Skala IDENTISCH zu `root_q` (drittes Element):
 /// [0,1]-Gewinnwahrscheinlichkeit aus Sicht des an der WURZEL ziehenden
@@ -419,10 +393,9 @@ pub(super) fn root_own_stats(nodes: &[Node]) -> RootOwnStats {
 
 /// Wie [`net_root_child_stats_policy_and_prior`], liefert ZUSAETZLICH als
 /// sechstes Element die Eigenwert-Statistik der Wurzel ([`RootOwnStats`]) --
-/// NUR bei `tau_tiebreak_q` ungleich [`TAU_TIEBREAK_Q_DEFAULT`] (par.5e1), und
-/// nur aus einer EINZELWELT-Suche (Bestand `NUM_DETERMINIZATIONS = 1`); im
-/// Runde-5-Loeser-Zweig und im Mehrwelten-Wald `None` (kein einzelner Baum,
-/// dessen Halving-Stufe die Schwelle definiert). Keine zusaetzliche Rechnung
+/// NUR bei `tau_tiebreak_q` ungleich [`TAU_TIEBREAK_Q_DEFAULT`] (par.5e1); im
+/// Runde-5-Loeser-Zweig `None` (kein Baum, dessen Halving-Stufe die Schwelle
+/// definiert). Keine zusaetzliche Rechnung
 /// im Bestand.
 #[allow(clippy::type_complexity)]
 pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
@@ -555,64 +528,27 @@ pub(super) fn net_root_stats_with_win_p<R: Rng + ?Sized>(
         // par.5d: kein Baum, kein Netz-Blatt -> keine Margin-Momente.
         return ((stats, policy, root_q, root_child_q, Vec::new(), None), root_q, None);
     }
-    let k = num_determinizations();
-    if k <= 1 {
-        let nodes =
-            build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
-        // Blatt-Stichprobe (par.7f Stufe 2): nur bei installiertem und scharfem
-        // Sampler; liest den Baum, beruehrt `rng` nicht.
-        leaf_sampler_offer_tree(&nodes, search_config.single_pass_other_val);
-        let root_visits = nodes[0].visits.max(1) as f64;
-        let root_q = Some(nodes[0].value / root_visits);
-        let root_win_p = Some(nodes[0].win_p_sum / root_visits);
-        let root_margin =
-            root_margin_moments(nodes[0].margin_m1_sum, nodes[0].margin_m2_sum, u64::from(nodes[0].margin_n));
-        // par.5e1: Modus 2 des tau-Stichentscheids braucht die Halving-
-        // Ueberlebenden. Reines Auslesen.
-        let own = (search_config.tau_tiebreak_q != TAU_TIEBREAK_Q_DEFAULT).then(|| root_own_stats(&nodes));
-        return (
-            (
-                root_child_stats_from_nodes(&nodes),
-                root_completed_q_policy(&nodes),
-                root_q,
-                root_completed_q_raw(&nodes),
-                root_prior_raw(&nodes),
-                own,
-            ),
-            root_win_p,
-            root_margin,
-        );
-    }
-    // ISMCTS-Mehrfach-Determinisierung: Stats über die Welten-SUMME der
-    // Besuche (treibt Self-Plays besuchsbasierte Sampling-Auswahl
-    // unverändert weiter, jetzt über den Wald statt einer Welt), Policy-
-    // Ziel = über die Welten gemittelte completed-Q-Politik. `root_q`
-    // folgt demselben Summen-Muster wie `aggregate_root_child_stats`
-    // (Σvalue/Σvisits über die Welten, NICHT das arithmetische Mittel der
-    // Pro-Welt-Quotienten).
-    let forest =
-        build_determinized_forest(net, None, state, sims, c_puct, add_root_noise, k, rng, search_config);
-    let (visits_sum, value_sum) = forest.iter().fold((0.0f64, 0.0f64), |(vs, vals), nodes| {
-        (vs + nodes[0].visits as f64, vals + nodes[0].value)
-    });
-    let root_q = if visits_sum > 0.0 { Some(value_sum / visits_sum) } else { None };
-    let win_p_sum: f64 = forest.iter().map(|nodes| nodes[0].win_p_sum).sum();
-    let root_win_p = if visits_sum > 0.0 { Some(win_p_sum / visits_sum) } else { None };
-    // par.5d: Summe/Summe ueber den Wald wie `root_win_p`, aber durch den Zaehler
-    // der Besuche mit Beitrag.
-    let (m1_sum, m2_sum, margin_n) = forest.iter().fold((0.0f64, 0.0f64, 0u64), |(a, b, n), nodes| {
-        (a + nodes[0].margin_m1_sum, b + nodes[0].margin_m2_sum, n + u64::from(nodes[0].margin_n))
-    });
-    let root_margin = root_margin_moments(m1_sum, m2_sum, margin_n);
+    let nodes =
+        build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
+    // Blatt-Stichprobe (par.7f Stufe 2): nur bei installiertem und scharfem
+    // Sampler; liest den Baum, beruehrt `rng` nicht.
+    leaf_sampler_offer_tree(&nodes, search_config.single_pass_other_val);
+    let root_visits = nodes[0].visits.max(1) as f64;
+    let root_q = Some(nodes[0].value / root_visits);
+    let root_win_p = Some(nodes[0].win_p_sum / root_visits);
+    let root_margin =
+        root_margin_moments(nodes[0].margin_m1_sum, nodes[0].margin_m2_sum, u64::from(nodes[0].margin_n));
+    // par.5e1: Modus 2 des tau-Stichentscheids braucht die Halving-
+    // Ueberlebenden. Reines Auslesen.
+    let own = (search_config.tau_tiebreak_q != TAU_TIEBREAK_Q_DEFAULT).then(|| root_own_stats(&nodes));
     (
         (
-            aggregate_root_child_stats(&forest),
-            average_completed_q_policy(&forest),
+            root_child_stats_from_nodes(&nodes),
+            root_completed_q_policy(&nodes),
             root_q,
-            average_completed_q_raw(&forest),
-            average_root_prior(&forest),
-            // Im Wald keine Eigenwert-Statistik (siehe Funktionskommentar).
-            None,
+            root_completed_q_raw(&nodes),
+            root_prior_raw(&nodes),
+            own,
         ),
         root_win_p,
         root_margin,
@@ -637,28 +573,6 @@ pub(super) fn root_prior_raw(nodes: &[Node]) -> Vec<(Action, f64)> {
     }
     for (act, prior) in &nodes[0].untried {
         push_dice_split(&mut out, members, act, *prior as f64, DiceSplit::OwnPrior);
-    }
-    out
-}
-
-/// Wie [`average_completed_q_raw`], aber fuer [`root_prior_raw`]:
-/// arithmetisches Mittel je Aktion ueber den Determinisierungs-Wald,
-/// Schluessel und Reihenfolge der ersten Welt. Keine Renormierung hier (der
-/// Verbraucher normiert je Aktions-ID).
-fn average_root_prior(forest: &[Vec<Node>]) -> Vec<(Action, f64)> {
-    let per_world: Vec<Vec<(Action, f64)>> = forest.iter().map(|nodes| root_prior_raw(nodes)).collect();
-    let Some(reference) = per_world.first() else { return Vec::new() };
-    let mut out: Vec<(Action, f64)> = Vec::with_capacity(reference.len());
-    for (act, _) in reference {
-        let mut sum = 0.0f64;
-        let mut count = 0usize;
-        for world in &per_world {
-            if let Some(&(_, p)) = world.iter().find(|(a, _)| a == act) {
-                sum += p;
-                count += 1;
-            }
-        }
-        out.push((act.clone(), if count > 0 { sum / count as f64 } else { 0.0 }));
     }
     out
 }
@@ -717,31 +631,6 @@ pub(super) fn root_completed_q_raw(nodes: &[Node]) -> Vec<(Action, f64)> {
     let n_children = nodes[0].children.len();
     for (i, (act, _prior)) in nodes[0].untried.iter().enumerate() {
         push_dice_split(&mut out, members, act, cq[n_children + i].1, DiceSplit::Copy);
-    }
-    out
-}
-
-/// Task #35: wie [`average_completed_q_policy`], aber fuer die ROHEN
-/// completed-Q-Werte (`root_completed_q_raw` je Welt statt
-/// `root_completed_q_policy`) -- arithmetisches Mittel ueber den
-/// Determinisierungs-Wald, Aktions-Schluessel wie dort. KEINE Renormierung
-/// am Ende: anders als die Softmax-Politik sind rohe Q-Werte keine
-/// Wahrscheinlichkeiten, muessen nicht zu 1 summieren.
-pub(super) fn average_completed_q_raw(forest: &[Vec<Node>]) -> Vec<(Action, f64)> {
-    let per_world: Vec<Vec<(Action, f64)>> =
-        forest.iter().map(|nodes| root_completed_q_raw(nodes)).collect();
-    let Some(reference) = per_world.first() else { return Vec::new() };
-    let mut out: Vec<(Action, f64)> = Vec::with_capacity(reference.len());
-    for (act, _) in reference {
-        let mut sum = 0.0f64;
-        let mut count = 0usize;
-        for world in &per_world {
-            if let Some(&(_, q)) = world.iter().find(|(a, _)| a == act) {
-                sum += q;
-                count += 1;
-            }
-        }
-        out.push((act.clone(), if count > 0 { sum / count as f64 } else { 0.0 }));
     }
     out
 }

@@ -1,7 +1,7 @@
 //! Seed-Ableitung und Stromindizes (aus `shaping.rs` ausgelagert, reine Verschiebung, 2026-12-20,
 //! `docs/test_review_2026-12-19/dead_arm_removal_plan.md` Schritt 3): `game_weight_from_seed` bestimmt als
 //! Hash die Seitenwahl von Dome-Dice und Tau-Tiebreak, `derive_search_seed` und die Stromindizes trennen
-//! den Such-RNG von der Partie. Kein Shaping-Begriff; die Datei bleibt, wenn `shaping.rs` zurueckgebaut wird.
+//! den Such-RNG von der Partie.
 
 /// Deterministische Ableitung des Partiegewichts aus dem Partie-Seed.
 ///

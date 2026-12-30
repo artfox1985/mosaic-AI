@@ -1684,3 +1684,5 @@ Promotions-Voraussetzungen aus par.9c.
   `USE_GUMBEL_SEARCH`): bei Gelegenheit; keiner blockiert eine laufende Messung.
 - Nr. 1, 3, 4, 6, 12: erledigt bzw. entschieden (siehe Tabelle).
 
+**Nachtrag 2026-12-30:** die Strafleisten-Korrektur (`floor_shaping_w`) ist aus der lebenden Engine ausgebaut
+(`PREREG_net_search_design_review.md` par.6); aeltere Wheels tragen sie weiter.

@@ -284,3 +284,6 @@ v23-Fenster): `data/selfplay_imxb05a00_s1*.pkl` und
 `data/selfplay_imxb05a02_s1*.pkl`, je 10 Dateien a 200 Partien, zusammen rund
 40 MB, plus die vier `data/manifest_imxb05a0*.json`. Beim Fensterbau per
 `MOSAIC_DATA_EXCLUDE` auf `selfplay_imxb05` ausschliessen.
+
+**Nachtrag 2026-12-30:** die Beimischung (`implicit_minimax_alpha`, `im_value`) ist aus der Engine ausgebaut (`PREREG_net_search_design_review.md` par.6);
+alte Specs laden weiter, solange das Gewicht 0 ist oder fehlt.

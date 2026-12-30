@@ -20,7 +20,7 @@ import play_engine
 from anchor_player import ANCHOR, AnchorPlayer
 from level_player import LevelPlayer, temp_spec_file
 from search_player import SearchPlayer
-from spec_env import SPEC_TO_ENV
+from spec_env import OLDER_WHEEL_ENV, SPEC_TO_ENV
 
 CHAMPION = "champion"  # Platzhalter: der Name kommt aus models/champion.txt
 TESSA = "v35-b16"
@@ -61,7 +61,7 @@ LEVELS = (
 DEFAULT_LEVEL = 3
 
 # Engine-Defaults der Felder, die eine Champion-Spec in die Umgebung setzt und eine andere Spec nicht nennt
-# (`net_mcts/leaf_value.rs` FLOOR_SHAPING_WEIGHT, `net_mcts/knobs.rs` SINGLE_PASS_OTHER_VAL_DEFAULT).
+# (`floor_shaping_w`: Default der Wheels bis 2.0.1, danach ausgebaut; `net_mcts/knobs.rs` SINGLE_PASS_OTHER_VAL_DEFAULT).
 ENGINE_DEFAULTS = {"floor_shaping_w": 0.3, "single_pass_other_val": 0}
 
 
@@ -104,7 +104,7 @@ def isolate_from_environment(spec: dict, champion_spec: dict) -> dict:
     """Nennt jedes Feld ausdruecklich, das die Champion-Spec in die Umgebung setzt."""
     out = dict(spec)
     for field in champion_spec:
-        if field in SPEC_TO_ENV and field not in out:
+        if (field in SPEC_TO_ENV or field in OLDER_WHEEL_ENV) and field not in out:
             if field not in ENGINE_DEFAULTS:
                 raise ValueError(f"Spec-Feld {field}: Engine-Default fehlt in difficulty_levels.ENGINE_DEFAULTS.")
             out[field] = ENGINE_DEFAULTS[field]

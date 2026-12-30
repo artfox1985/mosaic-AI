@@ -64,8 +64,7 @@ pub(super) const GUMBEL_C_VISIT: f64 = 50.0;
 ///
 /// EINSCHRAENKUNG, ausdruecklich: prozessglobal, also NICHT pro Seite
 /// setzbar. Eine Netz-gegen-Netz-Arena mit verschiedenen c_scale je Seite
-/// braucht die Migration in `SearchConfig` (Praezedenz:
-/// `implicit_minimax_alpha`, PREREG_agent_encapsulation par.1). Bis dahin
+/// braucht die Migration in `SearchConfig` (PREREG_agent_encapsulation par.1). Bis dahin
 /// wird der Knopf ARMWEISE gemessen: beide Seiten eines Arms teilen ihn,
 /// verglichen werden Arme gegen einen gemeinsamen Gegner.
 static GUMBEL_C_SCALE_CELL: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
@@ -340,94 +339,8 @@ pub(super) fn completed_q_per_candidate(nodes: &[Node], nid: usize) -> Vec<(f64,
     out
 }
 
-// ── PREREG_implicit_minimax_backup.md par.1: Implicit-Minimax-Backups
-// (Baier/Winands) -- additiver Backup-/Selektionspfad, siehe `Node::im_value`-
-// Doku fuer die Perspektiv-Konvention.
-
-/// Reine Mischformel `Q = (1-alpha)*Q_MC + alpha*v_IM` (PREREG par.1). Kein
-/// Env-/Node-Zugriff -- direkt testbar, gleiches Trennungsmuster wie
-/// `calibrate_win_prob_with`. Early-Out bei `alpha==0.0` (Default): gibt
-/// `q_mc` UNVERAENDERT zurueck, byte-identisches Bestandsverhalten (keine
-/// Rundungsdifferenz durch die Mischrechnung selbst).
-pub(crate) fn mix_q_with_implicit_minimax(q_mc: f64, v_im: f64, alpha: f64) -> f64 {
-    if alpha == 0.0 {
-        return q_mc;
-    }
-    (1.0 - alpha) * q_mc + alpha * v_im
-}
-
-/// Backup-Kern (PREREG par.1): aktualisiert `nodes[nid].im_value` per
-/// Minimax ueber die BESUCHTEN Kinder von `nid`, aus der Sicht des an `nid`
-/// ziehenden Spielers (`nodes[nid].state.current_player`). Kinder von `nid`
-/// teilen sich per Konstruktion GENAU diese Perspektive als ihr eigenes
-/// `player_who_acted` (derselbe Grund, aus dem `completed_q_per_candidate`s
-/// Kinder-Q-Werte ohne Vorzeichenwechsel vergleichbar sind) -- deshalb reicht
-/// ein direkter Index `im_value[mover]` je Kind, KEINE Negation wie bei
-/// alternierendem Negamax. Minimax = der Zieher waehlt das fuer sich selbst
-/// beste besuchte Kind; DESSEN VOLLER `im_value`-Vektor (beide Spieler) wird
-/// uebernommen -- nicht nur die eigene Komponente, denn die Wahl legt fest,
-/// welcher Zweig ueberhaupt weitergespielt wird, und damit AUCH den Wert des
-/// Gegners. Ohne besuchte Kinder (frischer Blattknoten): unveraendert, bleibt
-/// der bei der Knotenerzeugung gesetzte `leaf_value`-Wert stehen ("Blatt/
-/// Neuexpansion: v_IM = Netz-Value des Knotens", PREREG par.1). Reine
-/// Arithmetik, kein Netz-/RNG-Zugriff -- wird daher IMMER mitgefuehrt,
-/// unabhaengig vom `MOSAIC_IMPLICIT_MINIMAX_A`-Knopf (siehe `backprop_path`).
-pub(super) fn update_im_value_backup(nodes: &mut [Node], nid: usize) {
-    // Klasse W (par.3b): am Zufallsknoten waehlt niemand -- dort ist der
-    // implizite Wert der besuchsgewichtete Mittelwert der Ausgaenge
-    // (Erwartungswert), nicht das Maximum.
-    let stack_weights =
-        if is_stack_chance_kind(&nodes[nid].dice) { Some(stack_chance_child_weights(nodes, nid)) } else { None };
-    if matches!(nodes[nid].dice, DiceNodeKind::Chance | DiceNodeKind::ChipRevealChance(_)) || stack_weights.is_some() {
-        let (mut sum, mut n) = ([0.0f64; 2], 0.0f64);
-        for (k, &c) in nodes[nid].children.iter().enumerate() {
-            // K6: am Stapel-Zufallsknoten gewichtet die Wahrscheinlichkeit des
-            // Ausgangs (nur besuchte), am Wuerfel die Besuchszahl (Bestand).
-            let w = match &stack_weights {
-                Some(ws) if nodes[c].visits > 0 => ws[k],
-                Some(_) => 0.0,
-                None => nodes[c].visits as f64,
-            };
-            if w > 0.0 {
-                sum[0] += w * nodes[c].im_value[0];
-                sum[1] += w * nodes[c].im_value[1];
-                n += w;
-            }
-        }
-        if n > 0.0 {
-            nodes[nid].im_value = [sum[0] / n, sum[1] / n];
-        }
-        return;
-    }
-    let mover = nodes[nid].state.current_player;
-    let mut best: Option<[f64; 2]> = None;
-    let mut best_score = f64::NEG_INFINITY;
-    for &c in &nodes[nid].children {
-        if nodes[c].visits == 0 {
-            continue;
-        }
-        let score = nodes[c].im_value[mover];
-        if score > best_score {
-            best_score = score;
-            best = Some(nodes[c].im_value);
-        }
-    }
-    if let Some(v) = best {
-        nodes[nid].im_value = v;
-    }
-}
-
-/// Gemeinsamer Backprop-Kern der drei (vormals duplizierten) Backprop-
-/// Stellen in `build_gumbel_tree_inner` (`descend_and_backprop` + beide
-/// `visit_candidate!`-Zweige): aktualisiert `visits`/`value` (Bestands-
-/// verhalten, UNVERAENDERT -- byte-identische Rechenreihenfolge wie vorher)
-/// UND -- additiv, PREREG_implicit_minimax_backup.md par.1 -- `im_value`
-/// entlang desselben Pfads von `leaf_nid` bis zur Wurzel. `update_im_value_
-/// backup` laeuft fuer JEDEN Knoten NACH dessen `visits`/`value`-Update, aber
-/// noch INNERHALB derselben Schleifeniteration -- alle Geschwister-Kinder
-/// weiter unten im Baum haben ihren `im_value` zu diesem Zeitpunkt bereits
-/// aus fruaheren Besuchen (oder eben JETZT, auf demselben Pfad) korrekt
-/// gesetzt.
+/// Gemeinsamer Backprop-Kern aller Suchtreiber: aktualisiert `visits`, `value` und die uebrigen
+/// Akkumulatoren entlang des Pfads von `leaf_nid` bis zur Wurzel.
 pub(super) fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
     let value = nodes[leaf_nid].leaf_value;
     // Zweiter Akkumulator (Stichentscheid Modus 2), gleiche Perspektive wie
@@ -444,7 +357,6 @@ pub(super) fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
         nodes[i].own_value_sum += own[nodes[i].player_who_acted];
         nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
         add_margin_contribution(&mut nodes[i], margin);
-        update_im_value_backup(nodes, i);
         // K6: Wert des Stapel-Zufallsknotens = Summe p*Q ueber die besuchten
         // Ausgaenge (normiert), nicht der Besuchsmittelwert. Ohne Feld nie
         // betreten (es gibt dann keinen solchen Knoten).
@@ -453,40 +365,6 @@ pub(super) fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
         }
         cur = nodes[i].parent;
     }
-}
-
-/// Wie [`completed_q_per_candidate`], aber die Q-Komponente besuchter Kinder
-/// wird per `alpha` mit `im_value` gemischt (`mix_q_with_implicit_minimax`,
-/// PREREG par.1). NUR fuer die Tiefe-≥1-Selektion (`gumbel_select_child`) --
-/// bewusst NICHT als Ersatz fuer `completed_q_per_candidate` selbst, dessen
-/// bestehende Aufrufstellen (`root_completed_q_policy`/`root_completed_q_raw`
-/// -- die nach aussen gegebenen Policy-Targets -- sowie die Wurzel-Tie-
-/// Break-Sonden) UNVERAENDERT bleiben (minimal-invasive Designentscheidung,
-/// siehe Abnahmebericht: Mischung wirkt nur auf die interne Suchselektion,
-/// nie auf trainingsrelevante Ausgaben). Unbesuchte Kandidaten bekommen wie
-/// bisher `v_mix` OHNE Mischung -- kein `im_value` vorhanden, da noch nicht
-/// expandiert. Bei `alpha==0.0` liefert `mix_q_with_implicit_minimax` fuer
-/// jedes besuchte Kind exakt `q_mc` zurueck -- Ergebnis dann zahlengleich zu
-/// `completed_q_per_candidate` (siehe Paritaetstest).
-pub(super) fn completed_q_per_candidate_mixed(nodes: &[Node], nid: usize, alpha: f64) -> Vec<(f64, f64)> {
-    let vmix = v_mix(nodes, nid);
-    let mover = nodes[nid].state.current_player;
-    let mut out: Vec<(f64, f64)> =
-        Vec::with_capacity(nodes[nid].children.len() + nodes[nid].untried.len());
-    for &c in &nodes[nid].children {
-        let prior = nodes[c].prior as f64;
-        let q = if nodes[c].visits > 0 {
-            let q_mc = nodes[c].value / nodes[c].visits as f64;
-            mix_q_with_implicit_minimax(q_mc, nodes[c].im_value[mover], alpha)
-        } else {
-            vmix
-        };
-        out.push((prior, q));
-    }
-    for (_, prior) in &nodes[nid].untried {
-        out.push((*prior as f64, vmix));
-    }
-    out
 }
 
 /// Softmax über `f64`-Scores (eigene Kopie statt `net::softmax`, das auf
@@ -515,21 +393,6 @@ pub(super) fn improved_policy(nodes: &[Node], nid: usize) -> Vec<f64> {
     softmax_f64(&scores)
 }
 
-/// Wie [`improved_policy`], aber ueber `completed_q_per_candidate_mixed`
-/// (PREREG_implicit_minimax_backup.md par.1) statt der ungemischten
-/// `completed_q_per_candidate` -- NUR fuer `gumbel_select_child` (Tiefe-≥1-
-/// Selektion), siehe dortige Doku fuer die minimal-invasive Scope-
-/// Entscheidung. Bei `alpha==0.0` zahlengleich zu `improved_policy` (die
-/// Mischformel selbst ist dann ein Early-Out, siehe `mix_q_with_implicit_
-/// minimax`).
-fn improved_policy_mixed(nodes: &[Node], nid: usize, alpha: f64) -> Vec<f64> {
-    let max_n = nodes[nid].children.iter().map(|&c| nodes[c].visits).max().unwrap_or(0);
-    let cq = completed_q_per_candidate_mixed(nodes, nid, alpha);
-    let scores: Vec<f64> =
-        cq.iter().map(|&(p, q)| p.max(1e-9).ln() + gumbel_sigma(q, max_n)).collect();
-    softmax_f64(&scores)
-}
-
 /// Tiefe-≥1-Auswahl über `children ∪ untried` von `nid` (§6 des Plans,
 /// JETZT mctx-treu ohne Forced-Expansion/Widening-Cap-Sonderbehandlung -- Paket 2 des Speed-Bündels,
 /// 2026-07-22): `argmax[π'_node(a) − N(a)/(1+ΣN)]` über ALLE Kandidaten,
@@ -544,20 +407,8 @@ fn improved_policy_mixed(nodes: &[Node], nid: usize, alpha: f64) -> Vec<f64> {
 /// bei Offset `idx - children.len()` in `nodes[nid].untried` -- der Aufrufer
 /// entscheidet anhand dieses Index, ob deszendiert oder on-demand expandiert
 /// wird.
-///
-/// PREREG_implicit_minimax_backup.md par.1: EINZIGE Stelle, an der die
-/// Implicit-Minimax-Beimischung wirkt (`MOSAIC_IMPLICIT_MINIMAX_A` ueber
-/// `search_config.implicit_minimax_alpha`, PREREG_agent_encapsulation.md
-/// par.4 Punkt 4, Pilot-Migration) -- bei `alpha==0.0` (Default) exakt der
-/// ungemischte `improved_policy`-Aufruf von vorher, kein zusaetzlicher
-/// Rechenpfad (Byte-Identitaet).
-pub(super) fn gumbel_select_child(nodes: &[Node], nid: usize, search_config: &SearchConfig) -> usize {
-    let alpha = search_config.implicit_minimax_alpha;
-    let policy = if alpha == 0.0 {
-        improved_policy(nodes, nid)
-    } else {
-        improved_policy_mixed(nodes, nid, alpha)
-    };
+pub(super) fn gumbel_select_child(nodes: &[Node], nid: usize) -> usize {
+    let policy = improved_policy(nodes, nid);
     let n_children = nodes[nid].children.len();
     let sum_n: f64 = nodes[nid].children.iter().map(|&c| nodes[c].visits as f64).sum();
     let mut best = 0usize;

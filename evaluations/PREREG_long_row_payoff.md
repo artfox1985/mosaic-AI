@@ -782,3 +782,6 @@ par.2a Stufe 3: 100.864 Gelegenheits-Entscheidungen).
    Seeding-Dosis, UVFA, sigma-Kopf-Ziel aus
    `PREREG_saturating_score_utility.md` par.3a) -- alle weiterhin
    Nutzer-Entscheid, keine Prioritaet impliziert.
+
+**Nachtrag 2026-12-30:** das Langreihen-Additiv B1 (`long_row_init_shaping_w`) ist aus der Engine ausgebaut (`PREREG_net_search_design_review.md` par.6);
+alte Specs laden weiter, solange das Gewicht 0 ist oder fehlt.

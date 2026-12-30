@@ -23,11 +23,7 @@
 
 use std::collections::HashMap;
 
-// Die Shaping-Schicht liegt seit 2026-08-27 in `shaping.rs` (Schritt A).
-use crate::shaping::{floor_shaping_delta_ego, long_row_init_delta};
-// Weiterhin unter dem alten Pfad erreichbar: `derive_search_seed` ist kein
-// Shaping-Begriff, sondern Seed-Ableitung, und referee.rs/py.rs rufen sie
-// ueber `net_mcts::`. Ein Re-Export kostet nichts und bricht keine Aufrufstelle.
+// Seed-Ableitung: referee.rs/py.rs rufen sie ueber `net_mcts::`.
 pub use crate::seed_streams::{derive_search_seed, game_weight_from_seed, START_SEARCH_STREAM, START_TILE_STREAM};
 
 
@@ -50,6 +46,7 @@ mod chip_chance;
 mod chip_chance_sims;
 mod chip_draft_end;
 mod chip_probability;
+mod stack_outcome_growth;
 mod depth_report;
 mod determinize;
 mod early_stop;
@@ -73,7 +70,6 @@ mod root_report;
 mod round5_exact_leaf;
 mod round_estimates;
 mod round_sims_factor;
-mod score_utility;
 mod search_config;
 mod sim_budget;
 mod start_placement;
@@ -84,6 +80,7 @@ use chip_chance::*;
 pub(crate) use chip_chance_sims::*;
 use chip_draft_end::*;
 use chip_probability::*;
+use stack_outcome_growth::*;
 pub use determinize::*;
 pub use gumbel::*;
 pub use knobs::*;
@@ -99,7 +96,6 @@ pub use reuse::*;
 pub use root_report::*;
 pub use round_estimates::*;
 pub(crate) use round_sims_factor::*;
-pub use score_utility::*;
 pub use search_config::*;
 pub(crate) use sim_budget::*;
 pub use start_placement::*;
@@ -304,7 +300,7 @@ fn descend_and_backprop<R: Rng + ?Sized>(
             break; // defensiv: sollte an einem Nicht-Terminal-Knoten nie vorkommen
         }
         let n_children = nodes[nid].children.len();
-        let idx = gumbel_select_child(nodes, nid, search_config);
+        let idx = gumbel_select_child(nodes, nid);
         if idx < n_children {
             nid = nodes[nid].children[idx];
             continue;
@@ -509,10 +505,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         }
         Some(retained) => retained,
     };
-    // K1: `x0` einmal je Suche aus dem Wurzel-Forecast; alle weiteren Knoten
-    // dieser Suche lesen die Kopie mit gesetzter Wurzelmarge.
-    let root_config = with_root_margin(search_config, &nodes[0]);
-    let search_config = &root_config;
     // K6: Seite fuer die Logzeile `[stack_chance]` markieren (reine Zaehlung).
     if search_config.stack_chance {
         note_stack_chance(root_player, |d| d.configured = true);
@@ -520,7 +512,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
 
     if let Some(t) = trace.as_deref_mut() {
         t.determinize_active = DETERMINIZE_ROOT_HIDDEN_INFO;
-        t.root_value = Some(compute_root_value_debug(net_policy, net_value, &nodes[0].state, search_config.floor_shaping_w, nodes[0].leaf_value));
+        t.root_value = Some(compute_root_value_debug(net_policy, net_value, &nodes[0].state, nodes[0].leaf_value));
     }
 
     // Tree Reuse (`PREREG_tree_reuse.md` par.2): die Wurzel wird FRISCH
@@ -961,7 +953,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
 /// Beste Drafting-Aktion per Netz-Suche ([`select_final_root_child`]). None außerhalb
 /// der Drafting-Phase. `add_root_noise` nur im Self-Play aktivieren.
 /// `search_config` (PREREG_agent_encapsulation.md par.3/par.4): pro-Seite-
-/// Suchkonfiguration (Welle 1: nur `implicit_minimax_alpha`), vom Aufrufer
+/// Suchkonfiguration, vom Aufrufer
 /// (typischerweise `self_play::NetArenaAgent`) durchgereicht.
 pub fn net_search_drafting_action<R: Rng + ?Sized>(
     net: &Net,
@@ -986,26 +978,8 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
     if r5_solver_takes_over(state, search_config) {
         return r5_solver_action(state, search_config);
     }
-    // PREREG_ismcts_determinizations.md: Getter statt Konstante (siehe
-    // `num_determinizations`-Doku) -- der `<= 1`-Kurzschluss bleibt exakt
-    // erhalten, `k=1` (Default) ist weiterhin byte-identisch.
-    let k = num_determinizations();
-    if k <= 1 {
-        let nodes = build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
-        let best = select_final_root_child(&nodes)?;
-        return nodes[best].action.clone();
-    }
-    // ISMCTS-Mehrfach-Determinisierung (Task #65): finale Zugwahl = argmax
-    // der über die Welten GEMITTELTEN completed-Q-Politik (siehe
-    // `average_completed_q_policy`-Kommentar), nicht mehr
-    // `select_final_root_child` auf einem Einzelbaum -- letzteres hätte
-    // keinen sinnvollen "einen" Baum mehr, über den es entscheiden könnte.
-    let forest = build_determinized_forest(net, None, state, sims, c_puct, add_root_noise, k, rng, search_config);
-    let chosen = average_completed_q_policy(&forest)
-        .into_iter()
-        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-        .map(|(a, _)| a);
-    chosen
+    let nodes = build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
+    nodes[select_final_root_child(&nodes)?].action.clone()
 }
 
 /// Arena-Einstieg MIT Teilbaum-Wiederverwendung (`PREREG_tree_reuse.md`
@@ -1014,8 +988,7 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
 ///
 /// Faellt auf [`net_search_drafting_action`] zurueck (und verwirft den
 /// gehaltenen Baum), wenn der Knopf aus ist oder ein Fall vorliegt, fuer den der
-/// Entwurf nicht gebaut ist: ISMCTS mit k > 1, Klasse-W-
-/// Zufallsknoten, Runde 5 NUR bei `tree_reuse_round5 == false` (par.5.4,
+/// Entwurf nicht gebaut ist: Klasse-W-Zufallsknoten, Runde 5 NUR bei `tree_reuse_round5 == false` (par.5.4,
 /// Default an = Runde 5 mit Reuse; der Code zwingt den Ausschluss nicht, siehe
 /// par.2a Punkt 7) und der Runde-5-Loeser. Wurzelrauschen gibt es hier nicht
 /// (Arena: `add_root_noise = false`).
@@ -1029,7 +1002,6 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
     retained: &mut Option<RetainedTree>,
 ) -> Option<Action> {
     let plain = !search_config.tree_reuse
-        || num_determinizations() > 1
         || search_config.dome_dice_side.is_some()
         || state.phase != Phase::Drafting
         // par.5.4 (ENTSCHIEDEN 2026-10-06): Runde 5 nur bei `tree_reuse_round5`
@@ -1137,7 +1109,7 @@ fn net_search_with_tree_inner<R: Rng + ?Sized>(
     c_puct: f64,
     add_root_noise: bool,
     rng: &mut R,
-    mut log: Option<&mut Vec<String>>,
+    log: Option<&mut Vec<String>>,
     collect_trace: bool,
     search_config: SearchConfig,
 ) -> (Option<Action>, Value) {
@@ -1166,33 +1138,14 @@ fn net_search_with_tree_inner<R: Rng + ?Sized>(
     // Vorbehalt ("AUSSERHALB des Wave-1-Scopes von
     // PREREG_agent_encapsulation.md, keine Pro-Seite-Spec vorgesehen") ist
     // damit eingeloest: dieser Pfad hat jetzt seine Pro-Partie-Spec.
-    let k = num_determinizations();
-    if k <= 1 {
-        let mut trace = if collect_trace { Some(GumbelTrace::default()) } else { None };
-        let nodes = build_net_tree(
-            net, None, state, sims, c_puct, add_root_noise, rng, log, trace.as_mut(), &search_config,
-        );
-        let (action, analysis) = net_search_with_tree_from_nodes(state, sims, &nodes, trace.as_ref());
-        return (action, analysis);
-    }
-    // ISMCTS-Mehrfach-Determinisierung: kein granularer Sim-für-Sim-Trace je
-    // Welt (würde N verschachtelte "=== Sim x/y ==="-Folgen ergeben, kaum
-    // lesbar) -- ein einzelner Hinweis genügt, gleiches Muster wie
-    // `build_net_tree`s Gumbel-Dispatch-Log. Strukturierter Gumbel-Trace
-    // (`collect_trace`) ist im Mehrwelten-Pfad NICHT unterstützt (aktuell
-    // ohnehin nur ueber `MOSAIC_NUM_DETERMINIZATIONS>1` erreichbar, Default
-    // weiterhin `k=1`, siehe `num_determinizations`-Doku).
-    if let Some(l) = log.as_deref_mut() {
-        l.push(format!("  ISMCTS: {k} Determinisierungen (kein granularer Sim-Trace je Welt)"));
-    }
-    let forest =
-        build_determinized_forest(net, None, state, sims, c_puct, add_root_noise, k, rng, &search_config);
-    let (action, analysis) = net_search_with_tree_from_forest(state, sims, &forest);
-    (action, analysis)
+    let mut trace = if collect_trace { Some(GumbelTrace::default()) } else { None };
+    let nodes = build_net_tree(
+        net, None, state, sims, c_puct, add_root_noise, rng, log, trace.as_mut(), &search_config,
+    );
+    net_search_with_tree_from_nodes(state, sims, &nodes, trace.as_ref())
 }
 
-/// `net_search_with_tree`s Debug-Analyse-Dict aus einem EINZELNEN Baum
-/// (`NUM_DETERMINIZATIONS <= 1`-Pfad, unverändert gegenüber vor Task #65).
+/// `net_search_with_tree`s Debug-Analyse-Dict aus dem Suchbaum.
 /// `trace` (Task #95): nur `Some`, wenn `collect_trace=true` angefordert --
 /// befüllt zusätzlich `value_debug`/`gumbel_trace`/`value`/`win_pct`.
 fn net_search_with_tree_from_nodes(
@@ -1346,181 +1299,6 @@ fn net_search_with_tree_from_nodes(
     (chosen, analysis)
 }
 
-/// `net_search_with_tree`s Debug-Analyse-Dict aus dem Determinisierungs-Wald
-/// (`NUM_DETERMINIZATIONS > 1`). Baut dieselben Felder wie
-/// `net_search_with_tree_from_nodes`, aber aus den über die Welten
-/// AGGREGIERTEN Größen (`aggregate_root_child_stats`/
-/// `average_completed_q_policy`, siehe dortige Kommentare) statt einem
-/// Einzelbaum -- "gewählter Zug" folgt derselben Regel wie
-/// `net_search_drafting_action` (argmax gemittelte completed-Q-Politik).
-/// Strukturelle Felder ohne sinnvolles Mehrwelten-Äquivalent (rohe
-/// Netz-Priors VOR jeder Suche, `n_actions`) kommen repräsentativ aus der
-/// ERSTEN Welt -- laut Befund im `NUM_DETERMINIZATIONS`-Kommentar sind
-/// Wurzel-Kandidaten UND deren Priors (maskierte Features) weltunabhängig,
-/// eine einzelne Welt ist hier also keine Näherung, sondern exakt.
-fn net_search_with_tree_from_forest(state: &GameState, sims: u32, forest: &[Vec<Node>]) -> (Option<Action>, Value) {
-    let stats = aggregate_root_child_stats(forest); // (Action, Σ Besuche, Q)
-    let policy = average_completed_q_policy(forest); // (Action, gemittelte completed-Q-Wahrscheinlichkeit)
-    let chosen: Option<Action> = policy
-        .iter()
-        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-        .map(|(a, _)| a.clone());
-
-    let total_visits: u32 = stats.iter().map(|(_, v, _)| *v).sum();
-    let nodes0: &[Node] = &forest[0];
-    let prior_sum: f64 = nodes0[0].children.iter().map(|&c| nodes0[c].prior as f64).sum::<f64>()
-        + nodes0[0].untried.iter().map(|(_, p)| *p as f64).sum::<f64>();
-    let prior_sum = prior_sum.max(1e-8);
-    let prior_of = |a: &Action| -> f32 {
-        nodes0[0]
-            .children
-            .iter()
-            .find(|&&c| nodes0[c].action.as_ref() == Some(a))
-            .map(|&c| nodes0[c].prior)
-            .or_else(|| nodes0[0].untried.iter().find(|(act, _)| act == a).map(|(_, p)| *p))
-            .unwrap_or(0.0)
-    };
-    // Task #95: `net_leaf_value` repräsentativ aus der ERSTEN Welt (siehe
-    // Modul-Kommentar oben zu `prior_of`) -- `None`, wenn die Aktion in Welt 0
-    // nie zu einem Kind wurde (kleineres Pro-Welt-Sims-Budget, siehe
-    // `aggregate_root_child_stats`-Kommentar).
-    let leaf_value_of = |a: &Action| -> Option<f64> {
-        nodes0[0]
-            .children
-            .iter()
-            .find(|&&c| nodes0[c].action.as_ref() == Some(a))
-            .map(|&c| nodes0[c].leaf_value[nodes0[c].player_who_acted])
-    };
-    // PREREG_points_head_plates.md (Stufe 2): wie `leaf_value_of` -- rohe
-    // Netz-Kopf-Ausgaben repräsentativ aus Welt 0, nur zur Schema-Parität mit
-    // `net_search_with_tree_from_nodes` ergänzt (siehe `best_rotation_of`-
-    // Kommentar, derselbe praktisch-unerreicht-Vorbehalt).
-    let raw_value_of = |a: &Action| -> Option<f32> {
-        nodes0[0]
-            .children
-            .iter()
-            .find(|&&c| nodes0[c].action.as_ref() == Some(a))
-            .and_then(|&c| nodes0[c].raw_value)
-    };
-    let points_forecast_of = |a: &Action| -> Option<f32> {
-        nodes0[0]
-            .children
-            .iter()
-            .find(|&&c| nodes0[c].action.as_ref() == Some(a))
-            .and_then(|&c| nodes0[c].points_forecast)
-    };
-    let opp_points_forecast_of = |a: &Action| -> Option<f32> {
-        nodes0[0]
-            .children
-            .iter()
-            .find(|&&c| nodes0[c].action.as_ref() == Some(a))
-            .and_then(|&c| nodes0[c].opp_points_forecast)
-    };
-    // Task #97: wie `leaf_value_of` -- repräsentativ aus Welt 0, besuchsstärkste
-    // `ChooseDomeRotation`-KIND unter dem Wurzelkandidaten `a` (siehe ausführlicher
-    // Kommentar in `net_search_with_tree_from_nodes`). `None`, wenn `a` in Welt 0
-    // nie zu einem Kind wurde ODER dieses Kind nie bis zur Rotationsstufe vertieft
-    // wurde. Aktuell praktisch unerreicht (NUM_DETERMINIZATIONS == 1 -> dieser
-    // Forest-Pfad wird vom Debug-Endpunkt nicht durchlaufen), nur zur Schema-Parität
-    // mit `net_search_with_tree_from_nodes` ergänzt (siehe Modul-Kommentar oben).
-    let best_rotation_of = |a: &Action| -> Value {
-        nodes0[0]
-            .children
-            .iter()
-            .find(|&&c| nodes0[c].action.as_ref() == Some(a))
-            .and_then(|&c| {
-                nodes0[c]
-                    .children
-                    .iter()
-                    .filter_map(|&gc| match &nodes0[gc].action {
-                        Some(Action::ChooseDomeRotation(rot)) => Some((&nodes0[gc], *rot)),
-                        _ => None,
-                    })
-                    .max_by_key(|(gnode, _)| gnode.visits)
-                    .map(|(gnode, rot)| {
-                        let gq = if gnode.visits > 0 { gnode.value / gnode.visits as f64 } else { 0.0 };
-                        json!({ "rotation": rot, "visits": gnode.visits, "q": gq, "win_pct": gq * 100.0 })
-                    })
-            })
-            .unwrap_or(Value::Null)
-    };
-
-    let mut ordered = stats.clone();
-    ordered.sort_by(|a, b| b.1.cmp(&a.1));
-
-    let mut chosen_id: Option<usize> = None;
-    let moves: Vec<Value> = ordered
-        .iter()
-        .enumerate()
-        .map(|(i, (act, visits, q))| {
-            let (typ, desc, cat, _mv) = label_search_move(&SearchMove::Draft(act.clone()), Some(state));
-            let is_chosen = chosen.as_ref() == Some(act);
-            if is_chosen {
-                chosen_id = Some(i);
-            }
-            let prior = prior_of(act);
-            json!({
-                "action_id": i,
-                "type": typ,
-                "description": desc,
-                "category": cat,
-                "net_prob": prior,
-                "net_prob_norm": prior as f64 / prior_sum,
-                "mcts_visits": *visits,
-                "mcts_share": if total_visits > 0 { *visits as f64 / total_visits as f64 } else { 0.0 },
-                "mcts_q": *q,
-                "mcts_win_pct": *q * 100.0,
-                "net_leaf_value": leaf_value_of(act),
-                "net_raw_value": raw_value_of(act),
-                "net_points_forecast": points_forecast_of(act),
-                "net_opp_points_forecast": opp_points_forecast_of(act),
-                "max_depth": Value::Null,
-                "chosen": is_chosen,
-                "best_rotation": best_rotation_of(act),
-            })
-        })
-        .collect();
-
-    let (visits_sum, value_sum): (u32, f64) = stats
-        .iter()
-        .fold((0u32, 0.0f64), |(vs, vl), (_, v, q)| (vs + v, vl + q * (*v as f64)));
-    let root_q = if visits_sum > 0 { value_sum / visits_sum as f64 } else { 0.0 };
-    let max_depth = forest.iter().map(|nodes| subtree_depth(nodes, 0)).max().unwrap_or(0);
-
-    let analysis = json!({
-        "current_player": nodes0[0].player_who_acted,
-        "ai_player": state.current_player,
-        "value": Value::Null,
-        "win_pct": Value::Null,
-        // Task #95: ROOT-Value-Breakdown/Gumbel-Trace nur im Einzelbaum-Pfad
-        // unterstützt (siehe `net_search_with_tree`-Kommentar) -- hier immer
-        // `Null`, damit das Analyse-Dict-Schema in beiden Pfaden gleich bleibt.
-        "value_debug": Value::Null,
-        "gumbel_trace": Value::Null,
-        "has_net": true,
-        "simulations": sims,
-        // PREREG_ismcts_determinizations.md: `forest.len()` statt der
-        // Konstante/des Getters -- `build_determinized_forest` erzeugt IMMER
-        // genau `forest.len()` Welten (siehe `split_sims_across_worlds`,
-        // Laenge = `n.max(1)`), das ist hier die tatsaechlich verwendete
-        // Welten-Anzahl, ohne einen weiteren (wenn auch gecachten) Env-Read.
-        "determinizations": forest.len(),
-        "num_actions": nodes0[0].n_actions,
-        "num_actions_considered": stats.len(),
-        "max_depth": max_depth,
-        "ai_action": chosen_id,
-        "moves": moves,
-        "tree": json!({
-            "visits": visits_sum,
-            "win_pct": root_q * 100.0,
-            "depth": max_depth,
-            "n_children": stats.len(),
-        }),
-    });
-
-    (chosen, analysis)
-}
-
 /// Tiefe des Teilbaums unter `nid` (0 = Blatt) – Pendant zu `mcts::subtree_depth`,
 /// beide delegieren an `search_common::subtree_depth`.
 fn subtree_depth(nodes: &[Node], nid: usize) -> u32 {
@@ -1543,6 +1321,8 @@ mod dome_dice_chance_tests;
 // ═══════════════════════════════════════════════════════════════════════════
 #[cfg(test)]
 mod stack_chance_tests;
+#[cfg(test)]
+mod stack_outcome_growth_tests;
 #[cfg(test)]
 mod chip_chance_tests;
 #[cfg(test)]

@@ -131,7 +131,7 @@ pub(crate) fn note_net_eval_failure() {
     });
 }
 
-/// Snapshot des A1-Zaehlers (Muster [`score_utility_stats`]).
+/// Snapshot des A1-Zaehlers.
 pub fn net_eval_failures() -> u64 {
     NET_EVAL_FAILURES.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -154,8 +154,7 @@ pub fn reset_net_eval_failures() {
 /// vier Werte oder ein Wert nicht > 0 -> Default plus einmalige
 /// stderr-Warnung, kein Panic. Die Positivpruefung steht hier, weil jeder
 /// Wert ein NENNER ist (`tanh(dE / B)`): 0 macht den Term zur
-/// Vorzeichenfunktion, negativ dreht sein Vorzeichen um (dieselbe Ueberlegung
-/// wie bei [`sanitized_score_utility_b`]).
+/// Vorzeichenfunktion, negativ dreht sein Vorzeichen um.
 pub(crate) fn read_round_est_b_profile_env() -> [f64; 4] {
     static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     let Ok(raw) = std::env::var("MOSAIC_ROUND_EST_B_PROFILE") else {
@@ -481,30 +480,6 @@ pub(crate) fn read_f64_env(name: &str, default: f64) -> f64 {
     }
 }
 
-/// A3 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 3, Review-Fund A3):
-/// `score_utility_b` ist der Nenner in `atan((x - x0) / b)` -- bei `b == 0`
-/// wird der Term zur Vorzeichenfunktion und bei `x == x0` zu `NaN`, bei
-/// `b < 0` kehrt er das Vorzeichen der Marge um. Der Spec-Weg lehnt solche
-/// Werte HART ab (`from_spec_file`, eine Spec legt das Suchverhalten
-/// vollstaendig fest); der Env-Weg darf einen Prozess nicht stuerzen und
-/// faellt darum auf [`SCORE_UTILITY_B_DEFAULT`] zurueck -- mit EINMALIGER
-/// Warnung, gleiche Disziplin wie [`read_f64_env`].
-/// Gueltige Werte (alles > 0 und endlich, Default 20) kommen unveraendert
-/// zurueck: bitidentisch zum Bestand.
-pub(crate) fn sanitized_score_utility_b(raw: f64) -> f64 {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    if raw > 0.0 && raw.is_finite() {
-        return raw;
-    }
-    WARNED.get_or_init(|| {
-        eprintln!(
-            "⚠️  MOSAIC_SCORE_UTILITY_B={raw} ist nicht > 0 (endlich) -- verwende Default \
-             {SCORE_UTILITY_B_DEFAULT} (b = 0 macht den Utility-Term zur Vorzeichenfunktion)."
-        );
-    });
-    SCORE_UTILITY_B_DEFAULT
-}
-
 thread_local! {
     /// Test-Override fuer [`root_child_q_logging_enabled`] -- thread-lokal,
     /// gleiches Muster wie `tiling_solver::STATS_OVERRIDE`/`CACHE_OVERRIDE`:
@@ -517,7 +492,7 @@ thread_local! {
 
 /// `MOSAIC_ROOT_CHILD_Q=0` schaltet das Task-#35-Wurzelkind-Q-Logging ab
 /// (Default AN, siehe STATUS.md Task #35 "Ranking-Loss auf Geschwister-Q").
-/// Begruendung fuer den Default: `root_completed_q_raw`/`average_completed_q_raw`
+/// Begruendung fuer den Default: `root_completed_q_raw`
 /// serialisieren nur Werte, die `completed_q_per_candidate` fuer die ohnehin
 /// bestehende `policy`-Softmax-Zielverteilung SCHON berechnet -- kein
 /// zusaetzlicher Suchaufwand (keine weiteren Sims, kein weiterer Netz-Eval),

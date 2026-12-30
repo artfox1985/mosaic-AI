@@ -29,9 +29,11 @@ _ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 
 from spec_env import (  # noqa: E402
+    OLDER_WHEEL_ENV,
     REMOVED_ENVELOPE_WEIGHTS,
     REMOVED_FIELDS,
     REMOVED_ROUND_TRANSITION_LEAF_FIELD,
+    REMOVED_SEARCH_WEIGHTS,
     REMOVED_UNREAD_FIELDS,
     SPEC_TO_ENV,
     UNMAPPED_ON_PURPOSE,
@@ -70,6 +72,10 @@ class TheMappingTracksTheRustContract(unittest.TestCase):
         invented = sorted(set(SPEC_TO_ENV) - set(known_fields()))
         self.assertEqual(invented, [])
 
+    def test_older_wheel_fields_are_gone_from_the_live_engine(self):
+        self.assertEqual(sorted(set(OLDER_WHEEL_ENV) & set(known_fields())), [])
+        self.assertEqual(sorted(set(OLDER_WHEEL_ENV) & set(SPEC_TO_ENV)), [])
+
     def test_exceptions_are_real_fields(self):
         """Eine Ausnahme fuer ein Feld, das es nicht gibt, ist toter Text."""
         invented = sorted(set(UNMAPPED_ON_PURPOSE) - set(known_fields()))
@@ -90,9 +96,9 @@ class EnvText(unittest.TestCase):
 class ApplySpecEnv(unittest.TestCase):
     def test_sets_mapped_fields(self):
         env = {}
-        report = apply_spec_env({"score_utility_b": 20.0}, environ=env)
-        self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], "20.0")
-        self.assertEqual(report["gesetzt"], ["MOSAIC_SCORE_UTILITY_B=20.0"])
+        report = apply_spec_env({"floor_shaping_w": 20.0}, environ=env)
+        self.assertEqual(env["MOSAIC_FLOOR_SHAPING_W"], "20.0")
+        self.assertEqual(report["gesetzt"], ["MOSAIC_FLOOR_SHAPING_W=20.0"])
 
     def test_unmapped_fields_are_reported_apart(self):
         """(Fall, Spec, erwartete `unbekannt`-Liste, erwartete Namen in `uebergangen`).
@@ -121,15 +127,16 @@ class ApplySpecEnv(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 apply_spec_env(zero | {field: 0.5}, environ={})
 
-    def test_removed_search_fields_are_harmless_and_the_chip_prior_is_an_error(self):
-        """Die nie gelesenen Felder setzen nichts, mit jedem Wert; der Chip-Prior laedt nur mit 0."""
-        spec = {k: 1 for k in REMOVED_UNREAD_FIELDS} | {"chip_policy_prior": 0}
+    def test_removed_search_fields_are_harmless_and_active_weights_are_an_error(self):
+        """Felder ohne Wirkung setzen nichts, mit jedem Wert; ausgebaute Gewichte laden nur mit 0."""
+        spec = {k: 1 for k in REMOVED_UNREAD_FIELDS} | {k: 0 for k in REMOVED_SEARCH_WEIGHTS}
         env = {}
         report = apply_spec_env(spec, environ=env)
         self.assertEqual((env, report["gesetzt"], report["unbekannt"]), ({}, [], []))
         self.assertEqual(len(report["uebergangen"]), len(spec))
-        with self.assertRaises(ValueError):
-            apply_spec_env({"chip_policy_prior": 1}, environ={})
+        for field in REMOVED_SEARCH_WEIGHTS:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                apply_spec_env({field: 0.25}, environ={})
 
     def test_existing_environment_against_the_spec(self):
         """(Fall, Kwargs, erwarteter Wert in der Umgebung, erwartete Meldung `gesetzt`,
@@ -142,9 +149,9 @@ class ApplySpecEnv(unittest.TestCase):
         ]
         for case, kwargs, want_value, want_set, want_overruled in cases:
             with self.subTest(case=case):
-                env = {"MOSAIC_SCORE_UTILITY_B": "99"}
-                report = apply_spec_env({"score_utility_b": 20.0}, environ=env, **kwargs)
-                self.assertEqual(env["MOSAIC_SCORE_UTILITY_B"], want_value)
+                env = {"MOSAIC_FLOOR_SHAPING_W": "99"}
+                report = apply_spec_env({"floor_shaping_w": 20.0}, environ=env, **kwargs)
+                self.assertEqual(env["MOSAIC_FLOOR_SHAPING_W"], want_value)
                 if want_set is not None:
                     self.assertEqual(report["gesetzt"], want_set)
                 if want_overruled is not None:
@@ -166,7 +173,8 @@ class TheNineAbSpecsInTheTreeAreFullyMapped(unittest.TestCase):
             if not isinstance(spec, dict):
                 continue
             undecided = [k for k in spec
-                         if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS]
+                         if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS
+                         and k not in OLDER_WHEEL_ENV]
             if undecided:
                 affected[p.name] = undecided
         self.assertEqual(affected, {})

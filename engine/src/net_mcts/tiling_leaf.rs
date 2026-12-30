@@ -316,7 +316,6 @@ pub(super) fn apply_tiling_leaf_enumeration(
 fn copy_leaf_values(node: &mut Node, best: &Node) {
     node.leaf_value = best.leaf_value;
     node.own_leaf_value = best.own_leaf_value;
-    node.im_value = best.leaf_value;
     node.win_p_leaf = best.win_p_leaf;
     node.margin_leaf = best.margin_leaf;
     if best.state.current_player == node.state.current_player {

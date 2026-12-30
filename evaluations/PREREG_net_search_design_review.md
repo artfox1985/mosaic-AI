@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Beleg: Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. -->
-<!-- OFFEN: Training und Netz (par.3 Nr. 5 bis 7) ohne Plan -->
+<!-- OFFEN: Training und Netz (par.3 Nr. 5 bis 7) ohne Plan; Handwerte und Kruecken aus par.6 abarbeiten -->
 
 # Fachreview Netz und Suche (2026-12-29)
 
@@ -76,7 +76,7 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
 `POINTS_UTILITY_W`/`AGGR_LAMBDA`, `VALUE_CAL_A/B`, `TILING_SELECT`, `TILING_PUNKTE_W`, `margin_form_teacher`, `--rtv`, `round_net_sims`, `return_order_mode` 1/2, iterativer Runde-5-Loeser, `STACK_DRAW_RESERVATION`,
 `points_dist`, Margin-Bloecke "feed". Beim iterativen Loeser ist zu beachten: `r5_exact_endgame_probe.py` und `round5_leaf_exactness_probe.py` benutzen ihn **[G]**.
 
-**Sieht alt aus, wird gebraucht [P]:** Koepfe `points`/`opp_points`, WDL- und 2D-Pfad, `floor_shaping`, `tree_reuse`, `prior_only_rounds`, `tau_tiebreak_q`, `dome_dice*`, `deviate*`.
+**Sieht alt aus, wird gebraucht [P]:** Koepfe `points`/`opp_points`, WDL- und 2D-Pfad, `tree_reuse`, `prior_only_rounds`, `tau_tiebreak_q`, `dome_dice*`, `deviate*`.
 
 **Regeln fuer den Ausbau:** kein Zug darf sich aendern (Anker-Invarianz, Bitgleichheit der Suche); ausgebaute Pflichtfelder der Specs brauchen eine Vertraeglichkeit wie
 `removed_envelope_fields.rs`; alte Korpora muessen lesbar bleiben.
@@ -89,3 +89,36 @@ Der Review lief als Leseprüfung am Code, ohne Messung. **[G]** = am Code nachge
 3. Runde 5: Schalter `round5_exact_leaf` gebaut, Arena gewonnen, kommt in die geplante siebte GUI-Stufe (`PREREG_round5_leaf_exactness.md` par.9).
 4. Zugwahl im Self-Play: erledigt, originale Gumbel-Regel ab g5 (Nutzer-Entscheid, `PREREG_selfplay_move_rule.md` par.10).
 5. Uebrige Punkte aus par.3 nur auf Nutzer-Wort.
+
+## par.6 Handwerte und Kruecken (Durchsicht 2026-12-30)
+
+Nutzer: *"das wir weg von handwerten kommen. gibt es sonst noch kandidaten zu handwerten oder krücken?"* Durchsicht der Konstanten in Suche, Tiling und Self-Play plus der Champion-Spec und des
+g5-Rezepts; das Training ist nicht durchgesehen.
+
+**Handwerte, die im Champion oder in der Erzeugung wirken:**
+
+| Nr. | Wert | Herkunft | Ersatz |
+| --- | --- | --- | --- |
+| 1 | Hoechstens 8 Ziehungen am Kuppelstapel | Entwurf, kein Messbeleg gefunden | geschrieben: `PREREG_stack_outcome_growth.md` |
+| 2 | Suchbudget je Entscheidungsart (565 / 64 / 96 / 200 / 400, Runde 5 400) | gerechnet, nur als Paket gemessen (`PREREG_entity_search_knobs.md`, Arm R2) | die Suche teilt ihr Budget selbst zu: `PREREG_adaptive_sims.md` |
+| 3 | Hoechstens 4 gezogene Platten unterscheidbar | Rechenzeit | 13 in g4-b26 (`PREREG_shared_factory_weights.md` par.8a) |
+| 4 | Hoechstens 512 fertige Bretter beim Legen in Runde 1 bis 4 (echter Zug und Suchblatt ST) | Rechenzeit; reisst im Spiel bei 42 von 7.274 Legeschritten (0,58 Prozent), dann Rueckfall (`PREREG_entity_net_tiling.md`) | stufenweise nachlegen wie in Runde 5 (`ROUND5_ESCALATION_FACTOR`) |
+| 5 | Zufaellige Startplatzierung in 15 Prozent | Koordinator-Wahl (`PREREG_start_dome_choice.md`) | Dosis an der Vielfalt eichen |
+| 6 | Zufaellige Rueckgabe-Reihenfolge 0,81 | geeicht, aber an der v30-Erzeugung (`PREREG_dome_return_order.md`) | mit dem heutigen Netz nacheichen |
+| 7 | 16 Startkandidaten, mindestens 4, je 16 Simulationen einer; `c_visit` 50, `c_scale` 1 | Literatur; an alten Netzen nachgemessen, kein Unterschied (`PREREG_search_path_remeasurements.md`; `gumbel.rs`) | lassen |
+
+**Kruecken und Altteile:**
+
+- Eine geratene Welt je Suche (`determinize.rs`): fuer Plaettchen und Stapel laufen die Ersatzbauten; der Beutel wird erst nach Rundenende gebraucht.
+- Mehrere geratene Welten mitteln (`NUM_DETERMINIZATIONS`): zweimal gemessen, schlechter (`PREREG_ismcts_determinizations.md`); ausgebaut 2026-12-30.
+- Handbewertungen `score_utility_c`/`_b`, `long_row_init_shaping_w`, `implicit_minimax_alpha`: ausgebaut 2026-12-30 (Nutzer: *"ja bau sie aus."*). Geprueft an allen 372 Spec-Dateien in `models/`, `evaluations/` und `tools/`: die
+  Gewichte stehen ueberall auf 0 (`score_utility_c` fehlt in einer). Alte Specs laden weiter, solange das Gewicht 0 ist oder fehlt (`net_mcts/removed_search_fields.rs`). `envelope_*` war im Code schon entfernt.
+- `floor_shaping_w` samt Gegner-Gewichtung und Modul `shaping.rs`: ausgebaut 2026-12-30 (Nutzer: *"das braucht keiner mehr im live code"*). 13 aeltere Specs nennen das Feld nicht, dort galt 0,3. Tessa (GUI-Stufen
+  "Leicht" und "Schwer") rechnet laut `models/play_engines.json` in ihrem eigenen Wheel 2.0.0 und behaelt die Bewertung; die lebende Engine koennte ihre Spec wegen `envelope_search_c` 1 ohnehin nicht laden. In den Specs ab g4
+  steht das Gewicht auf 0. Folge: eine Suche OHNE Spec rechnet nun ohne den Term (Versionsstufe Y). Laeufe auf aelteren Wheels bekommen den Knopf weiter ueber `spec_env.py` (`OLDER_WHEEL_ENV`).
+- **Beleg des Ausbaus** (2026-12-30, Wheel 2.1.0, SHA-256 `dc501d013c1b152d`): 594 Rust-Tests gruen; 10 von 10 Champion-Netz-Partien Zug fuer Zug gleich zum Wheel davor, ebenso 10 von 10 mit `chip_probabilities`; Drift
+  `hv1_engine2` und Konservierung `hv1_anchor_seg2` GRUEN. Die Netz-Paritaet ohne Spec aendert sich gewollt: der alte Code mit `MOSAIC_FLOOR_SHAPING_W` 0 ergibt genau den neuen Wert `3ba6179851d847ed`, mit 0,3 den alten
+  `93fd232744b4f7c7`. Die Vergleichsdatei ist erneuert.
+- Fruehes Suchende (`early_stop`): gebaut, nie gemessen (`PREREG_adaptive_sims.md` par.7a).
+
+**Kein Handwert:** Notdeckel gegen Haenger (`MAX_GAME_STEPS`, `MAX_DEPTH`, Zeitlimits) und die gemessenen Rundenverteilungen in `deviate.rs`.

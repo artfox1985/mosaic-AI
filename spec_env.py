@@ -47,10 +47,6 @@ import os
 
 # Spec-Feld -> Env-Knopf. Reihenfolge wie `net_mcts.rs::KNOWN_FIELDS`.
 SPEC_TO_ENV = {
-    "implicit_minimax_alpha": "MOSAIC_IMPLICIT_MINIMAX_A",
-    "long_row_init_shaping_w": "MOSAIC_LONG_ROW_INIT_W",
-    "score_utility_c": "MOSAIC_SCORE_UTILITY_C",
-    "score_utility_b": "MOSAIC_SCORE_UTILITY_B",
     # K4 (PREREG_round_estimate_leaf_term.md par.3/par.4): OPTIONAL; das Profil
     # ist eine Liste und wird kommasepariert uebergeben.
     "round_est_c": "MOSAIC_ROUND_EST_C",
@@ -86,11 +82,11 @@ SPEC_TO_ENV = {
     # Env ist nur der Default des Seiten-Felds (net_mcts.rs read_tree_reuse_round5_env);
     # wirkt nur bei `tree_reuse` 1.
     "tree_reuse_round5": "MOSAIC_TREE_REUSE_ROUND5",
-    # PREREG_entity_search_generations.md par.4f Arm H2 (2026-12-01): Strafleisten-Gewicht je
-    # Seite, OPTIONAL, Zahl >= 0. Die Env ist nur der Default des Seiten-Felds (net_mcts.rs
-    # floor_shaping_weight); im Rust-Spec-Leser wirkt das Feld je Seite.
-    "floor_shaping_w": "MOSAIC_FLOOR_SHAPING_W",
 }
+
+# In der lebenden Engine ausgebaut, aeltere Wheels lesen den Knopf aber noch (Default dort 0,3, die Netze ab g4 tragen 0).
+# Ohne diese Zeile spielte ein Lauf auf einem aelteren Wheel still mit 0,3.
+OLDER_WHEEL_ENV = {"floor_shaping_w": "MOSAIC_FLOOR_SHAPING_W"}
 
 # Felder aus `KNOWN_FIELDS`, die BEWUSST keinen Env-Knopf bekommen. Der Test
 # verlangt fuer jedes einen Grund; "haben wir vergessen" ist keiner.
@@ -140,6 +136,7 @@ UNMAPPED_ON_PURPOSE = {
     # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
     "tiling_value_select": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
     "stack_chance": "Seiten-Feld ohne Env-Knopf (K6, PREREG_entity_search_generations.md par.4); wirkt nur ueber den Rust-Spec-Leser",
+    "stack_outcome_growth": "Seiten-Feld ohne Env-Knopf (PREREG_stack_outcome_growth.md); wirkt nur ueber den Rust-Spec-Leser",
     "chip_probabilities": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_luck_correction.md); wirkt nur ueber den Rust-Spec-Leser",
     "chip_chance_sims_factor": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_chance_node.md par.5); wirkt nur ueber den Rust-Spec-Leser",
     "chip_chance": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_chance_node.md); wirkt nur ueber den Rust-Spec-Leser",
@@ -168,22 +165,22 @@ REMOVED_ENVELOPE_FIELDS = REMOVED_ENVELOPE_WEIGHTS + (
 # Blatt-Variante B, zurueckgebaut 2026-12-28 (PREREG_round_transition_search_sampling.md par.17.9). Dieselbe Regel:
 # 0 ist wirkungslos, alles andere ein Fehler.
 REMOVED_ROUND_TRANSITION_LEAF_FIELD = "round_transition_leaf"
-# Ausgebaute Altfelder der Suche (PREREG_net_search_design_review.md par.4). Dieselbe Regel wie im Rust-Spec-Leser
-# (net_mcts/removed_search_fields.rs): der Chip-Prior nur mit 0; die fuenf nie gelesenen Felder mit jedem Wert.
-REMOVED_CHIP_POLICY_FIELD = "chip_policy_prior"
-REMOVED_UNREAD_FIELDS = ("root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob", "deviate_candidates")
-REMOVED_SEARCH_FIELDS = (REMOVED_CHIP_POLICY_FIELD,) + REMOVED_UNREAD_FIELDS
+# Ausgebaute Altfelder der Suche (PREREG_net_search_design_review.md par.4, par.6). Dieselbe Regel wie im
+# Rust-Spec-Leser (net_mcts/removed_search_fields.rs): Gewichte nur mit 0; Felder ohne Wirkung mit jedem Wert.
+REMOVED_SEARCH_WEIGHTS = ("chip_policy_prior", "implicit_minimax_alpha", "long_row_init_shaping_w", "score_utility_c")
+REMOVED_UNREAD_FIELDS = ("score_utility_b", "root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob", "deviate_candidates")
+REMOVED_SEARCH_FIELDS = REMOVED_SEARCH_WEIGHTS + REMOVED_UNREAD_FIELDS
 
 REMOVED_FIELDS = REMOVED_ENVELOPE_FIELDS + (REMOVED_ROUND_TRANSITION_LEAF_FIELD,) + REMOVED_SEARCH_FIELDS
 
 
-def removed_chip_policy_error(spec: dict) -> str | None:
-    """Fehlertext, wenn die Spec den ausgebauten Chip-Prior einschaltet, sonst None."""
-    value = spec.get(REMOVED_CHIP_POLICY_FIELD, 0)
-    if value == 0:
+def removed_search_weight_error(spec: dict) -> str | None:
+    """Fehlertext, wenn die Spec ein ausgebautes Suchgewicht einschaltet, sonst None."""
+    active = {k: spec[k] for k in REMOVED_SEARCH_WEIGHTS if k in spec and spec[k] != 0}
+    if not active:
         return None
-    return (f"Spec schaltet den ausgebauten Chip-Prior ein ({REMOVED_CHIP_POLICY_FIELD}={value}); "
-            "sie braucht ein aelteres Wheel (PREREG_net_search_design_review.md par.4)")
+    return (f"Spec schaltet ausgebaute Suchgewichte ein ({active}); "
+            "sie braucht ein aelteres Wheel (PREREG_net_search_design_review.md par.4 und par.6)")
 
 
 def removed_round_transition_leaf_error(spec: dict) -> str | None:
@@ -234,12 +231,12 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
         spec = json.loads(open(spec, encoding="utf-8").read())
 
     error = (removed_envelope_error(spec) or removed_round_transition_leaf_error(spec)
-             or removed_chip_policy_error(spec))
+             or removed_search_weight_error(spec))
     if error:
         raise ValueError(error)
 
     applied, overridden = [], []
-    for field, env_name in SPEC_TO_ENV.items():
+    for field, env_name in (SPEC_TO_ENV | OLDER_WHEEL_ENV).items():
         if field not in spec:
             continue
         text = env_text(spec[field])
@@ -255,7 +252,7 @@ def apply_spec_env(spec, environ=None, respect_existing: bool = False) -> dict:
         on_purpose.append(f"{REMOVED_ROUND_TRANSITION_LEAF_FIELD} (Blatt-Variante B zurueckgebaut, 0)")
     on_purpose += [f"{k} (ausgebautes Altfeld, ohne Wirkung)" for k in sorted(spec) if k in REMOVED_SEARCH_FIELDS]
     unknown = sorted(k for k in spec
-                     if k not in SPEC_TO_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS)
+                     if k not in SPEC_TO_ENV and k not in OLDER_WHEEL_ENV and k not in UNMAPPED_ON_PURPOSE and k not in REMOVED_FIELDS)
     return {
         "gesetzt": applied,
         "ueberstimmt": overridden,

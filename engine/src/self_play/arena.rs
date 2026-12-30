@@ -64,7 +64,7 @@ fn play_arena_game<R: Rng + ?Sized>(
                     // gepaarte Sonde (Handregel gegen Zufall, gleicher Seed)
                     // an der Wurzel nicht mehr gepaart. Warum der Stromindex
                     // kollisionsfrei ist, steht bei der Konstante selbst
-                    // (`shaping.rs::START_TILE_STREAM`).
+                    // (`seed_streams.rs::START_TILE_STREAM`).
                     // Bei ungesetztem Knopf wird aus `start_rng` NICHTS
                     // gezogen und der Partie-`rng` nicht angefasst: der Pfad
                     // ist bitidentisch zum Bestand.

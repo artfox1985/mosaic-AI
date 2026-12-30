@@ -97,10 +97,10 @@ pub(super) struct EarlyStop {
 impl EarlyStop {
     pub(super) fn new(search_config: &SearchConfig, sims: u32, drawn: usize) -> Self {
         let observer = observe_path().map(|path| Observer { path, ..Observer::default() });
-        // Beobachten hat Vorrang. Bei k > 1 Welten entscheidet die gemittelte Politik, nicht ein Baum.
+        // Beobachten hat Vorrang.
         let rule = search_config
             .early_stop
-            .filter(|_| observer.is_none() && num_determinizations() <= 1);
+            .filter(|_| observer.is_none());
         Self { rule, observer, sims, drawn, stopped: false, executed_before: search_simulations_executed() }
     }
 

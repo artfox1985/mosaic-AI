@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn spec_tiling_search_sims_is_optional_and_validated() {
         use crate::net_mcts::SearchConfig;
-        const SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "heuristik_variante": "hv1""#;
+        const SPEC_MIN_FIELDS: &str = r#""heuristik_variante": "hv1""#;
         assert_eq!(SearchConfig::from_env().tiling_search_sims, 0, "kein Env-Knopf, Bestand aus");
         let dir = std::env::temp_dir();
         let write = |tag: &str, extra: &str| {

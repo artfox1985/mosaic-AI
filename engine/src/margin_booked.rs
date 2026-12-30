@@ -75,8 +75,8 @@
 //!
 //! # Abgrenzung zur Suche
 //!
-//! `net_mcts.rs` `floor_penalties` rechnet Strafleiste und
-//! `projected_unplaceable_penalty` fuer die Suchkorrektur. Diese Datei aendert
+//! Die exakten Rundenloeser rechnen Strafleiste und
+//! `projected_unplaceable_penalty`. Diese Datei aendert
 //! daran NICHTS. Zwei Unterschiede: hier zaehlt der Startspielerstein mit, und
 //! die unplatzierbaren Reihen zaehlen ihre ECHTEN Fliesen (ohne Phantome aus
 //! Bonuschips), wie `process_unplaceable_rows` sie tatsaechlich verschiebt;

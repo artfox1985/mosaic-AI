@@ -149,8 +149,7 @@ fn revealed_chip_ends_tree_reuse() {
 
 #[test]
 fn conflicting_spec_fields_are_rejected() {
-    assert!(chip_probabilities_config_error(true, false, 0.0).is_none());
-    assert!(chip_probabilities_config_error(false, true, 0.3).is_none());
-    assert!(chip_probabilities_config_error(true, true, 0.0).is_some());
-    assert!(chip_probabilities_config_error(true, false, 0.3).is_some());
+    assert!(chip_probabilities_config_error(true, false).is_none());
+    assert!(chip_probabilities_config_error(false, true).is_none());
+    assert!(chip_probabilities_config_error(true, true).is_some());
 }

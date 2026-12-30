@@ -58,7 +58,6 @@ pub(super) fn apply_round5_exact_leaf(node: &mut Node) -> bool {
     let value = utility_of_margin(margin, node.state.first_player_next_round);
     node.leaf_value = value;
     node.own_leaf_value = value;
-    node.im_value = value;
     node.win_p_leaf = if value[0] > 0.5 { [1.0, 0.0] } else { [0.0, 1.0] };
     if node.margin_leaf.is_some() {
         node.margin_leaf = Some(MarginMomentsLeaf { m1: [margin, -margin], m2: [margin * margin; 2] });

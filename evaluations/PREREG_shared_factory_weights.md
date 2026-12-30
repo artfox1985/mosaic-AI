@@ -193,13 +193,14 @@ Nutzer 2026-12-30 auf den Vorschlag, als Naechstes Musterreihen, grosse Fabrik u
 | Wertungsplatte im Spiel | 3 von 8 | Auswahl-Maske (2), Endwertungspunkte je Spieler (6b) | Typ ja, Platz nein |
 
 - **Bauform:** je Sorte ein Leser, Tokens wie in par.9. Reihen bekommen eine gelernte Reihen- und Spielerkennung, Wertungsplatten eine Kennung ihres Typs. Alle genannten Werte verlassen den
-  Flachvektor. Die Reihen-Info auf den Zellen (`entity_row_info`) bleibt, sie ist gemessen und traegt.
+  Flachvektor, auch die Endwertungspunkte beider Spieler: sie stehen dann nur noch im Token ihrer Wertungsplatte (Nutzer 2026-12-30: *"wird bei b26 der flachvektor entsprechend gekürzt? damit wir keine
+  duplikate haben?"*). Die Reihen-Info auf den Zellen (`entity_row_info`) bleibt, sie ist gemessen und traegt; das ist die eine bewusste Doppelung.
 - **Im Flachvektor bleibt:** Runde, Phase, Punktestaende, Beutel und Turm, Stapelwissen, Strafleiste, Chipvorrat, Geometrie je Spieler: Angaben zur ganzen Stellung.
 - **Dazu 13 statt 4 gezogene Kuppelplatten** (par.8a; Nutzer: *"Ja, in b26 vorziehen"*): 9 weitere Plaetze, 81 weitere Zugnummern, eigener Fenster-Cache.
 - **Kosten (gerechnet):** 63 Tokens ohne die 9 neuen Plaetze, rund 37 Prozent mehr Rechenschritte je Auswertung als g4-b20 (g4-b25: rund 14). Mit ihnen waeren es fest gerechnet 72 Tokens; die neuen
   sind fast immer leer. Der Rechenkern soll leere Plaetze darum auslassen statt nur ausblenden; beim Bau festlegen und die Laufzeit messen. Erst nach der Laufzeitmessung von g4-b25 ist klar, was das je Partie heisst.
 - **Beim Bau zu klaeren:** wie das Netz die drei gewaehlten Wertungsplatten aus der Maske holt (acht Tokens mit fast immer fuenf leeren waeren die einfache, teurere Form); ob die Zuege der grossen Fabrik
-  und die Mondaktion einen eigenen Zugkopf bekommen; ob Wertungspunkte je Spieler auch im Flachvektor bleiben muessen.
+  und die Mondaktion einen eigenen Zugkopf bekommen. Pflichttest: kein Wert steht zugleich in einem Token und im Flach-Zweig.
 - **Zugkopf fuer Fabrik und Reihe zusammen:** ein Steinzug betrifft eine Fabrik UND eine Musterreihe. Mit Reihen als Tokens kann der Zugkopf beide lesen; beim Bau mit einplanen.
 - **Nebenfrage, vorab festgelegt** (Nutzer: *"sollte das eine bessere verknüpfung sein um mehr punkte aus den wertungsplatten zu holen"*): Summe der Punkte aus den drei Wertungsplatten je Partie, g4-b26 minus
   g4-b25, je Block gepaart, 80 Bloecke; z >= 2 stuetzt die Vermutung. Dazu je Kriterium beschreibend. Die Uebernahme entscheidet weiter die Margin.

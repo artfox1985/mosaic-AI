@@ -395,3 +395,6 @@ derselben Nacht misst 0,8200 bei @100 -- dort sind zusaetzlich `--deterministic`
 `--no-root-noise` gesetzt. Der Unterschied von rund 0,29 zeigt, was allein das
 Wurzelrauschen der Suche noch kostet; es ist die letzte verbliebene Streuquelle im
 Sockel und NICHT Gegenstand dieser Messung.
+
+**Nachtrag 2026-12-30:** die Strafleisten-Korrektur (`MOSAIC_FLOOR_SHAPING_W`) ist aus der lebenden Engine ausgebaut
+(`PREREG_net_search_design_review.md` par.6); aeltere Wheels tragen sie weiter.
