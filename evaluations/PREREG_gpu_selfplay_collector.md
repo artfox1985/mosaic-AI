@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut, zwei lange Laeufe: 1,27-fach (par.7) und 1,19-fach, wenn freie Kerne mitrechnen (par.8), also zwischen den Grenzen von par.5; das Mitrechnen bringt nichts. Rechnet gleich, Kennzahlen unauffaellig. -->
-<!-- OFFEN: Ausbau trotz par.8 fertigstellen, wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); Laufzeit-DLLs mitliefern; Entscheid ueber groesseres Netz (par.6) -->
+<!-- OFFEN: Ausbau trotz par.8 fertigstellen, wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); Laufzeit-DLLs mitliefern; Tempo mit groesserem Netz messen (par.9) -->
 # Vorregistrierung: Self-Play mit Grafikkarte und Sammler
 
 **Angelegt 2026-12-29, VOR jedem Bau.** Nutzer 2026-12-29: *"wir machen beides. ein agent holt den cuda code zurück"*, *"jedes prozent zählt"*, *"ein umstellen der
@@ -141,3 +141,28 @@ n = 7: 58.600 / 46.300. Gleiche Einstellung, bis zu 25 Prozent Unterschied: solc
 Zusammenstellen der Anfragen traegt. Ein groesseres Netz (par.6) verschiebt das Verhaeltnis zugunsten der Karte; gemessen ist das im Self-Play nicht.
 
 Artefakt: `evaluations/artifacts/gpu_selfplay_hybrid_20261230_summary.json`.
+
+## par.9 Tempo mit groesserem Netz: Plan (2026-12-30, Nutzer: *"Größeres Netz messen"*)
+
+**Frage:** lohnt sich die Karte im Self-Play mehr, wenn das Netz mehr rechnet? Nur Tempo, keine Spielstaerke, kein Training.
+
+**Netze:** aus g4-b20s1 gebaut, sie rechnen dasselbe wie das Original und kosten nur mehr. So bleiben Partien und Suche vergleichbar; Zufallsgewichte wuerden andere
+Partien spielen.
+
+| Netz | Aufbau | Werte |
+| --- | --- | --- |
+| heute | 2 Schichten, Breite 48 | 2,54 Mio |
+| L4 | 4 Schichten, Breite 48 (die zwei neuen geben praktisch null aus) | 2,58 Mio |
+| L4W96 | 4 Schichten, Breite 96, 8 Koepfe (Merkmale doppelt, lesende Gewichte halbiert) | 3,69 Mio |
+
+Geprueft vorab an 16 Zufallseingaben gegen das Original: Policy hoechstens 1,6e-4, `value` 7,2e-7 Abweichung.
+
+**Ablauf, exklusiv:** je Netz Prozessor (50 Partien, 10 Faeden), Karte (512 Partien, 256 gleichzeitig, Chunk 512, ohne Mitrechnen, wie par.7), Prozessor noch einmal.
+g5-Form, Seed 20500000. Verglichen wird mit dem schnelleren der beiden Prozessorlaeufe.
+
+**Leseregel (Setzung vor der Messung):**
+
+- Verhaeltnis Karte zu Prozessor je Netz; ab 1,5-fach bei L4 oder L4W96 lohnt der Fertigbau, sobald ein solches Netz trainiert wird. Unter 1,3-fach bei beiden:
+  das groessere Netz aendert nichts an par.8. Dazwischen Nutzer.
+- Dazu die Zahl fuer die Netzwahl: s je Partie des groesseren Netzes auf der Karte gegen das heutige auf dem Prozessor.
+- Ein Lauf je Zelle auf der Karte: Unterschiede unter rund 10 Prozent gelten als nicht belegt.
