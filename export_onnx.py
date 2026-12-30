@@ -37,7 +37,8 @@ from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         is_entity_state_dict, entity_hparams_from_state, MosaicEntityNet,
                         checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES,
                         input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1,
-                        policy_width_from_state, value_head_param_kwargs_from_state)
+                        policy_width_from_state, value_head_param_kwargs_from_state, flat_width_from_state)
+import shared_items as shx  # noqa: E402
 from entity_row_info import ROW_INFO_META_KEY, ROW_INFO_META_VALUE  # noqa: E402
 import feature_formula as ff  # noqa: E402  (Formel 2, par.4i-h-11)
 from retired_towers import retired_towers_checkpoint_error  # noqa: E402  (E3/E7: zurueckgebaute Bauformen)
@@ -123,7 +124,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     _d3_err = retired_towers_checkpoint_error(state)
     if _d3_err is not None:
         raise PartialLoadError(f"Export {version}: {_d3_err}")
-    in_size = state["flat_branch.0.weight"].shape[1]
+    in_size = flat_width_from_state(state)
     hs = state["flat_branch.0.weight"].shape[0]
     if in_size != INPUT_SIZE:
         print(f"⚠️  Modell-Input {in_size} ≠ config.INPUT_SIZE {INPUT_SIZE} — nutze Modellwert.")
@@ -251,6 +252,21 @@ def write_feature_formula_metadata(onnx_path: Path, model) -> bool:
     return True
 
 
+def write_shared_items_metadata(onnx_path: Path, model) -> bool:
+    """Gemeinsame Gewichte (g4-b25): Kennung fuer den nativen Pfad (`engine/src/shared_items.rs`); sonst nichts."""
+    if getattr(model, "shared_items", None) is None:
+        return False
+    import onnx
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == shx.META_KEY for p in proto.metadata_props):
+        raise PartialLoadError(f"{onnx_path.name}: {shx.META_KEY} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key, entry.value = shx.META_KEY, shx.META_VALUE
+    onnx.save(proto, str(onnx_path))
+    print(f"🏷️  metadata_props {shx.META_KEY}={shx.META_VALUE} geschrieben")
+    return True
+
+
 def write_entity_row_info_metadata(onnx_path: Path, model) -> bool:
     """Schritt B (par.4i-h-8): Eintrag `mosaic.entity_row_info` = `v1` in `ModelProto.metadata_props`, NUR bei
     Reihen-Info am Zell-Token (Lesestelle `engine/src/entity_infer.rs` `ROW_INFO_META_KEY`; der native Pfad
@@ -351,6 +367,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
     write_input_rescale_metadata(out, model)
     write_feature_formula_metadata(out, model)
     write_entity_row_info_metadata(out, model)
+    write_shared_items_metadata(out, model)
     write_round_block_param_metadata(out, model)
     write_value_head_param_metadata(out, model)
     if isinstance(model, MosaicEntityNet):

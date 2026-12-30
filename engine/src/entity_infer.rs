@@ -98,6 +98,8 @@
 //! Kein Bitgleichheits-Anspruch gegenueber tract (andere Summationsreihenfolge,
 //! BN eingefaltet, eigene exp-Naeherung in der Attention-Softmax).
 
+mod shared_items;
+
 use std::collections::HashMap;
 
 use tract_onnx::prelude::Framework;
@@ -108,6 +110,8 @@ const PANEL: usize = 16;
 const LN_EPS: f32 = 1e-5;
 /// Zellen des 6x6-Rasters = Tokens.
 const TOKENS: usize = 36;
+/// Zellen plus Fabriken und Kuppelplatten (`shared_items.rs`).
+const TOKENS_WITH_ITEMS: usize = TOKENS + shared_items::N_ITEMS;
 
 // Ast M (PREREG_entity_value_target.md par.4j, Stufe M2): Konstanten des Margin-Kopfs,
 // gespiegelt aus config.py (FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_SCORE_SCALE,
@@ -401,56 +405,72 @@ mod avx2 {
         _mm256_mul_ps(y, _mm256_castsi256_ps(emm0))
     }
 
-    /// Ein Attention-Kopf fuer eine Stichprobe. `qkv`: [36][3d], `o`: [36][d],
-    /// Spalten `h*dk .. h*dk+dk` werden geschrieben. dk <= 16 vorausgesetzt.
+    /// Ein Attention-Kopf fuer eine Stichprobe mit `T` Tokens auf `NR` Registern (T aufgerundet auf 8 je
+    /// Register). `qkv`: [T][3d], `o`: [T][d], Spalten `h*dk .. h*dk+dk` werden geschrieben. dk <= 16 vorausgesetzt.
+    /// Tokens mit `present` = false liest keiner (Gewicht 0).
     #[target_feature(enable = "avx2,fma")]
-    pub(super) unsafe fn attention_head(qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32, o: &mut [f32]) {
-        const T: usize = super::TOKENS;
-        const TP: usize = 40; // 36 auf 5 Register aufgefuellt
+    pub(super) unsafe fn attention_head<const T: usize, const NR: usize>(
+        present: &[bool],
+        qkv: &[f32],
+        d: usize,
+        h: usize,
+        dk: usize,
+        scale: f32,
+        o: &mut [f32],
+    ) {
+        const MAX_T: usize = super::TOKENS_WITH_ITEMS;
+        const MAX_TP: usize = 48;
+        let tp = NR * 8;
+        assert!(T <= MAX_T && tp <= MAX_TP && T <= tp && T + 8 > tp && present.len() == T);
         assert!(dk <= 16 && qkv.len() >= T * 3 * d && o.len() >= T * d);
         let stride = 3 * d;
-        // K transponiert [dk][40], V [36][16], jeweils mit Nullen aufgefuellt.
-        let mut kt = [0.0f32; 16 * TP];
-        let mut vv = [0.0f32; T * 16];
+        // K transponiert [dk][tp], V [T][16], jeweils mit Nullen aufgefuellt.
+        let mut kt = [0.0f32; 16 * MAX_TP];
+        let mut vv = [0.0f32; MAX_T * 16];
         for j in 0..T {
             let row = &qkv[j * stride..(j + 1) * stride];
             for c in 0..dk {
-                kt[c * TP + j] = row[d + h * dk + c];
+                kt[c * tp + j] = row[d + h * dk + c];
                 vv[j * 16 + c] = row[2 * d + h * dk + c];
             }
         }
         let vscale = _mm256_set1_ps(scale);
         let neg_inf = _mm256_set1_ps(f32::NEG_INFINITY);
-        // Maske fuer das letzte Register (Spalten 32..39, gueltig 32..35).
-        let last_mask = _mm256_castsi256_ps(_mm256_setr_epi32(-1, -1, -1, -1, 0, 0, 0, 0));
-        let mut p = [0.0f32; TP];
+        // Gueltige Spalten je Register: vorhandene Tokens; die Auffuellung hinter T und leere Plaetze fallen weg.
+        let mut masks = [_mm256_setzero_ps(); NR];
+        for (v, mask) in masks.iter_mut().enumerate() {
+            let mut lanes = [0i32; 8];
+            for (lane, &on) in lanes.iter_mut().zip(&present[v * 8..]) {
+                *lane = -(on as i32);
+            }
+            *mask = _mm256_castsi256_ps(_mm256_loadu_si256(lanes.as_ptr() as *const __m256i));
+        }
+        let mut p = [0.0f32; MAX_TP];
         for i in 0..T {
             let q = &qkv[i * stride + h * dk..i * stride + h * dk + dk];
-            let mut s = [_mm256_setzero_ps(); 5];
+            let mut s = [_mm256_setzero_ps(); NR];
             for c in 0..dk {
                 let qv = _mm256_set1_ps(q[c]);
-                let kr = kt.as_ptr().add(c * TP);
+                let kr = kt.as_ptr().add(c * tp);
                 for (v, sv) in s.iter_mut().enumerate() {
                     *sv = _mm256_fmadd_ps(qv, _mm256_loadu_ps(kr.add(v * 8)), *sv);
                 }
             }
-            for sv in s.iter_mut() {
-                *sv = _mm256_mul_ps(*sv, vscale);
+            for (sv, mask) in s.iter_mut().zip(&masks) {
+                *sv = _mm256_blendv_ps(neg_inf, _mm256_mul_ps(*sv, vscale), *mask);
             }
-            s[4] = _mm256_blendv_ps(neg_inf, s[4], last_mask);
             // Maximum
-            let mut mx = _mm256_max_ps(_mm256_max_ps(s[0], s[1]), _mm256_max_ps(s[2], s[3]));
-            mx = _mm256_max_ps(mx, s[4]);
+            let mut mx = s[0];
+            for sv in &s[1..] {
+                mx = _mm256_max_ps(mx, *sv);
+            }
             let mut mbuf = [0.0f32; 8];
             _mm256_storeu_ps(mbuf.as_mut_ptr(), mx);
             let m = mbuf.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
             let vm = _mm256_set1_ps(m);
             let mut sum = _mm256_setzero_ps();
             for (v, sv) in s.iter().enumerate() {
-                let mut e = exp256(_mm256_sub_ps(*sv, vm));
-                if v == 4 {
-                    e = _mm256_and_ps(e, last_mask);
-                }
+                let e = _mm256_and_ps(exp256(_mm256_sub_ps(*sv, vm)), masks[v]);
                 sum = _mm256_add_ps(sum, e);
                 _mm256_storeu_ps(p.as_mut_ptr().add(v * 8), e);
             }
@@ -491,10 +511,11 @@ mod avx2 {
 }
 
 /// Skalare Referenz eines Attention-Kopfs (Rueckfall und Testreferenz).
-fn attention_head_scalar(qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32, o: &mut [f32]) {
+fn attention_head_scalar(present: &[bool], qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32, o: &mut [f32]) {
     let stride = 3 * d;
-    let mut s = [0.0f32; TOKENS];
-    for i in 0..TOKENS {
+    let mut s = [0.0f32; TOKENS_WITH_ITEMS];
+    let s = &mut s[..present.len()];
+    for i in 0..present.len() {
         let q = &qkv[i * stride + h * dk..i * stride + h * dk + dk];
         let mut m = f32::NEG_INFINITY;
         for (j, sj) in s.iter_mut().enumerate() {
@@ -503,7 +524,7 @@ fn attention_head_scalar(qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32,
             for c in 0..dk {
                 acc += q[c] * k[c];
             }
-            *sj = acc * scale;
+            *sj = if present[j] { acc * scale } else { f32::NEG_INFINITY };
             m = m.max(*sj);
         }
         let mut total = 0.0f32;
@@ -524,16 +545,22 @@ fn attention_head_scalar(qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32,
     }
 }
 
-fn attention_head(qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32, o: &mut [f32]) {
+/// `present` hat einen Eintrag je Token; `false` = leerer Platz, den kein Token liest.
+fn attention_head(present: &[bool], qkv: &[f32], d: usize, h: usize, dk: usize, scale: f32, o: &mut [f32]) {
     #[cfg(target_arch = "x86_64")]
     {
         if dk <= 16 && avx2_available() {
             // SAFETY: AVX2 und FMA sind zur Laufzeit nachgewiesen.
-            unsafe { avx2::attention_head(qkv, d, h, dk, scale, o) };
-            return;
+            unsafe {
+                match present.len() {
+                    TOKENS => return avx2::attention_head::<TOKENS, 5>(present, qkv, d, h, dk, scale, o),
+                    TOKENS_WITH_ITEMS => return avx2::attention_head::<TOKENS_WITH_ITEMS, 6>(present, qkv, d, h, dk, scale, o),
+                    _ => {}
+                }
+            }
         }
     }
-    attention_head_scalar(qkv, d, h, dk, scale, o);
+    attention_head_scalar(present, qkv, d, h, dk, scale, o);
 }
 
 /// LayerNorm je Zeile (Breite d), wie der ONNX-Graph: (x - mean) / sqrt(var + eps) * g + b.
@@ -796,6 +823,9 @@ pub struct EntityNet {
     /// der Planes (ohne die 16), `embed` hat `channels + 16` Eingaenge, `forward` haengt die Kanaele an
     /// (`entity_row_info.rs`).
     row_info: bool,
+    /// g4-b25: Fabriken und Kuppelplatten als weitere Tokens (`shared_items.rs`). `Some` -> `policy` endet auf den
+    /// uebrigen Zuegen und `flat0` liest den umgebauten Flachvektor.
+    shared_items: Option<shared_items::SharedItems>,
 }
 
 /// Arbeitspuffer eines Block-Durchlaufs ueber `rows` Tokens (`EntityNet::block_forward`).
@@ -916,6 +946,8 @@ struct OnnxWeights {
     round_block_param: Option<String>,
     /// Schritt B (par.4i-h-8): Wert von `mosaic.entity_row_info` aus `metadata_props`, `None` ohne Eintrag.
     row_info: Option<String>,
+    /// g4-b25: Wert von `mosaic.shared_items` aus `metadata_props`, `None` ohne Eintrag.
+    shared_items: Option<String>,
 }
 
 /// Knoten-Scope zu einem Initializer-Praefix: "" -> "" (kein Filter), "actor." ->
@@ -1111,6 +1143,14 @@ impl OnnxWeights {
             }
             row_info = Some(p.value.clone());
         }
+        // g4-b25: Kennung der Dinge als Tokens; doppelt = Ladefehler.
+        let mut shared_items: Option<String> = None;
+        for p in proto.metadata_props.iter().filter(|p| p.key == shared_items::META_KEY) {
+            if shared_items.is_some() {
+                return Err(format!("{path}: {} doppelt in metadata_props", shared_items::META_KEY));
+            }
+            shared_items = Some(p.value.clone());
+        }
         Ok(OnnxWeights {
             named,
             in_out,
@@ -1121,6 +1161,7 @@ impl OnnxWeights {
             value_head_param,
             round_block_param,
             row_info,
+            shared_items,
         })
     }
 
@@ -1130,6 +1171,11 @@ impl OnnxWeights {
             return Err(format!("Initializer {name:?}: {} Werte statt {len}", t.data.len()));
         }
         Ok(t.data.clone())
+    }
+
+    /// Laenge von `<prefix>.bias` = Ausgangsbreite der Schicht.
+    fn bias_len(&self, prefix: &str) -> Result<usize, String> {
+        self.named.get(&format!("{prefix}.bias")).map(|t| t.data.len()).ok_or_else(|| format!("{prefix}.bias fehlt"))
     }
 
     /// Torch-Linear (Gemm, transB=1): Gewicht [out][in], Bias [out].
@@ -1647,9 +1693,6 @@ impl EntityNet {
             blocks.push(w.block(&p(format!("conv.blocks.{bi}").as_str()), d)?);
         }
         let flat0 = w.linear_gemm_bn(&p("flat_branch.0"), &p("flat_branch.1"))?;
-        if flat0.k != flat_in {
-            return Err(format!("{}: Eingang {} statt {}", p("flat_branch.0"), flat0.k, flat_in));
-        }
         let fusion0 = w.linear_gemm_bn(&p("fusion.0"), &p("fusion.1"))?;
         if fusion0.k != TOKENS * d + flat0.n_out {
             return Err(format!("{}: Eingang {} statt {}", p("fusion.0"), fusion0.k, TOKENS * d + flat0.n_out));
@@ -1665,6 +1708,17 @@ impl EntityNet {
         } else {
             vec![w.linear_gemm(&p("policy_head.0"))?]
         };
+        if w.shared_items.is_some() && (heads_set != HeadSet::All || policy.len() != 2) {
+            return Err(format!("{} nur beim Einzelnetz mit zweilagigem Policy-Kopf vorgesehen", shared_items::META_KEY));
+        }
+        let shared_items = match policy.last() {
+            Some(last) => shared_items::SharedItems::load(w, flat_in, d, last.k, last.n_out)?,
+            None => None,
+        };
+        let flat_branch_in = shared_items.as_ref().map_or(flat_in, |s| s.flat_branch_inputs());
+        if flat0.k != flat_branch_in {
+            return Err(format!("{}: Eingang {} statt {}", p("flat_branch.0"), flat0.k, flat_branch_in));
+        }
         let (value, value_kind, margin, points, opp_points) = if heads_set == HeadSet::PolicyOnly {
             // Akteur: Wertkoepfe sind im ONNX weggeschnitten; Platzhalter, nie gerechnet.
             (Head2::placeholder(), ValueKind::Tanh, None, Head2::placeholder(), None)
@@ -1723,6 +1777,7 @@ impl EntityNet {
             policy_net: None,
             policy_only: heads_set == HeadSet::PolicyOnly,
             row_info,
+            shared_items,
         })
     }
 
@@ -1767,9 +1822,10 @@ impl EntityNet {
 
     /// Breite des Policy-Ausgangs (beim Akteur/Kritiker die des Akteurs).
     fn policy_width(&self) -> usize {
-        match &self.policy_net {
-            Some(a) => a.policy_width(),
-            None => self.policy.last().map(|l| l.n_out).unwrap_or(0),
+        match (&self.policy_net, &self.shared_items) {
+            (Some(a), _) => a.policy_width(),
+            (None, Some(s)) => s.policy_width(),
+            (None, None) => self.policy.last().map(|l| l.n_out).unwrap_or(0),
         }
     }
 
@@ -1790,6 +1846,7 @@ impl EntityNet {
             self.opp_points.is_some()
         );
         let base = if self.row_info { format!("{base} reihen_info=v1") } else { base };
+        let base = if self.shared_items.is_some() { format!("{base} dinge=v1") } else { base };
         let base = match &self.policy_net {
             None => base,
             Some(a) => format!(
@@ -1843,10 +1900,10 @@ impl EntityNet {
         if n == 0 {
             return Vec::new();
         }
-        let shared = self.shared_features(planes, flats);
+        let (shared, items) = self.shared_features(planes, flats);
         // 5. Koepfe
         let policy = match &self.policy_net {
-            None => self.policy_logits(&shared, n),
+            None => self.policy_logits(&shared, &items, n),
             Some(actor) => actor.policy_forward(planes, flats),
         };
         let n_pol = self.policy_width();
@@ -1899,45 +1956,65 @@ impl EntityNet {
         if n == 0 {
             return Vec::new();
         }
-        let shared = self.shared_features(planes, flats);
-        self.policy_logits(&shared, n)
+        let (shared, items) = self.shared_features(planes, flats);
+        self.policy_logits(&shared, &items, n)
     }
 
-    /// Policy-Kopf auf den Rumpf-Features `shared` [n][fusion3.n_out].
-    fn policy_logits(&self, shared: &[f32], n: usize) -> Vec<f32> {
+    /// Policy-Kopf auf den Rumpf-Features `shared` [n][fusion3.n_out]; `items` wie in `shared_features`.
+    fn policy_logits(&self, shared: &[f32], items: &[f32], n: usize) -> Vec<f32> {
         let mut cur = shared.to_vec();
+        let mut context = Vec::new();
         for (li, l) in self.policy.iter().enumerate() {
             let mut nxt = vec![0.0f32; n * l.n_out];
             let act = if li + 1 < self.policy.len() { Act::Relu } else { Act::None };
             l.forward(&cur, n, &mut nxt, act);
-            cur = nxt;
+            context = std::mem::replace(&mut cur, nxt);
         }
-        cur
+        let Some(si) = &self.shared_items else { return cur };
+        let (cw, rw, iw) = (context.len() / n, cur.len() / n, items.len() / n);
+        let mut out = Vec::with_capacity(n * si.policy_width());
+        for s in 0..n {
+            si.append_policy(
+                &context[s * cw..(s + 1) * cw],
+                &cur[s * rw..(s + 1) * rw],
+                &items[s * iw..(s + 1) * iw],
+                &mut out,
+            );
+        }
+        out
     }
 
     /// Schritte 1-4 des Rechenwegs (Modulkopf): Rumpf-Features [n][fusion3.n_out]
-    /// nach Fusion und ReLU, Eingang der Koepfe. `n >= 1`.
-    fn shared_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
+    /// nach Fusion und ReLU, Eingang der Koepfe, dazu die Merkmale der Dinge nach dem Rumpf
+    /// [n][11 d] (leer ohne `shared_items`). `n >= 1`.
+    fn shared_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> (Vec<f32>, Vec<f32>) {
         let n = planes.len();
-        let fusion_in = self.base_features(planes, flats);
+        let (fusion_in, items) = self.base_features(planes, flats);
         let hs = self.fusion0.n_out;
         let mut h1 = vec![0.0f32; n * hs];
         self.fusion0.forward(&fusion_in, n, &mut h1, Act::Relu);
         let mut shared = vec![0.0f32; n * self.fusion3.n_out];
         self.fusion3.forward(&h1, n, &mut shared, Act::Relu);
-        shared
+        (shared, items)
     }
 
-    /// Ein Pre-LN-Block auf `x` [n*36][d] an Ort und Stelle: x += Attn(LN1(x)); x += FFN(LN2(x)).
-    fn block_forward(&self, b: &Block, x: &mut [f32], n: usize, s: &mut BlockScratch) {
-        let (d, rows) = (self.d, n * TOKENS);
+    /// Tokens je Stichprobe im Rumpf: die 36 Zellen, mit `shared_items` dazu die 11 Dinge.
+    fn tokens(&self) -> usize {
+        if self.shared_items.is_some() { TOKENS_WITH_ITEMS } else { TOKENS }
+    }
+
+    /// Ein Pre-LN-Block auf `x` [n*T][d] an Ort und Stelle: x += Attn(LN1(x)); x += FFN(LN2(x)).
+    /// `present` [n*T]: `false` = leerer Platz.
+    fn block_forward(&self, b: &Block, x: &mut [f32], present: &[bool], n: usize, s: &mut BlockScratch) {
+        let (d, tokens) = (self.d, self.tokens());
+        let rows = n * tokens;
         layer_norm(x, rows, d, &b.ln1_g, &b.ln1_b, &mut s.z);
         b.qkv.forward(&s.z, rows, &mut s.qkv, Act::None);
         for smp in 0..n {
-            let q = &s.qkv[smp * TOKENS * 3 * d..(smp + 1) * TOKENS * 3 * d];
-            let o = &mut s.att[smp * TOKENS * d..(smp + 1) * TOKENS * d];
+            let q = &s.qkv[smp * tokens * 3 * d..(smp + 1) * tokens * 3 * d];
+            let o = &mut s.att[smp * tokens * d..(smp + 1) * tokens * d];
             for h in 0..self.heads {
-                attention_head(q, d, h, self.dk, self.scale, o);
+                attention_head(&present[smp * tokens..(smp + 1) * tokens], q, d, h, self.dk, self.scale, o);
             }
         }
         b.out.forward(&s.att, rows, &mut s.tmp, Act::None);
@@ -1951,10 +2028,19 @@ impl EntityNet {
 
     /// Schritte 1-4 bis VOR die Fusion: Verkettung [n][36 d + flat_hidden] aus Abschluss-LN
     /// des Token-Rumpfs (Token-major) und Flach-Zweig nach ReLU. Eingang der Fusion. `n >= 1`.
-    fn base_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
+    /// Zweiter Wert: Merkmale der Dinge wie bei `shared_features`.
+    fn base_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> (Vec<f32>, Vec<f32>) {
         let n = planes.len();
         let (c, d) = (self.channels, self.d);
         let rows = n * TOKENS;
+        // Flachvektor in der Fassung des Netzes (g2-b13: Buchungsspalten mal 100/12, nur in dieser Kopie; der
+        // Margin-Kopf liest m_now aus den rohen `flats`).
+        let fk = self.flat_in;
+        let mut flat_in = vec![0.0f32; n * fk];
+        for (row, f) in flat_in.chunks_exact_mut(fk).zip(flats) {
+            row.copy_from_slice(&f[..fk]);
+            crate::input_rescale::rescale_entity_flat(row, fk, self.input_scaling);
+        }
         // 1. Tokens [n*36][C]
         let mut tok = vec![0.0f32; rows * c];
         for (s, pl) in planes.iter().enumerate() {
@@ -1998,34 +2084,55 @@ impl EntityNet {
                 *xv += *pv;
             }
         }
+        // g4-b25: die Dinge hinter die 36 Zellen jeder Stichprobe, ohne Platzkennung
+        let tokens = self.tokens();
+        let mut present = vec![true; n * tokens];
+        if let Some(si) = &self.shared_items {
+            let mut ext = vec![0.0f32; n * tokens * d];
+            for (s, all) in ext.chunks_exact_mut(tokens * d).enumerate() {
+                let (cells, items) = all.split_at_mut(TOKENS * d);
+                cells.copy_from_slice(&x[s * TOKENS * d..(s + 1) * TOKENS * d]);
+                let there = &mut present[s * tokens + TOKENS..(s + 1) * tokens];
+                si.write_tokens(&flat_in[s * fk..(s + 1) * fk], items, there);
+            }
+            x = ext;
+        }
+        let rows = n * tokens;
         // 3. Bloecke
         let ffn_hidden = self.blocks.iter().map(|b| b.ffn1.n_out).max().unwrap_or(0);
         let mut scratch = BlockScratch::new(rows, d, ffn_hidden);
         for b in &self.blocks {
-            self.block_forward(b, &mut x, n, &mut scratch);
+            self.block_forward(b, &mut x, &present, n, &mut scratch);
         }
         // 4. Abschluss-LN, direkt in den Fusions-Eingang [n][36d + flat_hidden]
         let fh = self.flat0.n_out;
         let fin = TOKENS * d + fh;
         let z = &mut scratch.z;
         layer_norm(&x, rows, d, &self.norm_g, &self.norm_b, z);
-        let fk = self.flat_in;
-        let mut flat_in = vec![0.0f32; n * fk];
-        for (s, f) in flats.iter().enumerate() {
-            let row = &mut flat_in[s * fk..(s + 1) * fk];
-            row.copy_from_slice(&f[..fk]);
-            // g2-b13: Buchungsspalten mal 100/12, nur in dieser Kopie; der
-            // Margin-Kopf liest m_now aus den rohen `flats`.
-            crate::input_rescale::rescale_entity_flat(&mut row[..self.flat_in], self.flat_in, self.input_scaling);
+        let mut items = Vec::new();
+        if let Some(si) = &self.shared_items {
+            let bw = si.flat_branch_inputs();
+            let mut branch_in = vec![0.0f32; n * bw];
+            for (s, row) in branch_in.chunks_exact_mut(bw).enumerate() {
+                let own = &mut z[(s * tokens + TOKENS) * d..(s + 1) * tokens * d];
+                for (item, &there) in own.chunks_exact_mut(d).zip(&present[s * tokens + TOKENS..]) {
+                    if !there {
+                        item.fill(0.0);
+                    }
+                }
+                si.write_flat_branch_input(&flat_in[s * fk..(s + 1) * fk], own, row);
+                items.extend_from_slice(own);
+            }
+            flat_in = branch_in;
         }
         let mut fh_out = vec![0.0f32; n * fh];
         self.flat0.forward(&flat_in, n, &mut fh_out, Act::Relu);
         let mut fusion_in = vec![0.0f32; n * fin];
         for s in 0..n {
-            fusion_in[s * fin..s * fin + TOKENS * d].copy_from_slice(&z[s * TOKENS * d..(s + 1) * TOKENS * d]);
+            fusion_in[s * fin..s * fin + TOKENS * d].copy_from_slice(&z[s * tokens * d..(s * tokens + TOKENS) * d]);
             fusion_in[s * fin + TOKENS * d..(s + 1) * fin].copy_from_slice(&fh_out[s * fh..(s + 1) * fh]);
         }
-        fusion_in
+        (fusion_in, items)
     }
 
     /// Margin-Kopf je Stichprobe: (`value`, Wertgroessen). `main_logits` [n][K] sind
@@ -2214,16 +2321,19 @@ mod tests {
         let mut seed = 0xfeed_beefu64;
         let (d, heads) = (48usize, 4usize);
         let dk = d / heads;
-        let qkv: Vec<f32> = (0..TOKENS * 3 * d).map(|_| rnd(&mut seed) * 2.0).collect();
         let scale = (dk as f32).powf(-0.5);
-        let mut a = vec![0.0f32; TOKENS * d];
-        let mut b = vec![0.0f32; TOKENS * d];
-        for h in 0..heads {
-            attention_head(&qkv, d, h, dk, scale, &mut a);
-            attention_head_scalar(&qkv, d, h, dk, scale, &mut b);
-        }
-        for i in 0..a.len() {
-            assert!((a[i] - b[i]).abs() < 1e-5, "[{i}] {} vs {}", a[i], b[i]);
+        for (tokens, hidden) in [(TOKENS, 0usize), (TOKENS_WITH_ITEMS, 0), (TOKENS_WITH_ITEMS, 5)] {
+            let present: Vec<bool> = (0..tokens).map(|t| t < tokens - hidden).collect();
+            let qkv: Vec<f32> = (0..tokens * 3 * d).map(|_| rnd(&mut seed) * 2.0).collect();
+            let mut a = vec![0.0f32; tokens * d];
+            let mut b = vec![0.0f32; tokens * d];
+            for h in 0..heads {
+                attention_head(&present, &qkv, d, h, dk, scale, &mut a);
+                attention_head_scalar(&present, &qkv, d, h, dk, scale, &mut b);
+            }
+            for i in 0..a.len() {
+                assert!((a[i] - b[i]).abs() < 1e-5, "{tokens} Tokens, {hidden} leer [{i}] {} vs {}", a[i], b[i]);
+            }
         }
     }
 
@@ -2568,6 +2678,7 @@ mod tests {
             policy_net: None,
             policy_only: false,
             row_info: false,
+            shared_items: None,
         }
     }
 
@@ -2822,6 +2933,57 @@ mod tests {
         std::fs::write(&out_path, out).expect("schreiben");
     }
 
+    // ── Fabriken und Kuppelplatten als Tokens (g4-b25) ──────────────────────
+
+    /// Fixture (tools/build_shared_items_test_onnx.py) nativ gegen tract, dazu Stapelgroesse 1 gegen 5.
+    #[test]
+    fn shared_items_onnx_native_matches_tract() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/shared_items_mini.onnx");
+        let path = path.to_string_lossy().into_owned();
+        let net = crate::net::Net::load_auto_forcing_native(&path).expect("nativ laden samt Selbstpruefung");
+        let nat = net.native().expect("nativ");
+        let desc = nat.describe();
+        assert!(desc.contains("dinge=v1") && desc.contains("policy=451"), "{desc}");
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else { panic!("Layout") };
+        let mut rows = row_info_rows(20, flat, 0x0b25_0001);
+        let src = crate::features::NUM_PLANES_VALUES;
+        // Auslage mit gueltigen Farbstufen (0 = keine Farbe), sonst waeren die Einsen der Farben verschmiert.
+        for (i, row) in rows.iter_mut().enumerate() {
+            for k in 0..12 {
+                row[src + 681 + 2 * k + 1] = ((i * 5 + k * 7) % 6) as f32 / 5.0;
+            }
+            // gezogene Platten: 0 bis 4 belegt, der Rest leer und damit ausgeblendet; in jeder dritten Zeile fehlt eine offene
+            row[src + 947 + 28 * (i % 5)..src + 947 + 28 * 4].fill(0.0);
+            if i % 3 == 0 {
+                row[src + 681 + 16..src + 681 + 24].fill(0.0);
+                row[src + 714 + 4..src + 714 + 6].fill(0.0);
+            }
+        }
+        let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+        let mut worst = 0.0f32;
+        for chunk in refs.chunks(5) {
+            let want = crate::net::tract_named_outputs_for_test(&path, chunk).expect("tract");
+            let got = crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ");
+            let get = |n: &str| want.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).expect(n);
+            for (field, native) in [
+                ("policy", got.iter().flat_map(|o| o.policy.clone()).collect::<Vec<f32>>()),
+                ("value", got.iter().map(|o| o.value).collect()),
+                ("points", got.iter().map(|o| o.points).collect()),
+            ] {
+                let t = get(field);
+                assert_eq!(t.len(), native.len(), "{field}: Laenge");
+                for (a, b) in t.iter().zip(native.iter()) {
+                    assert!((a - b).abs() <= 1e-3, "{field}: tract {a} nativ {b}");
+                    worst = worst.max((a - b).abs());
+                }
+            }
+            for (row, batched) in chunk.iter().zip(&got) {
+                assert_eq!(&crate::net::native_outputs_for(nat, net.layout(), &[*row]).expect("nativ")[0], batched);
+            }
+        }
+        eprintln!("Fabriken und Platten als Tokens: max. Abweichung nativ gegen tract {worst:.2e}; {desc}");
+    }
+
     // ── Parametrischer Wertkopf (g2-b51, par.5e) ────────────────────────────
 
     /// Referenzfaelle (Name, Parameter, k_min, k_max, Logits f32-Ref, Logits f64-Ref). Erzeugt mit
@@ -2937,7 +3099,7 @@ mod tests {
                 let got = t.forward(&pr, &fr);
                 // Referenz: Parameter von Hand, Logits gerechnet, durch den FREIEN Margin-Weg.
                 let n = pr.len();
-                let vs = t.shared_features(&pr, &fr);
+                let (vs, _) = t.shared_features(&pr, &fr);
                 let mut a = vec![0.0f32; n * t.value.l1.n_out];
                 t.value.l1.forward(&vs, n, &mut a, Act::Relu);
                 let mut raw = vec![0.0f32; n * p];
@@ -2994,6 +3156,7 @@ mod tests {
             value_head_param: meta.map(|s| s.to_string()),
             round_block_param: None,
             row_info: None,
+            shared_items: None,
         }
     }
 
@@ -3110,7 +3273,7 @@ mod tests {
                     assert_eq!(d.contains("kopf="), main_form != ValueHeadForm::Free, "{d}");
                     let got = t.forward(&pr, &fr);
                     let m = t.margin.clone().unwrap();
-                    let vs = t.shared_features(&pr, &fr);
+                    let (vs, _) = t.shared_features(&pr, &fr);
                     // Hauptausgang von Hand.
                     let mut a = vec![0.0f32; n * t.value.l1.n_out];
                     t.value.l1.forward(&vs, n, &mut a, Act::Relu);

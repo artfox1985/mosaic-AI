@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
-<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5) -->
+<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5); Startform nach g4-b25 und g4-b26 nachziehen (par.4, par.5) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
@@ -14,6 +14,7 @@ wie in par.3, Zellen wie in par.4. Bezug: `PREREG_entity_g4_experiment_plan.md` 
 | Ausflug-Klasse | entfaellt | g4-Plan par.12i |
 | Weg C | bleibt, `MOSAIC_DEVIATE_MIN_LEGAL` 3 in policy- und Wuerfel-Klasse | `PREREG_deviation_diversity_rebuild.md` par.12 |
 | Runde 1 und 2 vierfach | eigene Klasse, `round_sims_factor` [4, 4, 1, 1]; Anteil offen | `PREREG_entity_early_round_depth.md` par.7 |
+| Zugwahl der Erzeugung | originale Gumbel-Regel (`tau_tiebreak_q` 3) statt hoechstem Suchwert, Nutzer 2026-12-30 | `PREREG_selfplay_move_rule.md` par.10 |
 | Trainingsform | Linien-Teile, Lambda 0,3 in allen Runden, hartes Formziel, kein Bootstrap im Hauptkopf | g4-Plan par.12g, par.12v; `PREREG_entity_g4_lambda_sweep.md` par.10 |
 | Tiefenvergleich | 4 Schichten warm aus g4-b05sN gegen 2 Schichten warm aus g4-b20sN | g4-Plan par.12x |
 
@@ -87,13 +88,15 @@ rund 1 bis 1,2 h.
    in Runde 1 und 2, ab Runde 3 unveraendert (Feld `search_sims`, 551 Records der Klasse early4). Die Fensterliste und das Trainingsrezept sind noch nicht gebaut.
 3. Je Klasse ein Probe-Chunk zu 50 Partien auf beiden Maschinen: Dauer, Korpuspruefung, Anteil der Tiefe.
 4. Start der Erzeugung NUR auf eigenes Nutzer-Wort. Stand 2026-12-28: der Nutzer startet g5 nicht so bald (*"nein g5 werden wir nicht so schnell starten"*).
-5. Korpus-Abnahme, Vielfalt-Waechter (`PREREG_corpus_diversity_watch.md`), Netz-Audit, Training, Arenen.
+5. Der g5-Cache uebernimmt 13 statt 4 gezogene Kuppelplatten; gebaut und geprueft werden sie schon mit g4-b26 (Nutzer 2026-12-30: *"Ja, in b26 vorziehen"*; `PREREG_shared_factory_weights.md` par.8a, par.10).
+   Das Record-Format bleibt, die Erzeugung haengt nicht daran. Wird g4-b25 oder g4-b26 Grundform, startet g5-b01 warm aus dieser Form statt aus g4-b20, und par.4 ist vor dem Training nachzuziehen.
+6. Korpus-Abnahme, Vielfalt-Waechter (`PREREG_corpus_diversity_watch.md`), Netz-Audit, Training, Arenen.
 
 ## par.6 Nicht in g5 (Empfehlung des Koordinators, vom Nutzer nicht beanstandet)
 
 | Punkt | Grund |
 | --- | --- |
-| Stapelwahl in zwei Schritten (`PREREG_entity_input_sight_gaps.md` par.7c) | aendert Aktionen und Records, der warme Start aus g4 waere ohne Umbau nicht mehr moeglich (HERLEITUNG) |
+| Stapelwahl in zwei Schritten (`PREREG_entity_input_sight_gaps.md` par.7c) | aendert Aktionen und Records, der warme Start aus g4 waere ohne Umbau nicht mehr moeglich (HERLEITUNG); UEBERHOLT 2026-12-30: stattdessen 13 gezogene Platten, siehe par.5 Punkt 5 |
 | Suchbudget je Entscheid selbst verteilen (`PREREG_adaptive_sims.md`) | nicht gebaut; die Vierfach-Klasse nutzt den gemessenen Teil der Idee |
 
 ## par.7 Vorab-Punkte aus dem Generationswechsel (Bestandsaufnahme 2026-12-28)

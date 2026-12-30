@@ -35,6 +35,7 @@ from chip_stage_features import append_chip_stage, width_without_chip_stage, CHI
 from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTHS,
                                     MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES, is_margin_booked_width)
 # Schritt B des Netz-Tilings (par.4i-h-8): Reihen-Info auf dem Zell-Token, Baustein ohne neural_net-Import.
+import shared_items as shx  # gemeinsame Gewichte je Sorte (g4-b25)
 from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
 from retired_towers import retired_towers_checkpoint_error  # E3 (2026-12-20): Tuerme-Netz zurueckgebaut
 from line_parts import fold_line_parts_state  # g4-b19: Linien-Teile beim Laden in den Bestandskopf falten
@@ -1426,8 +1427,8 @@ class Mosaic2DNet(nn.Module):
         # NACH dem Schnitt auf Modellbreite; m_now und Runde (`_margin_value`,
         # `round_from_flat`) lesen unten weiter das ROHE `x_flat`.
         x_planes_in, x_flat_in = self.rescale_inputs(x_planes, x_flat)
-        c = self._spatial(x_planes_in, x_flat_in).flatten(1)
-        f = self.flat_branch(x_flat_in)
+        c, flat_values, items = self._trunk(x_planes_in, x_flat_in)
+        f = self.flat_branch(flat_values)
         shared = self.fusion(torch.cat([c, f], dim=1))
 
         pts_out = self.points_head(shared)
@@ -1478,7 +1479,7 @@ class Mosaic2DNet(nn.Module):
             value_out = value_raw
 
         # Reihenfolge = `output_names()` = ONNX-Ausgabereihenfolge.
-        heads = {"policy": self.policy_head(shared), "value": value_out, "points": pts_out}
+        heads = {"policy": self._policy(shared, items), "value": value_out, "points": pts_out}
         if pts_logits is not None:
             heads["points_dist"] = pts_logits
         if value_wdl_logits is not None:
@@ -1490,6 +1491,13 @@ class Mosaic2DNet(nn.Module):
         if round_logits is not None:
             heads["margin_round_logits"] = round_logits
         return tuple(heads[n] for n in self.output_names())
+
+    def _trunk(self, x_planes, x_flat):
+        """(Raum-Merkmale fuer die Fusion, Eingang des Flach-Zweigs, Dinge fuer `_policy`); ohne Dinge der ganze Flachvektor."""
+        return self._spatial(x_planes, x_flat).flatten(1), x_flat, None
+
+    def _policy(self, shared, items):
+        return self.policy_head(shared)
 
     def _spatial(self, x_planes, x_flat):
         """Raum-Zweig auf den (skalierten) Eingaben. Hier nur `conv(x_planes)`; das Entity-Netz mit
@@ -1613,13 +1621,17 @@ class _EntityAttention(nn.Module):
         self.qkv = nn.Linear(d_model, 3 * d_model)
         self.out = nn.Linear(d_model, d_model)
 
-    def forward(self, x):
+    def forward(self, x, hide=None):
+        """`hide` [B, 1, 1, T]: 0 = sichtbar, stark negativ = von keinem Token gelesen (leere Plaetze, shared_items.py)."""
         b, t, d = x.shape
         q, k, v = self.qkv(x).chunk(3, dim=-1)
         q = q.reshape(b, t, self.heads, self.dk).transpose(1, 2)
         k = k.reshape(b, t, self.heads, self.dk).transpose(1, 2)
         v = v.reshape(b, t, self.heads, self.dk).transpose(1, 2)
-        att = torch.softmax(torch.matmul(q, k.transpose(-2, -1)) * (self.dk ** -0.5), dim=-1)
+        scores = torch.matmul(q, k.transpose(-2, -1))
+        if hide is not None:   # vor der Skala: der Rechenkern liest sie als Faktor direkt vor dem Softmax
+            scores = scores + hide
+        att = torch.softmax(scores * (self.dk ** -0.5), dim=-1)
         y = torch.matmul(att, v).transpose(1, 2).reshape(b, t, d)
         return self.out(y)
 
@@ -1635,8 +1647,8 @@ class _EntityBlock(nn.Module):
         self.ffn = nn.Sequential(nn.Linear(d_model, ffn_mult * d_model), nn.ReLU(),
                                  nn.Linear(ffn_mult * d_model, d_model))
 
-    def forward(self, x):
-        x = x + self.attn(self.norm1(x))
+    def forward(self, x, hide=None):
+        x = x + self.attn(self.norm1(x), hide)
         return x + self.ffn(self.norm2(x))
 
 
@@ -1669,7 +1681,7 @@ class EntityCellTrunk(nn.Module):
         self.norm = nn.LayerNorm(d_model)
         self.register_buffer("heads", torch.tensor(heads, dtype=torch.long))
 
-    def forward(self, x_planes, x_flat=None):
+    def forward(self, x_planes, x_flat=None, extra_tokens=None, hide=None):
         b = x_planes.shape[0]
         x = x_planes.reshape(b, self.in_channels, 36).transpose(1, 2)
         if self.row_info is not None:
@@ -1677,8 +1689,10 @@ class EntityCellTrunk(nn.Module):
                 raise ValueError("EntityCellTrunk mit Reihen-Info braucht den Flachvektor (x_flat)")
             x = torch.cat([x, self.row_info(x_flat, x_planes).to(x.dtype)], dim=-1)   # Token [B,36,C+16]
         x = self.embed(x) + self.pos
+        if extra_tokens is not None:   # weitere Tokens ohne Platzkennung (shared_items.py), Ausgang [B, 36 + n, d]
+            x = torch.cat([x, extra_tokens], dim=1)
         for blk in self.blocks:
-            x = blk(x)
+            x = blk(x, hide)
         return self.norm(x)
 
 
@@ -1693,7 +1707,7 @@ class MosaicEntityNet(Mosaic2DNet):
 
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  d_model=48, entity_layers=2, entity_heads=4,
-                 planes_channels=NUM_PLANES_CHANNELS, entity_row_info=False, **kwargs):
+                 planes_channels=NUM_PLANES_CHANNELS, entity_row_info=False, shared_items=False, **kwargs):
         # Der Fusions-Eingang des Elternteils ist conv_channels * 36; mit
         # conv_channels = d_model passt er genau auf den abgeflachten Token-Ausgang.
         super().__init__(input_size, num_actions=num_actions, hidden_size=hidden_size,
@@ -1708,8 +1722,26 @@ class MosaicEntityNet(Mosaic2DNet):
         # A1/A2 (par.4k): Rundenbloecke erst nach dem Token-Trunk, damit alle anderen
         # Module bei gleichem Seed so initialisiert werden wie ohne Bloecke.
         self._add_round_blocks()
+        self.shared_items = None
+        if shared_items:
+            shx.install_shared_items(self)
 
     _defer_round_blocks = True
+
+    def _trunk(self, x_planes, x_flat):
+        if self.shared_items is None:
+            return super()._trunk(x_planes, x_flat)
+        tokens, present = self.shared_items.tokens(x_flat)
+        out = self.conv(x_planes, x_flat, extra_tokens=tokens, hide=self.shared_items.hide(present))
+        items = shx.split_groups(out[:, 36:] * present.unsqueeze(-1))
+        return out[:, :36].flatten(1), self.shared_items.flat_values(x_flat, items), items
+
+    def _policy(self, shared, items):
+        if self.shared_items is None:
+            return self.policy_head(shared)
+        hidden, act, rest = self.policy_head
+        context = act(hidden(shared))
+        return self.shared_items.moves(context, rest(context), items)
 
     def _spatial(self, x_planes, x_flat):
         """Token-Trunk; mit Reihen-Info liest er zusaetzlich den Flachvektor (par.4i-h-8)."""
@@ -1722,8 +1754,7 @@ class MosaicEntityNet(Mosaic2DNet):
         self.eval()
         acts = []
         with torch.no_grad():
-            c = self._spatial(x_planes, x_flat).flatten(1)
-            f = x_flat
+            c, f, _ = self._trunk(x_planes, x_flat)
             for layer in self.flat_branch:
                 f = layer(f)
                 if isinstance(layer, nn.ReLU):
@@ -1762,6 +1793,8 @@ def entity_hparams_from_state(state: dict) -> dict:
         # Schritt B: `embed` hat C+16 Eingaenge, `planes_channels` zaehlt die Eingabe-Kanaele ohne die 16.
         hp["planes_channels"] -= ROW_INFO_CHANNELS
         hp["entity_row_info"] = True
+    if shx.is_shared_items_state(state):
+        hp["shared_items"] = True
     return hp
 
 
@@ -1806,8 +1839,15 @@ def policy_width_from_state(state: dict) -> int:
     tools/export_actor_critic_onnx.py), damit Checkpoints mit schmalerem Kopf als
     `config.NUM_ACTIONS` (415er-Netze nach dem Wechsel auf 451, S1 des
     Netz-Tilings) exportierbar bleiben."""
+    if shx.is_shared_items_state(state):
+        return shx.N_ACTIONS
     pk = "policy_head.2.weight" if "policy_head.2.weight" in state else "policy_head.0.weight"
     return int(state[pk].shape[0])
+
+
+def flat_width_from_state(state: dict) -> int:
+    """Breite des Flachvektors, den der Checkpoint erwartet (Gegenstueck zu `policy_width_from_state`)."""
+    return shx.FLAT_WIDTH if shx.is_shared_items_state(state) else int(state["flat_branch.0.weight"].shape[1])
 
 
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,
@@ -1854,7 +1894,7 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     # `num_actions` explizit.
     if num_actions is None:
         num_actions = policy_width_from_state(state)
-    in_size = input_size if input_size is not None else state["flat_branch.0.weight"].shape[1]
+    in_size = input_size if input_size is not None else flat_width_from_state(state)
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     kw = checkpoint_model_kwargs(state)
     # g3-b09: parametrischer Hauptkopf aus dem Formpuffer; Bestands-Checkpoints: leer.
@@ -1890,7 +1930,7 @@ def model_input_widths(model, encoder: str) -> tuple[int, int | None]:
     if encoder != "2d":
         raise ValueError("encoder 'flat': der flache Encoder ist seit K7 (2026-11-30) entfernt.")
     pc = model.conv.in_channels if isinstance(model.conv, EntityCellTrunk) else model.conv[0].in_channels
-    return int(model.flat_branch[0].in_features), int(pc)
+    return int(model.input_size), int(pc)
 
 
 # Blockgrenzen der Flach-Breiten JENSEITS der Basis 888, die der Python-Encoder

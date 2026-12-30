@@ -43,6 +43,7 @@ from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _apply_margi
 from neural_net import (MosaicEntityNet, checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_hparams_from_state, input_rescale_from_checkpoint,
                         is_entity_state_dict, named_outputs, policy_width_from_state)
+from shared_items import is_shared_items_state  # noqa: E402
 from config import MODELS_DIR  # noqa: E402
 
 
@@ -104,6 +105,8 @@ def load_entity_model(version: str, allow_partial_load: bool = False):
     state = drop_retired_head_keys(ckpt["model_state"], version)
     if not is_entity_state_dict(state):
         raise SystemExit(f"ABBRUCH: {pth.name} ist kein Entity-Netz")
+    if is_shared_items_state(state):
+        raise SystemExit(f"ABBRUCH: {pth.name} traegt gemeinsame Gewichte (shared_items); hier nicht vorgesehen")
     in_size = state["flat_branch.0.weight"].shape[1]
     hs = state["flat_branch.0.weight"].shape[0]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0

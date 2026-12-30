@@ -50,6 +50,8 @@ EXCEPTIONS = {
     "entity-row-info": "Schritt B (par.4i-h-8): per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "row-mask": "g4-b06/b07/b15/b16: per _cli_args.update(_followup_knobs) nur, wenn gesetzt (dazu row_mask_sha256)",
     "line-parts": "g4-b19: per _cli_args.update(_followup_knobs) nur, wenn gesetzt (dazu line_parts_sha256)",
+    "permute-factories": "g4-b24: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "shared-items": "g4-b25: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
 }
 
 

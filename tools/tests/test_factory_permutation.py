@@ -41,20 +41,12 @@ def with_moon_stage(s):
     return dict(s, pending_stage={'dome_choice': None, 'return_order': None,
                                   'moon_order': {'factory_id': 2, 'remaining': ['blau', 'rot'], 'top_down': []}})
 
-def renumbered(s, order):
-    out = renumber(s, order)
-    stage = s.get('pending_stage')
-    if stage and stage.get('moon_order'):
-        m = dict(stage['moon_order'], factory_id=order.index(stage['moon_order']['factory_id'] - 1) + 1)
-        out['pending_stage'] = dict(stage, moon_order=m)
-    return out
-
 for s in json.loads(sys.stdin.readline()):
     for state in (s, with_moon_stage(s)):
         base = state_to_tensor(state)
         moon += int(base[923:927].sum() == 1)
         for p, order in enumerate(fpx.PERMUTATIONS):
-            other = renumbered(state, order)
+            other = renumber(state, order)
             got = fpx.permute_rows(base[None], flat, torch.tensor([p]))[0]
             want = state_to_tensor(other)
             assert torch.equal(got, want), (p, (got != want).nonzero().flatten().tolist()[:10])

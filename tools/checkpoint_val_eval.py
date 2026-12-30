@@ -731,13 +731,11 @@ def round_brier_diff(pr, pc, names, idx) -> dict:
 
 
 def model_arch(model, encoder, ckpt_state) -> dict:
-    from neural_net import model_input_widths
+    from neural_net import model_input_widths, policy_width_from_state
     flat_in, planes_c = model_input_widths(model, encoder)
     mk, ck = set(model.state_dict().keys()), set(ckpt_state.keys())
-    # Policy-Breite wie build_model_from_checkpoint sie ableitet (neural_net.py:2447-2449).
-    pk = "policy_head.2.weight" if "policy_head.2.weight" in ckpt_state else "policy_head.0.weight"
     return {"encoder": encoder, "flat_input": flat_in, "planes_channels": planes_c,
-            "num_actions": int(ckpt_state[pk].shape[0]) if pk in ckpt_state else None,
+            "num_actions": policy_width_from_state(ckpt_state) if "policy_head.0.weight" in ckpt_state else None,
             "value_head_variant": getattr(model, "value_head_variant", None),
             "opp_points_head": bool(getattr(model, "has_opp_points_head", False)),
             "points_dist_bins": int(getattr(model, "points_dist_bins", 0) or 0),

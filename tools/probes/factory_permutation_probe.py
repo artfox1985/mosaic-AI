@@ -51,6 +51,10 @@ def renumber(state: dict, order: tuple[int, ...]) -> dict:
     pending = state.get("pending_moon_order_exact")
     if pending:
         out["pending_moon_order_exact"] = dict(pending, factory_id=order.index(pending["factory_id"] - 1) + 1)
+    stage = state.get("pending_stage")   # Feld der Partiedaten, vom Python-Encoder gelesen
+    if stage and stage.get("moon_order"):
+        moon = stage["moon_order"]
+        out["pending_stage"] = dict(stage, moon_order=dict(moon, factory_id=order.index(moon["factory_id"] - 1) + 1))
     return out
 
 

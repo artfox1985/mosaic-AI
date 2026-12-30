@@ -85,6 +85,15 @@
       "permute_factories": true,
       "env": {"MOSAIC_POLICY_TARGET_SQUARED": "1"}
     },
+    "b25": {
+      "description": "g4-b25: g4-b20 mit Fabriken und Kuppelplatten als eigenen Tokens und gemeinsamen Gewichten je Sorte (PREREG_shared_factory_weights.md par.5 und par.9); derselbe Fenster-Cache, darum das alte quadrierte Policy-Ziel.",
+      "file_list": "data/window_entity_g4_nost.txt",
+      "cache_file": "data/.cache_g4_nost.h5",
+      "val_frac": 0.01622,
+      "line_parts": "data/line_parts_g4_nost/line_parts.npy",
+      "shared_items": true,
+      "env": {"MOSAIC_POLICY_TARGET_SQUARED": "1"}
+    },
     "b22": {
       "description": "g4-b22 Bootstrap-Ziel im Hauptkopf (g4-Plan par.12v): wie g4-b19, Form-Ziel = Verteilung des Lehrers am Start der Folgerunde plus verbuchter Teil. Lehrer g4-b19sN je Seed setzt die Kette.",
       "line_parts": "data/line_parts_g4_52k/line_parts.npy",

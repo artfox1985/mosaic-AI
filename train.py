@@ -173,6 +173,7 @@ from retired_towers import retired_env_error, retired_towers_checkpoint_error, r
 # Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
 from file_cache_key import TD_LAMBDA_DEFAULT, _bootstrap_margin_scale_key, _margin_dist_key
 from config import MARGIN_K_MIN, MARGIN_K_MAX
+import shared_items as shx  # gemeinsame Gewichte je Sorte (g4-b25)
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 from row_mask import apply_row_mask, row_mask_config_error, row_mask_manifest_fields  # g4-b06/b07/b15/b16
 import factory_permutation as fpx  # g4-b24 (PREREG_factory_permutation_augmentation.md); ohne Knopf ohne Wirkung
@@ -800,7 +801,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           epoch_snapshots=None,
           lr_schedule_start_epoch=0,
-          value_head_param=None, entity_row_info=False, row_mask=None, line_parts=None, permute_factories=False):
+          value_head_param=None, entity_row_info=False, row_mask=None, line_parts=None, permute_factories=False,
+          shared_items=False):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -963,7 +965,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if _ri_err is not None:
         sys.exit(f"❌ {_ri_err}")
     _rm_err = row_mask_config_error(row_mask) or lpx.line_parts_config_error(line_parts, value_head_param) \
-        or fpx.factory_permutation_config_error(permute_factories, model_encoder)
+        or fpx.factory_permutation_config_error(permute_factories, model_encoder) \
+        or shx.shared_items_config_error(shared_items, model_encoder, permute_factories)
     if _rm_err is not None:
         sys.exit(f"❌ {_rm_err}")
     _ff_err = ff.feature_formula_config_error()
@@ -1002,6 +1005,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _followup_knobs.update(row_mask_manifest_fields(row_mask))  # leer ohne Maske, Bestandslaeufe bitgleich
     _followup_knobs.update(lpx.line_parts_manifest_fields(line_parts))  # leer ohne Knopf
     _followup_knobs.update(fpx.factory_permutation_manifest_fields(permute_factories))  # leer ohne Knopf
+    _followup_knobs.update(shx.shared_items_manifest_fields(shared_items))  # leer ohne Knopf
     if ff.feature_formula() == 2:  # Formel 2 (par.4i-h-11): nur gesetzt im Manifest, Bestandslaeufe bitgleich
         _followup_knobs["feature_formula"] = 2
     if value_head == "margin":
@@ -1660,6 +1664,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if value_head_param is None and value_head_param_from_state(old_state) is not None:
             sys.exit(f"❌ --load '{load_version}' traegt einen parametrischen Hauptkopf "
                      f"({value_head_param_from_state(old_state)}); ohne --value-head-param ginge er verloren.")
+        shx.prepare_warm_start(model, old_state, shared_items)
         new_state = model.state_dict()
         # g3-b09: warmer Start mit parametrischem Hauptkopf: nur Ausgabe `value_head.2` und Formpuffer
         # `value_head.3` beginnen neu (wie beim kalten Kopf), der Rest kommt aus --load.
@@ -1759,6 +1764,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   Warmstart-Abdeckung (g3-b09): ausser dem neuen Kopf nicht aus --load: "
                   f"{', '.join(_uncovered_p) if _uncovered_p else 'keine'}", flush=True)
 
+    shx.finish_model(model, shared_items)
     model.to(device)
     # 4. Training Parameter
     optimizer = optim.Adam(list(model.parameters()), lr=effective_lr)
@@ -3245,6 +3251,9 @@ if __name__ == "__main__":
     parser.add_argument("--permute-factories", dest="permute_factories", action="store_true",
                         help="Die vier kleinen Fabriken je Zeile zufaellig umnummerieren (engine/py/factory_permutation.py). "
                              "Standard AUS = Bestand, bitgleich.")
+    parser.add_argument("--shared-items", dest="shared_items", action="store_true",
+                        help="Fabriken, offene und gezogene Kuppelplatten als Tokens neben den Zellen, je Sorte ein Satz Gewichte "
+                             "(engine/py/shared_items.py). Standard AUS = Bestand, bitgleich.")
     parser.add_argument("--value-head", type=str, default="tanh", choices=list(VALUE_HEAD_VARIANTS),
                         help="Task #34 (STATUS.md 'Sieg/Niederlage-Ziel wiederherstellen'). 'tanh' "
                              "(Standard, Bestandsverhalten byte-identisch): Skalar-Regressionskopf, "
@@ -3457,4 +3466,4 @@ if __name__ == "__main__":
           input_rescale_v1=args.input_rescale_v1,
           policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
           entity_row_info=args.entity_row_info, row_mask=args.row_mask, line_parts=args.line_parts,
-          permute_factories=args.permute_factories)
+          permute_factories=args.permute_factories, shared_items=args.shared_items)

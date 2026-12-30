@@ -15,6 +15,8 @@
 # Zelle b05ch (par.12w): g4-b05 (4 Schichten) gegen den Champion g4-b20, beide Seiten ohne Huelle; Anweisung in der Git-Historie.
 # Zelle b04ch (par.12y): g4-b04 (2 Schichten, kalt, 8 Epochen) gegen den Champion g4-b20 (2 Schichten, warm, 4 Epochen), beide ohne Huelle.
 # Zelle b24 (PREREG_factory_permutation_augmentation.md par.5a): vertauschte kleine Fabriken im Training gegen g4-b20, ohne Huelle.
+# Zelle b25 (PREREG_shared_factory_weights.md par.6): Fabriken und Kuppelplatten als Tokens, gegen g4-b20sN; braucht -EngineDir
+# mit einem Wheel, das `mosaic.shared_items` kennt, bis das installierte es tut.
 # Zelle chip (PREREG_bonus_chip_chance_node.md par.4b): Netz g4-b20sN gegen sich selbst, Seite A mit Zufallsknoten (`chip_chance` 1); braucht
 # -EngineDir mit einem Wheel, das `chip_chance` kennt.
 # Zelle r5exact (PREREG_round5_leaf_exactness.md par.6): Netz g4-b20sN gegen sich selbst, Seite A mit ausgerechnetem Endstand am
@@ -22,7 +24,7 @@
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "s4", "s5", "s6", "early4", "chip", "r5exact")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chip", "r5exact")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -67,6 +69,9 @@ $cells = @{
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
     b24 = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t184"; 2 = "t185" }; Seeds = @{ 1 = 20261528; 2 = 20261529 }
            NameA = "g4-b24s{0}-env00"; ModelA = "models/alphazero_g4-b24s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
+           SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
+    b25 = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t188"; 2 = "t189" }; Seeds = @{ 1 = 20261532; 2 = 20261533 }
+           NameA = "g4-b25s{0}-env00"; ModelA = "models/alphazero_g4-b25s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json"
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
     s4 = @{ Ref = "g4-b19s{0}"; RefModel = "models/alphazero_g4-b19s{0}_leafeu.onnx"; Tags = @{ 1 = "t140"; 2 = "t141" }; Seeds = @{ 1 = 20261492; 2 = 20261493 }
            NameA = "g4-b19s{0}-env05"; ModelA = "models/alphazero_g4-b19s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope05.spec.json" }

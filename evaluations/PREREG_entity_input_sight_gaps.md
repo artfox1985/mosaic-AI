@@ -271,6 +271,8 @@ uebernehmen den Deckel des Aktionsraums (36 IDs = 4 Platten mal 9 Slots, adressi
 Ohne Deckel ginge es nur mit Adressierung ueber das Design (18 mal 9 = 162 IDs); das aendert `NUM_ACTIONS` und macht
 alle Bestandsnetze unladbar. Nicht gebaut, Nutzer-Entscheid.
 
+**UEBERHOLT 2026-12-30:** statt der zwei Schritte kommen mit g4-b26 13 gezogene Platten (`PREREG_shared_factory_weights.md` par.8a).
+
 **WIEDERVORLAGE g5 (Nutzer 2026-12-20: *"Ja, eintragen"*): Stapelwahl in zwei Schritten.** Erst die Platte (18 IDs,
 ueber das Design), dann der Slot (9 IDs): 27 statt 36 IDs, kein Deckel, kein Rang. Herleitung, nichts gebaut und
 nichts gemessen. Passt zur Bauart (Rotation und Rueckgabe-Kopf sind schon eigene Schritte; der Block hat Plaetze fuer

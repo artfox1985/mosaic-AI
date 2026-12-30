@@ -58,6 +58,8 @@ class Probe:
         import onnx
         import onnxruntime as ort
         m = onnx.load(model)
+        if any(p.key == "mosaic.shared_items" for p in m.metadata_props):
+            raise SystemExit(f"{model}: Netz mit gemeinsamen Gewichten, die Beitraege je Zug sind hier nicht umgesetzt")
         self.names = {}
         for n in m.graph.node:
             if n.name in EXTRA_NODES:
