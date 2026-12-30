@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01; das fruehe Suchende bei klaren Zuegen ist gebaut (Default aus) und nicht gemessen (par.7a), die Umverteilung ist nicht gebaut; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). -->
-<!-- OFFEN: Messung par.7b (Aufschlag in Runde 1 und 2) laufen lassen und auswerten; Messplan fuer die Arena dem Nutzer vorlegen (par.7a); Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
+<!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01; das fruehe Suchende bei klaren Zuegen ist gebaut (Default aus) und nicht gemessen (par.7a); den Aufschlag der vierfachen Suche nach dem Vorsprung zu sparen, faellt durch (par.7c); die Umverteilung ist nicht gebaut; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). -->
+<!-- OFFEN: Messplan fuer die Arena dem Nutzer vorlegen (par.7a); Vor einem Bau Konzentration und Vorhersagbarkeit der Diskrepanz mit dem dann aktuellen Netz messen (par.5); Voraussetzungen par.5 pruefen; Idee Umschichten zwischen den Runden (par.6) wieder vorlegen -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag
@@ -149,3 +149,32 @@ und Lernziel entstehen dann wie in der gewoehnlichen Klasse. Sonst folgt die vie
 - **Ersparnis** wird zweimal gerechnet: die vierfache Suche baut auf der normalen auf, oder sie beginnt von vorn.
 - **Grenzen:** Der Richter nutzt dasselbe Netz. Zwoelf Schwellen werden angesehen, ohne Korrektur. Die Baum-Uebernahme zwischen Zuegen ist nicht nachgebildet.
 - **Sechs Standard-Kennzahlen:** entfallen, es werden keine Partien gespielt.
+
+### par.7c Ergebnis zu par.7b (2026-12-30): nicht bauen
+
+Artefakt `evaluations/artifacts/early_round_extension.json`: 800 Entscheide aus 419 Partien, 0 ausgelassen, 1.707 s mit 10 Prozessen, GEBREMST (Training der anderen
+Arbeit auf der Karte und kleine Auswertungen daneben; feste Simulationszahlen). Einheit Entscheid, Intervalle 95 Prozent ueber Partien, `gain` in Prozentpunkten Siegchance.
+
+| Groesse | Runde 1 und 2 | Runde 1 | Runde 2 |
+| --- | --- | --- | --- |
+| gleicher Zug, normal gegen vierfach | 72,7 % [70,0; 75,3] | 73,0 % | 72,4 % |
+| gleicher Zug, vierfach gegen vierfach | 84,3 % [81,9; 86,6] | 81,0 % | 87,5 % |
+| `gain` der vierfachen Suche | +0,10 [+0,01; +0,20] | +0,14 [+0,02; +0,26] | +0,07 [-0,07; +0,21] |
+| Abstand der Lernziele, normal gegen vierfach | 0,257 | 0,248 | 0,266 |
+| Abstand der Lernziele, vierfach gegen vierfach | 0,129 | 0,127 | 0,131 |
+
+Schwellen aus der ersten Haelfte, Werte auf der zweiten (dort `gain` +0,12 [-0,02; +0,27], n = 794 Paare; erlaubt nach Punkt 1: Verlust 0,012, Lernziel-Abstand 0,162):
+
+| Signal, Ziel-Anteil | hoert auf | gleicher Zug dort | Verlust | Abstand der Lernziele | Ersparnis, aufbauend / von vorn |
+| --- | --- | --- | --- | --- | --- |
+| `q_lead` 0,4 | 46 % | 84,9 % | 0,08 | 0,180 | 36 % / 23 % |
+| `q_lead` 0,5 | 56 % | 82,8 % | 0,08 | 0,193 | 43 % / 32 % |
+| `score_lead` 0,4 | 45 % | 82,2 % | 0,04 | 0,169 | 39 % / 27 % |
+| `score_lead` 0,5 | 55 % | 81,6 % | 0,04 | 0,176 | 47 % / 37 % |
+
+- **Verdikt nach Punkt 2 der Leseregel:** auf der zweiten Haelfte ist der `gain` nicht von 0 zu trennen, die Messung ist fuer Punkt 1 zu grob. **Auch dem Mittel nach
+  ist Punkt 1 verfehlt:** ab Ziel-Anteil 0,4 liegt an allen zehn Schwellen der Verlust ueber einem Zehntel des `gain` und der Lernziel-Abstand ueber der Grenze. Also kein Bauvorschlag.
+- **Der Vorsprung trennt nur maessig:** wo er gross ist, stimmen die Zuege in 82 bis 85 Prozent ueberein statt in 73.
+- **Das Lernziel ist der klarere Einwand:** zwischen normaler und vierfacher Suche liegt der doppelte Abstand wie zwischen zwei vierfachen. Ein Stopp gaebe einen Teil davon auf.
+- **Kein groesserer Lauf vorgeschlagen:** ein Zehntel eines `gain` von rund 0,1 Prozentpunkten aufzuloesen, braeuchte bei dieser Streuung rund das Hundertfache an Stellungen (HERLEITUNG).
+- Je Entscheid klein heisst nicht wirkungslos: ueber alle Entscheide in Runde 1 und 2 brachte die vierfache Suche +4,41 Punkte je Partie (`PREREG_entity_early_round_depth.md`).
