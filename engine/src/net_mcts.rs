@@ -47,6 +47,8 @@ use crate::tile::TileColor;
 
 mod chance;
 mod chip_chance;
+mod chip_chance_sims;
+mod depth_report;
 mod determinize;
 mod early_stop;
 pub use early_stop::EarlyStopConfig;
@@ -77,6 +79,7 @@ mod tiling_leaf;
 
 pub use chance::*;
 use chip_chance::*;
+pub(crate) use chip_chance_sims::*;
 pub use determinize::*;
 pub use gumbel::*;
 pub use knobs::*;
@@ -1320,6 +1323,7 @@ fn net_search_with_tree_from_nodes(
         "num_actions": nodes[0].n_actions,
         "num_actions_considered": nodes[0].children.len(),
         "max_depth": subtree_depth(nodes, 0),
+        "mean_depth": depth_report::mean_decision_depth(nodes, 0),
         "ai_action": chosen_id,
         "moves": moves,
         "tree": json!({

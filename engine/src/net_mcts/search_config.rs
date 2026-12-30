@@ -404,6 +404,9 @@ pub struct SearchConfig {
     /// Zufallsknoten beim Aufdecken eines Bonusplaettchens (`chip_chance.rs`, `PREREG_bonus_chip_chance_node.md`).
     /// Spec-Feld je Seite (`chip_chance`, OPTIONAL, 0 oder 1 als Zahl), ohne Env-Knopf. `false` = Bestand.
     pub chip_chance: bool,
+    /// Faktor auf die Sims je Runde 1-5, solange Plaettchen verdeckt sind (`chip_chance_sims.rs`; OPTIONAL, fuenf ganze
+    /// Zahlen 1..64, nur mit `chip_chance`). OHNE Env-Knopf.
+    pub chip_chance_sims_factor: [u32; 5],
     /// Lineare Stauchung/Streckung des NETZ-Blattwerts DIESER SEITE je Runde
     /// (`PREREG_entity_value_metric_validation.md` par.7c, Messinstrument der
     /// Kalibrierungs-Arena g2-b66; KEIN Rezept-Knopf). `None` = Bestand: der
@@ -589,6 +592,7 @@ impl SearchConfig {
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
             stack_chance: false,
             chip_chance: false,
+            chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
             // KEIN Env-Knopf (Kalibrierungs-Arena par.7c): nur ueber das Spec-Feld.
             leaf_value_round_scale: None,
             tree_reuse: read_tree_reuse_env(),
@@ -674,6 +678,7 @@ impl SearchConfig {
             "stack_chance",
             // PREREG_bonus_chip_chance_node.md: Zufallsknoten beim Aufdecken eines Plaettchens.
             "chip_chance",
+            "chip_chance_sims_factor",
             // PREREG_entity_value_metric_validation.md par.7c: Blattwert-Skala je Runde.
             "leaf_value_round_scale",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
@@ -1248,6 +1253,7 @@ impl SearchConfig {
         };
         let stack_chance = flag01("stack_chance")?;
         let chip_chance = flag01("chip_chance")?;
+        let chip_chance_sims_factor = parse_chip_chance_sims_factor(path, obj.get("chip_chance_sims_factor"), chip_chance)?;
         let round5_exact_leaf = flag01("round5_exact_leaf")?;
         if round5_exact_leaf && !tiling_leaf_round5 {
             return Err(format!("Spec-Datei {path}: 'round5_exact_leaf' 1 braucht 'tiling_leaf_round5' 1"));
@@ -1310,6 +1316,7 @@ impl SearchConfig {
             floor_shaping_w,
             stack_chance,
             chip_chance,
+            chip_chance_sims_factor,
             leaf_value_round_scale,
             tree_reuse,
             tree_reuse_round5,

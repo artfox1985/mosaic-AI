@@ -37,6 +37,11 @@ pub(super) fn hidden_chip_kinds(state: &GameState, skip: &[usize]) -> Vec<(Vec<T
     kinds
 }
 
+/// Liegt auf einer Fabrik ein verdecktes Plaettchen, dessen Farben nicht schon feststehen?
+pub(super) fn chip_outcome_is_uncertain(state: &GameState) -> bool {
+    hidden_factories(state).next().is_some() && hidden_chip_kinds(state, &[]).len() > 1
+}
+
 /// Kann `act` eine Fabrik mit verdecktem Plaettchen leeren? Ein Steinzug nimmt nur EINE Farbe, also muss alles, was dort
 /// noch liegt, diese Farbe haben; andere Zuege nehmen keine Steine aus Fabriken. Notwendige Bedingung ohne Zustandskopie,
 /// sie spart die Probe in [`chip_reveal_factories`] an fast jeder Kante.

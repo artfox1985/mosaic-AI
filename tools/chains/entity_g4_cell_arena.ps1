@@ -19,12 +19,14 @@
 # mit einem Wheel, das `mosaic.shared_items` kennt, bis das installierte es tut.
 # Zelle chip (PREREG_bonus_chip_chance_node.md par.4b): Netz g4-b20sN gegen sich selbst, Seite A mit Zufallsknoten (`chip_chance` 1); braucht
 # -EngineDir mit einem Wheel, das `chip_chance` kennt.
+# Zelle chipdepth (ebd. par.5): wie chip, aber Seite A sucht mehrfach, bis sie gleich tief kommt; ihre Spec schreibt vorher
+# tools/probes/chip_chance_depth_probe.py --spec-out.
 # Zelle r5exact (PREREG_round5_leaf_exactness.md par.6): Netz g4-b20sN gegen sich selbst, Seite A mit ausgerechnetem Endstand am
 # Draftingende der Runde 5 (`round5_exact_leaf` 1); braucht -EngineDir mit einem Wheel, das das Feld kennt.
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chip", "r5exact")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chip", "chipdepth", "r5exact")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -86,6 +88,9 @@ $cells = @{
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
     chip = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t182"; 2 = "t183" }; Seeds = @{ 1 = 20261526; 2 = 20261527 }
            NameA = "g4-b20s{0}-chip1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_chip1.spec.json"
+           SpecB = "models/g4-b20_r5exact0.spec.json" }
+    chipdepth = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t192"; 2 = "t193" }; Seeds = @{ 1 = 20261536; 2 = 20261537 }
+           NameA = "g4-b20s{0}-chipdepth"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/chip_depth_specs/g4-b20_chip1_depth.spec.json"
            SpecB = "models/g4-b20_r5exact0.spec.json" }
     r5exact = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t186"; 2 = "t187" }; Seeds = @{ 1 = 20261530; 2 = 20261531 }
            NameA = "g4-b20s{0}-r5exact1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_r5exact1.spec.json"

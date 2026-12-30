@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet (par.4a), aber die Arena zeigt einen klaren Rueckschritt: Margin -6,87 je Partie, z -12,0, 800 Partien (par.4d). Der Knoten bleibt aus. Ursache offen: die Gegenprobe erklaert den Verlust weder mit zu wenig Suche noch mit einem Fehler am Suchwert (par.4e). -->
-<!-- OFFEN: Ursache des Verlusts, naechste Sonde ueber alle Entscheide (par.4e); danach Nutzer-Entscheid Reparatur oder Ausbau -->
+<!-- OFFEN: Test bei gleicher Suchtiefe auf der zweiten Maschine (par.5); danach Nutzer-Entscheid Reparatur oder Ausbau -->
 
 # Vorregistrierung: Zufallsknoten beim Aufdecken eines Bonusplaettchens
 
@@ -110,3 +110,37 @@ Vorhersage vorab: ein Abstand im Suchwert, der bei achtfacher Suche schwindet (z
 - **Grenze:** untersucht wurden nur Entscheide, an denen selbst ein Aufdecken moeglich war, mit einem Netz. Der Knoten wirkt auch tiefer im Baum aller anderen Entscheide.
 - **Naechste Sonde (Vorschlag, nicht gebaut):** alle Entscheide ganzer Partien, getrennt nach Art (Steinzug mit und ohne Aufdecken, Mondreihenfolge, Kuppelplatte, Bonusplaettchen); je Entscheid die Wahl mit und
   ohne Knoten, bewertet durch dieselbe tiefe Suche ohne Knoten ueber mehrere geratene Verteilungen.
+
+## par.5 Test bei gleicher Suchtiefe (vor dem Start festgelegt, 2026-12-30)
+
+Nutzer: *"kann ja nicht sein dass die korrekte (und teurerer in der wanduhr) variante schlechter spielt als unsere jetzige ausführung"*, dann *"dann mach den test so dass die suchtiefen gleichwertig sind.
+sonst vergleichst unterschiedliche ausgangslagen"*. Ersetzt die in par.4e vorgeschlagene Sonde.
+
+**Frage.** Verliert der Zufallsknoten nur, weil sich dieselbe Suche auf die moeglichen Plaettchen verteilt und dadurch kuerzer vorausschaut, oder auch bei gleicher Voraussicht?
+
+**Tiefe.** `mean_depth` der Analyse (`engine/src/net_mcts/depth_report.rs`): Zuege voraus im Mittel der Simulationen. Ein Zufallsknoten zaehlt nicht als Zug; `max_depth` zaehlt ihn mit und waere hier falsch.
+
+**Teil 1, Stellungen** (`tools/probes/chip_chance_depth_probe.py`): alle Entscheidarten ganzer Partien, je Runde eine Auswahl. Je Stellung wird die Suche mit Knoten so weit verlaengert (Leiter 1 bis 16-fach), bis sie
+so tief kommt wie die ohne. Verglichen wird die Wahl ohne Knoten mit der bei gleich vielen Simulationen und der bei gleicher Tiefe. Wo sie abweichen, bewertet dieselbe vierfache Suche die Stellungen nach den Zuegen,
+einmal ohne und einmal mit Knoten, weil jede der beiden ihre eigene Seite bevorzugen koennte. Kontrolle: ohne verdecktes Plaettchen muessen beide Suchen bitgleich sein.
+
+**Teil 2, Arena** (Zelle `chipdepth`, Tags t192 / t193, Seeds 20261536 / 20261537): wie t182 / t183, je 200 Paare, Block 5, aber Seite A sucht je Runde um den in Teil 1 gemessenen Faktor laenger
+(`chip_chance_sims_factor`). Der Faktor gilt nur, solange auf den Fabriken noch ein verdecktes Plaettchen liegt, sonst suchte Seite A dort tiefer als Seite B.
+
+**Leseregel, Margin A minus B, gepoolt ueber 80 Bloecke** (SE in par.4d: 0,57). Bezug: -6,87 bei gleich vielen Simulationen.
+
+- z <= -2: der Knoten verliert auch bei gleicher Tiefe. Zu wenig Suche ist dann hoechstens ein Teil der Ursache; der Knoten bleibt aus, gesucht wird ein Fehler in Bau oder Bauart.
+- -2 < z < 2: kein Rueckstand mehr nachgewiesen, das Rechenbudget erklaert den Verlust. Dann lohnt eine Bauart, die sich die Tiefe nicht aufteilt.
+- z >= 2: der Knoten spielt bei gleicher Tiefe besser.
+
+**Grenzen.** Die Tiefe ist im Mittel je Runde angeglichen, nicht je Zug (das leistet nur Teil 1); der Faktor stammt von g4-b20s2 und gilt fuer beide Netze. Seite A rechnet laenger: das Ergebnis sagt, ob der Knoten
+richtig arbeitet, nicht, ob er sich lohnt. Die Startplatte bekommt den Faktor der Runde 1, ihre Tiefe ist nicht eigens gemessen.
+
+### par.5a Pruefung vor dem Start (2026-12-30)
+
+Wheel SHA-256 `e0443033a66e8265`, es enthaelt auch den Ausbau der Altteile der Suche (`PREREG_net_search_design_review.md` par.4). Anweisung: `tools/chains/entity_g4_chip_depth_remote.md`.
+
+- Rust-Tests 587 gruen, 6 ausgelassen; Anker: Drift gegen `hv1_engine2` GRUEN (1.755 Schritte, ohne das ausgebaute Feld `moon_order_target`), Konservierung `hv1_anchor_seg2` GRUEN (1.763 Schritte).
+- Partien Zug fuer Zug wie mit dem Wheel davor, je 10: g4-b20s1 mit gegen ohne Knoten (Seed 20261525), g4-b20s2 beidseits ohne Knoten (Seed 20261535).
+- Probelauf der Sonde mit 2 Partien (12 Stellungen, nur Werkzeugpruefung): Kontrolle GRUEN, Leiter reicht. Gemessene Faktoren 2 bis 4; bei zwei Stellungen je Runde ist das keine Messung, nur ein Anhalt fuer die Dauer.
+- **Beim Lesen des Suchpfads** (Anlegen, Ziehen, Rueckrechnung, Zugwahl am Zufallsknoten) fand sich kein Fehler. Das ersetzt die Messung nicht.

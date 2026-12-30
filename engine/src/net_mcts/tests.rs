@@ -329,7 +329,7 @@ fn gumbel_test_state(current_player: usize) -> GameState {
 /// Minimaler Testknoten -- nur die für Gumbel-Mathematik relevanten
 /// Felder (`prior`/`visits`/`value`/`leaf_value`/`state.current_player`)
 /// sind aussagekräftig, der Rest ist Fuellwerk.
-fn gumbel_test_node(prior: f32, visits: u32, value: f64, current_player: usize) -> Node {
+pub(super) fn gumbel_test_node(prior: f32, visits: u32, value: f64, current_player: usize) -> Node {
     Node {
         parent: None,
         children: Vec::new(),
@@ -753,6 +753,7 @@ fn search_config_off() -> SearchConfig {
         // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
         stack_chance: false,
         chip_chance: false,
+        chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
         leaf_value_round_scale: None,
         // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
         tree_reuse: false,
