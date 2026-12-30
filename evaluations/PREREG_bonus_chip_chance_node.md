@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet, Default aus = gleiche Partien (par.4a); kein messbarer Mehraufwand (par.4c); Arena offen; Massstab ist Korrektheit, nicht Spielstaerke (par.1). -->
-<!-- OFFEN: Arena gegen Rueckschritt auf der zweiten Maschine (par.4b); Einschalten, Nutzer-Entscheid nach der Arena -->
+<!-- STATUS: OFFEN | Frage: Plant die Suche beim Aufdecken eines Bonusplaettchens mit der Unsicherheit statt mit einer geratenen Verteilung, und was kostet das? | Beleg: gebaut und getestet (par.4a), aber die Arena zeigt einen klaren Rueckschritt: Margin -6,87 je Partie, z -12,0, 800 Partien (par.4d). Der Knoten bleibt aus. Ursache offen: die Gegenprobe erklaert den Verlust weder mit zu wenig Suche noch mit einem Fehler am Suchwert (par.4e). -->
+<!-- OFFEN: Ursache des Verlusts, naechste Sonde ueber alle Entscheide (par.4e); danach Nutzer-Entscheid Reparatur oder Ausbau -->
 
 # Vorregistrierung: Zufallsknoten beim Aufdecken eines Bonusplaettchens
 
@@ -76,3 +76,37 @@ kommt je neuer Kante eine Zustandskopie fuer die Frage, ob der Zug aufdeckt.
   weniger tut und denselben Baum liefert.
 - Tests 581 gruen; Anker am selben Wheel (SHA-256 `99cbad70d40f7052`): Drift gegen `hv1_engine2` GRUEN (1.755 Schritte, ohne das ausgebaute Feld `moon_order_target`), Konservierung
   `hv1_anchor_seg2` GRUEN (1.763 Schritte).
+
+### par.4d Arena gegen Rueckschritt: ROT (2026-12-30)
+
+Quelle: `evaluations/artifacts/report_g4_chip.md` und die Artefakte `g4_chip_t182_*`, `g4_chip_t183_*`. 800 Partien = 400 Paare in 80 Bloecken, @400, Margin = Punkte mit Knoten minus Punkte ohne, je Partie.
+
+| Tag | Netz | Siege mit : ohne | Margin (SE) | z | Wanduhr |
+| --- | --- | --- | --- | --- | --- |
+| t182 | g4-b20s1 | 133 : 267 | -5,94 (0,65) | -9,1 | 3.128 s, 14 Threads, GEBREMST |
+| t183 | g4-b20s2 | 118 : 282 | -7,79 (0,93) | -8,4 | 3.242 s, 14 Threads, GEBREMST |
+| gepoolt | beide | 251 : 549 | -6,87 (0,57) | -12,0 | |
+
+**Verdikt nach der Leseregel (par.4b): Rueckschritt, der Knoten bleibt aus.** Die sechs Standard-Kennzahlen je Seite stehen im Bericht. Der Rueckstand entsteht in jeder Runde (Rundensaldo 1 bis 5, t182:
+0,39 / 0,80 / 1,60 / 1,85 / 0,97; t183: 0,49 / 1,18 / 2,29 / 1,22 / 1,70 Punkte zugunsten ohne Knoten), vor allem als Tiling-Punkte (-4,28 und -4,54) und vollgemachte Musterreihen (-0,59 und -0,44 je Brett).
+Beide Seiten nehmen gleich viele Bonusplaettchen (10,0 je Brett).
+
+### par.4e Gegenprobe zur Ursache: keine der beiden Erklaerungen belegt (2026-12-30, ZWEITMASCHINE)
+
+`tools/probes/chip_chance_bias_probe.py`, Bericht `report_g4_chip_bias.md`, 1.920 Suchen, 889 s mit 14 Prozessen. 120 Stellungen aus 16 Partien von g4-b20s2, in denen ein aufdeckender Steinzug moeglich ist.
+Vorhersage vorab: ein Abstand im Suchwert, der bei achtfacher Suche schwindet (zu wenig Suche) oder bleibt (Baufehler).
+
+| Mit minus ohne Knoten, Mittel (SE) | normale Suche | achtfache Suche |
+| --- | --- | --- |
+| Vorsprung des besten aufdeckenden Zugs im Suchwert, n 102 Stellungen | -0,0016 (0,0028) | +0,0010 (0,0034) |
+| Anteil gewaehlter aufdeckender Zuege, n 120 Stellungen | +5,0 Punkte (3,2) | -7,1 Punkte (2,7) |
+
+- **Den Abstand gibt es nicht**, schon bei normaler Suche. Die Vorhersage greift also nicht, und die Sonde trennt die beiden Erklaerungen nicht.
+- **Die Zugwahl ist in sich stimmig:** mit Knoten waehlt die Suche in 41 von 612 Laeufen gegen ihren eigenen Suchwert (Vergleich je Zugart ueber den meistbesuchten Zug), ohne Knoten in 56 von 612.
+- **Hinweis, NACHTRAEGLICH gerechnet:** misst man die Wahl bei normaler Suche am Suchwert der achtfachen Suche, verliert die Seite mit Knoten je Stellung mehr: +0,0041 (SE 0,0017) mit der Suche ohne Knoten
+  als Massstab, +0,0015 (SE 0,0011) mit der Suche mit Knoten. Das passt zu "bei normaler Suche zu flach", ist aber schwach und haengt am Massstab.
+- **Groessenordnung (HERLEITUNG):** ein paar Tausendstel je Entscheid erklaeren einen Rueckstand von 19 Prozentpunkten Siegquote hoechstens zum Teil. Es fehlt also etwas, das diese Sonde nicht sieht.
+- **Ausgeschlossen durch Lesen:** die Suche ohne Knoten kennt die verdeckten Plaettchen nicht, sie werden vor jeder Suche gemischt (`determinize.rs`, `determinize_hidden_information_for_body`).
+- **Grenze:** untersucht wurden nur Entscheide, an denen selbst ein Aufdecken moeglich war, mit einem Netz. Der Knoten wirkt auch tiefer im Baum aller anderen Entscheide.
+- **Naechste Sonde (Vorschlag, nicht gebaut):** alle Entscheide ganzer Partien, getrennt nach Art (Steinzug mit und ohne Aufdecken, Mondreihenfolge, Kuppelplatte, Bonusplaettchen); je Entscheid die Wahl mit und
+  ohne Knoten, bewertet durch dieselbe tiefe Suche ohne Knoten ueber mehrere geratene Verteilungen.

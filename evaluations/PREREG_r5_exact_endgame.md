@@ -104,3 +104,6 @@ je Seite und Partie), ab hoechstens 7 66 Punkte, bei deutlich laengerer Rechenze
 erwartete Marge, nicht die Siegwahrscheinlichkeit. Ein Elo-Effekt ist nicht gemessen; bei 1 von 254 gekippten
 Ausgaengen ist in einer Arena kein aufloesbarer Unterschied zu erwarten (Herleitung, nicht gemessen). Voraussetzung
 waere ein Wheel mit der Korrektur aus par.3.
+
+**Nachtrag 2026-12-30:** der Blattwert des Loesers ist nicht ganz der echte Endstand (`PREREG_round5_leaf_exactness.md` par.5a). Nachgemessen an 1.200 Endstellen (par.5b dort): im Mittel 0,03 Punkte
+Abweichung, 0,7 Prozent der Stellungen betroffen. Die Zahlen aus par.4 bleiben im Rahmen dieser Abweichung gueltig.

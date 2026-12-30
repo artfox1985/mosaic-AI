@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: Arena-Gewinn nach der Leseregel (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke; Paare 35 zu 5. Kosten rund +3 % Rechenzeit (par.6). Schalter Default aus. Die Einzelmessung par.5 hatte eine falsche Bezugsgroesse (par.5a) und wird wiederholt. -->
-<!-- OFFEN: Einschalten von round5_exact_leaf, Nutzer-Entscheid offen (Vorschlag ja, par.7); Messung mit echtem Endstand wiederholen (par.5a) -->
+<!-- STATUS: OFFEN | Frage: Lohnt es, am Ende des Draftings in Runde 5 den ausgerechneten Endstand statt des Netzwerts zu nehmen? | Beleg: Arena-Gewinn nach der Leseregel (par.7): Margin +0,34 Punkte je Partie, z 2,4, 800 Partien, 80 Bloecke; Paare 35 zu 5. Das Netz nennt dort in 10,9 Prozent der Endstellen den falschen Sieger (par.5b). Kosten rund +3 % Rechenzeit (par.6). Schalter Default aus. -->
+<!-- OFFEN: Einschalten von round5_exact_leaf, Nutzer-Entscheid offen (Vorschlag ja, par.7) -->
 
 # Vorregistrierung: Runde 5, Endstand statt Netzwert am Ende des Suchbaums
 
@@ -91,6 +91,25 @@ jede andere Messung, die den Blattwert des Runde-5-Loesers als exakt nimmt (`too
 
 **Wiederholung:** dieselben 300 Partien, Zuege und Seeds, Wahrheit ist die Aufzaehlung mit zehnfachem Deckel samt aller Strafen; der Loeserwert wird daneben gegen sie gemessen.
 Artefakt `evaluations/artifacts/round5_leaf_exactness_true_score.json`. Die Leseregel par.4 gilt unveraendert, mit dem ausgerechneten Endstand an der Stelle des Loesers.
+
+### par.5b Ergebnis der Wiederholung (2026-12-30)
+
+Artefakt `evaluations/artifacts/round5_leaf_exactness_true_score.json`: 300 Partien, 1.200 Endstellen, 1.738 Paare, 0 Loeserausfaelle. Mittel mit 95-%-Intervall ueber Partien.
+
+| Groesse | Einheit | Wert |
+| --- | --- | --- |
+| Fehler des Netzes, Betrag | Skala des Suchwerts (0 bis 1), je Endstelle | 0,107 [0,097; 0,118], Median 0,051 |
+| falscher Sieger | Anteil der Endstellen | 10,9 % [9,0; 13,0] |
+| Fehler des Loeser-Blattwerts | Punkte, je Endstelle | 0,031 [0,009; 0,058] |
+| dasselbe | Skala des Suchwerts | 0,0008 [0,0002; 0,0018] |
+| Loeserwert ueberhaupt falsch | Anteil der Endstellen | 0,7 % [0,3; 1,2] |
+| Aufzaehlung mit normalem gegen zehnfachen Deckel | Punkte beider Seiten zusammen | 0,18 [0,08; 0,32]; Deckel erreicht bei 11,4 % |
+| Paare falsch geordnet, Preis je Paar | Anteil / Punkte | 15,2 % / 0,89 |
+
+- **Leseregel par.4 Nr. 1: bestanden**, der ausgerechnete Endstand ist weit genauer als das Netz. Was das Einschalten bringt, sagt die Arena (par.7).
+- **Die Berichtigung aus par.5a aendert die Netzzahlen aus par.5 nicht** (0,107 und 10,9 % wie zuvor): die drei fehlenden Dinge im Loeserwert treffen kaum eine Stellung. Messungen,
+  die ihn als Wahrheit nehmen (`PREREG_r5_exact_endgame.md`), behalten damit ihr Ergebnis im Rahmen dieser Abweichung.
+- 1 Endstelle mit Stand unter 0 (dort klemmt das Spiel, die Rechnung nicht). Laufzeit 2.595 s, 18.836 CPU-s, 8 Prozesse, GEBREMST.
 
 ## par.6 Schalter und Arena (festgelegt 2026-12-30, vor dem Start)
 
