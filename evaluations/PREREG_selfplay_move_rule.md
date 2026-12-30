@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Soll das Self-Play den gespielten Zug nach der Gumbel-Regel waehlen (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: Zaehlvergleich vorbereitet, nicht gelaufen (par.3). Das g5-Rezept nutzt die heutige Regel. -->
-<!-- OFFEN: Hauptlauf (par.3); danach Lesung nach par.4; Partienvergleich mit Spalten nur falls noetig (par.5) -->
+<!-- STATUS: OFFEN | Frage: Lernt das naechste Netz mehr, wenn das Self-Play den gespielten Zug nach der Gumbel-Regel waehlt (Zufall + Netz-Empfehlung + Suchwert) statt nur nach dem Suchwert? | Beleg: die Zuege selbst sind praktisch gleich gut, kein Gewinn (par.6); bis auf Weiteres bleibt der Suchwert. Als Naechstes werden zwei Saetze Self-Play-Partien direkt verglichen (par.8); die Lernwirkung selbst ist ungemessen (par.7). -->
+<!-- OFFEN: Partienvergleich value gegen gumbel, 500 je Regel (par.8); nur bei bestandenem Vergleich ein Trainingspaar (par.7) -->
 
 # Vorregistrierung: Zugwahl im Self-Play
 
@@ -73,3 +73,46 @@ Verlust an vollen Spalten je Seite nachweisbar ist (Intervall der Differenz nich
 
 Dafuer braucht die Engine die Regeln als weitere Werte von `tau_tiebreak_q` und eine Einstellung je Seite; beides ist NICHT gebaut (der fruehere Seitenknopf ist ausgebaut). Die
 Partienzahl wird vor dem Bau hier eingetragen.
+
+## par.6 Ergebnis (2026-12-30)
+
+Artefakt `evaluations/artifacts/selfplay_move_rule.json`: 2.000 Entscheide (400 je Runde), 0 Suchen ausgelassen, 7 Uneinigkeiten nicht bewertbar (Rundenende), 2.312 s mit 12 Prozessen,
+GEBREMST (kleine Sonden und zehn Arena-Partien daneben). Einheit Entscheid, `gain` in Prozentpunkten Siegchance, Intervalle 95 Prozent ueber Partien.
+
+| Regel gegen `value` | anderer Zug | `gain` | `varies` minus `value` |
+| --- | --- | --- | --- |
+| `arena` | 14,0 % [12,7; 15,3] | +0,01 [-0,02; +0,03] | -4,7 Punkte [-6,0; -3,3] |
+| `original` | 19,7 % [18,3; 21,1] | -0,04 [-0,07; -0,01] | +10,7 Punkte [+8,8; +12,5] |
+
+- **Verdikt nach par.4 Nr. 2, beide Herausforderer negativ:** `value` bleibt, Stufe 2 (par.5) entfaellt, die Engine-Regeln werden nicht gebaut.
+- **In keiner Runde** liegt ein `gain` ganz ueber 0. Je Knotenart (nur Beschreibung, sechs Vergleiche ohne Korrektur): bei der Kuppeldrehung sind beide Regeln schlechter
+  (`arena` -0,14 [-0,19; -0,08], `original` -0,34 [-0,42; -0,27], n = 218); beim Hauptzug liegt `arena` bei +0,04 [+0,00; +0,07], n = 1.336.
+- **Der Suchwert ist dort, wo die Regeln uneinig sind, nicht zu hoch** (`optimism` -0,51 Prozentpunkte [-0,71; -0,30], n = 726 Suchen, alle drei Regeln negativ): kein Hinweis, dass
+  die Wahl nach dem hoechsten Suchwert vor allem Ueberschaetzungen trifft. Der Richter nutzt dasselbe Netz (par.3, Grenzen).
+- **Abwechslung:** zwei Suchen derselben Stellung ergeben bei `value` in 21,2 Prozent verschiedene Zuege, bei `original` in 31,8. Das zaehlt nach par.4 nicht als Grund.
+
+## par.7 Was par.6 NICHT beantwortet (Nutzer 2026-12-30)
+
+*"die frage ist ob sie fuers self play was bringt."* Die Messung vergleicht einzelne Zuege nach dem Urteil desselben Netzes. `gain` von -0,04 Prozentpunkten ist statistisch von 0 verschieden,
+fuer die Spielstaerke aber praktisch null. Was ein Netz aus Partien der einen oder anderen Regel LERNT, sagt sie nicht.
+
+- **Dafuer:** mehr Abwechslung (31,8 statt 21,2 Prozent verschiedene Zuege bei zwei Suchen derselben Stellung).
+- **Dagegen:** Zufall in der Zugwahl kostete frueher Spalten, und Vielfalt war kein Mangel (par.2).
+- **Beantworten koennte es nur** ein Paar von Erzeugungen, eine je Regel, je ein Training darauf und eine Arena der beiden Netze. Nicht gebaut (par.5, letzter Absatz), nicht beauftragt.
+
+## par.8 Direkter Vergleich der Self-Play-Partien (festgelegt 2026-12-30, vor der Erzeugung)
+
+*"ich denk das geht auch anders. du kannst die self plays ja schon miteinander vergleichen"* (Nutzer 2026-12-30). Zwei Saetze Partien, die sich nur in der Zugwahl unterscheiden.
+
+- **Bau:** `tau_tiebreak_q` 3 spielt die Spitze der letzten Halbierung (`Node::halving_best`): Gumbel-Rauschen der Wurzel + ln(Prior) + sigma(Q). Kein zusaetzlicher Zufall, Policy-Ziel
+  unveraendert. 0 und 2 bleiben, wie sie sind.
+- **Erzeugung:** `models/selfplay_move_rule.recipe.json`, Klassen `value` (2) und `gumbel` (3), je 500 Partien, gleicher Basis-Seed 20560000, sonst die Form der g5-Klasse `s1-policy`
+  (g4-b20s1, Weg C). Eigene Ordner unter `data/probe_move_rule/`. Das ist keine g5-Erzeugung und geht in kein Trainingsfenster.
+- **Auswertung:** `tools/probes/move_rule_corpus_compare.py`: die sechs Standard-Kennzahlen je Seite und die Vielfalt (W1 bis W3 des Vielfalt-Waechters), Differenz gumbel minus value,
+  Intervall ueber Dateien zu 10 Partien.
+- **Leseregel:**
+  1. Volle Spalten je Seite ODER Punkte je Seite deutlich schlechter (95-Prozent-Intervall ganz unter 0): die Gumbel-Regel scheidet aus, `value` bleibt.
+  2. Sonst, wenn die Vielfalt der Bretter (W3a `slots`, Runden 2 bis 4) in mindestens zwei der drei Runden deutlich steigt: ein Trainingspaar lohnt sich, Vorschlag an den Nutzer.
+  3. Sonst: `value` bleibt, der Schalterwert 3 wird ausgebaut.
+- **Was der Vergleich nicht kann:** er zeigt Niveau und Abwechslung der Partien, nicht, ob ein Netz daraus mehr lernt.
+- **Kosten (Schaetzung aus dem g5-Probe-Chunk, 4,43 s je Partie exklusiv):** rund 40 Minuten je Satz, neben einem Training auf der Karte mehr.

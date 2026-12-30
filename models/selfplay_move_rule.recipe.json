@@ -1,0 +1,68 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Vergleich zweier Zugwahl-Regeln im Self-Play (PREREG_selfplay_move_rule.md par.8), sonst die Form der g5-Klasse s1-policy.",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1",
+    "MOSAIC_DEVIATE_MIN_LEGAL": "3"
+  },
+  "classes": {
+    "value": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s1-move-value",
+      "seed": 20560000,
+      "games": 500,
+      "deviate_prob": 1.0,
+      "tau_tiebreak_q": 2,
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_move_rule/value"
+      },
+      "expect_engine_config": {
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "Vergleichspartien, Zugwahl value (PREREG_selfplay_move_rule.md par.8); gehoert in kein Trainingsfenster."
+    },
+    "gumbel": {
+      "model": "models/alphazero_g4-b20s1_moments_leafeu.onnx",
+      "spec": "models/g5_generation.spec.json",
+      "version": "g4-b20s1-move-gumbel",
+      "seed": 20560000,
+      "games": 500,
+      "deviate_prob": 1.0,
+      "tau_tiebreak_q": 3,
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_move_rule/gumbel"
+      },
+      "expect_engine_config": {
+        "tau_tiebreak_q": 3,
+        "single_pass_other_val": false,
+        "dome_dice": 0,
+        "stack_draw_research": true,
+        "deviate_min_legal": 3
+      },
+      "description": "Vergleichspartien, Zugwahl gumbel (PREREG_selfplay_move_rule.md par.8); gehoert in kein Trainingsfenster."
+    }
+  }
+}
