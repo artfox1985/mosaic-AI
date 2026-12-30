@@ -23,7 +23,7 @@
 #   verkettete Reihe an der Grenze zwischen zwei Aufrufen. Ein laufender Aufruf bleibt unberuehrt.
 # -CacheOnly: nur (0) bis (1b), dann Halt; fuer die Eingangs-Inventur des Netz-Audits vor dem ersten Training.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04", "b05", "b08", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b18", "b19", "b20", "b21", "b22")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04", "b05", "b08", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b18", "b19", "b20", "b21", "b22", "b24")][string]$Cell,
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
@@ -84,7 +84,7 @@ function Get-BodyEpochChoice([string]$bodyName, [int]$expectEpochs) {
 # ---- (0) Vorbedingungen ----
 $problems = @()
 # Zellen ab b20 und der lambda-Sweep b10 bis b13, b21 stehen in einer eigenen Rezeptdatei (g4-Plan par.12k)
-$recipePath = if ($Cell -in @("b04", "b05", "b10", "b11", "b12", "b13", "b20", "b21", "b22")) { "models/entity_g4_train_late.recipe.json" } else { "models/entity_g4_train.recipe.json" }
+$recipePath = if ($Cell -in @("b04", "b05", "b10", "b11", "b12", "b13", "b20", "b21", "b22", "b24")) { "models/entity_g4_train_late.recipe.json" } else { "models/entity_g4_train.recipe.json" }
 if (-not (Test-Path $recipePath)) { Fail "fehlt: $recipePath" }
 $recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
 $cls = $recipe.classes.$Cell

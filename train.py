@@ -175,6 +175,7 @@ from file_cache_key import TD_LAMBDA_DEFAULT, _bootstrap_margin_scale_key, _marg
 from config import MARGIN_K_MIN, MARGIN_K_MAX
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 from row_mask import apply_row_mask, row_mask_config_error, row_mask_manifest_fields  # g4-b06/b07/b15/b16
+import factory_permutation as fpx  # g4-b24 (PREREG_factory_permutation_augmentation.md); ohne Knopf ohne Wirkung
 import line_parts as lpx  # g4-b19 (PREREG_entity_line_parts_value_head.md); ohne --line-parts ohne Wirkung
 import feature_formula as ff  # Formel 2 (par.4i-h-11), Logik im Baustein
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
@@ -443,6 +444,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
 
     if max_batches is not None:
         _batches = itertools.islice(_batches, int(max_batches))
+    _permute_factories = fpx.make_factory_permuter(dataset, epoch, device)
     for _batch_idx, _batch in enumerate(_batches):
         _batch, s_line_parts = lpx.pop_line_parts(_batch, dataset, device)
         (_batch, s_value_w, s_teacher_ref, s_value_sub, s_margin_mix,
@@ -451,6 +453,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
          s_rounds, targets_opp_points, s_opp_mask,
          targets_v_wdl, s_wdl_outcome) = prepare_base_batch(_batch, dataset, device, encoder,
                                                             _pre_unpacked)
+        if _permute_factories is not None:
+            states, targets_p, masks = _permute_factories(states, targets_p, masks)
 
         optimizer.zero_grad()
         _out = model(planes, states)
@@ -796,7 +800,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           epoch_snapshots=None,
           lr_schedule_start_epoch=0,
-          value_head_param=None, entity_row_info=False, row_mask=None, line_parts=None):
+          value_head_param=None, entity_row_info=False, row_mask=None, line_parts=None, permute_factories=False):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -958,7 +962,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _ri_err = entity_row_info_config_error(entity_row_info, model_encoder)
     if _ri_err is not None:
         sys.exit(f"❌ {_ri_err}")
-    _rm_err = row_mask_config_error(row_mask) or lpx.line_parts_config_error(line_parts, value_head_param)
+    _rm_err = row_mask_config_error(row_mask) or lpx.line_parts_config_error(line_parts, value_head_param) \
+        or fpx.factory_permutation_config_error(permute_factories, model_encoder)
     if _rm_err is not None:
         sys.exit(f"❌ {_rm_err}")
     _ff_err = ff.feature_formula_config_error()
@@ -996,6 +1001,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["entity_row_info"] = True
     _followup_knobs.update(row_mask_manifest_fields(row_mask))  # leer ohne Maske, Bestandslaeufe bitgleich
     _followup_knobs.update(lpx.line_parts_manifest_fields(line_parts))  # leer ohne Knopf
+    _followup_knobs.update(fpx.factory_permutation_manifest_fields(permute_factories))  # leer ohne Knopf
     if ff.feature_formula() == 2:  # Formel 2 (par.4i-h-11): nur gesetzt im Manifest, Bestandslaeufe bitgleich
         _followup_knobs["feature_formula"] = 2
     if value_head == "margin":
@@ -1385,6 +1391,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                             encoder=encoder, cache_file=cache_file)
     if cache_file is not None:
         append_train_cache_file(version_name, _run_timestamp, dataset.cache_file_info)
+    if permute_factories:
+        dataset.factory_permutation_seed = seed or 0
     if row_mask:
         print(f"🎭 {apply_row_mask(dataset, row_mask)}", flush=True)
     _t_daten_fertig = time.time()
@@ -3234,6 +3242,9 @@ if __name__ == "__main__":
                         help="Ziele der Linien-Teile (.npy, 24 je Trainingszeile, tools/build_line_parts.py): der "
                              "Hauptkopf setzt seine Lage aus 24 Teilen plus Rest zusammen (engine/py/line_parts.py, "
                              "g4-b19). Standard AUS = Bestand, bitgleich.")
+    parser.add_argument("--permute-factories", dest="permute_factories", action="store_true",
+                        help="Die vier kleinen Fabriken je Zeile zufaellig umnummerieren (engine/py/factory_permutation.py). "
+                             "Standard AUS = Bestand, bitgleich.")
     parser.add_argument("--value-head", type=str, default="tanh", choices=list(VALUE_HEAD_VARIANTS),
                         help="Task #34 (STATUS.md 'Sieg/Niederlage-Ziel wiederherstellen'). 'tanh' "
                              "(Standard, Bestandsverhalten byte-identisch): Skalar-Regressionskopf, "
@@ -3445,4 +3456,5 @@ if __name__ == "__main__":
           loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,
           input_rescale_v1=args.input_rescale_v1,
           policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
-          entity_row_info=args.entity_row_info, row_mask=args.row_mask, line_parts=args.line_parts)
+          entity_row_info=args.entity_row_info, row_mask=args.row_mask, line_parts=args.line_parts,
+          permute_factories=args.permute_factories)

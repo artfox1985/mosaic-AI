@@ -30,6 +30,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset
 from file_cache_key import per_file_cache_key, _special_planes_off_key  # noqa: F401
+from file_cache_key import refuse_squared_policy_build, squared_policy_cache_requested
 from coded_states import CodedStates
 from sparse_policies import SparsePolicies, compact_policies  # duenne Policy-Ziele im RAM
 from config import (NUM_ACTIONS, HIDDEN_SIZE,
@@ -615,8 +616,8 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     cache_key_material = (
         str(key_files) + str(INPUT_SIZE) + str(NUM_ACTIONS) + str(VALUE_SCHEMA_VERSION)
         # Policy-Ziel = Ausgabe der Suche. Bis 2026-12-30 stand hier der Exponent 2.0, mit dem es quadriert wurde;
-        # die Marke trennt neue Caches von den alten.
-        + "+policy_raw_v1" + str(TD_LAMBDA) + str(value_target_variant)
+        # die Marke trennt neue Caches von den alten (Lesen eines alten: `squared_policy_cache_requested`).
+        + ("2.0" if squared_policy_cache_requested() else "+policy_raw_v1") + str(TD_LAMBDA) + str(value_target_variant)
         + "+rounds_v1+own_v1"
         # "+bsnative_default_v1" (2026-08-27, PREREG_heuristic_v2_long_rows.md
         # par.3b.3 Punkt 3): der bootstrap_native-Status ist eine
@@ -1153,6 +1154,7 @@ class MosaicDataset(Dataset):
                   f"(Features pro Zug: {self.states.shape[1]}) — {time.time()-t0:.1f}s")
 
         else:
+            refuse_squared_policy_build(f"Fenster-Cache {_wk.key} aus {len(files)} Dateien")
             print(f"Lade Daten aus {len(files)} Dateien...")
             t0 = time.time()
             # Bauschleife und Packen: `corpus_build`. TD_LAMBDA wird hier zur

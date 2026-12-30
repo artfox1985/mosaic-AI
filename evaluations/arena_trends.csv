@@ -471,3 +471,4 @@ iso_datum,quelle,modell,gegner,sims,n_spiele,winrate,avg_score,avg_score_gegner,
 2026-12-28T10:58:27,paired_gating,cost-b04s2-A,cost-b04s2-B,400,40,0.5,65.575,65.575,7.375,7.375,0.0
 2026-12-28T17:14:58,paired_gating,g4-b04s1-env00,g4-b20s1-env00,400,400,0.53,68.89,69.245,8.455,8.762,0.0
 2026-12-28T18:14:22,paired_gating,g4-b04s2-env00,g4-b20s2-env00,400,400,0.455,70.495,71.703,7.87,8.127,0.0
+2026-12-30T01:48:34,paired_gating,g4-b20s1-chip1,g4-b20s1-env00,400,10,0.5,71.5,78.8,7.8,4.9,0.0

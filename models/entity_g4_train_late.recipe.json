@@ -76,6 +76,15 @@
       "line_parts": "data/line_parts_g4_52k/line_parts.npy",
       "value_target_lambda_by_round": "0.3,0.3,0.3,0.7,0.7"
     },
+    "b24": {
+      "description": "g4-b24: g4-b20 mit zufaellig umnummerierten kleinen Fabriken im Training (PREREG_factory_permutation_augmentation.md par.5a); derselbe Fenster-Cache, darum das alte quadrierte Policy-Ziel.",
+      "file_list": "data/window_entity_g4_nost.txt",
+      "cache_file": "data/.cache_g4_nost.h5",
+      "val_frac": 0.01622,
+      "line_parts": "data/line_parts_g4_nost/line_parts.npy",
+      "permute_factories": true,
+      "env": {"MOSAIC_POLICY_TARGET_SQUARED": "1"}
+    },
     "b22": {
       "description": "g4-b22 Bootstrap-Ziel im Hauptkopf (g4-Plan par.12v): wie g4-b19, Form-Ziel = Verteilung des Lehrers am Start der Folgerunde plus verbuchter Teil. Lehrer g4-b19sN je Seed setzt die Kette.",
       "line_parts": "data/line_parts_g4_52k/line_parts.npy",

@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: nichts gemessen. Zuerst die billige Vorpruefung (Werkzeug gebaut), ob das Netz heute ueberhaupt auf die Platznummer reagiert (par.4), dann ein Trainingsarm gegen g5-b01 (par.5). -->
-<!-- OFFEN: Vorpruefung laufen lassen (par.4); Baustein samt Tests (par.3); Trainingsarm in g5, Nutzer-Entscheid offen (par.5) -->
+<!-- STATUS: OFFEN | Frage: Spielt ein Netz besser, wenn im Training die vier kleinen Fabriken zufaellig vertauscht werden? | Beleg: Vorpruefung: das Netz hat die Gleichheit nicht gelernt, beim Umnummerieren wechselt in 32 Prozent der Stellungen der beste Zug (par.4a). Trainingsarm auf dem g4-Fenster vom Nutzer freigegeben (par.5a). -->
+<!-- OFFEN: Training g4-b24s1 und s2 (par.5a); Arena gegen g4-b20 -->
 
 # Vorregistrierung: die vier kleinen Fabriken im Training vertauschen
 
@@ -18,18 +18,18 @@ es entstuenden Platten, die es nicht gibt. Fuer Fabriken gilt der Einwand nicht.
 
 | Ort | Inhalt je Fabrik | Quelle |
 | --- | --- | --- |
-| Flachvektor, Abschnitt 3 | 12 Werte: 5 Steinfarben, Chip da, Chip aufgedeckt, 5 Chipfarben | `features.rs`, "3. Kleine Manufakturen" |
-| Flachvektor, Abschnitt 7 | 15 Werte: Mondstapel, 3 Plaetze x 5 Farben | `features.rs`, "7. Mondseite kleine Fabriken" |
+| Flachvektor, Abschnitt 3 (35-82) | 12 Werte: 5 Steinfarben, Chip da, Chip aufgedeckt, 5 Chipfarben | `features.rs`, "3. Kleine Manufakturen" |
+| Flachvektor, Abschnitt 7 (616-675) | 15 Werte: Mondstapel, 3 Plaetze x 5 Farben | `features.rs`, "7. Mondseite kleine Fabriken" |
 | Teilzug-Block | 1 Wert: Fabrik der offenen Mondreihenfolge (Werte 127-130) | `pending_stage.rs`, Modulkopf |
 | Policy-Ziel, Steinzuege | Nummer 10 + 48 x Farbe + 6 x (Reihe + 1) + Fabrik, Fabrik 0-3 | `neural_net.py::action_to_id` |
 | Policy-Ziel, Bonuschip | Nummer 401 + Fabrik | ebenda |
 
 - **Bleibt stehen:** grosse Fabrik (Index 4) und Mondaktion (Index 5), alle Brett- und Wertziele, die Mondfarben-Zuege (Farbe statt Fabrik).
-- **Noch zu belegen:** dass kein weiterer Eingang die Nummer traegt. Das klaert der Test in par.3 Nr. 1, nicht das Lesen.
+- **Belegt durch den Test (par.3 Nr. 1):** kein weiterer Eingang traegt die Nummer, auch die Brettkanaele nicht. Mitgetauscht wird ausserdem die Maske der erlaubten Zuege.
 
-## par.3 Bau (geplant)
+## par.3 Bau
 
-Eigener Baustein `engine/py/factory_permutation.py`; `train.py` bekaeme nur die Option, eine Vorab-Pruefung und einen Aufruf je Trainings-Batch. Je Zeile und Epoche eine zufaellige
+Eigener Baustein `engine/py/factory_permutation.py`; `train.py` bekommt nur die Option, eine Vorab-Pruefung und einen Aufruf je Trainings-Batch. Je Zeile und Epoche eine zufaellige
 Vertauschung aus einem eigenen Zufallsstrom. Cache und Val-Satz bleiben unveraendert. Die Inferenz und damit die Engine sind nicht betroffen.
 
 Pflichttests:
@@ -50,13 +50,36 @@ Werkzeug: `tools/probes/factory_permutation_probe.py`, Test `tools/tests/test_fa
 - **Leseregel:** Verhaeltnis der Mittel (Nummerierung durch Seed), 95-%-Intervall ueber Partien. Liegt die obere Grenze beim Wert UND bei der Policy unter 0,1, hat das Netz die Gleichheit
   praktisch gelernt: kein Training, Prereg geschlossen. Sonst weiter zu par.5. Das Zehntel ist eine Setzung, kein Messwert.
 
-## par.5 Trainingsarm (Start nur nach Nutzer-Entscheid)
+### par.4a Ergebnis (2026-12-30)
 
-- **Arm:** wie g5-b01 (`PREREG_entity_g5_plan.md` par.4), einziger Unterschied das Vertauschen; 2 Seeds. Beide Zellen starten warm vom selben Netz.
-- **Vergleich:** Arena gegen g5-b01, gleiche Seeds gegeneinander, je 200 Paare je Seed, Block 5, feste Laenge, @400, Champion-Form. Es entscheidet die Margin je Partie.
-- **Leseregel:** wie im g5-Plan: z >= 3 wird Grundform, 2 <= z < 3 knapp und Nutzer-Entscheid, z < 2 bleibt ohne Vertauschen. Bei z < 2 wird der Knopf wieder ausgebaut.
-- **Nebenbei berichtet, ohne Entscheidungsgewicht:** Val-Verluste, par.4 am neuen Netz, die sechs Standard-Kennzahlen.
-- **Kosten (HERLEITUNG aus dem g5-Plan):** rund 4 h je Training, also 8 h Grafikkarte, dazu zwei Arenen zu rund 1 bis 1,2 h.
+Artefakt `evaluations/artifacts/factory_permutation_probe.json`, 500 Stellungen aus 120 Partien, 335 s mit 2 Threads, GEBREMST.
+
+| Groesse | Nummerierung | anderer Seed | Verhaeltnis [95 %] |
+| --- | --- | --- | --- |
+| Wert, mittlerer Abstand (Siegchance 0 bis 1) | 0,0166 | 0,0506 | 0,33 [0,30; 0,36] |
+| Policy, halbe Summe der Betragsunterschiede | 0,077 | 0,134 | 0,57 [0,53; 0,62] |
+
+Spannweite des Werts ueber die 24 Nummerierungen im Mittel 5,2 Prozentpunkte; in 32 Prozent der Stellungen wechselt mindestens einmal der beste Zug. **Verdikt nach der Leseregel: nicht
+gelernt, weiter zu par.5.** Das sagt noch nicht, dass Vertauschen im Training Spielstaerke bringt.
+
+## par.5 Trainingsarm
+
+Urspruenglich gegen g5-b01 geplant. Nutzer 2026-12-30: Training jetzt, auf dem vollen g4-Fenster. Es gilt par.5a.
+
+### par.5a Arm g4-b24 (vor dem Start festgelegt, 2026-12-30)
+
+- **Arm:** g4-b24s1 und s2, wie g4-b20 (Korpus ohne ST, Linien-Teile, warm von g3-b31sN, 4 Epochen), einziger Unterschied `permute_factories`. Rezept
+  `models/entity_g4_train_late.recipe.json`, Klasse `b24`; Kette `tools/chains/entity_g4_train.ps1 -Cell b24`.
+- **Derselbe Fenster-Cache wie g4-b20.** Er enthaelt das bis 2026-12-30 quadrierte Policy-Ziel. Ein Neubau haette das ungeschaerfte und damit einen ZWEITEN Unterschied gebracht, der
+  eigene Vergleichstrainings verlangt. `MOSAIC_POLICY_TARGET_SQUARED` 1 erlaubt darum das Lesen genau dieses alten Caches; bauen laesst sich damit nichts. Fenster- und Val-Schluessel
+  nachgerechnet: `30287723084f` (6.067 Dateien) und `f47932955aea` (100), beide gleich den vorhandenen Dateien.
+- **Folge fuers Lesen:** das Ergebnis gilt fuer das quadrierte Ziel; dass es sich auf das ungeschaerfte uebertraegt, ist eine Annahme.
+- **Korpusdateien:** 3.827 der 6.167 Partiedateien aus dem Tagesstand `9a916abc` zurueckgeholt; Kette und Blockstufen verlangen sie, auch wenn der Cache liegt.
+- **Vergleich:** Arena gegen g4-b20 je Seed (`tools/chains/entity_g4_cell_arena.ps1 -Cell b24`), 200 Paare je Seed, Block 5, feste Laenge, @400, Form des Champions, Tags t184 / t185,
+  Seeds 20261528 / 20261529. Es entscheidet die Margin je Partie, gepoolt ueber 80 Bloecke.
+- **Leseregel:** z >= 3 wird Grundform, 2 <= z < 3 knapp und Nutzer-Entscheid, z < 2 bleibt ohne Vertauschen und der Knopf wird samt `MOSAIC_POLICY_TARGET_SQUARED` ausgebaut.
+- **Nebenbei berichtet, ohne Entscheidungsgewicht:** Val-Verluste gegen g4-b20 (gleicher Val-Cache, direkt vergleichbar), par.4 am neuen Netz, die sechs Standard-Kennzahlen.
+- **Kosten:** g4-b20 brauchte 14.857 / 13.203 s je Seed (GEBREMST), dazu zwei Arenen zu rund 1 bis 1,2 h.
 - **Erwartung (Annahme):** kleiner Gewinn, weil das Fenster gross ist und viele Nummerierungen ohnehin vorkommen. Ein Verlust waere moeglich, wenn 4 Epochen fuer die zusaetzliche Vielfalt
   nicht reichen.
 
