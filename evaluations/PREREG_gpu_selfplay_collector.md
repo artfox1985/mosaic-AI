@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut, zwei lange Laeufe: 1,27-fach (par.7) und 1,19-fach, wenn freie Kerne mitrechnen (par.8), also zwischen den Grenzen von par.5; das Mitrechnen bringt nichts. Rechnet gleich, Kennzahlen unauffaellig. -->
-<!-- OFFEN: Ausbau trotz par.8 fertigstellen, wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); Laufzeit-DLLs mitliefern; Tempo mit groesserem Netz messen (par.9) -->
+<!-- STATUS: OFFEN | Frage: Beschleunigt die Grafikkarte das Self-Play der Entity-Linie, wenn viele Partien gleichzeitig laufen und ein Sammler je Prozess ihre Netzanfragen buendelt, ohne Umbau der Suche? | Beleg: Prototyp gebaut. Heutiges Netz und Netz mit 4 Schichten rund 1,25-fach (par.7, par.9), 4 Schichten mit doppelter Breite 2,12-fach (par.9): der Fertigbau lohnt erst mit einem breiteren Netz. Freie Kerne mitrechnen lassen bringt beim heutigen Netz nichts (par.8). Rechnet gleich, Kennzahlen unauffaellig. -->
+<!-- OFFEN: Fertigbau und Training eines breiteren Netzes (par.9), wartet auf Nutzer; getrennte Speicherbereiche in die Engine uebernehmen (bisher nur Testkopie); Laufzeit-DLLs mitliefern -->
 # Vorregistrierung: Self-Play mit Grafikkarte und Sammler
 
 **Angelegt 2026-12-29, VOR jedem Bau.** Nutzer 2026-12-29: *"wir machen beides. ein agent holt den cuda code zurück"*, *"jedes prozent zählt"*, *"ein umstellen der
@@ -138,7 +138,7 @@ n = 7: 58.600 / 46.300. Gleiche Einstellung, bis zu 25 Prozent Unterschied: solc
   Wertungsplatte 0 bis 7, Karte: 0,80 / 10,12 / 0,36 / 6,16 / 10,13 / 9,14 / -8,62 / 0,20.
 
 **Folge:** die Hochrechnungen auf 1,4-fach (par.7) und mehr sind damit nicht gestuetzt. Beim heutigen kleinen Netz begrenzt der Prozessor, der auch die Suche und das
-Zusammenstellen der Anfragen traegt. Ein groesseres Netz (par.6) verschiebt das Verhaeltnis zugunsten der Karte; gemessen ist das im Self-Play nicht.
+Zusammenstellen der Anfragen traegt. Ein groesseres Netz (par.6) verschiebt das Verhaeltnis zugunsten der Karte; gemessen in par.9.
 
 Artefakt: `evaluations/artifacts/gpu_selfplay_hybrid_20261230_summary.json`.
 
@@ -166,3 +166,33 @@ g5-Form, Seed 20500000. Verglichen wird mit dem schnelleren der beiden Prozessor
   das groessere Netz aendert nichts an par.8. Dazwischen Nutzer.
 - Dazu die Zahl fuer die Netzwahl: s je Partie des groesseren Netzes auf der Karte gegen das heutige auf dem Prozessor.
 - Ein Lauf je Zelle auf der Karte: Unterschiede unter rund 10 Prozent gelten als nicht belegt.
+
+### ERGEBNIS par.9 (2026-12-30): erst die doppelte Breite dreht das Bild, 2,12-fach
+
+Exklusiv, 14:45 bis 16:39, alle Partien fertig. s je Partie:
+
+| Netz | Prozessor (2 x 50 Partien) | Karte (512 Partien) | Karte gegen schnelleren Prozessorlauf | Karte gegen heutiges Netz auf dem Prozessor (2,94) |
+| --- | --- | --- | --- | --- |
+| heute | 2,94 / 3,26 | 2,35 | **1,25-fach** | 0,80 der Zeit |
+| L4 | 4,23 / 3,82 | 3,07 | **1,24-fach** | 1,04 der Zeit |
+| L4W96 | 9,56 / 9,57 | 4,51 | **2,12-fach** | 1,53 der Zeit |
+
+**Nach der Leseregel:** L4W96 liegt ueber 1,5-fach, der Fertigbau lohnt also, sobald ein solches Netz trainiert wird. L4 allein liegt unter 1,3-fach. Fertigbau und
+Training sind Nutzer-Entscheide.
+
+- **Vier Schichten kosten auf der Karte so viel wie heute zwei auf dem Prozessor** (3,07 gegen 2,94 s, unter der Schwelle von 10 Prozent).
+- **Die Karte ist in allen drei Zellen durchgehend beschaeftigt** (Leerlauf 0,01 ms je Buendel; Rechnen 4,9 / 6,5 / 9,8 ms bei rund 230 Zeilen). Der Prozess belegte in der
+  Mitte des Laufs 7,7 / 6,0 / 4,2 logische Kerne. Die Aussage in par.8, beim heutigen Netz begrenze der Prozessor, gilt damit nur fuer die Bauform mit 9 mitrechnenden Partien.
+- **HERLEITUNG, nicht gemessen:** bei L4W96 sind rund 8 logische Kerne frei. Dort koennte das Mitrechnen aus par.8 helfen, anders als beim heutigen Netz.
+- **Vergleichbar:** die 50 Prozessorpartien enden in allen sechs Laeufen gleich; auf der Karte 50.304 bis 50.310 Netzaufrufe je Partie. Groesste Abweichung Karte gegen
+  Prozessor 2,90e-4 (618 bis 625 Zeilen je Netz).
+
+**Kennzahlen** (Prozessor n = 50, Karte n = 512; Mittel je Seite, L4W96, z): Punkte 68,79 / 68,23 (-0,30); Abstand 15,70 / 14,88 (-0,48); belegte Brettfelder 18,63 / 18,63
+(+0,03); lange Reihen fertig 2,95 / 2,93 (-0,26); volle Spalten 1,18 / 1,17 (-0,16); Spalten ab 4 2,37 / 2,35 (-0,28); hoechste Spalte 5,74 / 5,76 (+0,30); Strafpunkte
+6,51 / 6,31 (-0,47). Punkte je Wertungsplatte 0 bis 7, Karte: 0,70 / 9,93 / 0,41 / 6,37 / 10,12 / 9,14 / -8,55 / 0,18. Die beiden anderen Netze weichen davon hoechstens
+um 0,03 ab.
+
+**Was das nicht sagt:** ob ein breiteres Netz staerker spielt. Zur doppelten Breite wurde in den Entity-Preregs kein Befund gefunden. Vier Schichten: +1,32 Punkte gegen
+zwei, gegen den Champion g4-b20 aber kein nachgewiesener Unterschied (g4-Plan, beide ERGEBNIS 2026-12-28).
+
+Artefakt: `evaluations/artifacts/gpu_selfplay_bigger_net_20261230_summary.json`.
