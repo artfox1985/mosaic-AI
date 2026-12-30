@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 213 Dateien = 14 OFFEN + 176 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 214 Dateien = 15 OFFEN + 176 ENTSCHIEDEN + 23 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (14)
+## OFFEN (15)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -100,6 +100,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_net_search_design_review.md` | Welche Teile von Netz, Suche und Training weichen vom Stand der Technik ab, und was davon wird geaendert, gemessen oder ausgebaut? | Fachreview vom 2026-12-29 aufgeschrieben, Fundliste mit Pruefstand in par.2 bis par.5. Kein Fund belegt fuer sich einen Staerkeverlust. |
 | `PREREG_shared_factory_weights.md` | Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). |
 | `PREREG_stack_outcome_growth.md` | Kann am Kuppelstapel die Zahl der ausprobierten Ziehungen mit den Besuchen wachsen, statt bei der gesetzten 8 zu enden? | Regel und Bau in par.2 und par.3, gebaut und getestet (par.3a); Arena gegen Rueckschritt in par.4. |
+| `PREREG_tiling_leaf_g4.md` | Bringt ST (die Suche rechnet das eigene Legen am Draftingende durch) am heutigen Netz g4-b20 noch Punkte, oder kann es ausgebaut werden? | half g3-b20 (rund +2,5, ungepaart), am g3-b31 kein Unterschied (-0,44, z -0,8); an einem g4-Netz nie gemessen (par.1). Arena t198/t199 vorregistriert. |
 
 ## ENTSCHIEDEN (176)
 

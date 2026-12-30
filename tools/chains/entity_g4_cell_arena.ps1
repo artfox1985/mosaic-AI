@@ -23,12 +23,13 @@
 # tools/probes/chip_chance_depth_probe.py --spec-out.
 # Zelle chipprob (PREREG_bonus_chip_luck_correction.md par.4, par.6): wie chip, aber Seite A mit Wahrscheinlichkeiten statt geratener Plaettchenfarbe (`chip_probabilities` 1).
 # Zelle stackgrow (PREREG_stack_outcome_growth.md par.4): Seite A laesst die Ziehungen am Kuppelstapel mit den Besuchen wachsen (`stack_outcome_growth` 1).
+# Zelle st (PREREG_tiling_leaf_g4.md par.3): g4-b20sN gegen sich selbst, Seite A mit ST in allen Runden, Seite B ohne (Form des Champions).
 # Zelle r5exact (PREREG_round5_leaf_exactness.md par.6): Netz g4-b20sN gegen sich selbst, Seite A mit ausgerechnetem Endstand am
 # Draftingende der Runde 5 (`round5_exact_leaf` 1); braucht -EngineDir mit einem Wheel, das das Feld kennt.
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chip", "chipdepth", "chipprob", "stackgrow", "r5exact")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chip", "chipdepth", "chipprob", "stackgrow", "st", "r5exact")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -99,6 +100,9 @@ $cells = @{
            SpecB = "models/g4-b20_r5exact0.spec.json" }
     stackgrow = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t196"; 2 = "t197" }; Seeds = @{ 1 = 20261540; 2 = 20261541 }
            NameA = "g4-b20s{0}-stackgrow1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_stackgrow1.spec.json"
+           SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
+    st = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t198"; 2 = "t199" }; Seeds = @{ 1 = 20261542; 2 = 20261543 }
+           NameA = "g4-b20s{0}-st1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_st1.spec.json"
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
     r5exact = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t186"; 2 = "t187" }; Seeds = @{ 1 = 20261530; 2 = 20261531 }
            NameA = "g4-b20s{0}-r5exact1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_r5exact1.spec.json"
