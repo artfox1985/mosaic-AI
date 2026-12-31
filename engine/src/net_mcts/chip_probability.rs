@@ -8,7 +8,9 @@
 //! Die Farben gehen an diesen drei Stellen LINEAR ein und jedes unbekannte Plaettchen ist an jedem Platz gleich
 //! wahrscheinlich; der eingesetzte Mittelwert ist darum genau der Durchschnitt der Eingaenge ueber alle Verteilungen.
 //!
-//! Gilt nur im Drafting. An dessen Ende zaehlt die Farbe beim Legen wirklich, dafuer sorgt `chip_draft_end.rs`.
+//! Am Ende des Draftings kommt eine vierte Stelle dazu: welche Musterreihen sich mit Plaettchen abschliessen lassen. Dort
+//! steht dann der Anteil der Verteilungen, in denen es geht. Rechnet die Suche das Legen selbst durch, braucht sie echte
+//! Farben; diese Endstellungen uebernimmt `chip_draft_end.rs`.
 
 use super::*;
 use crate::dome::BonusChip;
@@ -96,22 +98,33 @@ pub(super) fn rotated(state: &GameState, places: &[ChipPlace], shift: usize) -> 
     out
 }
 
+/// Rechnet die Suche am Draftingende das Legen mit echten Farben durch? Sonst genuegt dem Netz der Durchschnitt.
+pub(super) fn draft_end_needs_colors(cfg: &SearchConfig) -> bool {
+    cfg.tiling_leaf_enumeration || cfg.round5_exact_leaf
+}
+
 /// Wie [`features_for_net`], im Baum aufgedeckte Plaettchen als Wahrscheinlichkeiten.
 pub(super) fn chip_aware_features(net: &Net, state: &GameState, cfg: &SearchConfig) -> Vec<f32> {
     let mut f = features_for_net(net, state);
-    write_probabilities(&mut f, net, state, cfg.unknown_chip_ids);
+    write_probabilities(&mut f, net, state, cfg);
     f
 }
 
 /// Wie [`features_for_net_other_view`], im Baum aufgedeckte Plaettchen als Wahrscheinlichkeiten.
 pub(super) fn chip_aware_features_other_view(net: &Net, flipped: &GameState, cfg: &SearchConfig) -> Vec<f32> {
     let mut f = features_for_net_other_view(net, flipped);
-    write_probabilities(&mut f, net, flipped, cfg.unknown_chip_ids);
+    write_probabilities(&mut f, net, flipped, cfg);
     f
 }
 
-fn write_probabilities(f: &mut [f32], net: &Net, state: &GameState, unknown_ids: u32) {
-    if unknown_ids == 0 || state.phase != Phase::Drafting {
+fn write_probabilities(f: &mut [f32], net: &Net, state: &GameState, cfg: &SearchConfig) {
+    let unknown_ids = cfg.unknown_chip_ids;
+    let averaged = match state.phase {
+        Phase::Drafting => true,
+        Phase::Tiling => !draft_end_needs_colors(cfg),
+        _ => false,
+    };
+    if unknown_ids == 0 || !averaged {
         return;
     }
     let (places, n_open) = unknown_places(state, unknown_ids);
@@ -147,6 +160,12 @@ fn write_probabilities(f: &mut [f32], net: &Net, state: &GameState, unknown_ids:
             let count = known.iter().filter(|x| *x == color).count() as f32 + unknown_in_hand[p] * share[c];
             f[start + c] = count / crate::features::HAND_CHIP_NORM;
         }
+        if state.phase == Phase::Tiling {
+            let slot = usize::from(p != state.current_player);
+            for (row, chance) in chippable_chances(state, &places, p).into_iter().enumerate().skip(1) {
+                f[slots.chippable(slot, row)] = chance;
+            }
+        }
     }
     if let Some(start) = slots.hidden_kinds {
         let still_hidden = 1.0 - n_open as f32 / n;
@@ -154,4 +173,24 @@ fn write_probabilities(f: &mut [f32], net: &Net, state: &GameState, unknown_ids:
             f[start + k] = if *full > 0 { kinds[k] * still_hidden / *full as f32 } else { 0.0 };
         }
     }
+}
+
+/// Anteil der Verteilungen, in denen Spieler `p` die jeweilige Musterreihe mit seinen Plaettchen abschliessen kann.
+fn chippable_chances(state: &GameState, places: &[ChipPlace], p: usize) -> [f32; 6] {
+    let n = places.len();
+    let mut player = state.players[p].clone();
+    let mut chances = [0f32; 6];
+    for shift in 0..n {
+        for (k, place) in places.iter().enumerate() {
+            if let ChipPlace::Hand(owner, i) = *place {
+                if owner == p {
+                    player.bonus_chips[i] = places[(k + shift) % n].chip(state).clone();
+                }
+            }
+        }
+        for row in crate::features::chippable_rows(&player) {
+            chances[row] += 1.0 / n as f32;
+        }
+    }
+    chances
 }

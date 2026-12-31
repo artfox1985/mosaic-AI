@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); die Form ohne ST ist vorregistriert (par.6c). -->
-<!-- OFFEN: Durchschnitt am Draftingende bauen und pruefen (par.6c); Arena t200/t201 ohne ST (par.6c); Ausbau des Zufallsknotens chip_chance, Nutzer-Entscheid offen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); die Form ohne ST ist gebaut und geprueft, ohne messbare Mehrkosten (par.6c). -->
+<!-- OFFEN: Arena t200/t201 ohne ST (par.6c); Ausbau des Zufallsknotens chip_chance, Nutzer-Entscheid offen (par.7) -->
 
 # Vorregistrierung: Glueckskorrektur beim Aufdecken eines Bonusplaettchens
 
@@ -171,6 +171,11 @@ Hebel 1 aus par.6a. Rechnet die Suche das Legen nicht selbst durch (kein ST, kei
 - **Vor der Arena:** Rust-Tests; ohne das Feld 10 Partien Zug fuer Zug gleich, ebenso mit dem Feld und ST; beide Anker; Kosten an den 10 Startstellungen.
 - **Arena:** Zelle `chipavg`, g4-b20 Seed 1 und 2 gegen sich selbst, beide Seiten ohne ST, Seite A mit `chip_probabilities` 1; Tags t200/t201, Arena-Seeds 20261544/20261545, je 200 Paare, Blockgroesse 5.
 - **Leseregel wie par.6b:** gepoolt z <= -2 ist ein Rueckschritt, das Feld bleibt aus; sonst Vorschlag Uebernahme, der Nutzer entscheidet. Dazu die sechs Standard-Kennzahlen und die Laufzeit.
+
+**Pruefung vor der Arena (2026-12-31), Wheel 2.1.0, SHA-256 `cd55d5a64dd0d803`:** 595 Rust-Tests gruen, 6 ausgelassen. Vorpruefung BESTANDEN: Abstand 0,00038 gegen 0,00451 bei geratener Verteilung, Verhaeltnis 0,084
+(8 Endstellungen; Grenze 1/3). Je 10 Partien (Seed 20261525) gegen Wheel `dc501d013c1b152d`: ohne das Feld 10 von 10 Zug fuer Zug gleich, mit Feld und ST ebenfalls 10 von 10; ohne ST mit Feld 0 von 10 gleich, das Feld
+wirkt also. Drift `hv1_engine2` GRUEN (1.755 Schritte, ohne `moon_order_target`), Konservierung `hv1_anchor_seg2` GRUEN (1.763 Schritte). Kosten ohne ST: 396,3 CPU-s mit Feld auf einer Seite gegen 398,5 ohne (je
+10 Partien, 8 Threads, GEBREMST durch ein Training auf der Karte; die Partien sind verschieden, der Unterschied ist als Groessenordnung zu lesen). Zum Vergleich mit ST: 624,0 gegen 503,1.
 
 ## par.7 Kombination mit dem Zufallsknoten (Idee, nichts gebaut, 2026-12-30)
 

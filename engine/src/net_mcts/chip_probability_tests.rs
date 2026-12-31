@@ -7,6 +7,11 @@ fn cfg(on: bool) -> SearchConfig {
     SearchConfig { chip_probabilities: on, ..SearchConfig::from_env() }
 }
 
+/// Wie [`cfg`], die Suche rechnet am Draftingende das Legen durch und braucht dafuer echte Farben.
+fn cfg_with_colors() -> SearchConfig {
+    SearchConfig { tiling_leaf_enumeration: true, ..cfg(true) }
+}
+
 /// Zufaellig weitergespielt ab `root`: alle Folgestellungen bis einschliesslich Draftingende.
 fn playout(root: &GameState, seed: u64) -> Vec<GameState> {
     let mut rng = StdRng::seed_from_u64(seed);
@@ -38,7 +43,10 @@ fn with_open_chips(min_open: usize, terminal: bool) -> Vec<(GameState, SearchCon
 #[test]
 fn input_is_the_average_over_all_distributions() {
     let net = champion();
-    let states = with_open_chips(1, false);
+    let mut states = with_open_chips(1, false);
+    let ends = with_open_chips(1, true);
+    assert!(ends.len() >= 3, "zu wenige Endstellungen: {}", ends.len());
+    states.extend(ends);
     let two_open = states.iter().filter(|(s, c)| unknown_places(s, c.unknown_chip_ids).1 >= 2).count();
     let in_hand = states.iter().filter(|(s, c)| unknown_places(s, c.unknown_chip_ids).0.iter().any(|p| matches!(p, ChipPlace::Hand(..)))).count();
     assert!(states.len() >= 10 && two_open >= 3 && in_hand >= 3, "zu wenige Stellungen: {} {two_open} {in_hand}", states.len());
@@ -93,6 +101,7 @@ fn draft_end_visits_average_over_the_distributions() {
     for (st, c) in with_open_chips(1, true) {
         let (places, _) = unknown_places(&st, c.unknown_chip_ids);
         let n = places.len();
+        let c = SearchConfig { unknown_chip_ids: c.unknown_chip_ids, ..cfg_with_colors() };
         let leaf = |s: usize| make_node(&net, None, rotated(&st, &places, s), None, None, 0.0, 0, &c).leaf_value[0];
         let values: Vec<f64> = (0..n).map(leaf).collect();
         let mean = values.iter().sum::<f64>() / n as f64;
@@ -121,8 +130,8 @@ fn tree_redraws_chips_only_at_draft_ends() {
         // Spaete Stellung derselben Partie, damit der Baum das Draftingende erreicht.
         let line = playout(&root, seed);
         let Some(st) = line.iter().rev().filter(|s| s.phase == Phase::Drafting && hidden_factories(s).next().is_some()).nth(1) else { continue };
-        for on in [true, false] {
-            let t = build_gumbel_tree_inner(&net, None, st, 96, false, &mut StdRng::seed_from_u64(seed), None, &cfg(on));
+        for (on, c) in [(true, cfg_with_colors()), (false, cfg(true)), (false, cfg(false))] {
+            let t = build_gumbel_tree_inner(&net, None, st, 96, false, &mut StdRng::seed_from_u64(seed), None, &c);
             assert_eq!(t[0].visits, 96, "seed {seed}: Wurzelbesuche == Sims");
             for n in t.iter().filter(|n| !n.chip_draws.is_empty()) {
                 assert!(on && n.terminal && n.visits > 1, "seed {seed}: Verteilung an falscher Stelle gewechselt");
@@ -152,4 +161,23 @@ fn conflicting_spec_fields_are_rejected() {
     assert!(chip_probabilities_config_error(true, false).is_none());
     assert!(chip_probabilities_config_error(false, true).is_none());
     assert!(chip_probabilities_config_error(true, true).is_some());
+}
+
+/// Die Antwort des Netzes auf den Durchschnitt am Draftingende liegt nahe am Durchschnitt der Antworten: ihr Abstand bleibt
+/// unter einem Drittel des Fehlers einer geratenen Verteilung (Leseregel par.5a der Prereg).
+#[test]
+fn draft_end_average_input_matches_average_answer() {
+    let net = champion();
+    let (mut soft, mut guess, mut n) = (0.0f64, 0.0f64, 0);
+    for (st, c) in with_open_chips(1, true) {
+        let (places, _) = unknown_places(&st, c.unknown_chip_ids);
+        let value = |state: GameState, c: &SearchConfig| make_node(&net, None, state, None, None, 0.0, 0, c).leaf_value[0];
+        let answers: Vec<f64> = (0..places.len()).map(|s| value(rotated(&st, &places, s), &cfg(false))).collect();
+        let mean = answers.iter().sum::<f64>() / answers.len() as f64;
+        soft += (value(st.clone(), &c) - mean).abs();
+        guess += answers.iter().map(|v| (v - mean).abs()).sum::<f64>() / answers.len() as f64;
+        n += 1;
+    }
+    println!("Draftingende: {n} Stellungen, Abstand {:.5}, geraten {:.5}, Verhaeltnis {:.3}", soft / n as f64, guess / n as f64, soft / guess);
+    assert!(guess > 0.0 && soft / guess < 1.0 / 3.0, "Verhaeltnis {}", soft / guess);
 }

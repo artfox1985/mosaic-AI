@@ -10,7 +10,8 @@ until now). Nets whose spec sets the weight to 0, the current champion included,
 - Search analysis reports `mean_depth`, the average number of moves looked ahead per simulation; experimental spec field
   `chip_chance_sims_factor` searches longer while bonus chips are still hidden (off by default).
 - Experimental spec field `chip_probabilities`: bonus chips revealed inside the search enter the network as probabilities
-  instead of a guessed color, and the end of drafting is averaged over the possible chips (off by default).
+  instead of a guessed color, and the end of drafting is averaged over the possible chips (off by
+  default). Without search-side tiling the averaged input is used there too, at no measurable extra cost.
 - Experimental spec field `stack_outcome_growth`: the number of sampled dome stack draws grows with the visits instead of
   stopping at a fixed 8 (off by default).
 - Removed dead search parts: the unused chip prior (`chip_policy_prior`), five spec fields no search ever read and four permanently

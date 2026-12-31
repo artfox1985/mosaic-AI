@@ -648,13 +648,15 @@ const PLAYER_BLOCK_LEN: usize = 52;
 /// Stelle der fuenf Farbzaehler der gehaltenen Plaettchen im Spielerblock und ihre Normierung.
 const PLAYER_CHIP_COLORS: usize = 42;
 pub(crate) const HAND_CHIP_NORM: f32 = 4.0;
+/// Direkt dahinter: Reihen 2 bis 6 mit Plaettchen abschliessbar (nur in der Phase Tiling belegt).
+const PLAYER_CHIPPABLE_ROWS: usize = PLAYER_CHIP_COLORS + 5;
 /// Fabrikblock ab 35, zwoelf Werte je kleiner Fabrik, die fuenf Chip-Farben ab dem siebten.
 const FACTORY_BLOCK_START: usize = 35;
 const FACTORY_BLOCK_LEN: usize = 12;
 const FACTORY_CHIP_COLORS: usize = 7;
 
-/// Stellen im Netzeingang, die von den Farben der Bonusplaettchen abhaengen (im Drafting; geprueft gegen den Encoder in
-/// `net_mcts/chip_probability_tests.rs`).
+/// Stellen im Netzeingang, die von den Farben der Bonusplaettchen abhaengen (im Drafting und an dessen Ende; geprueft
+/// gegen den Encoder in `net_mcts/chip_probability_tests.rs`).
 pub(crate) struct ChipFeatureSlots {
     flat_start: usize,
     player_len: usize,
@@ -671,6 +673,11 @@ impl ChipFeatureSlots {
     /// `slot` 0 = Spieler am Zug, 1 = Gegner.
     pub fn hand(&self, slot: usize) -> usize {
         self.flat_start + PLAYER_BLOCK_START + slot * self.player_len + self.hand
+    }
+
+    /// Reihe `row` (1 bis 5) mit Plaettchen abschliessbar; `slot` wie bei [`Self::hand`].
+    pub fn chippable(&self, slot: usize, row: usize) -> usize {
+        self.hand(slot) + PLAYER_CHIPPABLE_ROWS - PLAYER_CHIP_COLORS + row - 1
     }
 }
 
@@ -1457,27 +1464,21 @@ fn chippable_pairs_direct(state: &GameState) -> Vec<(usize, usize)> {
     }
     let mut result = Vec::new();
     for (pi, player) in state.players.iter().enumerate() {
-        if player.bonus_chips.is_empty() {
-            continue;
-        }
-        let tiled_max = player.tiled_max_row;
-        for (ri, row) in player.pattern_lines.iter().enumerate() {
-            if row.tiles.is_empty() || row.is_complete() {
-                continue;
-            }
-            if (ri as i32) < tiled_max {
-                continue;
-            }
-            if !can_complete_row_with_chips(player, ri) {
-                continue;
-            }
-            let Some(color) = row.color else { continue };
-            if row_has_open_matching_slot(player, ri, color) {
-                result.push((pi, ri));
-            }
-        }
+        result.extend(chippable_rows(player).map(|ri| (pi, ri)));
     }
     result
+}
+
+/// Musterreihen eines Spielers, die er beim Legen mit seinen Bonusplaettchen komplettieren kann.
+pub(crate) fn chippable_rows(player: &crate::board::PlayerBoard) -> impl Iterator<Item = usize> + '_ {
+    player.pattern_lines.iter().enumerate().filter_map(move |(ri, row)| {
+        let open = !player.bonus_chips.is_empty()
+            && !row.tiles.is_empty()
+            && !row.is_complete()
+            && ri as i32 >= player.tiled_max_row
+            && can_complete_row_with_chips(player, ri);
+        (open && row_has_open_matching_slot(player, ri, row.color?)).then_some(ri)
+    })
 }
 
 /// Erster Index der Kuppelstapel-Maske im Basisvektor

@@ -1,7 +1,8 @@
 //! Unbekannte Bonusplaettchen am Ende des Draftings (`PREREG_bonus_chip_luck_correction.md` par.6).
 //!
-//! Waehrend des Draftings rechnet das Netz mit Wahrscheinlichkeiten (`chip_probability.rs`). Am Ende werden die Steine
-//! gelegt, und dafuer braucht es echte Farben. Mit `SearchConfig::chip_probabilities` bewertet darum JEDER Besuch einer
+//! Waehrend des Draftings rechnet das Netz mit Wahrscheinlichkeiten (`chip_probability.rs`), an dessen Ende ebenso, solange
+//! dort nur das Netz bewertet. Rechnet die Suche das Legen selbst durch (`draft_end_needs_colors`), braucht sie echte
+//! Farben, und dann gilt dieses Modul. Mit `SearchConfig::chip_probabilities` bewertet darum JEDER Besuch einer
 //! Endstellung eine andere Verteilung: die unbekannten Plaettchen ruecken je Besuch einen Platz weiter. Nach so vielen
 //! Besuchen, wie Plaettchen unbekannt sind, lag jedes genau einmal an jedem Platz, danach wiederholt sich die Reihe ohne
 //! neue Netzaufrufe. Der Mittelwert der Besuche ist damit der Durchschnitt ueber die Verteilungen.
@@ -53,7 +54,7 @@ fn hands(state: &GameState) -> Hands {
 
 /// Plaetze der unbekannten Plaettchen, wenn `state` eine Endstellung ist, in der die Suche Farben geraten hat.
 fn guessed_places(state: &GameState, cfg: &SearchConfig) -> Option<Vec<ChipPlace>> {
-    if cfg.unknown_chip_ids == 0 || state.phase == Phase::Drafting {
+    if cfg.unknown_chip_ids == 0 || state.phase == Phase::Drafting || !draft_end_needs_colors(cfg) {
         return None;
     }
     let (places, n_open) = unknown_places(state, cfg.unknown_chip_ids);
