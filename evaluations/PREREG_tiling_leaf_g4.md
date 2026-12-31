@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringt ST (die Suche rechnet das eigene Legen am Draftingende durch) am heutigen Netz g4-b20 noch Punkte, oder kann es ausgebaut werden? | Beleg: ST traegt: +1,51 Punkte je Partie, z 3,2, 800 Partien, beide Seeds einzeln ueber z 2 (par.5). Kein Ausbau; ob Champion und GUI mit ST spielen, ist offen. -->
-<!-- OFFEN: Champion und GUI mit ST, Nutzer-Entscheid offen (par.5) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Bringt ST (die Suche rechnet das eigene Legen am Draftingende durch) am heutigen Netz g4-b20 noch Punkte, oder kann es ausgebaut werden? | Beleg: ST traegt: +1,51 Punkte je Partie, z 3,2, 800 Partien, beide Seeds einzeln ueber z 2 (par.5). Kein Ausbau; ST spielt nur in der kommenden siebten GUI-Stufe mit dem naechsten Champion (Nutzer 2026-12-31, par.6). -->
+<!-- OFFEN: keine -->
 # ST am g4-Netz: behalten oder ausbauen
 
 ## par.1 Stand
@@ -66,3 +66,8 @@ erzeugen, bleibt davon unberuehrt.
 
 **Folgen, Nutzer-Entscheid:** (1) Champion und GUI mit ST: eine andere Spielform, also neue Elo-Kanten. (2) Die Arenen t196/t197 (Kuppelstapel) und t200/t201 (Durchschnitt der Plaettchen) liefen in der Form ohne ST; fuer
 die Form mit ST liegt beim Durchschnitt t194/t195 vor, beim Kuppelstapel nichts.
+
+## par.6 Entscheid (Nutzer 2026-12-31)
+
+*"St kommt nur in stufe 7 mit der gui für den nächsten champ."* Der amtierende Champion, die heutigen sechs Stufen, die Arenen und die Erzeugung spielen ohne ST. Die siebte Stufe kommt mit dem naechsten Champion;
+ihre Spielform ist eine andere als die der Elo-Kanten, ihre Zahl braucht also eigene Kanten.

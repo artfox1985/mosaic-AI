@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Arena: kein Rueckschritt nachgewiesen, +0,25, z 0,3, 800 Partien (par.6b); Fabriknummer und Reihenfolge der Auslage sind dem neuen Netz nachweislich egal. Vorschlag Uebernahme. Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
-<!-- OFFEN: Uebernahme als Grundform, Nutzer-Entscheid offen (par.6b); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Arena: kein Rueckschritt nachgewiesen, +0,25, z 0,3, 800 Partien (par.6b); Fabriknummer und Reihenfolge der Auslage sind dem neuen Netz nachweislich egal. Uebernommen als Grundform (Nutzer 2026-12-31). Folgearm g4-b26 im Bau: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
+<!-- OFFEN: g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
 
 # Vorregistrierung: gemeinsame Gewichte fuer Fabriken und Kuppelplatten
 
@@ -138,6 +138,8 @@ Grundmenge 800 Partien (je Seed 200 Paare, 40 Bloecke), Einheit Punkte je Partie
 
 **Nach der Leseregel (par.6, mittlere Zeile): Vorschlag Uebernahme als Grundform wegen des Aufbaus, Nutzer-Entscheid.** Das 95-%-Intervall reicht von rund -1,2 bis +1,7: ein Rueckschritt bis etwa 1,2 Punkte je
 Partie ist nicht ausgeschlossen, ein Gewinn nicht nachgewiesen.
+
+**Entscheid Nutzer 2026-12-31:** *"Ja übernimmt b25 und fang mit dem Bau von b26 an"*. g4-b25 ist Grundform.
 
 - **Kennzahlen Seed 2, b25 / b20** (Seed 1 in par.6a): eigene Punkte 72,90 / 72,73; Strafleiste 7,94 / 7,53; volle Spalten 1,33 / 1,35, >= 4 2,42 / 2,36, >= 3 3,41 / 3,46; volle Reihen 0,280 / 0,215, Fuellung 18,99 / 18,99,
   lange Reihen vollendet 3,07 / 3,11.

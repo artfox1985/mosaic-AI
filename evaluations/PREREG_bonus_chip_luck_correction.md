@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); ohne ST ebenso, +0,29, z 0,5, 800 Partien, ohne messbare Mehrkosten (par.6d). Vorschlag Uebernahme. -->
-<!-- OFFEN: Uebernahme von chip_probabilities, Nutzer-Entscheid offen (par.6d); Ausbau des Zufallsknotens chip_chance, Nutzer-Entscheid offen (par.7) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); ohne ST ebenso, +0,29, z 0,5, 800 Partien, ohne messbare Mehrkosten (par.6d). Uebernommen, der Zufallsknoten wird ausgebaut (Nutzer 2026-12-31, par.8). -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Glueckskorrektur beim Aufdecken eines Bonusplaettchens
 
@@ -222,3 +222,10 @@ Nutzer: *"die kombi aus wahrscheinlichkeiten und zufallsknoten ist eventuell auc
 - **Uebertragbar ist das Aufteilen nach Besuchen (par.7).** Heute legt jeder Besuch des Aufhoerens sofort eine zufaellige Ziehung an, bis hoechstens 8 (`STACK_STOP_OUTCOME_CAP`, ein Handwert). Vorschlag: selten
   besucht bleibt es beim Netzwert der noch verdeckten Stellung, mit den Besuchen waechst die Zahl der Ziehungen.
 - **Zeitpunkt:** nach der Kombination fuer die Plaettchen und nach g4-b26, das die Stapelwahl umbaut (`PREREG_shared_factory_weights.md` par.8a, par.10).
+
+## par.8 Entscheid (Nutzer 2026-12-31)
+
+*"Durchschnitt bonusplättchen ja. Zufallsknoten bonusplättchen ausbauen."*
+
+- **`chip_probabilities` 1** kommt in die Suchform der g5-Erzeugung und des naechsten Champions. Der amtierende Champion behaelt seine gemessene Form, damit seine Elo-Zahl gilt.
+- **`chip_chance` und `chip_chance_sims_factor`** werden aus Engine, Werkzeugen und Tests ausgebaut. Die Kombination aus par.7 entfaellt damit.

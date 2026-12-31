@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann am Kuppelstapel die Zahl der ausprobierten Ziehungen mit den Besuchen wachsen, statt bei der gesetzten 8 zu enden? | Beleg: gebaut und getestet (par.3a); Arena t196/t197: kein Rueckschritt nachgewiesen, -0,57 Punkte je Partie, z -1,2, 800 Partien (par.4a). Vorschlag Uebernahme, weil ein Handwert wegfaellt. -->
-<!-- OFFEN: Uebernahme der Regel in die Suchform, Nutzer-Entscheid offen (par.4a) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Kann am Kuppelstapel die Zahl der ausprobierten Ziehungen mit den Besuchen wachsen, statt bei der gesetzten 8 zu enden? | Beleg: gebaut und getestet (par.3a); Arena t196/t197: kein Rueckschritt nachgewiesen, -0,57 Punkte je Partie, z -1,2, 800 Partien (par.4a). Uebernommen (Nutzer 2026-12-31), weil ein Handwert wegfaellt. -->
+<!-- OFFEN: keine -->
 
 # PREREG: Ziehungen am Kuppelstapel wachsen mit den Besuchen
 
@@ -50,6 +50,9 @@ Zelle `stackgrow` in `tools/chains/entity_g4_cell_arena.ps1`: g4-b20 Seed 1 und 
 - sonst: Vorschlag Uebernahme, der Nutzer entscheidet. Mit der Uebernahme fallen `STACK_STOP_OUTCOME_CAP` und das Feld weg, die Regel ist dann die einzige.
 
 ### par.4a Ergebnis (2026-12-31)
+
+**Entscheid Nutzer 2026-12-31:** *"Kuppelstappel ja."* Das Feld `stack_outcome_growth` 1 kommt in die Suchform der g5-Erzeugung und des naechsten Champions. Der amtierende
+Champion behaelt seine gemessene Form, damit seine Elo-Zahl gilt. Mit ST ist die Regel nicht gemessen.
 
 Wheel 2.1.0 (`dc501d013c1b152d`), beide Seiten ohne ST, 14 Threads, GEBREMST (Training g4-b25s2 auf der Karte). Einheit Punkte je Partie, A (mit Feld) minus B, Bloecke zu 5 Paaren.
 

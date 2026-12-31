@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Mit welchem Korpus und welchem Trainingsplan entsteht die fuenfte Generation der Entity-Linie (g5), und schlaegt sie den Champion g4-b20? | Beleg: Umfang, Fenster und Zellen entschieden (Nutzer 2026-12-28: 50.000 neue Partien, davon 10.000 mit vierfacher Suche in Runde 1 und 2, par.3); Vorab-Messungen am Erzeuger bestanden, die Simulationszahl bleibt (par.8); Altpartien und Val-Satz festgelegt (par.9); Start der Erzeugung braucht ein eigenes Wort (par.5). -->
-<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5); Startform nach g4-b25 und g4-b26 nachziehen (par.4, par.5) -->
+<!-- OFFEN: Start der Erzeugung, eigenes Wort, wartet auf Nutzer; Probe-Chunks auf der zweiten Maschine samt neuem Wheel in der Anweisung (par.8); Teil der neuen Partien in der Fensterliste und Trainingsrezept bauen (par.5); Startform nach g4-b26 nachziehen (par.4, par.5); Suchformen der Erzeugung um Durchschnitt und Kuppelstapel ergaenzen, mit dem neuen Wheel (par.1) -->
 
 # Vorregistrierung: Generation g5, Erzeugung und Training
 
@@ -11,6 +11,7 @@ wie in par.3, Zellen wie in par.4. Bezug: `PREREG_entity_g4_experiment_plan.md` 
 | Punkt | Festlegung | Quelle |
 | --- | --- | --- |
 | Suche der Erzeugung | mit S, ohne ST, ohne Huelle | g4-Plan par.12l, par.12u |
+| Suche der Erzeugung, Zusatz | `chip_probabilities` 1 und `stack_outcome_growth` 1, Nutzer 2026-12-31 | `PREREG_bonus_chip_luck_correction.md` par.8, `PREREG_stack_outcome_growth.md` par.4a |
 | Ausflug-Klasse | entfaellt | g4-Plan par.12i |
 | Weg C | bleibt, `MOSAIC_DEVIATE_MIN_LEGAL` 3 in policy- und Wuerfel-Klasse | `PREREG_deviation_diversity_rebuild.md` par.12 |
 | Runde 1 und 2 vierfach | eigene Klasse, `round_sims_factor` [4, 4, 1, 1]; Anteil offen | `PREREG_entity_early_round_depth.md` par.7 |
