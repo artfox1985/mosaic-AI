@@ -42,11 +42,6 @@ impl ChipPlace {
     }
 }
 
-/// Prueft das Zusammenspiel mit den anderen Spec-Feldern; `None` = in Ordnung.
-pub(super) fn chip_probabilities_config_error(on: bool, chip_chance: bool) -> Option<&'static str> {
-    (on && chip_chance).then_some("'chip_probabilities' und 'chip_chance' schliessen einander aus")
-}
-
 /// Menge der verdeckten Plaettchen als Bitmaske ueber `chip_id` (20 Stueck).
 fn hidden_chip_ids(state: &GameState) -> u32 {
     let in_factories = state.factories.iter().filter(|f| !f.bonus_chip_revealed).filter_map(|f| f.bonus_chip.as_ref());

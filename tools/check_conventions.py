@@ -958,10 +958,10 @@ OPTIONAL_FLAG_FIELD_RE = re.compile(r'spec_flag\(\s*"([^"]+)"')
 # Fuenfte Bauform (2026-12-07, `leaf_value_round_scale`,
 # PREREG_entity_value_metric_validation.md par.7c): ein eigener Leser
 # `parse_<x>(path, obj.get("<name>"))`, der `None` fuer ein fehlendes Feld
-# zurueckgibt. Fehlen ist auch hier kein Abweisungsgrund. Danach duerfen weitere Argumente stehen (`chip_chance_sims_factor`).
+# zurueckgibt. Fehlen ist auch hier kein Abweisungsgrund. Danach duerfen weitere Argumente stehen.
 OPTIONAL_PARSER_FIELD_RE = re.compile(r'parse_\w+\(\s*\w+\s*,\s*obj\.get\(\s*"([^"]+)"\s*\)\s*[,)]')
 
-# Sechste Bauform (2026-12-29, `stack_chance`, `chip_chance`): `flag01("<name>")`, 0 oder 1 als Zahl; fehlt das Feld, aus.
+# Sechste Bauform (2026-12-29, `stack_chance`, `chip_probabilities`): `flag01("<name>")`, 0 oder 1 als Zahl; fehlt das Feld, aus.
 OPTIONAL_FLAG01_FIELD_RE = re.compile(r'flag01\(\s*"([^"]+)"')
 
 

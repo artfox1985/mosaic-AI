@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Aendert die gezogene Welt der verdeckten Bonusplaettchen den Zug des Champions oft und teuer genug, dass ein Zufallsknoten beim Aufdecken Spielstaerke verspricht? | Beleg: noch keine Messung; Sonde gebaut (par.3), Leseregel par.5. -->
-<!-- OFFEN: Hauptlauf der Sonde; Auswertung nach par.5 -->
+<!-- STATUS: UEBERHOLT | Frage: Aendert die gezogene Welt der verdeckten Bonusplaettchen den Zug des Champions oft und teuer genug, dass ein Zufallsknoten beim Aufdecken Spielstaerke verspricht? | Beleg: kein Ergebnis des Hauptlaufs vorhanden; der Zufallsknoten wurde direkt in der Arena gemessen, hat verloren und ist ausgebaut (PREREG_bonus_chip_chance_node.md par.4d, par.5b; PREREG_bonus_chip_luck_correction.md par.8). -->
+<!-- OFFEN: keine -->
 
 # Vorregistrierung: Vorpruefung Zufallsknoten fuer Bonusplaettchen
 

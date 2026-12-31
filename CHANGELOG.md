@@ -7,8 +7,9 @@ until now). Nets whose spec sets the weight to 0, the current champion included,
 
 - Removed the batched-inference interleaving of several search threads (`MOSAIC_INTERLEAVE_*`) and engine bindings
   without callers.
-- Search analysis reports `mean_depth`, the average number of moves looked ahead per simulation; experimental spec field
-  `chip_chance_sims_factor` searches longer while bonus chips are still hidden (off by default).
+- Search analysis reports `mean_depth`, the average number of moves looked ahead per simulation.
+- Removed the experimental chance node for revealed bonus chips (`chip_chance`, `chip_chance_sims_factor`), measured and rejected; games
+  are unchanged, and old spec files still load with `chip_chance` 0.
 - Experimental spec field `chip_probabilities`: bonus chips revealed inside the search enter the network as probabilities
   instead of a guessed color, and the end of drafting is averaged over the possible chips (off by
   default). Without search-side tiling the averaged input is used there too, at no measurable extra cost.
@@ -35,7 +36,6 @@ until now). Nets whose spec sets the weight to 0, the current champion included,
 - The free heuristic opponent of the API now searches a guessed world instead of the real hidden dome tiles and bonus
   chips. Difficulty level 1 (the frozen anchor) is unchanged.
 - Net: optional form with small factories and dome tiles as tokens of their own, one set of weights per kind (`mosaic.shared_items`); existing nets are unchanged.
-- Search: optional chance node for revealed bonus chips (`chip_chance`, off by default; games are unchanged without it).
 - Search: optional early end of a search whose best move is clearly ahead (`early_stop`, off by default), plus a mode that
   only records when it would have stopped.
 - Search: optional exact final score instead of the network value where the drafting of round 5 ends (`round5_exact_leaf`,

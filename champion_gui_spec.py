@@ -45,8 +45,6 @@ SIDE_FIELDS = (
     "tiling_value_select",
     "stack_chance",
     "stack_outcome_growth",
-    "chip_chance",
-    "chip_chance_sims_factor",
     "chip_probabilities",
     "early_stop",
     "leaf_value_round_scale",

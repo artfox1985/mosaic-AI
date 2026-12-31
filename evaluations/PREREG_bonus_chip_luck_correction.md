@@ -229,3 +229,5 @@ Nutzer: *"die kombi aus wahrscheinlichkeiten und zufallsknoten ist eventuell auc
 
 - **`chip_probabilities` 1** kommt in die Suchform der g5-Erzeugung und des naechsten Champions. Der amtierende Champion behaelt seine gemessene Form, damit seine Elo-Zahl gilt.
 - **`chip_chance` und `chip_chance_sims_factor`** werden aus Engine, Werkzeugen und Tests ausgebaut. Die Kombination aus par.7 entfaellt damit.
+- **Ausgebaut am 2026-12-31.** `chip_chance` laedt nur noch mit 0 (`net_mcts/removed_search_fields.rs`); `models/g4-b20_chip1.spec.json` bleibt als Beleg der Arenen t182/t183 und braucht deren Wheel. Sonden, Anweisungen fuer die
+  zweite Maschine und Arena-Zellen `chip` und `chipdepth` stehen in der Git-Historie. Rust-Tests 588 gruen, Python-Tests 873 gruen.

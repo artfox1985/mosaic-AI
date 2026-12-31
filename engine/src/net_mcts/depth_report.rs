@@ -10,7 +10,7 @@
 use super::*;
 
 fn is_chance_node(kind: &DiceNodeKind) -> bool {
-    matches!(kind, DiceNodeKind::Chance | DiceNodeKind::ChipRevealChance(_)) || is_stack_chance_kind(kind)
+    *kind == DiceNodeKind::Chance || is_stack_chance_kind(kind)
 }
 
 /// Entscheide zwischen Wurzel und Blatt, gemittelt ueber die Simulationen im Teilbaum unter `nid` (Wurzel = 0, ihr Kind
@@ -49,12 +49,11 @@ mod tests {
             (n.parent, n.children, n.dice) = (parent, children, dice);
             n
         };
-        let colors = vec![vec![crate::tile::TileColor::Rot]];
         let nodes = vec![
             node(10, None, vec![1, 5], DiceNodeKind::Decision),
             node(5, Some(0), vec![2], DiceNodeKind::Decision),
-            node(4, Some(1), vec![3], DiceNodeKind::ChipRevealChance(vec![0])),
-            node(4, Some(2), vec![4], DiceNodeKind::ChipRevealOutcome(colors)),
+            node(4, Some(1), vec![3], DiceNodeKind::StackStopChance),
+            node(4, Some(2), vec![4], DiceNodeKind::StackStopOutcome(vec![0])),
             node(3, Some(3), Vec::new(), DiceNodeKind::Decision),
             node(5, Some(0), Vec::new(), DiceNodeKind::Decision),
         ];

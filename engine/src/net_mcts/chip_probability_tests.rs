@@ -1,4 +1,3 @@
-use super::chip_chance_tests::{champion, reveal_states};
 use super::*;
 use rand::rngs::StdRng;
 use rand::SeedableRng;
@@ -10,6 +9,47 @@ fn cfg(on: bool) -> SearchConfig {
 /// Wie [`cfg`], die Suche rechnet am Draftingende das Legen durch und braucht dafuer echte Farben.
 fn cfg_with_colors() -> SearchConfig {
     SearchConfig { tiling_leaf_enumeration: true, ..cfg(true) }
+}
+
+fn champion() -> Net {
+    let path = crate::net::test_champion_model_path();
+    Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e})"))
+}
+
+/// Zahl der Fabriken, auf denen ein verdecktes Plaettchen liegt.
+fn hidden_count(state: &GameState) -> usize {
+    state.factories.iter().filter(|f| f.bonus_chip.is_some() && !f.bonus_chip_revealed).count()
+}
+
+/// Drafting-Stellungen, in denen mindestens ein Zug ein Plaettchen aufdeckt (zufaellig gespielt, ohne Netz).
+fn reveal_states(n: usize) -> Vec<(u64, GameState)> {
+    let reveals = |state: &GameState, a: &Action| {
+        let mut after = Game { state: state.clone() };
+        apply_tree_action(&mut after, a, &cfg(false))
+            && after.state.phase == Phase::Drafting
+            && hidden_count(&after.state) < hidden_count(state)
+    };
+    let mut out = Vec::new();
+    for seed in 0..200u64 {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let mut g = Game { state: crate::state::setup_new_game(["a".into(), "b".into()], 0, &mut rng) };
+        g.state.players.iter_mut().for_each(|p| p.start_tile_pending = false);
+        for _ in 0..40 {
+            let acts = drafting_actions(&g.state);
+            if g.state.phase != Phase::Drafting || acts.is_empty() {
+                break;
+            }
+            if acts.iter().any(|a| reveals(&g.state, a)) {
+                out.push((seed, g.state.clone()));
+                break;
+            }
+            let _ = g.apply_drafting(&acts[rng.random_range(0..acts.len())]);
+        }
+        if out.len() >= n {
+            return out;
+        }
+    }
+    panic!("nur {} Teststellungen", out.len());
 }
 
 /// Zufaellig weitergespielt ab `root`: alle Folgestellungen bis einschliesslich Draftingende.
@@ -129,7 +169,7 @@ fn tree_redraws_chips_only_at_draft_ends() {
     for (seed, root) in reveal_states(8) {
         // Spaete Stellung derselben Partie, damit der Baum das Draftingende erreicht.
         let line = playout(&root, seed);
-        let Some(st) = line.iter().rev().filter(|s| s.phase == Phase::Drafting && hidden_factories(s).next().is_some()).nth(1) else { continue };
+        let Some(st) = line.iter().rev().filter(|s| s.phase == Phase::Drafting && hidden_count(s) > 0).nth(1) else { continue };
         for (on, c) in [(true, cfg_with_colors()), (false, cfg(true)), (false, cfg(false))] {
             let t = build_gumbel_tree_inner(&net, None, st, 96, false, &mut StdRng::seed_from_u64(seed), None, &c);
             assert_eq!(t[0].visits, 96, "seed {seed}: Wurzelbesuche == Sims");
@@ -150,17 +190,10 @@ fn revealed_chip_ends_tree_reuse() {
     let root = make_node(&net, None, st.clone(), None, None, 0.0, 0, &cfg(false));
     let tree = RetainedTree { nodes: vec![root] };
     let later = playout(&st, seed);
-    let revealed = later.iter().find(|s| hidden_factories(s).count() < hidden_factories(&st).count()).expect("nichts aufgedeckt");
+    let revealed = later.iter().find(|s| hidden_count(s) < hidden_count(&st)).expect("nichts aufgedeckt");
     assert!(reuse_keeps_chip_knowledge(&tree, &st, &cfg(true)));
     assert!(!reuse_keeps_chip_knowledge(&tree, revealed, &cfg(true)));
     assert!(reuse_keeps_chip_knowledge(&tree, revealed, &cfg(false)));
-}
-
-#[test]
-fn conflicting_spec_fields_are_rejected() {
-    assert!(chip_probabilities_config_error(true, false).is_none());
-    assert!(chip_probabilities_config_error(false, true).is_none());
-    assert!(chip_probabilities_config_error(true, true).is_some());
 }
 
 /// Die Antwort des Netzes auf den Durchschnitt am Draftingende liegt nahe am Durchschnitt der Antworten: ihr Abstand bleibt

@@ -8,6 +8,9 @@
 //! - `implicit_minimax_alpha`, `long_row_init_shaping_w`, `score_utility_c`: Handbewertungen im Suchwert,
 //!   ausgebaut 2026-12-30 (par.6). Angenommen, solange der Wert 0 ist. `score_utility_b` war nur die Breite
 //!   dazu und wird mit jedem Wert ignoriert.
+//! - `chip_chance`: Zufallsknoten beim Aufdecken eines Bonusplaettchens, ausgebaut 2026-12-31
+//!   (`PREREG_bonus_chip_luck_correction.md` par.8). Nur 0 oder fehlend. `chip_chance_sims_factor` wirkte nur daneben und wird
+//!   mit jedem Wert ignoriert.
 //! - `root_noise`, `action_temp`, `tau_argmax_from_move`, `deviate_prob`, `deviate_candidates`:
 //!   wurden gelesen, aber von keiner Suche benutzt. Jeder Wert wird angenommen und ignoriert.
 //!   Die gleichnamigen Umgebungsvariablen und Self-Play-Optionen wirken unveraendert.
@@ -15,12 +18,12 @@
 use serde_json::{Map, Value};
 
 /// Felder, die mit einem Wert ungleich 0 die Zuege geaendert haben.
-const REMOVED_WEIGHTS: [&str; 5] =
-    ["chip_policy_prior", "floor_shaping_w", "implicit_minimax_alpha", "long_row_init_shaping_w", "score_utility_c"];
+const REMOVED_WEIGHTS: [&str; 6] =
+    ["chip_chance", "chip_policy_prior", "floor_shaping_w", "implicit_minimax_alpha", "long_row_init_shaping_w", "score_utility_c"];
 
-/// Felder ohne Wirkung: nie gelesen, oder nur neben einem ausgebauten Gewicht (`score_utility_b`).
-const UNREAD_FIELDS: [&str; 6] =
-    ["score_utility_b", "root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob", "deviate_candidates"];
+/// Felder ohne Wirkung: nie gelesen, oder nur neben einem ausgebauten (`score_utility_b`, `chip_chance_sims_factor`).
+const UNREAD_FIELDS: [&str; 7] =
+    ["score_utility_b", "chip_chance_sims_factor", "root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob", "deviate_candidates"];
 
 /// Gehoert `name` zu den ausgebauten Feldern (also kein unbekanntes Feld)?
 pub(super) fn is_removed_search_field(name: &str) -> bool {

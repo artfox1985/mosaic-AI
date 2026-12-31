@@ -219,9 +219,9 @@ Gedaechtnis:
   Spec heisst ohne Export-Endung (`models/g3-b18s2.spec.json`). `server.py` findet sie ueber
   `champion_gui_spec.find_champion_spec` (Endungen `_brierbest`/`_best`/`_leafeu`). In Befehlen mit
   `--spec-a models/<neu>.spec.json` den Namen ohne `_leafeu` einsetzen.
-- **Zwei Specs (Nutzer 2026-12-24):** die GUI spielt MIT ST, alles andere (Arenen, Gating, eingefrorenes Artefakt)
-  OHNE. Die GUI-Spec ist `models/<neu>_leafeu.spec.json` = `models/<neu>.spec.json` plus `tiling_leaf_enumeration` 1
-  und `tiling_leaf_round5` 1; `find_champion_spec` findet sie zuerst. Nie die `_leafeu`-Spec in eine Arena geben.
+- **ST nur in der siebten GUI-Stufe (Nutzer 2026-12-31, `PREREG_tiling_leaf_g4.md` par.6):** Champion, Arenen, Gating und eingefrorenes
+  Artefakt spielen OHNE ST, mit derselben Spec `models/<neu>.spec.json`; so gilt die gemessene Elo-Zahl in der GUI. ST (`tiling_leaf_enumeration` 1,
+  `tiling_leaf_round5` 1) bekommt erst die Stufe 7 des naechsten Champions, mit eigenen Elo-Kanten.
 - **GUI/Server:** Seiten-Felder der Spec (Knotenart-Sims, S0, K6, PCR) laden ueber
   `PyGame.load_search_spec`; native Inferenz (`MOSAIC_ENTITY_NATIVE=1`) setzt der Server selbst.
   Nach dem Neustart die Konsolenzeile "Champion-Spec ..." lesen, sie nennt `MOSAIC_ENTITY_NATIVE=1`.

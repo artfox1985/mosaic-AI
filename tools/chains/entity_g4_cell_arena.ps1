@@ -17,11 +17,7 @@
 # Zelle b24 (PREREG_factory_permutation_augmentation.md par.5a): vertauschte kleine Fabriken im Training gegen g4-b20, ohne Huelle.
 # Zelle b25 (PREREG_shared_factory_weights.md par.6): Fabriken und Kuppelplatten als Tokens, gegen g4-b20sN; braucht -EngineDir
 # mit einem Wheel, das `mosaic.shared_items` kennt, bis das installierte es tut.
-# Zelle chip (PREREG_bonus_chip_chance_node.md par.4b): Netz g4-b20sN gegen sich selbst, Seite A mit Zufallsknoten (`chip_chance` 1); braucht
-# -EngineDir mit einem Wheel, das `chip_chance` kennt.
-# Zelle chipdepth (ebd. par.5): wie chip, aber Seite A sucht mehrfach, bis sie gleich tief kommt; ihre Spec schreibt vorher
-# tools/probes/chip_chance_depth_probe.py --spec-out.
-# Zelle chipprob (PREREG_bonus_chip_luck_correction.md par.4, par.6): wie chip, aber Seite A mit Wahrscheinlichkeiten statt geratener Plaettchenfarbe (`chip_probabilities` 1).
+# Zelle chipprob (PREREG_bonus_chip_luck_correction.md par.4, par.6): Netz g4-b20sN gegen sich selbst, Seite A mit Wahrscheinlichkeiten statt geratener Plaettchenfarbe (`chip_probabilities` 1).
 # Zelle stackgrow (PREREG_stack_outcome_growth.md par.4): Seite A laesst die Ziehungen am Kuppelstapel mit den Besuchen wachsen (`stack_outcome_growth` 1).
 # Zelle st (PREREG_tiling_leaf_g4.md par.3): g4-b20sN gegen sich selbst, Seite A mit ST in allen Runden, Seite B ohne (Form des Champions).
 # Zelle chipavg (PREREG_bonus_chip_luck_correction.md par.6c): wie chipprob, aber beide Seiten ohne ST; braucht -EngineDir mit dem Wheel aus par.6c.
@@ -30,7 +26,7 @@
 # Mit -WaitFor wartet der Lauf danach auch, bis keine andere Arena oder Erzeugung laeuft; ohne -WaitFor bricht er dann ab.
 # -Resume: am Zwischenstand <out>.partial.json weiterspielen (paired_gating --resume); fehlt er, bricht die Kette ab.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chip", "chipdepth", "chipprob", "stackgrow", "st", "chipavg", "r5exact")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b04ch", "b05", "b05ch", "b08", "b10", "b11", "b12", "b13", "b15", "b18", "b19", "b20", "b21", "b22", "b24", "b25", "s4", "s5", "s6", "early4", "chipprob", "stackgrow", "st", "chipavg", "r5exact")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 14,
     [string]$WaitFor = "",
@@ -90,12 +86,6 @@ $cells = @{
     early4 = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t170"; 2 = "t171" }; Seeds = @{ 1 = 20261514; 2 = 20261515 }
            NameA = "g4-b20s{0}-early4"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/g4_s4_specs/S_envelope00_early4.spec.json"
            SpecB = "evaluations/artifacts/g4_s4_specs/S_envelope00.spec.json" }
-    chip = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t182"; 2 = "t183" }; Seeds = @{ 1 = 20261526; 2 = 20261527 }
-           NameA = "g4-b20s{0}-chip1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_chip1.spec.json"
-           SpecB = "models/g4-b20_r5exact0.spec.json" }
-    chipdepth = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t192"; 2 = "t193" }; Seeds = @{ 1 = 20261536; 2 = 20261537 }
-           NameA = "g4-b20s{0}-chipdepth"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "evaluations/artifacts/chip_depth_specs/g4-b20_chip1_depth.spec.json"
-           SpecB = "models/g4-b20_r5exact0.spec.json" }
     chipprob = @{ Ref = "g4-b20s{0}-env00"; RefModel = "models/alphazero_g4-b20s{0}_leafeu.onnx"; Tags = @{ 1 = "t194"; 2 = "t195" }; Seeds = @{ 1 = 20261538; 2 = 20261539 }
            NameA = "g4-b20s{0}-chipprob1"; ModelA = "models/alphazero_g4-b20s{0}_leafeu.onnx"; SpecA = "models/g4-b20_chipprob1.spec.json"
            SpecB = "models/g4-b20_r5exact0.spec.json" }

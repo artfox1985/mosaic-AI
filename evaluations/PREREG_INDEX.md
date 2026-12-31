@@ -77,17 +77,16 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 214 Dateien = 11 OFFEN + 180 ENTSCHIEDEN + 23 UEBERHOLT.**
+**Stand (automatisch generiert): 214 Dateien = 10 OFFEN + 180 ENTSCHIEDEN + 24 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (11)
+## OFFEN (10)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_adaptive_sims.md` | Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | registriert 2026-12-01; das fruehe Suchende bei klaren Zuegen ist gebaut (Default aus) und nicht gemessen (par.7a); den Aufschlag der vierfachen Suche nach dem Vorsprung zu sparen, faellt durch (par.7c); die Umverteilung ist nicht gebaut; die Abweichungsmessung der Vorstufe ist gelaufen (PREREG_entity_search_generations.md par.6b). |
-| `PREREG_bonus_chip_chance_node_precheck.md` | Aendert die gezogene Welt der verdeckten Bonusplaettchen den Zug des Champions oft und teuer genug, dass ein Zufallsknoten beim Aufdecken Spielstaerke verspricht? | noch keine Messung; Sonde gebaut (par.3), Leseregel par.5. |
 | `PREREG_bootstrap_value_removal.md` | Kann der Rundenend-Bootstrap `bootstrap_value` aus der Self-Play-Erzeugung entfallen, ohne dass das trainierte Netz schwaecher wird? | nichts trainiert. Er wirkt beim Margin-Kopf nur noch ueber die Ziele von `points` und `opp_points`, bestimmt sie dort aber in Runde 1 bis 4 fast allein (Korrelation 0,96 bis 0,99, par.3). Ersparnis 8,1 Prozent je gewoehnlicher Partie, rund 5,6 Prozent der g5-Rechenzeit (HERLEITUNG, par.4). Vergleich und Regel par.5 bis par.7; das Aufloesungsvermoegen ist schwach (par.8). |
 | `PREREG_corpus_diversity_watch.md` | Woran merken wir je Generation, dass dem Korpus Vielfalt fehlt, bevor ein Vielfalt-Arm gebaut wird? | W1-W3 gebaut, Basislinie g2-g4 gerechnet (par.9): g4 gegen g3 keine Warnung, kein Zeichen in beiden Seeds; die Policy-Ziele in Runde 1 sind unter S deutlich schaerfer (0,53 gegen 0,64-0,71 nats), das ist allein kein Symptom. W4 nicht gerechnet. |
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **sechs Stufen in der GUI gebaut (Nutzer 2026-12-27, par.22)**: Heuristik 1000, Tessa ohne Suche 1141 (par.16), Champion g4-b20 ohne Suche 1467 (par.15), Tessa mit Suche 1672, Champion mit 25 Simulationen 1927 (par.23), Champion mit voller Suche 2211 (par.18). Jede Stufe spielt den Gegner, an dem sie gemessen ist (par.22, par.24; Stufe 1 der eingefrorene Anker, par.25; die Partie fuehrt immer die lebende Engine, par.26). Alle Stufen spielen genau die gemessene Form; geplant ist eine siebte, die dem aktuellen Champion folgt (par.29). Der alte Zuschnitt (par.4.1 bis par.12c) ist UEBERHOLT, hv3 zurueckgebaut. |
@@ -283,12 +282,13 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_value_scale_correction.md` | Hebt eine monotone Value-Skalen-Korrektur (Task #30, `MOSAIC_VALUE_CAL_A/B`) die Spielstaerke? | Erstlauf +6pp n.s., Replikation zeigte KEINEN Effekt; `archive/history.md` Z. ~7461-7489 und ~9431-9457 |
 | `PREREG_variance_scaled_cpuct.md` | Macht eine mit der empirischen Nutzenvarianz des Knotens skalierte Explorationskonstante (KataGo-Form, ohne Unsicherheitskopf) die 400-Sim-Suche staerker, bei unveraendertem Netz? | ENTSCHIEDEN; nicht mehr verfolgt (Projektabschluss 2026-10-09, par.5): nichts gebaut, nichts gemessen; sigma/Prior des Champions 2,03 unter 3 (PREREG_v35_window.md par.22a). |
 
-## UEBERHOLT (23)
+## UEBERHOLT (24)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_arena_concurrent_board_calls.md` | Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | geschlossen 2026-12-21 (Nutzer); alle drei Wege zu mehr Gleichzeitigkeit 1,16- bis 1,50-mal langsamer, Software-Ursachen ausgeraeumt, Rest hardwarenah (AVX2, Speicher), keine Ursachensuche mehr (par.8); native Arenen bleiben `sequential`. |
 | `PREREG_base_and_specialist.md` | Wie viel stilunabhaengiges Spielverstaendnis steckt in den suchfreien Entity-Netzen, und traegt Basis plus Spezialist weiter als PPO gegen sich selbst? | Projekt am 2026-11-28 beendet (Nutzer) vor dem Lauf von Stufe 0; nichts gemessen (par.9). |
+| `PREREG_bonus_chip_chance_node_precheck.md` | Aendert die gezogene Welt der verdeckten Bonusplaettchen den Zug des Champions oft und teuer genug, dass ein Zufallsknoten beim Aufdecken Spielstaerke verspricht? | kein Ergebnis des Hauptlaufs vorhanden; der Zufallsknoten wurde direkt in der Arena gemessen, hat verloren und ist ausgebaut (PREREG_bonus_chip_chance_node.md par.4d, par.5b; PREREG_bonus_chip_luck_correction.md par.8). |
 | `PREREG_corpus_distillation.md` | Bauen die auf dem Ownership-Korpus trainierten Netze VON SELBST mehr Wertungsplatten als der Champion? | MESSUNG HINFAELLIG 2026-08-16 (par.10.4): der Policy-Kopf hat den Korpus nie gesehen, unter beiden Traeger-Manifesten sind alle Korpusdateien policy-maskiert -- die ausgebliebene Destillation ist die Folge eines Filters, kein Befund. Gueltig bleiben das direkte Duell w0_best 43:57 (par.10.3) und die Block-H-Rohzahlen (par.8.4). Lehre zum Traeger-Status: par.10.4. |
 | `PREREG_entity_closeout_arms.md` | Traegt einer der letzten offenen Hebel der Entity-Linie gegen Tessa @400 mehr als reines PPO bei gleicher Wanduhr? | Projekt am 2026-11-28 beendet (Nutzer), Phase 1 abgebrochen; Arm C bei Update 4549 von 4874 angehalten, kein Arm gegen Tessa gemessen (par.9). |
 | `PREREG_entity_dice_opening_class.md` | Was bewirkt die Wuerfel-Klasse der Eroeffnung (`policy-dice-v2-r1`) im Fenster der Entity-Linie, auch fuer die Reaktion auf eine ungewohnte Eroeffnung des Gegners (Arm g2-b06)? | nicht gemessen; die Frage ist ein Vielfalts-Thema (Nutzer 2026-12-23) und steht jetzt in PREREG_entity_deviation_excursion_benefit.md par.10.9. |

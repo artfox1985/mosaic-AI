@@ -240,7 +240,7 @@ class CropAndModelWidths(unittest.TestCase):
 
     def _crop(self, delivered, model_width):
         flats = self.nn.torch.arange(delivered, dtype=self.nn.torch.float32).unsqueeze(0)
-        model = types.SimpleNamespace(flat_branch=[types.SimpleNamespace(in_features=model_width)],
+        model = types.SimpleNamespace(input_size=model_width,
                                       conv=[types.SimpleNamespace(in_channels=4)])
         out, _ = self.nn.crop_features_to_model(model, "2d", flats)
         return out

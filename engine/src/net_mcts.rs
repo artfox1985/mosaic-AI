@@ -42,8 +42,6 @@ use crate::state::{GameState, Phase};
 use crate::tile::TileColor;
 
 mod chance;
-mod chip_chance;
-mod chip_chance_sims;
 mod chip_draft_end;
 mod chip_probability;
 mod stack_outcome_growth;
@@ -76,8 +74,6 @@ mod start_placement;
 mod tiling_leaf;
 
 pub use chance::*;
-use chip_chance::*;
-pub(crate) use chip_chance_sims::*;
 use chip_draft_end::*;
 use chip_probability::*;
 use stack_outcome_growth::*;
@@ -270,15 +266,9 @@ fn descend_and_backprop<R: Rng + ?Sized>(
                 }
             }
         }
-        // K6 (par.4 K6b) und Bonusplaettchen: der Zufall zieht den Ausgang.
-        let chip_reveal = matches!(nodes[nid].dice, DiceNodeKind::ChipRevealChance(_));
-        if chip_reveal || is_stack_chance_kind(&nodes[nid].dice) {
-            let step = if chip_reveal {
-                chip_chance_step(net_policy, net_value, nodes, nid, rng, search_config)
-            } else {
-                stack_chance_step(net_policy, net_value, nodes, nid, rng, search_config)
-            };
-            match step {
+        // K6 (par.4 K6b): der Zufall zieht den Ausgang.
+        if is_stack_chance_kind(&nodes[nid].dice) {
+            match stack_chance_step(net_policy, net_value, nodes, nid, rng, search_config) {
                 Some((oid, true)) => {
                     nid = oid;
                     break;
@@ -319,10 +309,6 @@ fn descend_and_backprop<R: Rng + ?Sized>(
         // K6: `DrawStackPeek`/`StopDrawStack` bekommen einen Zufallsknoten.
         if is_stack_chance_edge(nodes, nid, &act, search_config) {
             nid = push_stack_chance_node(nodes, nid, act, prior);
-            continue;
-        }
-        if let Some(cid) = try_push_chip_chance_node(nodes, nid, &act, prior, search_config) {
-            nid = cid;
             continue;
         }
         let mover = nodes[nid].state.current_player;
@@ -619,10 +605,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
             // par.4d Arm R2: Beleg-Zaehler, reine Zaehlung ohne Rueckwirkung.
             SEARCH_SIMULATIONS.with(|c| c.set(c.get() + 1));
             note_tiling_leaf_sim(search_config, &nodes[0].state);
-            if candidate_node[ci].is_none() {
-                let (act, prior, _g) = &candidates[ci];
-                candidate_node[ci] = try_push_chip_chance_node(&mut nodes, 0, act, *prior, search_config);
-            }
             match candidate_node[ci] {
                 // Klasse W (par.3b): ein Zufallsknoten wird IMMER ueber
                 // `descend_and_backprop` besucht (er wuerfelt dort), auch mit
@@ -630,7 +612,6 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                 Some(cid)
                     if nodes[cid].visits > 0
                         || nodes[cid].dice == DiceNodeKind::Chance
-                        || matches!(nodes[cid].dice, DiceNodeKind::ChipRevealChance(_))
                         || is_stack_chance_kind(&nodes[cid].dice) =>
                 {
                     descend_and_backprop(net_policy, net_value, &mut nodes, cid, rng, search_config)
@@ -890,8 +871,6 @@ fn log_label(nodes: &[Node], nid: usize) -> String {
         DiceNodeKind::StackStopChance => return "Aufhoeren (Zufall)".to_string(),
         DiceNodeKind::StackDrawOutcome(t) => return format!("Stapel oben {t:?}"),
         DiceNodeKind::StackStopOutcome(ids) => return format!("Vorderseiten {ids:?}"),
-        DiceNodeKind::ChipRevealChance(_) => return "Bonusplaettchen aufdecken (Zufall)".to_string(),
-        DiceNodeKind::ChipRevealOutcome(colors) => return format!("Bonusplaettchen {colors:?}"),
         DiceNodeKind::Decision => {}
     }
     match &nodes[nid].action {
@@ -1323,7 +1302,5 @@ mod dome_dice_chance_tests;
 mod stack_chance_tests;
 #[cfg(test)]
 mod stack_outcome_growth_tests;
-#[cfg(test)]
-mod chip_chance_tests;
 #[cfg(test)]
 mod chip_probability_tests;

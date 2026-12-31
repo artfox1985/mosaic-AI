@@ -356,12 +356,6 @@ pub struct SearchConfig {
     /// `PREREG_stack_outcome_growth.md`). Spec-Feld je Seite (`stack_outcome_growth`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     /// `false` = Bestand. Braucht `stack_chance`.
     pub stack_outcome_growth: bool,
-    /// Zufallsknoten beim Aufdecken eines Bonusplaettchens (`chip_chance.rs`, `PREREG_bonus_chip_chance_node.md`).
-    /// Spec-Feld je Seite (`chip_chance`, OPTIONAL, 0 oder 1 als Zahl), ohne Env-Knopf. `false` = Bestand.
-    pub chip_chance: bool,
-    /// Faktor auf die Sims je Runde 1-5, solange Plaettchen verdeckt sind (`chip_chance_sims.rs`; OPTIONAL, fuenf ganze
-    /// Zahlen 1..64, nur mit `chip_chance`). OHNE Env-Knopf.
-    pub chip_chance_sims_factor: [u32; 5],
     /// Unbekannte Bonusplaettchen als Wahrscheinlichkeiten (`chip_probability.rs`, `chip_draft_end.rs`,
     /// `PREREG_bonus_chip_luck_correction.md` par.6).
     /// Spec-Feld je Seite (`chip_probabilities`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf. `false` = Bestand.
@@ -530,8 +524,6 @@ impl SearchConfig {
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
             stack_chance: false,
             stack_outcome_growth: false,
-            chip_chance: false,
-            chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
             chip_probabilities: false,
             // KEIN Env-Knopf (Kalibrierungs-Arena par.7c): nur ueber das Spec-Feld.
             leaf_value_round_scale: None,
@@ -610,9 +602,6 @@ impl SearchConfig {
             "stack_chance",
             // PREREG_stack_outcome_growth.md: Ziehungen am Aufhoeren wachsen mit den Besuchen.
             "stack_outcome_growth",
-            // PREREG_bonus_chip_chance_node.md: Zufallsknoten beim Aufdecken eines Plaettchens.
-            "chip_chance",
-            "chip_chance_sims_factor",
             // PREREG_bonus_chip_luck_correction.md par.6: Wahrscheinlichkeiten statt geratener Farbe.
             "chip_probabilities",
             // PREREG_entity_value_metric_validation.md par.7c: Blattwert-Skala je Runde.
@@ -1141,12 +1130,7 @@ impl SearchConfig {
         if let Some(e) = stack_outcome_growth_config_error(stack_outcome_growth, stack_chance) {
             return Err(format!("Spec-Datei {path}: {e}"));
         }
-        let chip_chance = flag01("chip_chance")?;
-        let chip_chance_sims_factor = parse_chip_chance_sims_factor(path, obj.get("chip_chance_sims_factor"), chip_chance)?;
         let chip_probabilities = flag01("chip_probabilities")?;
-        if let Some(e) = chip_probabilities_config_error(chip_probabilities, chip_chance) {
-            return Err(format!("Spec-Datei {path}: {e}"));
-        }
         let round5_exact_leaf = flag01("round5_exact_leaf")?;
         if round5_exact_leaf && !tiling_leaf_round5 {
             return Err(format!("Spec-Datei {path}: 'round5_exact_leaf' 1 braucht 'tiling_leaf_round5' 1"));
@@ -1204,8 +1188,6 @@ impl SearchConfig {
             unknown_chip_ids: 0,
             stack_chance,
             stack_outcome_growth,
-            chip_chance,
-            chip_chance_sims_factor,
             chip_probabilities,
             leaf_value_round_scale,
             tree_reuse,

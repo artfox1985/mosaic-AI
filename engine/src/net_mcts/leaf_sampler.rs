@@ -184,7 +184,6 @@ pub(super) fn is_leaf_sample_candidate(node: &Node) -> bool {
             DiceNodeKind::Chance
                 | DiceNodeKind::StackDrawChance
                 | DiceNodeKind::StackStopChance
-                | DiceNodeKind::ChipRevealChance(_)
         )
 }
 
@@ -208,8 +207,6 @@ fn tree_kind_name(kind: &DiceNodeKind) -> &'static str {
         DiceNodeKind::Chance => "dice_chance",
         DiceNodeKind::StackDrawChance => "stack_draw_chance",
         DiceNodeKind::StackStopChance => "stack_stop_chance",
-        DiceNodeKind::ChipRevealChance(_) => "chip_reveal_chance",
-        DiceNodeKind::ChipRevealOutcome(_) => "chip_reveal_outcome",
     }
 }
 

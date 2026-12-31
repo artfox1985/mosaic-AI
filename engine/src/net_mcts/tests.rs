@@ -715,8 +715,6 @@ fn search_config_off() -> SearchConfig {
         // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
         stack_chance: false,
         stack_outcome_growth: false,
-        chip_chance: false,
-        chip_chance_sims_factor: CHIP_CHANCE_SIMS_FACTOR_OFF,
         chip_probabilities: false,
         leaf_value_round_scale: None,
         // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
@@ -1176,12 +1174,10 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
         spec_row("stack_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.stack_chance)),
         spec_row("stack_chance 1", spec_min(r#", "stack_chance": 1"#), SpecExpect::Accept(|_, c| c.stack_chance)),
         spec_row("stack_chance 0", spec_min(r#", "stack_chance": 0"#), SpecExpect::Accept(|_, c| !c.stack_chance)),
-        spec_row("chip_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_chance)),
         spec_row("stack_outcome_growth fehlt: Bestand aus", spec_min(r#", "stack_chance": 1"#), SpecExpect::Accept(|_, c| !c.stack_outcome_growth)),
         spec_row("stack_outcome_growth 1", spec_min(r#", "stack_chance": 1, "stack_outcome_growth": 1"#), SpecExpect::Accept(|_, c| c.stack_outcome_growth)),
         spec_row("chip_probabilities fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_probabilities)),
         spec_row("chip_probabilities 1", spec_min(r#", "chip_probabilities": 1"#), SpecExpect::Accept(|_, c| c.chip_probabilities)),
-        spec_row("chip_chance 1", spec_min(r#", "chip_chance": 1"#), SpecExpect::Accept(|_, c| c.chip_chance)),
     ];
 
     // Ungueltige Werte: harter Fehler, die Meldung nennt das Feld.
@@ -1278,7 +1274,6 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     bad_value_rows(&mut rows, "stack_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
     bad_value_rows(&mut rows, "stack_outcome_growth", &[("ohne_stack_chance", "1"), ("two", "2"), ("txt", r#""1""#)]);
     bad_value_rows(&mut rows, "chip_probabilities", &[("two", "2"), ("txt", r#""1""#)]);
-    bad_value_rows(&mut rows, "chip_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
 
     for row in &rows {
         match (&row.expect, load_spec_text(&row.spec)) {

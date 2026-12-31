@@ -162,7 +162,7 @@ class CropRefusesBrokenBlocks(unittest.TestCase):
 
     def _model(self, flat_in):
         return types.SimpleNamespace(
-            flat_branch=[types.SimpleNamespace(in_features=flat_in)],
+            input_size=flat_in,
             conv=[types.SimpleNamespace(in_channels=4)])
 
     def _crop(self, delivered, model_width):

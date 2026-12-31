@@ -138,8 +138,6 @@ UNMAPPED_ON_PURPOSE = {
     "stack_chance": "Seiten-Feld ohne Env-Knopf (K6, PREREG_entity_search_generations.md par.4); wirkt nur ueber den Rust-Spec-Leser",
     "stack_outcome_growth": "Seiten-Feld ohne Env-Knopf (PREREG_stack_outcome_growth.md); wirkt nur ueber den Rust-Spec-Leser",
     "chip_probabilities": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_luck_correction.md); wirkt nur ueber den Rust-Spec-Leser",
-    "chip_chance_sims_factor": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_chance_node.md par.5); wirkt nur ueber den Rust-Spec-Leser",
-    "chip_chance": "Seiten-Feld ohne Env-Knopf (PREREG_bonus_chip_chance_node.md); wirkt nur ueber den Rust-Spec-Leser",
     "early_stop": "Seiten-Feld ohne Env-Knopf (PREREG_adaptive_sims.md par.7); wirkt nur ueber den Rust-Spec-Leser",
     # PREREG_entity_value_metric_validation.md par.7c (2026-12-07): Blattwert-Skala je Runde, je Seite, nur
     # Messinstrument der Kalibrierungs-Arena g2-b66. Ohne Env-Knopf: ein prozessweiter Wert gaelte fuer beide
@@ -167,8 +165,9 @@ REMOVED_ENVELOPE_FIELDS = REMOVED_ENVELOPE_WEIGHTS + (
 REMOVED_ROUND_TRANSITION_LEAF_FIELD = "round_transition_leaf"
 # Ausgebaute Altfelder der Suche (PREREG_net_search_design_review.md par.4, par.6). Dieselbe Regel wie im
 # Rust-Spec-Leser (net_mcts/removed_search_fields.rs): Gewichte nur mit 0; Felder ohne Wirkung mit jedem Wert.
-REMOVED_SEARCH_WEIGHTS = ("chip_policy_prior", "implicit_minimax_alpha", "long_row_init_shaping_w", "score_utility_c")
-REMOVED_UNREAD_FIELDS = ("score_utility_b", "root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob", "deviate_candidates")
+REMOVED_SEARCH_WEIGHTS = ("chip_chance", "chip_policy_prior", "implicit_minimax_alpha", "long_row_init_shaping_w", "score_utility_c")
+REMOVED_UNREAD_FIELDS = ("score_utility_b", "chip_chance_sims_factor", "root_noise", "action_temp", "tau_argmax_from_move", "deviate_prob",
+                         "deviate_candidates")
 REMOVED_SEARCH_FIELDS = REMOVED_SEARCH_WEIGHTS + REMOVED_UNREAD_FIELDS
 
 REMOVED_FIELDS = REMOVED_ENVELOPE_FIELDS + (REMOVED_ROUND_TRANSITION_LEAF_FIELD,) + REMOVED_SEARCH_FIELDS
