@@ -53,7 +53,7 @@ Wheel und Aufbau nach par.3, ZWEITMASCHINE, 14 Threads, Dateien mit Pruefsummen 
 - **Kennzahlen je Partie, A / B (Seed 1; Seed 2):** eigene Punkte 73,08 / 71,89; 73,61 / 71,79. Strafleiste 8,20 / 8,15; 8,03 / 8,03. Volle Spalten 1,34 / 1,29; 1,35 / 1,30. Spalten >= 4: 2,41 / 2,39; 2,44 / 2,40.
   Spalten >= 3: 3,41 / 3,46; 3,43 / 3,42. Volle Reihen 0,207 / 0,270; 0,237 / 0,205. Fuellung 18,89 / 18,88; 18,99 / 18,88. Lange Reihen vollendet 3,05 / 3,04; 3,01 / 3,04. Platten einzeln: Eckplatten +0,48 (z 2,7),
   die uebrigen sieben unter z 1,5.
-- **Laufzeit:** 4.409 / 4.551 s Wanduhr (11,0 / 11,4 s je Partie), 16.857 / 17.968 CPU-s, eine Seite mit ST. Preis auf der HAUPTMASCHINE, je 10 Partien, 8 Threads, GEBREMST: beide Seiten mit ST 503,1 CPU-s und 133,0 s
+- **Laufzeit (GEBREMST, uebliche Programme offen):** 4.409 / 4.551 s Wanduhr (11,0 / 11,4 s je Partie), 16.857 / 17.968 CPU-s, eine Seite mit ST. Preis auf der HAUPTMASCHINE, je 10 Partien, 8 Threads, GEBREMST: beide Seiten mit ST 503,1 CPU-s und 133,0 s
   Wanduhr, beide ohne 398,5 und 88,9, also rund ein Viertel mehr Rechenzeit und die Haelfte mehr Wanduhr (Groessenordnung, die Partien sind verschieden).
 
 **Warum am g3-b31 nicht (-0,44, SE 0,56)?** Der Abstand der beiden Messungen ist 1,95 Punkte (SE 0,73, z 2,7), also kaum Zufall. Die Herleitung aus par.1 (ST hilft nur Netzen ohne Reihen-Info auf den Zellen) ist damit

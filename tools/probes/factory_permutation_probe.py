@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Reagiert das Netz auf die Nummer der kleinen Fabriken? (`evaluations/PREREG_factory_permutation_augmentation.md` par.4)
+"""Reagiert das Netz auf die Nummer der kleinen Fabriken oder auf die Reihenfolge der offenen Kuppelplatten?
+(`evaluations/PREREG_factory_permutation_augmentation.md` par.4, `evaluations/PREREG_shared_factory_weights.md` par.6)
 
-Je Stellung alle 24 Nummerierungen der vier kleinen Fabriken, nur das Netz, keine Suche. Gemessen wird, wie weit Wert und
+Je Stellung alle 24 Nummerierungen der vier kleinen Fabriken (`--items display`: alle 6 Reihenfolgen der drei offenen
+Kuppelplatten), nur das Netz, keine Suche. Gemessen wird, wie weit Wert und
 Zug-Empfehlung zwischen zwei Nummerierungen DERSELBEN Stellung auseinanderliegen; Vergleichsmass ist der Abstand
 zwischen den beiden Trainings-Seeds bei gleicher Nummerierung.
 
 Aufruf:
     python -X utf8 -u tools/probes/factory_permutation_probe.py --out evaluations/artifacts/factory_permutation_probe.json
-        [--per-round 100] [--threads 10] [--seed 20261230]
+        [--items factories|display] [--models <netz>,<anderer Seed>] [--per-round 100] [--threads 10] [--seed 20261230]
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ for _path in (ROOT, ROOT / "engine" / "py", ROOT / "tools", ROOT / "tools" / "pr
 MODELS = ("models/alphazero_g4-b20s2_moments_leafeu.onnx", "models/alphazero_g4-b20s1_moments_leafeu.onnx")
 SPEC = "models/g4-b20s2_leafeu.spec.json"
 PERMUTATIONS = tuple(itertools.permutations(range(4)))
+DISPLAY_ORDERS = tuple(itertools.permutations(range(3)))
 SMALL_FACTORY_IDS = (1, 2, 3, 4)
 THRESHOLD = 0.1
 CHUNK_POSITIONS = 25
@@ -56,6 +59,18 @@ def renumber(state: dict, order: tuple[int, ...]) -> dict:
         moon = stage["moon_order"]
         out["pending_stage"] = dict(stage, moon_order=dict(moon, factory_id=order.index(moon["factory_id"] - 1) + 1))
     return out
+
+
+def reorder_display(state: dict, order: tuple[int, ...]) -> dict:
+    """Dieselbe Stellung mit anders gereihter Auslage; Zuege nennen die Platte (`tile_id`), nicht ihren Platz."""
+    return dict(state, dome_display=[state["dome_display"][old] for old in order])
+
+
+# Je Sorte: umordnen, alle Reihenfolgen, taugt die Stellung (unterscheiden sich die Dinge ueberhaupt)?
+ITEMS = {
+    "factories": (renumber, PERMUTATIONS, lambda s: len({visible_content(f) for f in s["factories"]}) > 1),
+    "display": (reorder_display, DISPLAY_ORDERS, lambda s: len(s.get("dome_display") or []) == 3),
+}
 
 
 def policy_by_content(actions: list[dict], factories: list[dict]) -> dict[str, float]:
@@ -125,27 +140,28 @@ def verdict(total: dict) -> str:
 
 # ---------------------------------------------------------------- Lauf
 
-def select_positions(per_round: int, seed: int) -> list[dict]:
-    """Je Runde `per_round` Entscheide des Val-Fensters, in denen sich mindestens zwei Fabriken sichtbar unterscheiden."""
+def select_positions(per_round: int, seed: int, usable) -> list[dict]:
+    """Je Runde bis zu `per_round` Entscheide des Val-Fensters, in denen `usable` gilt (siehe `ITEMS`)."""
     from selfplay_move_rule_probe import load_tasks
 
     found = collections.Counter()
     out = []
     for _, game, round_no, kind, text in load_tasks(4 * per_round, seed):
         state = json.loads(text)
-        if found[round_no] < per_round and len({visible_content(f) for f in state["factories"]}) > 1:
+        if found[round_no] < per_round and usable(state):
             found[round_no] += 1
             out.append({"game": game, "round": round_no, "kind": kind, "state": state})
     return out
 
 
-def run_chunk(mr, positions: list[dict], threads: int) -> list[dict]:
+def run_chunk(mr, positions: list[dict], threads: int, models: tuple[str, ...], items: str) -> list[dict]:
     from position_probe_common import glance_actions
 
-    variants = [renumber(p["state"], order) for p in positions for order in PERMUTATIONS]
+    rearrange, orders, _ = ITEMS[items]
+    variants = [rearrange(p["state"], order) for p in positions for order in orders]
     texts = [json.dumps(v) for v in variants]
     per_model = []
-    for model in MODELS:
+    for model in models:
         glances = [json.loads(g) for g in mr.net_glance_states_json_batch(texts, model, [1] * len(texts), SPEC, threads)]
         parsed = []
         for variant, glance in zip(variants, glances):
@@ -154,7 +170,7 @@ def run_chunk(mr, positions: list[dict], threads: int) -> list[dict]:
                 raise RuntimeError(f"Einzelblick unvollstaendig: {glance.get('error', 'Prior fehlt')}")
             parsed.append((glance["win_p"], policy_by_content(actions, variant["factories"])))
         per_model.append(parsed)
-    rows, width = [], len(PERMUTATIONS)
+    rows, width = [], len(orders)
     for i, p in enumerate(positions):
         parts = [parsed[i * width:(i + 1) * width] for parsed in per_model]
         rows.append(position_row({k: p[k] for k in ("game", "round", "kind")},
@@ -168,25 +184,30 @@ def main() -> int:
     ap.add_argument("--per-round", type=int, default=100)
     ap.add_argument("--threads", type=int, default=10)
     ap.add_argument("--seed", type=int, default=20261230)
+    ap.add_argument("--items", choices=("factories", "display"), default="factories")
+    ap.add_argument("--models", default=",".join(MODELS), help="zwei Netze: das gepruefte und sein anderer Seed")
     args = ap.parse_args()
+    models = tuple(args.models.split(","))
+    if len(models) != 2:
+        ap.error("--models braucht genau zwei Netze")
 
     from position_probe_common import guard_env, runtime_block
     guard_env()
     import mosaic_rust as mr
 
     started, cpu_started = time.time(), time.process_time()
-    positions = select_positions(args.per_round, args.seed)
+    positions = select_positions(args.per_round, args.seed, ITEMS[args.items][2])
     print(f"{len(positions)} Stellungen geladen, {time.time() - started:.0f} s", flush=True)
     rows: list[dict] = []
     for i in range(0, len(positions), CHUNK_POSITIONS):
-        rows += run_chunk(mr, positions[i:i + CHUNK_POSITIONS], args.threads)
+        rows += run_chunk(mr, positions[i:i + CHUNK_POSITIONS], args.threads, models, args.items)
         print(f"Stellung {len(rows)}/{len(positions)}, {time.time() - started:.0f} s", flush=True)
 
     summary = {"all": summarize(rows, args.seed)}
     for key in ("round", "kind"):
         for value in sorted({r[key] for r in rows}):
             summary[f"{key}_{value}"] = summarize([r for r in rows if r[key] == value], args.seed)
-    result = {"prereg": "PREREG_factory_permutation_augmentation.md par.4", "models": MODELS, "spec": SPEC,
+    result = {"prereg": "PREREG_factory_permutation_augmentation.md par.4", "models": models, "items": args.items, "spec": SPEC,
               "threshold": THRESHOLD, "seed": args.seed, "engine": importlib.metadata.version("mosaic_rust"),
               "verdict": verdict(summary["all"]), "summary": summary, "rows": rows,
               "laufzeit": runtime_block(started, cpu_started, args.threads, len(rows), "stellung", False)}

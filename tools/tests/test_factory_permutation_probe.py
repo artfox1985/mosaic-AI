@@ -23,6 +23,15 @@ class FactoryPermutationProbeTest(unittest.TestCase):
             self.assertEqual(out["factories"][out["pending_moon_order_exact"]["factory_id"] - 1]["sun"], ["blau"])
         self.assertEqual(probe.renumber(STATE, (0, 1, 2, 3)), STATE)
 
+    def test_reorder_display_keeps_the_plates(self):
+        state = {"dome_display": [{"id": 3}, {"id": 7}, {"id": 9}], "round": 2}
+        out = probe.reorder_display(state, (2, 0, 1))
+        self.assertEqual([t["id"] for t in out["dome_display"]], [9, 3, 7])
+        self.assertEqual((out["round"], [t["id"] for t in state["dome_display"]]), (2, [3, 7, 9]))
+        usable = probe.ITEMS["display"][2]
+        self.assertTrue(usable(state))
+        self.assertFalse(usable({"dome_display": state["dome_display"][:2]}))
+
     def test_hidden_chip_is_not_visible(self):
         self.assertEqual(probe.visible_content(factory(1, [], {"id": 7})), probe.visible_content(factory(2, [], {"id": 9})))
         self.assertNotEqual(probe.visible_content(factory(1, [], {"id": 7}, True)),
