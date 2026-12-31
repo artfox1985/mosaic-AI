@@ -153,7 +153,7 @@ Nach der Leseregel (par.4) kein Rueckschritt; ein Verlust unter rund 1 Punkt je 
 - **Laufzeit:** 7.102 s und 6.999 s, 25.353 und 25.204 CPU-s, 14 Threads, GEBREMST durch das Training auf der Karte.
 - **Grenze:** beide Seiten rechneten am Draftingende das Legen durch (ST), eine Form, die weder die Erzeugung ab g5 noch die GUI spielt. Die Bezugs-Spec war aus der Zelle `chip` geerbt. Ohne ST arbeitet das
   Draftingende anders (par.6a); vor der Uebernahme steht darum eine Arena ohne ST.
-- **Ausbau von ST: noch nicht entschieden.** Vorschlag 2026-12-30: ST ganz ausbauen, in Runde 5 rechnet der eigene Loeser (Nutzer: *"nur kommt in runde 5 ein eigener löser, nicht mehr st."*). Dann erinnerte der Nutzer an die
+- **Ausbau von ST: hinfaellig, ST traegt am g4-b20** (+1,51, z 3,2; `PREREG_tiling_leaf_g4.md` par.5, 2026-12-31). Bis dahin galt: Vorschlag 2026-12-30: ST ganz ausbauen, in Runde 5 rechnet der eigene Loeser (Nutzer: *"nur kommt in runde 5 ein eigener löser, nicht mehr st."*). Dann erinnerte der Nutzer an die
   frueheren Messungen. Alle Arenen mit ST auf nur EINER Seite (Suche ueber die Logzeilen von 245 Arena-Artefakten, 14 Treffer): direkt am selben Netz nur t112/t113 (g3-b31, -0,44, SE 0,56). Ueber einen dritten Gegner,
   ungepaart: g3-b20 +2,5 (SE rund 1,0; t89/t90 gegen t91/t92), g3-b14 +0,46 (SE 1,03). ST half also dem Netz ohne Reihen-Info; seit die Musterreihen auf den Zellen stehen (ab g3-b30), ist kein Gewinn mehr gemessen
   (Zusammenhang: HERLEITUNG). An einem g4-Netz ist ST nie gegen "ohne ST" gemessen.

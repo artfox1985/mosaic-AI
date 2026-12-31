@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringt ST (die Suche rechnet das eigene Legen am Draftingende durch) am heutigen Netz g4-b20 noch Punkte, oder kann es ausgebaut werden? | Beleg: half g3-b20 (rund +2,5, ungepaart), am g3-b31 kein Unterschied (-0,44, z -0,8); an einem g4-Netz nie gemessen (par.1). Arena t198/t199 vorregistriert. -->
-<!-- OFFEN: Arena t198/t199 (par.3); Nachspielen der ersten zehn Partien auf der Hauptmaschine (par.3) -->
+<!-- STATUS: OFFEN | Frage: Bringt ST (die Suche rechnet das eigene Legen am Draftingende durch) am heutigen Netz g4-b20 noch Punkte, oder kann es ausgebaut werden? | Beleg: ST traegt: +1,51 Punkte je Partie, z 3,2, 800 Partien, beide Seeds einzeln ueber z 2 (par.5). Kein Ausbau; ob Champion und GUI mit ST spielen, ist offen. -->
+<!-- OFFEN: Champion und GUI mit ST, Nutzer-Entscheid offen (par.5); Nachspielen der ersten zehn Partien von t198 auf der Hauptmaschine (par.3) -->
 # ST am g4-Netz: behalten oder ausbauen
 
 ## par.1 Stand
@@ -35,3 +35,32 @@ Entscheidungsgroesse: Margin A minus B, beide Seeds gepoolt, 80 Bloecke. Dazu di
 - **z < 2:** kein Gewinn nachweisbar. Vorschlag: ST ganz ausbauen, Runde 5 uebernimmt der eigene Loeser (`round5_exact_leaf`). Der Nutzer entscheidet.
 
 Aufloesung: bei einer SE um 0,5 (t194/t195) ist ein Gewinn ab rund 1,0 Punkt sichtbar. "Kein Gewinn nachweisbar" heisst also: hoechstens rund ein Punkt je Partie.
+
+## par.5 Ergebnis (2026-12-31)
+
+Wheel und Aufbau nach par.3, ZWEITMASCHINE, 14 Threads, Dateien mit Pruefsummen uebernommen. Einheit Punkte je Partie, A (mit ST) minus B (ohne), Bloecke zu 5 Paaren. Das Nachspielen auf der Hauptmaschine steht noch aus.
+
+| Tag | Partien | Siege A:B | Margin | SE | z |
+| --- | --- | --- | --- | --- | --- |
+| t198 (Seed 1) | 400 | 218:182 | +1,19 | 0,56 | +2,1 |
+| t199 (Seed 2) | 400 | 214:186 | +1,82 | 0,76 | +2,4 |
+| gepoolt | 800 (80 Bloecke) | **432:368** | **+1,51** | 0,47 | **+3,2** |
+
+**Verdikt nach par.4: ST traegt am heutigen Netz, kein Ausbau.** Der Vorschlag vom 2026-12-30, ST auszubauen, ist damit hinfaellig. Das 95-%-Intervall reicht von rund +0,6 bis +2,4.
+
+- **Woher der Gewinn kommt:** Saldo je Runde (A minus B) Runde 4 +1,08 (z 3,3); Runde 1 bis 3 zusammen rund +0,3, einzeln unter z 1,4; Runde 5 -0,42 (z -1,1). Nach Art: Legen +0,78 (z 2,1), Wertungsplatten +0,52
+  (z 2,4), Spezialbonus +0,27 (z 3,0), Strafleiste +0,02.
+- **Kennzahlen je Partie, A / B (Seed 1; Seed 2):** eigene Punkte 73,08 / 71,89; 73,61 / 71,79. Strafleiste 8,20 / 8,15; 8,03 / 8,03. Volle Spalten 1,34 / 1,29; 1,35 / 1,30. Spalten >= 4: 2,41 / 2,39; 2,44 / 2,40.
+  Spalten >= 3: 3,41 / 3,46; 3,43 / 3,42. Volle Reihen 0,207 / 0,270; 0,237 / 0,205. Fuellung 18,89 / 18,88; 18,99 / 18,88. Lange Reihen vollendet 3,05 / 3,04; 3,01 / 3,04. Platten einzeln: Eckplatten +0,48 (z 2,7),
+  die uebrigen sieben unter z 1,5.
+- **Laufzeit:** 4.409 / 4.551 s Wanduhr (11,0 / 11,4 s je Partie), 16.857 / 17.968 CPU-s, eine Seite mit ST. Preis auf der HAUPTMASCHINE, je 10 Partien, 8 Threads, GEBREMST: beide Seiten mit ST 503,1 CPU-s und 133,0 s
+  Wanduhr, beide ohne 398,5 und 88,9, also rund ein Viertel mehr Rechenzeit und die Haelfte mehr Wanduhr (Groessenordnung, die Partien sind verschieden).
+
+**Warum am g3-b31 nicht (-0,44, SE 0,56)?** Der Abstand der beiden Messungen ist 1,95 Punkte (SE 0,73, z 2,7), also kaum Zufall. Die Herleitung aus par.1 (ST hilft nur Netzen ohne Reihen-Info auf den Zellen) ist damit
+WIDERLEGT: g4-b20 hat sie. Ein Unterschied der Netze: g4-b20 lernte an einem Korpus ohne ST, g3-b31 nicht. Ob das der Grund ist, ist UNGEPRUEFT.
+
+**Was das Ergebnis NICHT sagt:** nichts ueber die Erzeugung. Dort war der Korpus ohne ST der bessere (`PREREG_entity_generation_cost.md`, "ERGEBNIS Warmstart": g4-b08 gegen g4-b01 +2,73); der Entscheid, ab g5 ohne ST zu
+erzeugen, bleibt davon unberuehrt.
+
+**Folgen, Nutzer-Entscheid:** (1) Champion und GUI mit ST: eine andere Spielform, also neue Elo-Kanten. (2) Die Arenen t196/t197 (Kuppelstapel) und t200/t201 (Durchschnitt der Plaettchen) laufen in der Form ohne ST; fuer
+die Form mit ST liegt beim Durchschnitt t194/t195 vor, beim Kuppelstapel nichts.

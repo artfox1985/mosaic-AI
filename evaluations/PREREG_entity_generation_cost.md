@@ -223,6 +223,8 @@ Runde 5) +0,52 (z 2,93, par.4i-h-5); eine gepaarte Arena desselben Netzes mit un
   einer Seite aehnlich, rund 1,3 h je Seed, rund 2,5 h fuer beide, exklusiv auf der Hauptmaschine oder ein Seed auf der
   Zweitmaschine nach Seed 2. Laufzeit ins Artefakt.
 
+**Nachtrag 2026-12-31: gilt nur fuer g3-b31. Am g4-b20 traegt ST im Spiel (+1,51, z 3,2; `PREREG_tiling_leaf_g4.md` par.5); der Entscheid zur Erzeugung bleibt.**
+
 **ERGEBNIS par.2c (2026-12-23): ST traegt im Spiel NICHT, z -0,79.** Gelesen aus `per_pair_scores` von
 `evaluations/artifacts/g3_b31st_t11{2,3}_p2_g3-b31s{1,2}_STS_vs_g3-b31s{1,2}_S_s2026143{3,4}_fixed200.json`; Margin je Paar
 = (b_score - a_score) / 2, Bloecke zu 5 Paaren. Grundmenge je Seed 200 Paare = 400 Partien = 40 Bloecke; Einheit Punkte je
