@@ -57,9 +57,10 @@ Wheel und Aufbau nach par.3, ZWEITMASCHINE, 14 Threads, Dateien mit Pruefsummen 
   Wanduhr, beide ohne 398,5 und 88,9, also rund ein Viertel mehr Rechenzeit und die Haelfte mehr Wanduhr (Groessenordnung, die Partien sind verschieden).
 
 **Warum am g3-b31 nicht (-0,44, SE 0,56)?** Der Abstand der beiden Messungen ist 1,95 Punkte (SE 0,73, z 2,7), also kaum Zufall. Die Herleitung aus par.1 (ST hilft nur Netzen ohne Reihen-Info auf den Zellen) ist damit
-WIDERLEGT: g4-b20 hat sie. Ein Unterschied der Netze: g4-b20 lernte an einem Korpus ohne ST, g3-b31 nicht. Ob das der Grund ist, ist UNGEPRUEFT.
+WIDERLEGT: g4-b20 hat sie. Am Korpus liegt es nicht offensichtlich: beide Netze lernten an Partien ohne ST
+(g3-Erzeugung: `PREREG_entity_generation_cost.md` par.14; g4-b20: `docs/generation_naming.md`). Der Grund ist UNGEKLAERT.
 
-**Was das Ergebnis NICHT sagt:** nichts ueber die Erzeugung. Dort war der Korpus ohne ST der bessere (`PREREG_entity_generation_cost.md`, "ERGEBNIS Warmstart": g4-b08 gegen g4-b01 +2,73); der Entscheid, ab g5 ohne ST zu
+**Was das Ergebnis NICHT sagt:** nichts ueber die Erzeugung. Dort war bei gleicher Rechenzeit der Korpus ohne ST (mehr Partien) der bessere (`PREREG_entity_generation_cost.md`, "ERGEBNIS Warmstart": g4-b08 gegen g4-b01 +2,73); der Entscheid, ab g5 ohne ST zu
 erzeugen, bleibt davon unberuehrt.
 
 **Folgen, Nutzer-Entscheid:** (1) Champion und GUI mit ST: eine andere Spielform, also neue Elo-Kanten. (2) Die Arenen t196/t197 (Kuppelstapel) und t200/t201 (Durchschnitt der Plaettchen) laufen in der Form ohne ST; fuer
