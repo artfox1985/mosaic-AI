@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann am Kuppelstapel die Zahl der ausprobierten Ziehungen mit den Besuchen wachsen, statt bei der gesetzten 8 zu enden? | Beleg: Regel und Bau in par.2 und par.3, gebaut und getestet (par.3a); Arena gegen Rueckschritt in par.4. -->
-<!-- OFFEN: Arena t196/t197 (par.4) -->
+<!-- STATUS: OFFEN | Frage: Kann am Kuppelstapel die Zahl der ausprobierten Ziehungen mit den Besuchen wachsen, statt bei der gesetzten 8 zu enden? | Beleg: gebaut und getestet (par.3a); Arena t196/t197: kein Rueckschritt nachgewiesen, -0,57 Punkte je Partie, z -1,2, 800 Partien (par.4a). Vorschlag Uebernahme, weil ein Handwert wegfaellt. -->
+<!-- OFFEN: Uebernahme der Regel in die Suchform, Nutzer-Entscheid offen (par.4a) -->
 
 # PREREG: Ziehungen am Kuppelstapel wachsen mit den Besuchen
 
@@ -48,3 +48,27 @@ Zelle `stackgrow` in `tools/chains/entity_g4_cell_arena.ps1`: g4-b20 Seed 1 und 
 
 - z <= -2: Rueckschritt, das Feld bleibt aus und wird ausgebaut.
 - sonst: Vorschlag Uebernahme, der Nutzer entscheidet. Mit der Uebernahme fallen `STACK_STOP_OUTCOME_CAP` und das Feld weg, die Regel ist dann die einzige.
+
+### par.4a Ergebnis (2026-12-31)
+
+Wheel 2.1.0 (`dc501d013c1b152d`), beide Seiten ohne ST, 14 Threads, GEBREMST (Training g4-b25s2 auf der Karte). Einheit Punkte je Partie, A (mit Feld) minus B, Bloecke zu 5 Paaren.
+
+| Tag | Partien | Siege A:B | Margin | SE | z |
+| --- | --- | --- | --- | --- | --- |
+| t196 (Seed 1) | 400 | 208:192 | +0,09 | 0,65 | +0,2 |
+| t197 (Seed 2) | 400 | 195:205 | -1,24 | 0,70 | -1,8 |
+| gepoolt | 800 (80 Bloecke) | 403:397 | **-0,57** | 0,48 | **-1,2** |
+
+**Verdikt nach par.4:** z > -2, also kein Rueckschritt nachgewiesen; Vorschlag Uebernahme, der Nutzer entscheidet. **Einschraenkung:** der Punktwert ist negativ, das 95-%-Intervall reicht von rund -1,5 bis +0,4;
+ein Verlust bis 1,5 Punkte je Partie ist nicht ausgeschlossen. Fuer die Uebernahme spricht der Aufbau (kein Handwert), nicht die Staerke.
+
+Kennzahlen je Partie, A / B (Seed 1; Seed 2):
+
+- eigene Punkte 72,54 / 72,45; 72,54 / 73,79
+- Strafleiste 7,95 / 7,72; 8,13 / 7,46 (gepoolt +0,45, z 1,9: mit Feld etwas mehr Strafe)
+- volle Spalten 1,31 / 1,29; 1,30 / 1,34. Spalten >= 4: 2,41 / 2,41; 2,38 / 2,41. Spalten >= 3: 3,45 / 3,44; 3,43 / 3,43. Maximale Hoehe 5,84 / 5,84; 5,84 / 5,86
+- volle Reihen 0,207 / 0,205; 0,255 / 0,230. Fuellung 18,89 / 18,93; 18,88 / 18,94. Lange Reihen vollendet 3,00 / 3,01; 3,00 / 3,08
+- Wertungsplatten gepoolt +0,03 (z 0,1); keine einzelne Platte ueber |z| 1
+- Ziehungen vom Kuppelstapel 3,29 / 3,28 (gepoolt, Zeilen "Kachel vom Stapel gezogen", z 0,1)
+
+Laufzeit 3.467 / 3.456 s Wanduhr (8,7 / 8,6 s je Partie), 15.801 / 15.766 CPU-s.

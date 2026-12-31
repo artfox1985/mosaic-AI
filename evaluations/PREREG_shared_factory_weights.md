@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
-<!-- OFFEN: Training g4-b25 (par.5), Arenen und Verdikt (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Seed 1: Gleichstand, +0,33, z 0,3, 400 Partien (par.6a); Verdikt erst mit Seed 2. Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
+<!-- OFFEN: Training g4-b25 Seed 2 (par.5), Arena t189 und Verdikt ueber beide Seeds (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
 
 # Vorregistrierung: gemeinsame Gewichte fuer Fabriken und Kuppelplatten
 
@@ -118,6 +118,13 @@ Arena g4-b25sN gegen g4-b20sN, 200 Paare je Seed, Block 5, feste Laenge, @400, b
 
 **Bei Uebernahme** wird g5 in dieser Form trainiert (warm aus g4-b25; das Netz fuer die g5-Erzeugung bleibt davon unberuehrt), und `--permute-factories` wird ausgebaut. **Bei Ablehnung** werden
 `shared_items.py`, `entity_infer/shared_items.rs` und die Option ausgebaut.
+
+### par.6a Zwischenstand Seed 1 (2026-12-31, KEIN Verdikt)
+
+t188, Arena-Seed 20261532, 400 Partien, 40 Bloecke, 14 Threads, GEBREMST (Training Seed 2 auf der Karte): g4-b25s1 gegen g4-b20s1 **207:193**, Margin **+0,33** Punkte je Partie, SE 1,13, z +0,3. Kennzahlen b25 / b20:
+eigene Punkte 72,53 / 72,19; Strafleiste 8,15 / 7,84; volle Spalten 1,37 / 1,23, >= 4 2,44 / 2,37, >= 3 3,46 / 3,47; volle Reihen 0,217 / 0,245, Fuellung 19,03 / 18,90, lange Reihen vollendet 3,04 / 2,98;
+Wertungsplatten +0,13 (z 0,3), davon Aeussere Felder +0,45 (z 3,0; eine von acht Platten, ohne Korrektur fuer die Zahl der Vergleiche). Saldo je Runde b25 minus b20: Runde 1 -0,28, Runde 4 -1,06, Runde 5 +1,17.
+Policy-Verlust auf dem Val-Cache in Epoche 4: 1,0773 gegen 1,0840. Laufzeit 3.931 s Wanduhr (9,8 s je Partie), 17.553 CPU-s.
 
 ## par.7 Verhaeltnis zu g4-b24
 

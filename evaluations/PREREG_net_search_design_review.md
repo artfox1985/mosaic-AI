@@ -99,7 +99,7 @@ g5-Rezepts; das Training ist nicht durchgesehen.
 
 | Nr. | Wert | Herkunft | Ersatz |
 | --- | --- | --- | --- |
-| 1 | Hoechstens 8 Ziehungen am Kuppelstapel | Entwurf, kein Messbeleg gefunden | geschrieben: `PREREG_stack_outcome_growth.md` |
+| 1 | Hoechstens 8 Ziehungen am Kuppelstapel | Entwurf, kein Messbeleg gefunden | gebaut und gemessen, Uebernahme offen: `PREREG_stack_outcome_growth.md` par.4a |
 | 2 | Suchbudget je Entscheidungsart (565 / 64 / 96 / 200 / 400, Runde 5 400) | gerechnet, nur als Paket gemessen (`PREREG_entity_search_knobs.md`, Arm R2) | die Suche teilt ihr Budget selbst zu: `PREREG_adaptive_sims.md` |
 | 3 | Hoechstens 4 gezogene Platten unterscheidbar | Rechenzeit | 13 in g4-b26 (`PREREG_shared_factory_weights.md` par.8a) |
 | 4 | Hoechstens 512 fertige Bretter beim Legen in Runde 1 bis 4 (echter Zug und Suchblatt ST) | Rechenzeit; reisst im Spiel bei 42 von 7.274 Legeschritten (0,58 Prozent), dann Rueckfall (`PREREG_entity_net_tiling.md`) | stufenweise nachlegen wie in Runde 5 (`ROUND5_ESCALATION_FACTOR`) |
