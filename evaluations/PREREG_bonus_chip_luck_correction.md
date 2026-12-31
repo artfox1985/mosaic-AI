@@ -177,6 +177,8 @@ Hebel 1 aus par.6a. Rechnet die Suche das Legen nicht selbst durch (kein ST, kei
 wirkt also. Drift `hv1_engine2` GRUEN (1.755 Schritte, ohne `moon_order_target`), Konservierung `hv1_anchor_seg2` GRUEN (1.763 Schritte). Kosten ohne ST: 396,3 CPU-s mit Feld auf einer Seite gegen 398,5 ohne (je
 10 Partien, 8 Threads, GEBREMST durch ein Training auf der Karte; die Partien sind verschieden, der Unterschied ist als Groessenordnung zu lesen). Zum Vergleich mit ST: 624,0 gegen 503,1.
 
+**Zwischenstand Seed 1 (2026-12-31, KEIN Verdikt):** t200, 400 Partien, 40 Bloecke: 198:202, Margin -0,46 Punkte je Partie, SE 0,79, z -0,6. 3.490 s Wanduhr, 15.935 CPU-s, 14 Threads, GEBREMST (Training auf der Karte).
+
 ## par.7 Kombination mit dem Zufallsknoten (Idee, nichts gebaut, 2026-12-30)
 
 **Nach dem Tiefen-Test (2026-12-30):** der Zufallsknoten bringt auch mit zwei- bis vierfacher Suche keinen Gewinn (`PREREG_bonus_chip_chance_node.md` par.5b: -0,80, z -1,3). Empfehlung: diese Kombination nicht bauen.

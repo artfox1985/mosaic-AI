@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Seed 1: Gleichstand, +0,33, z 0,3, 400 Partien (par.6a); Verdikt erst mit Seed 2. Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
-<!-- OFFEN: Training g4-b25 Seed 2 (par.5), Arena t189 und Verdikt ueber beide Seeds (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
+<!-- OFFEN: Arena t189 und Verdikt ueber beide Seeds (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
 
 # Vorregistrierung: gemeinsame Gewichte fuer Fabriken und Kuppelplatten
 
