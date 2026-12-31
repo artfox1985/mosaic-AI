@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); die Form ohne ST ist gebaut und geprueft, ohne messbare Mehrkosten (par.6c). -->
-<!-- OFFEN: Arena t200/t201 ohne ST (par.6c); Ausbau des Zufallsknotens chip_chance, Nutzer-Entscheid offen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Kann die Suche mit unbekannten Bonusplaettchen ehrlich umgehen, ohne sich auf viele Ausgaenge zu verteilen? | Beleg: das Netz versteht Wahrscheinlichkeiten statt einer Farbe ohne Training (par.5b); die Suche damit ist gebaut und getestet, kostet aber rund ein Viertel mehr Rechenzeit je Partie, wenn eine Seite sie nutzt (par.6). Arena mit ST: kein Rueckschritt, +0,55, z 1,1, 800 Partien (par.6b); ohne ST ebenso, +0,29, z 0,5, 800 Partien, ohne messbare Mehrkosten (par.6d). Vorschlag Uebernahme. -->
+<!-- OFFEN: Uebernahme von chip_probabilities, Nutzer-Entscheid offen (par.6d); Ausbau des Zufallsknotens chip_chance, Nutzer-Entscheid offen (par.7) -->
 
 # Vorregistrierung: Glueckskorrektur beim Aufdecken eines Bonusplaettchens
 
@@ -178,6 +178,23 @@ wirkt also. Drift `hv1_engine2` GRUEN (1.755 Schritte, ohne `moon_order_target`)
 10 Partien, 8 Threads, GEBREMST durch ein Training auf der Karte; die Partien sind verschieden, der Unterschied ist als Groessenordnung zu lesen). Zum Vergleich mit ST: 624,0 gegen 503,1.
 
 **Zwischenstand Seed 1 (2026-12-31, KEIN Verdikt):** t200, 400 Partien, 40 Bloecke: 198:202, Margin -0,46 Punkte je Partie, SE 0,79, z -0,6. 3.490 s Wanduhr, 15.935 CPU-s, 14 Threads, GEBREMST (Training auf der Karte).
+
+### par.6d ERGEBNIS t200 / t201, ohne ST (2026-12-31): kein Rueckschritt nachgewiesen
+
+Grundmenge 800 Partien (je Seed 200 Paare, 40 Bloecke), Einheit Punkte je Partie, Seite A mit `chip_probabilities` 1 minus Seite B ohne, Wheel `cd55d5a64dd0d803`.
+
+| | Siege A : B | Margin A - B | SE (Block) | z |
+| --- | --- | --- | --- | --- |
+| t200, g4-b20s1 | 198 : 202 | -0,46 | 0,79 | -0,6 |
+| t201, g4-b20s2 | 213 : 187 | +1,04 | 0,77 | +1,3 |
+| gepoolt, 80 Bloecke | **411 : 389** | **+0,29** | 0,56 | **+0,5** |
+
+**Nach der Leseregel (par.6c): Vorschlag Uebernahme, Nutzer-Entscheid.** Das 95-%-Intervall reicht von rund -0,8 bis +1,4; ein Gewinn ist nicht nachgewiesen. Mit ST war das Bild gleich (par.6b, +0,55, z 1,1).
+
+- **Kennzahlen A / B (Seed 1; Seed 2):** eigene Punkte 72,59 / 73,05; 73,43 / 72,40. Strafleiste 7,70 / 7,77; 7,52 / 8,13 (gepoolt -0,34, z -1,4). Volle Spalten 1,30 / 1,32; 1,32 / 1,31. Spalten >= 4: 2,39 / 2,36;
+  2,39 / 2,40. Spalten >= 3: 3,40 / 3,43; 3,45 / 3,47. Volle Reihen 0,233 / 0,287; 0,217 / 0,217. Fuellung 18,83 / 19,00; 18,96 / 18,98. Lange Reihen vollendet 3,05 / 3,02; 3,02 / 3,07.
+- **Wertungsplatten** zusammen -0,30 (z -1,2); einzeln nur Eckplatten auffaellig (-0,41, z -2,1, n 157 Paare; bei acht Kriterien durch Zufall zu erwarten).
+- **Laufzeit:** 3.490 s (GEBREMST, Training auf der Karte) und 2.701 s (Karte frei), 15.935 und 12.651 CPU-s, 14 Threads.
 
 ## par.7 Kombination mit dem Zufallsknoten (Idee, nichts gebaut, 2026-12-30)
 

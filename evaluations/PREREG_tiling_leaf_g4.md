@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Bringt ST (die Suche rechnet das eigene Legen am Draftingende durch) am heutigen Netz g4-b20 noch Punkte, oder kann es ausgebaut werden? | Beleg: ST traegt: +1,51 Punkte je Partie, z 3,2, 800 Partien, beide Seeds einzeln ueber z 2 (par.5). Kein Ausbau; ob Champion und GUI mit ST spielen, ist offen. -->
-<!-- OFFEN: Champion und GUI mit ST, Nutzer-Entscheid offen (par.5); Nachspielen der ersten zehn Partien von t198 auf der Hauptmaschine (par.3) -->
+<!-- OFFEN: Champion und GUI mit ST, Nutzer-Entscheid offen (par.5) -->
 # ST am g4-Netz: behalten oder ausbauen
 
 ## par.1 Stand
@@ -38,7 +38,8 @@ Aufloesung: bei einer SE um 0,5 (t194/t195) ist ein Gewinn ab rund 1,0 Punkt sic
 
 ## par.5 Ergebnis (2026-12-31)
 
-Wheel und Aufbau nach par.3, ZWEITMASCHINE, 14 Threads, Dateien mit Pruefsummen uebernommen. Einheit Punkte je Partie, A (mit ST) minus B (ohne), Bloecke zu 5 Paaren. Das Nachspielen auf der Hauptmaschine steht noch aus.
+Wheel und Aufbau nach par.3, ZWEITMASCHINE, 14 Threads, Dateien mit Pruefsummen uebernommen. Einheit Punkte je Partie, A (mit ST) minus B (ohne), Bloecke zu 5 Paaren. Nachgespielt auf der HAUPTMASCHINE (2026-12-31): die ersten zehn Partien von t198
+sind 10 von 10 gleich, alle Logzeilen und Endstaende; ausgenommen sind nur die beiden Zeitfelder (`enum_us`, `eval_us`) in der Zeile `[tiling_st]`.
 
 | Tag | Partien | Siege A:B | Margin | SE | z |
 | --- | --- | --- | --- | --- | --- |
@@ -63,5 +64,5 @@ WIDERLEGT: g4-b20 hat sie. Am Korpus liegt es nicht offensichtlich: beide Netze 
 **Was das Ergebnis NICHT sagt:** nichts ueber die Erzeugung. Dort war bei gleicher Rechenzeit der Korpus ohne ST (mehr Partien) der bessere (`PREREG_entity_generation_cost.md`, "ERGEBNIS Warmstart": g4-b08 gegen g4-b01 +2,73); der Entscheid, ab g5 ohne ST zu
 erzeugen, bleibt davon unberuehrt.
 
-**Folgen, Nutzer-Entscheid:** (1) Champion und GUI mit ST: eine andere Spielform, also neue Elo-Kanten. (2) Die Arenen t196/t197 (Kuppelstapel) und t200/t201 (Durchschnitt der Plaettchen) laufen in der Form ohne ST; fuer
+**Folgen, Nutzer-Entscheid:** (1) Champion und GUI mit ST: eine andere Spielform, also neue Elo-Kanten. (2) Die Arenen t196/t197 (Kuppelstapel) und t200/t201 (Durchschnitt der Plaettchen) liefen in der Form ohne ST; fuer
 die Form mit ST liegt beim Durchschnitt t194/t195 vor, beim Kuppelstapel nichts.

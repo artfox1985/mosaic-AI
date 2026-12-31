@@ -125,7 +125,7 @@ g4-b24s1/s2 gegen g4-b20s1/s2 (t184, t185), 400 Paare, 800 Partien, 80 Bloecke, 
 - Je Wertungsplatte kein Unterschied ueber |z| 1,1 (groesster: Mehrfarbige Felder -0,38).
 - **Nach der Leseregel (z unter 2) bleibt es beim Training ohne Vertauschen.** Standardfehler 0,58: ein Unterschied unter rund 1,2 Punkten je Partie waere nicht sichtbar.
 - **Val-Verluste, Epoche 4, gleicher Val-Cache:** Policy 1,0877 / 1,0863 gegen 1,0840 / 1,0826 ohne Vertauschen, also minimal schlechter; Wert 4,1209 / 4,1187 gegen 4,1230 / 4,1222, minimal besser.
-- **Was das nicht sagt:** das Netz bevorzugt weiter Fabriknummern (par.4a). Ob die Gleichheit fest im Netz Ordnung ohne Rueckschritt bringt, fragt `PREREG_shared_factory_weights.md` (g4-b25).
+- **Was das nicht sagt:** das Netz bevorzugt weiter Fabriknummern (par.4a). Ob die Gleichheit fest im Netz Ordnung ohne Rueckschritt bringt, beantwortet `PREREG_shared_factory_weights.md` par.6b (g4-b25): kein Rueckschritt nachgewiesen, Fabriknummer nachweislich egal.
 - **Nicht nachgemessen:** par.4 am neuen Netz; es war ohne Entscheidungsgewicht angekuendigt und aendert das Verdikt nicht.
 - **Ausbau:** `permute_factories` wird entfernt, sobald die Trainings von g4-b25 und g4-b26 durch sind (sie lesen dasselbe Rezept), zusammen mit `MOSAIC_POLICY_TARGET_SQUARED`.
 

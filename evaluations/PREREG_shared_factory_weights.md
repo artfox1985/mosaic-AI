@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Seed 1: Gleichstand, +0,33, z 0,3, 400 Partien (par.6a); Verdikt erst mit Seed 2. Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
-<!-- OFFEN: Arena t189 und Verdikt ueber beide Seeds (par.6); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
+<!-- STATUS: OFFEN | Frage: Traegt eine Netzform, in der Fabriken und Kuppelplatten eigene Tokens neben den Zellen sind und gleichrangige Dinge dieselben Gewichte benutzen, ohne schwaecher zu spielen? | Beleg: Bau und Training als g4-b25 vom Nutzer freigegeben, Tokens im selben Schritt (par.9). Grund ist Ordnung im Aufbau, Massstab darum "kein Rueckschritt" (par.6). Arena: kein Rueckschritt nachgewiesen, +0,25, z 0,3, 800 Partien (par.6b); Fabriknummer und Reihenfolge der Auslage sind dem neuen Netz nachweislich egal. Vorschlag Uebernahme. Folgearm g4-b26 geplant: Musterreihen, grosse Fabrik, Wertungsplatten, 13 gezogene Platten (par.10). -->
+<!-- OFFEN: Uebernahme als Grundform, Nutzer-Entscheid offen (par.6b); danach g4-b26 samt 13 gezogenen Platten und neuem Cache (par.10, par.8a); nach g4-b26 `permute_factories` und das quadrierte Ziel ausbauen (par.7) -->
 
 # Vorregistrierung: gemeinsame Gewichte fuer Fabriken und Kuppelplatten
 
@@ -125,6 +125,38 @@ t188, Arena-Seed 20261532, 400 Partien, 40 Bloecke, 14 Threads, GEBREMST (Traini
 eigene Punkte 72,53 / 72,19; Strafleiste 8,15 / 7,84; volle Spalten 1,37 / 1,23, >= 4 2,44 / 2,37, >= 3 3,46 / 3,47; volle Reihen 0,217 / 0,245, Fuellung 19,03 / 18,90, lange Reihen vollendet 3,04 / 2,98;
 Wertungsplatten +0,13 (z 0,3), davon Aeussere Felder +0,45 (z 3,0; eine von acht Platten, ohne Korrektur fuer die Zahl der Vergleiche). Saldo je Runde b25 minus b20: Runde 1 -0,28, Runde 4 -1,06, Runde 5 +1,17.
 Policy-Verlust auf dem Val-Cache in Epoche 4: 1,0773 gegen 1,0840. Laufzeit 3.931 s Wanduhr (9,8 s je Partie), 17.553 CPU-s.
+
+### par.6b ERGEBNIS ueber beide Seeds (2026-12-31): kein Rueckschritt nachgewiesen
+
+Grundmenge 800 Partien (je Seed 200 Paare, 40 Bloecke), Einheit Punkte je Partie, g4-b25sN minus g4-b20sN, beide Seiten ohne ST.
+
+| | Siege b25 : b20 | Margin | SE (Block) | z |
+| --- | --- | --- | --- | --- |
+| t188, Seed 1 | 207 : 193 | +0,33 | 1,13 | +0,3 |
+| t189, Seed 2 (Arena-Seed 20261533) | 201 : 199 | +0,17 | 0,95 | +0,2 |
+| gepoolt, 80 Bloecke | **408 : 392** | **+0,25** | 0,74 | **+0,3** |
+
+**Nach der Leseregel (par.6, mittlere Zeile): Vorschlag Uebernahme als Grundform wegen des Aufbaus, Nutzer-Entscheid.** Das 95-%-Intervall reicht von rund -1,2 bis +1,7: ein Rueckschritt bis etwa 1,2 Punkte je
+Partie ist nicht ausgeschlossen, ein Gewinn nicht nachgewiesen.
+
+- **Kennzahlen Seed 2, b25 / b20** (Seed 1 in par.6a): eigene Punkte 72,90 / 72,73; Strafleiste 7,94 / 7,53; volle Spalten 1,33 / 1,35, >= 4 2,42 / 2,36, >= 3 3,41 / 3,46; volle Reihen 0,280 / 0,215, Fuellung 18,99 / 18,99,
+  lange Reihen vollendet 3,07 / 3,11.
+- **Gepoolt:** Strafleiste +0,36 Punkte je Partie mehr als b20 (z 1,2; in beiden Seeds gleiche Richtung, nicht gesichert). Wertungsplatten -0,25 (z -0,9), einzeln Aeussere Felder +0,26 (z 2,4), Vertikale Reihen -0,64
+  (z -1,7), die uebrigen sechs unter |z| 1,4; bei acht Vergleichen kein Befund.
+- **Val-Verluste, Epoche 4, gleicher Val-Cache, Seed 1 / Seed 2:** Policy 1,0773 / 1,0740 gegen 1,0840 / 1,0826 (besser in beiden Seeds); Wert 4,1196 / 4,1367 gegen 4,1230 / 4,1222 und Brier 0,1749 / 0,1770 gegen
+  0,1752 / 0,1753 (Seed 1 gleich, Seed 2 schlechter).
+- **Sonden** (Mittel ueber beide Seeds; `value_range` = Spannweite des Werts ueber die Vertauschungen):
+
+| Vertauscht wird | Netz | Stellungen | Spannweite Wert | bester Zug wechselt |
+| --- | --- | --- | --- | --- |
+| Nummer der kleinen Fabriken | g4-b20 | 500 | 0,052 | 32 % |
+| Nummer der kleinen Fabriken | g4-b25 | 500 | 0,0000004 | 0,8 % (4 Stellungen) |
+| Reihenfolge der Kuppel-Auslage | g4-b20 | 400 | 0,027 | 16 % |
+| Reihenfolge der Kuppel-Auslage | g4-b25 | 400 | 0,0000003 | 0 % |
+
+  Die Bauform haelt also, was sie soll. In den 4 Stellungen weichen auch die Zugwahrscheinlichkeiten nur in der Groessenordnung 1e-7 ab; vermutlich liegen dort zwei Zuege praktisch gleichauf (HERLEITUNG, nicht
+  einzeln nachgesehen). Artefakte: `factory_permutation_probe_g4-b25.json`, `display_order_probe_g4-b25.json`, `display_order_probe_g4-b20.json`.
+- **Laufzeit t189:** 2.814 s Wanduhr (7,0 s je Partie), 13.107 CPU-s, 14 Threads, Karte frei.
 
 ## par.7 Verhaeltnis zu g4-b24
 
